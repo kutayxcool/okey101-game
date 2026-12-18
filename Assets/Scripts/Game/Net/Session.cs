@@ -1,0 +1,95 @@
+using Unity.Netcode;
+using UnityEngine;
+using Okey.Core;
+
+namespace Okey.Game
+{
+    public sealed class Session : NetworkBehaviour, IMatchOutput
+    {
+        Match match;
+        Bootstrap app;
+        readonly float[] lastLook = new float[4];
+
+        public override void OnNetworkSpawn()
+        {
+            app = Bootstrap.Current;
+            app.link = this;
+            if (IsServer)
+            {
+                match = new Match(this, app.settings.mode, app.settings.difficulty, new System.Random());
+                NetworkManager.OnClientDisconnectCallback += Lost;
+            }
+            HelloRpc(app.settings.name.Trim(), app.settings.avatar);
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            if (match != null) NetworkManager.OnClientDisconnectCallback -= Lost;
+            if (app) app.link = null;
+        }
+
+        void Lost(ulong id)
+        {
+            if (IsSpawned && !NetworkManager.ShutdownInProgress) match.Leave(id);
+        }
+
+        void Update()
+        {
+            if (IsSpawned && IsServer) match.Tick(app.autoStart);
+        }
+
+        [Rpc(SendTo.Server)]
+        void HelloRpc(string player, int avatar, RpcParams rpc = default)
+        {
+            var sender = rpc.Receive.SenderClientId;
+            if (!match.Join(sender, player, avatar))
+                NetworkManager.DisconnectClient(sender, "Ad kullanımda, masa dolu veya oyun başladı.");
+        }
+
+        public void Send(Intent kind, int value = 0, int[] ids = null, Group[] groups = null)
+        {
+            IntentRpc(JsonUtility.ToJson(new Command { kind = kind, value = value, ids = ids, groups = groups }));
+        }
+
+        [Rpc(SendTo.Server)]
+        void IntentRpc(string json, RpcParams rpc = default)
+        {
+            if (string.IsNullOrEmpty(json) || json.Length > 4096) return;
+            Command cmd;
+            try { cmd = JsonUtility.FromJson<Command>(json); }
+            catch (System.ArgumentException) { return; }
+            match.Handle(match.Seat(rpc.Receive.SenderClientId), cmd);
+        }
+
+        float IMatchOutput.Now => Time.time;
+        void IMatchOutput.Log(string message) => Debug.Log(message);
+        void IMatchOutput.Animate(GameEvent e) => AnimateRpc(e.Kind, e.Seat, e.MeldIndex ?? -1, e.Message);
+        void IMatchOutput.Deliver(ulong id, Snapshot state) => ViewRpc(JsonUtility.ToJson(state), RpcTarget.Single(id, RpcTargetUse.Temp));
+        void IMatchOutput.Notify(ulong id, string message) => NoticeRpc(message, RpcTarget.Single(id, RpcTargetUse.Temp));
+
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
+        void ViewRpc(string json, RpcParams rpc = default) => app.Receive(JsonUtility.FromJson<Snapshot>(json));
+
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
+        void NoticeRpc(string message, RpcParams rpc = default) => app.Toast(message);
+
+        [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
+        internal void AnimateRpc(EventKind kind, int seat, int meld, string message)
+        {
+            if (!string.IsNullOrEmpty(message)) app.Toast(message);
+            app.board?.Animate(kind, seat, meld);
+        }
+
+        [Rpc(SendTo.Server, Delivery = RpcDelivery.Unreliable)]
+        public void LookRpc(Vector2 look, Vector3 aim, RpcParams rpc = default)
+        {
+            int s = match.Seat(rpc.Receive.SenderClientId);
+            if (s < 0 || Time.time - lastLook[s] < .075f || !(look.sqrMagnitude <= 16000 && aim.sqrMagnitude <= 16)) return;
+            lastLook[s] = Time.time;
+            HeadRpc(s, new Vector2(Mathf.Clamp(look.x, -100, 100), Mathf.Clamp(look.y, -75, 30)), aim);
+        }
+
+        [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server, Delivery = RpcDelivery.Unreliable)]
+        void HeadRpc(int seat, Vector2 look, Vector3 aim) => app.board?.Pose(seat, look, aim);
+    }
+}

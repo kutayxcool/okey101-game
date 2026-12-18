@@ -1,0 +1,9 @@
+{
+    "name": "Okey.Tests.Game",
+    "references": ["Okey.Core", "Okey.Game", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+    "includePlatforms": ["Editor"],
+    "defineConstraints": ["UNITY_INCLUDE_TESTS"],
+    "overrideReferences": true,
+    "precompiledReferences": ["nunit.framework.dll"],
+    "autoReferenced": false
+}

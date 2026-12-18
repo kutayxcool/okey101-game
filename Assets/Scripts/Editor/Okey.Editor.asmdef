@@ -1,0 +1,14 @@
+{
+    "name": "Okey.Editor",
+    "rootNamespace": "Okey.EditorTools",
+    "references": [
+        "Okey.Game",
+        "Unity.Netcode.Runtime",
+        "Unity.Networking.Transport",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.RenderPipelines.Core.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ]
+}

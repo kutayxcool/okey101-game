@@ -57,3 +57,11 @@
 - Sol tık: taş al (elde tutulur, el imleç hedefine süzülür; diğerleri görür). Sağ tık: bırak — ıstaka yuvası, sağdaki atık yeri, ortadaki per (işleme). Deste/soldaki atık üzerine sol tık = çek/al.
 - Ctrl+sol tık: çoklu seçim (taşlar hafif kalkar, vurgulu). Seçim varken masa ortasına sağ tık → seçilenleri perlere ayırıp `OpenMelds`. Seçim varken ıstakaya sağ tık → seçilenleri o yuvadan itibaren yerleştir.
 - HUD: sıra kimde, kalan deste, gösterge/okey, ıstakadaki perlerin anlık puanı ("Açmaya: 87/101"), skor tablosu (Tab), uyarılar, el sonu "Onaylamak için K" + kim onayladı.
+
+## LAN sürümünü çalıştırma ve doğrulama
+
+- Unity 6000.6.7f1 içinde `Okey/Kurulum` tek sahne olarak `Assets/Scenes/Main.unity` dosyasını oluşturur. Sahnedeki Bootstrap, sunucu açılırken `Assets/Settings/Session.prefab` nesnesini ağda oluşturur. Oyun ve menü aynı sahnede çalışır. Girdi ayarı değişmişse editörü yeniden başlatın.
+- İlk oyuncu **Oyun Kur** ile port seçer. Diğer oyuncular **Oyuna Bağlan** ile kurucunun bekleme odasında görünen yerel IPv4 adresini ve aynı portu girer. Varsayılan port UDP 7777. Aynı makinede adres `127.0.0.1`. Her oyuncuya farklı ad verin. Koltuk geri alma yalnızca ada dayanır, bu yüzden güvenilen yerel ağda oynayın.
+- Kurucu **Başlat** düğmesine bastığında boş yerleri botlar doldurur. Boşluk tuşu kamerayı ortalar. Shift + sağ tık, eldeki taşı perdeki okeyle değiştirmeyi dener. E çayı alır veya bırakır, B basılıyken bardak ağza gider. Bu sürümde etkileşimli içecek çaydır. Esc masadan çıkar. Kurucu ayrılırsa oturum kapanır.
+- `Okey/Windows Derle` çıktısı `Builds/Windows/Okey101.exe`. Editör kapalıyken proje kökünden PowerShell ile `.\Tools\Verify-Lan.ps1` çalıştırıldığında kurulum, EditMode testleri, Windows derlemesi ve iki oyunculu yerel deneme sırayla yürütülür. Günlükler `Logs/` altında tutulur.
+- Komut satırında kurucu için `-okeyHost -name A -okeyAutoStart`, ikinci oyuncu için `-okeyJoin 127.0.0.1 -name B` kullanılır. İsteğe bağlı `-okeyPort 7777` iki tarafta aynı olmalıdır. `-okeyAutoStart` iki insan bağlanınca başlatır. İki tarafta da `-okeySmoke` açıksa oyuncular normal RPC yoluyla otomatik hamle yapar ve dördüncü atıştan sonra çıkar. `-batchmode -nographics` ile görüntüsüz denemede `-okeySceneTest` eklenirse masa ve arayüz nesneleri de oluşturulur.

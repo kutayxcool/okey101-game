@@ -1,0 +1,167 @@
+using System;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using Unity.Netcode;
+using Unity.Netcode.Transports.UTP;
+using UnityEngine;
+using Okey.Core;
+
+namespace Okey.Game
+{
+    public sealed class Bootstrap : MonoBehaviour
+    {
+        public GameObject sessionPrefab;
+        public Shader lit, unlit;
+        public static Bootstrap Current { get; private set; }
+        [NonSerialized] public Settings settings;
+        [NonSerialized] public Session link;
+        [NonSerialized] public Board board;
+        [NonSerialized] public bool autoStart;
+        public Snapshot View { get; private set; }
+        public bool Host => manager.IsHost;
+        NetworkManager manager;
+        Interface ui;
+        Controls controls;
+        bool smoke, waiting, leaving;
+        float deadline, nextMove, quitAt;
+        int smokeTurn = -1;
+        readonly string[] args = Environment.GetCommandLineArgs();
+
+        string Arg(string key, string fallback)
+        {
+            int i = Array.IndexOf(args, key);
+            return i >= 0 && i + 1 < args.Length ? args[i + 1] : fallback;
+        }
+
+        void Awake()
+        {
+            Current = this;
+            Application.runInBackground = true;
+            settings = new Settings();
+            settings.Apply();
+            manager = GetComponent<NetworkManager>();
+        }
+
+        void Start()
+        {
+            if (!manager.NetworkConfig.Prefabs.Contains(sessionPrefab)) manager.AddNetworkPrefab(sessionPrefab);
+            manager.OnClientDisconnectCallback += Disconnected;
+            manager.OnTransportFailure += Failed;
+            settings.name = Arg("-name", settings.name);
+            settings.address = Arg("-okeyJoin", settings.address);
+            autoStart = args.Contains("-okeyAutoStart");
+            smoke = args.Contains("-okeySmoke");
+            if (Application.isBatchMode) Application.targetFrameRate = 35;
+            if (!Application.isBatchMode || args.Contains("-okeySceneTest")) ui = new Interface(this);
+            if (args.Contains("-okeyHost") || args.Contains("-okeyJoin"))
+                Connect(args.Contains("-okeyHost"), settings.address, Arg("-okeyPort", "7777"));
+        }
+
+        public void Connect(bool host, string address, string port)
+        {
+            if (manager.IsListening || manager.ShutdownInProgress) return;
+            if (!ushort.TryParse(port, out ushort number) || number == 0 ||
+                !IPAddress.TryParse(address.Trim(), out var ip) || ip.AddressFamily != AddressFamily.InterNetwork)
+            {
+                Toast("IPv4 adresini ve bağlantı noktasını kontrol edin.");
+                return;
+            }
+            settings.port = number;
+            settings.address = ip.ToString();
+            var transport = GetComponent<UnityTransport>();
+            transport.SetConnectionData(host ? "127.0.0.1" : settings.address, number, host ? "0.0.0.0" : null);
+            waiting = true;
+            deadline = Time.time + 18;
+            ui?.Connecting();
+            if (!(host ? manager.StartHost() : manager.StartClient())) { Failed(); return; }
+            if (host) Instantiate(sessionPrefab).GetComponent<NetworkObject>().Spawn();
+        }
+
+        void Failed() => Leave("Bağlantı kurulamadı.");
+        void Disconnected(ulong id)
+        {
+            if (leaving || (manager.IsServer && id != manager.LocalClientId)) return;
+            Leave(string.IsNullOrEmpty(manager.DisconnectReason) ? "Bağlantı kesildi." : manager.DisconnectReason);
+        }
+
+        public void Leave(string reason = "")
+        {
+            if (leaving) return;
+            leaving = true;
+            waiting = false;
+            if (!manager.ShutdownInProgress && manager.IsListening) manager.Shutdown();
+            Cursor.lockState = CursorLockMode.None;
+            board?.Dispose();
+            board = null;
+            controls = null;
+            View = null;
+            ui?.Menu();
+            if (!string.IsNullOrEmpty(reason)) Toast(reason);
+        }
+
+        public void Toast(string msg)
+        {
+            Debug.Log("OKEY " + msg);
+            ui?.Toast(msg);
+        }
+
+        public void Receive(Snapshot v)
+        {
+            waiting = false;
+            var previous = View;
+            View = v;
+            if (previous == null) Debug.Log($"OKEY joined name={settings.name} seat={v.me}");
+            if (!v.playing) { ui?.Lobby(v); return; }
+            if (previous == null || !previous.playing)
+            {
+                Debug.Log($"OKEY game started humans={v.chairs.Count(c => !c.bot)} bots={v.chairs.Count(c => c.bot)}");
+                if (ui != null)
+                {
+                    board = new Board(this, ui.Camera, v);
+                    controls = new Controls(this);
+                    ui.Play();
+                }
+            }
+            if (previous?.playing != true || v.turns != previous.turns)
+            {
+                Debug.Log($"OKEY turns={v.turns} next={v.turn} phase={v.phase} stack={v.count}");
+                if (smoke && v.turns >= 4 && quitAt == 0)
+                {
+                    Debug.Log("OKEY smoke round complete");
+                    quitAt = Time.time + (Host ? 3 : 1);
+                }
+            }
+            board?.Refresh(v);
+            ui?.Hud(v);
+        }
+
+        void SmokeMove()
+        {
+            var v = View;
+            if (v.turn != v.me || Time.time < nextMove || quitAt != 0 || !link) return;
+            nextMove = Time.time + .5f;
+            if (v.phase == Phase.MustDraw) link.Send(Intent.DrawStack);
+            else if (v.held < 0 || smokeTurn != v.turns)
+            {
+                smokeTurn = v.turns;
+                link.Send(Intent.Pick, v.rack.First(id => id >= 0 && !new Tile(id).IsJoker(v.Wild)));
+            }
+            else link.Send(Intent.Discard);
+        }
+
+        void Update()
+        {
+            if (leaving && !manager.ShutdownInProgress && !manager.IsListening) leaving = false;
+            if (waiting && Time.time > deadline) Leave("Bağlantı zaman aşımına uğradı.");
+            if (quitAt != 0 && Time.time >= quitAt) { Application.Quit(); return; }
+            if (View?.playing != true || !link) return;
+            if (smoke) SmokeMove();
+            else controls?.Tick(View);
+            board?.Tick(View);
+            ui?.Tick(View);
+        }
+
+        void OnApplicationQuit() => leaving = true;
+    }
+}

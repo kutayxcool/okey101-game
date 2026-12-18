@@ -1,0 +1,13 @@
+{
+    "name": "Okey.Game",
+    "rootNamespace": "Okey.Game",
+    "references": [
+        "Okey.Core",
+        "Unity.Netcode.Runtime",
+        "Unity.Networking.Transport",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.InputSystem",
+        "UnityEngine.UI"
+    ]
+}

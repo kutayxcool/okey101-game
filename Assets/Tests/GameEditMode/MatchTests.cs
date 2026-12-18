@@ -1,0 +1,115 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+using Okey.Core;
+using Okey.Core.Bot;
+using Okey.Game;
+
+namespace Okey.Tests
+{
+    public class MatchTests
+    {
+        sealed class Output : IMatchOutput
+        {
+            public float Now { get; set; }
+            public readonly Dictionary<ulong, Snapshot> views = new();
+            public readonly List<EventKind> events = new();
+            public readonly List<ulong> errors = new();
+            public void Deliver(ulong id, Snapshot state) => views[id] = state;
+            public void Notify(ulong id, string message) => errors.Add(id);
+            public void Log(string message) { }
+            public void Animate(GameEvent action) => events.Add(action.Kind);
+        }
+
+        Output output;
+        Match match;
+        [SetUp]
+        public void Connect()
+        {
+            output = new Output();
+            match = new Match(output, RuleMode.Strict, Difficulty.Normal, new Random(1234));
+            Assert.True(match.Join(0, "A", 0));
+            Assert.True(match.Join(1, "B", 1));
+            Assert.False(match.Join(2, "B", 2));
+            match.Handle(1, new Command { kind = Intent.Start });
+            Assert.False(output.views[0].playing);
+            match.Handle(0, new Command { kind = Intent.Start });
+            Assert.AreEqual(2, output.views[0].chairs.Count(c => c.bot));
+        }
+
+        [Test]
+        public void HiddenPicksSelectionsAndRackMoves()
+        {
+            var first = output.views[0].rack;
+            var second = output.views[1].rack;
+            Assert.IsEmpty(first.Intersect(second).Where(id => id >= 0));
+            match.Handle(1, new Command { kind = Intent.Pick, value = first[0] });
+            CollectionAssert.AreEqual(new ulong[] { 1 }, output.errors);
+            match.Handle(0, new Command { kind = Intent.Pick, value = first[2] });
+            Assert.AreEqual(first[2], output.views[0].held);
+            Assert.AreEqual(-1, output.views[1].held);
+            Assert.AreEqual(2, output.views[1].chairs[0].heldSlot);
+            var ids = new[] { first[2], first[3] };
+            match.Handle(0, new Command { kind = Intent.Select, ids = ids });
+            Assert.AreEqual(12, output.views[1].chairs[0].selected);
+            match.Handle(0, new Command { kind = Intent.MoveRack, value = 28, ids = ids });
+            CollectionAssert.AreEqual(ids, output.views[0].rack.Skip(28));
+            CollectionAssert.AreEqual(second, output.views[1].rack);
+            match.Handle(0, new Command { kind = Intent.Prop, value = 1 });
+            match.Handle(0, new Command { kind = Intent.Prop, value = 2 });
+            Assert.AreEqual(2, output.views[1].chairs[0].tea);
+        }
+
+        [Test]
+        public void RejoinReclaimsSameRack()
+        {
+            var rack = output.views[1].rack;
+            match.Leave(1);
+            Assert.True(output.views[0].chairs[1].bot);
+            Assert.False(match.Join(2, "C", 0));
+            Assert.True(match.Join(3, "B", 2));
+            Assert.False(output.views[0].chairs[1].bot);
+            Assert.AreEqual(1, output.views[3].me);
+            CollectionAssert.AreEqual(rack, output.views[3].rack);
+        }
+
+        [Test]
+        public void TwoHumansTwoBotsFinishAndRestart()
+        {
+            var dealer = output.views[0].dealer;
+            for (int step = 0; step < 300 && output.views[0].phase != Phase.HandEnd; step++)
+            {
+                int s = output.views[0].turn;
+                if (s < 2)
+                {
+                    var view = output.views[(ulong)s];
+                    if (view.phase == Phase.MustDraw) match.Handle(s, new Command { kind = Intent.DrawStack });
+                    int tile = output.views[(ulong)s].rack.First(i => i >= 0);
+                    match.Handle(s, new Command { kind = Intent.Pick, value = tile });
+                    match.Handle(s, new Command { kind = Intent.Discard });
+                }
+                output.Now += 2.1f;
+                match.Tick(false);
+            }
+            var end = output.views[0];
+            Assert.GreaterOrEqual(end.turns, 4);
+            Assert.AreEqual(end.turns, output.events.Count(e => e == EventKind.Discard));
+            Assert.AreEqual(end.turns, output.views[1].turns);
+            Assert.AreEqual(Phase.HandEnd, end.phase);
+            Console.WriteLine($"In-process match: humans=2 bots=2 turns={end.turns} phase={end.phase}");
+            match.Tick(false);
+            match.Handle(0, new Command { kind = Intent.ConfirmEnd });
+            Assert.False(output.views[1].finalized);
+            match.Handle(1, new Command { kind = Intent.ConfirmEnd });
+            Assert.True(output.views[0].finalized);
+            output.Now += 9;
+            match.Tick(false);
+            Assert.AreEqual(Phase.HandEnd, output.views[0].phase);
+            output.Now += 1;
+            match.Tick(false);
+            Assert.AreEqual((dealer + 1) % 4, output.views[0].dealer);
+            Assert.AreEqual(0, output.views[1].turns);
+        }
+    }
+}
