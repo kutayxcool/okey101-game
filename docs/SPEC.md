@@ -6,7 +6,7 @@
 - Unity 6000.6.7f1, URP (Universal Render Pipeline), Windows Standalone hedef.
 - Ağ: Netcode for GameObjects 2.13.3 + Unity Transport (doğrudan IP, LAN). Relay/lobi servisi YOK.
 - Girdi: Input System 1.20.1.
-- Dış varlık (asset) yok: modeller primitiflerden ve koddan üretilir; taş yüzleri runtime'da çizilen texture; sesler kodla sentezlenir. Böylece depo küçük kalır, Git LFS gerekmez.
+- Oda modelleri ve dokuları `Assets/ThirdParty/PolyHaven` altındaki CC0 kaynaklardan alınır (bkz. `Assets/ThirdParty/CREDITS.md`). Editör kurulumu URP malzemelerini, prefabları ve `RoomArt` kataloğunu `Assets/Art` altında üretir. Eksik varlıklar için mevcut basit şekiller kullanılır. Taşlar ve sesler kodla üretilir.
 - Kod klasörleri ve assembly tanımları:
   - `Assets/Scripts/Core/` (`Okey.Core.asmdef`, `noEngineReferences: true`): saf C# — taşlar, deste, kurallar, per doğrulama, puanlama, oyun durum makinesi, bot YZ. Unity'ye bağımlı değil; birim testlenebilir.
   - `Assets/Scripts/Game/` (`Okey.Game.asmdef`): Netcode ağ katmanı, sahne, karakterler, etkileşim, UI.
@@ -49,12 +49,13 @@
 ## İstemci (Unity)
 - Menü (UI Toolkit veya uGUI, koddan kurulabilir): **Oyun Kur**, **Oyuna Bağlan**, **Ayarlar**. Ayarlar PlayerPrefs'te: oyuncu adı, karakter (4 seçenek), fare hassasiyeti, ses seviyesi, grafik kalitesi, bot zorluğu (host), kural denetimi Sıkı/Serbest (host).
 - Sahne: loş kahvehane (sıcak sarı ışık, duvarlar, birkaç masa/sandalye dekor); ortada kare yeşil çuhalı okey masası, 4 sandalye. Her oyuncunun önünde ahşap ıstaka (2 sıra × 15 yuva). Ortada deste ve gösterge. Her oyuncunun sağında atık yeri. Ortada açılmış perler, sahibine göre hizalı.
-- Taşlar: krem kutu, ön yüzde renkli sayı (runtime texture), sahte okeyde yonca. Başkalarının ıstakasındaki taşlar bize arkası dönük.
-- Kamera: birinci şahıs, oturan göz hizası. Alt basılıyken (veya orta tuş sürükle) fareyle etrafa bakış; aşağı bakınca kendi gövde/bacakları görünür. Yaw ±100°, pitch −75°..+30°. Kafa yönü diğerlerine iletilir.
+- Taşlar yuvarlatılmış, hafif parlak ve fildişi rengindedir. Ön yüzde renkli sayı, sahte okeyde yonca bulunur. Başkalarının ıstakasındaki taşlar bize arkası dönük.
+- Kamera oturan oyuncunun göz hizasındadır. Fare sürekli bakışı yönlendirir. Yatay sınır ±110°, dikey sınır −80°..+35°. Aşağı bakınca kendi gövde ve bacakları görünür. Kafa yönü diğerlerine iletilir. Ortadaki noktanın hedefi vurgulanır.
+- Düşük kalitede gölgeler, ekran efektleri ve kenar yumuşatma kapalıdır. Orta kalitede yumuşak gölgeler, ACES, hafif parlama, sıcak renk ayarı ve köşe karartması açılır. Yüksek kalite ayrıca SSAO kullanır. Orta ve yüksek kalitede MSAA 4x veya FXAA seçilebilir.
 - 4 karakter (düşük poligon, primitiflerden): (1) Kasketli bıyıklı amca, yelekli; (2) Göbekli emekli, takım ceketli gözlüklü, kır saçlı; (3) Eşofmanlı genç, kirli sakallı; (4) Kel, deri ceketli, elinde tespih. Kollar basit IK ile hedefe uzanır (taş, deste, çay, sigara, ağız).
 - Her oyuncunun sol yanında küçük sehpa: ince belli cam bardakta çay (tabaklı), küllük, sigara (yanık ucu parlar, duman partikülü).
-- E: çay veya sigarayı eline al (bakılana/en yakına; elinde varsa geri bırak). B basılı tutuldukça elindekini ağza götürür (içme/duman). Herkes görür.
-- Sol tık: taş al (elde tutulur, el imleç hedefine süzülür; diğerleri görür). Sağ tık: bırak — ıstaka yuvası, sağdaki atık yeri, ortadaki per (işleme). Deste/soldaki atık üzerine sol tık = çek/al.
+- E yalnızca ekranın ortasında hedeflenen sehpa nesnesini alır veya eldeki nesneyi bırakır. B basılıyken eldeki nesne ağza gider. Herkes görür.
+- Sol tık, merkezdeki taşı alır. El hedefe süzülür ve diğerleri görür. Sağ tık taşı ıstaka yuvasına, sağdaki atık yerine veya ortadaki pere bırakır. Deste veya soldaki atık üzerine sol tık çekme veya alma işlemi yapar.
 - Ctrl+sol tık: çoklu seçim (taşlar hafif kalkar, vurgulu). Seçim varken masa ortasına sağ tık → seçilenleri perlere ayırıp `OpenMelds`. Seçim varken ıstakaya sağ tık → seçilenleri o yuvadan itibaren yerleştir.
 - HUD: sıra kimde, kalan deste, gösterge/okey, ıstakadaki perlerin anlık puanı ("Açmaya: 87/101"), skor tablosu (Tab), uyarılar, el sonu "Onaylamak için K" + kim onayladı.
 
@@ -62,6 +63,6 @@
 
 - Unity 6000.6.7f1 içinde `Okey/Kurulum` tek sahne olarak `Assets/Scenes/Main.unity` dosyasını oluşturur. Sahnedeki Bootstrap, sunucu açılırken `Assets/Settings/Session.prefab` nesnesini ağda oluşturur. Oyun ve menü aynı sahnede çalışır. Girdi ayarı değişmişse editörü yeniden başlatın.
 - İlk oyuncu **Oyun Kur** ile port seçer. Diğer oyuncular **Oyuna Bağlan** ile kurucunun bekleme odasında görünen yerel IPv4 adresini ve aynı portu girer. Varsayılan port UDP 7777. Aynı makinede adres `127.0.0.1`. Her oyuncuya farklı ad verin. Koltuk geri alma yalnızca ada dayanır, bu yüzden güvenilen yerel ağda oynayın.
-- Kurucu **Başlat** düğmesine bastığında boş yerleri botlar doldurur. Boşluk tuşu kamerayı ortalar. Shift + sağ tık, eldeki taşı perdeki okeyle değiştirmeyi dener. E sol sehpadaki bakılan nesneyi alır, elde nesne varsa bırakır. Hiçbirine bakılmıyorsa önce çay, sonra sigara seçilir. B basılıyken eldeki nesne ağza gider. Çay seviyesi azalır ve bardak bırakılınca yenilenir. Esc masadan çıkar. Kurucu ayrılırsa oturum kapanır.
+- Kurucu **Başlat** düğmesine bastığında boş yerleri botlar doldurur. Boşluk tuşu kamerayı ortalar. Shift + sağ tık, eldeki taşı perdeki okeyle değiştirmeyi dener. Çay seviyesi azalır ve bardak bırakılınca yenilenir. Esc menüyü açar, Tab basılıyken puan tablosu görünür. İki durumda da fare serbest kalır. Tab bırakıldıktan veya el sonu tablosu kapandıktan sonra oyun alanına tıklayarak bakışa dönülür. **Masadan Ayrıl** ile çıkılır. Kurucu ayrılırsa oturum kapanır.
 - `Okey/Windows Derle` çıktısı `Builds/Windows/Okey101.exe`. Editör kapalıyken proje kökünden PowerShell ile `.\Tools\Verify-Lan.ps1` çalıştırıldığında kurulum, EditMode testleri, Windows derlemesi ve iki oyunculu yerel deneme sırayla yürütülür. Günlükler `Logs/` altında tutulur.
 - Komut satırında kurucu için `-okeyHost -name A -okeyAutoStart`, ikinci oyuncu için `-okeyJoin 127.0.0.1 -name B` kullanılır. İsteğe bağlı `-okeyPort 7777` iki tarafta aynı olmalıdır. `-okeyAutoStart` iki insan bağlanınca başlatır. İki tarafta da `-okeySmoke` açıksa oyuncular normal RPC yoluyla otomatik hamle yapar ve dördüncü atıştan sonra çıkar. `-batchmode -nographics` ile görüntüsüz denemede `-okeySceneTest` eklenirse masa ve arayüz nesneleri de oluşturulur.

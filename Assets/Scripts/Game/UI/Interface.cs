@@ -20,6 +20,8 @@ namespace Okey.Game
         readonly Font font;
         readonly Text toast;
         Transform page, card, scores, preview;
+        GameObject resume, dot, leave;
+        int lockedAt;
         Text top, bottom, scoreboard, hint;
         Button next;
         float hide;
@@ -38,6 +40,7 @@ namespace Okey.Game
             Camera.farClipPlane = 40;
             Camera.clearFlags = CameraClearFlags.SolidColor;
             Camera.backgroundColor = ColorOf(Ink);
+            prefs.ApplyGraphics(Camera);
             new GameObject("Girdi", typeof(EventSystem), typeof(InputSystemUIInputModule));
             var display = new GameObject("Arayüz", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             canvas = display.transform;
@@ -181,8 +184,18 @@ namespace Okey.Game
                 () => prefs.sensitivity = prefs.sensitivity >= .39f ? .05f : prefs.sensitivity + .05f);
             Cycle(-46, () => $"Ses   /   %{prefs.volume * 100:0}",
                 () => prefs.volume = prefs.volume >= .99f ? 0 : prefs.volume + .1f);
-            Cycle(-103, () => $"Grafik kalitesi   /   {prefs.quality + 1} / {QualitySettings.names.Length}",
-                () => prefs.quality = (prefs.quality + 1) % QualitySettings.names.Length);
+            var quality = Action(card, "", -103, () => prefs.quality = (prefs.quality + 1) % 3,
+                -76, 212, "643E2B");
+            var aa = Action(card, "", -103, () => prefs.fxaa = !prefs.fxaa, 110, 144, "643E2B");
+            void GraphicsLabels()
+            {
+                quality.GetComponentInChildren<Text>().text = "Grafik / " + new[] { "Düşük", "Orta", "Yüksek" }[prefs.quality];
+                aa.interactable = prefs.quality > 0;
+                aa.GetComponentInChildren<Text>().text = prefs.quality == 0 ? "AA kapalı" : prefs.fxaa ? "FXAA" : "MSAA 4x";
+            }
+            quality.onClick.AddListener(GraphicsLabels);
+            aa.onClick.AddListener(GraphicsLabels);
+            GraphicsLabels();
             Cycle(-160, () => "Bot   /   " + new[] { "Kolay", "Normal", "Zor" }[(int)prefs.difficulty],
                 () => prefs.difficulty = (Difficulty)(((int)prefs.difficulty + 1) % 3));
             Cycle(-217, () => "Kural denetimi   /   " + (prefs.mode == RuleMode.Strict ? "Sıkı" : "Serbest"),
@@ -195,6 +208,7 @@ namespace Okey.Game
                 { Toast("Geçerli bir ad yazın."); return; }
                 prefs.name = n;
                 prefs.Apply(true);
+                prefs.ApplyGraphics(Camera);
                 Menu();
             });
         }
@@ -238,6 +252,11 @@ namespace Okey.Game
             screen.anchorMin = Vector2.zero;
             screen.anchorMax = Vector2.one;
             screen.sizeDelta = Vector2.zero;
+            var reticle = Rect(page, 0, 0, 8, 8).gameObject.AddComponent<RawImage>();
+            reticle.raycastTarget = false;
+            reticle.texture = Crosshair();
+            dot = reticle.gameObject;
+            dot.SetActive(false);
             var info = Box(page, 0, 0, 414, 51, "241912B8");
             info.anchorMin = info.anchorMax = info.pivot = new Vector2(0, 1);
             info.anchoredPosition = new Vector2(10, -10);
@@ -251,10 +270,41 @@ namespace Okey.Game
             keys.anchoredPosition = new Vector2(0, 34);
             bottom = Label(keys, "", 0, 0, 15, 972, height: 38);
             hint = Label(Box(keys, 0, 43, 404, 36, "143E36ED"), "", 0, 0, 18, 400, Gold);
+            var overlay = Box(page, 0, 0, 0, 0, "11090555");
+            overlay.anchorMin = Vector2.zero;
+            overlay.anchorMax = Vector2.one;
+            var resumeButton = overlay.gameObject.AddComponent<Button>();
+            resumeButton.targetGraphic = overlay.GetComponent<Image>();
+            resumeButton.targetGraphic.raycastTarget = true;
+            resumeButton.transition = Selectable.Transition.None;
+            resumeButton.onClick.AddListener(Lock);
+            resume = overlay.gameObject;
+            Label(Box(overlay, 0, 0, 390, 58, "241912ED"), "Devam etmek için tıkla", 0, 0, 22);
             scores = Box(page, 0, 0, 620, 454, "211710F9");
+            scores.GetComponent<Image>().raycastTarget = true;
             scoreboard = Label(scores, "", 0, 26, 21, 600, Cream, 356);
             next = Action(scores, "Yeni El", -170, () => app.link.Send(Intent.NewHand));
             scores.gameObject.SetActive(false);
+            leave = Action(page, "Masadan Ayrıl", 0, () => app.Leave(), w: 186, bg: "703522").gameObject;
+            var corner = (RectTransform)leave.transform;
+            corner.anchorMin = corner.anchorMax = Vector2.one;
+            corner.anchoredPosition = new Vector2(-106, -36);
+            Lock();
+        }
+
+        Texture2D crosshair;
+        Texture2D Crosshair()
+        {
+            if (crosshair) return crosshair;
+            crosshair = new Texture2D(32, 32, TextureFormat.RGBA32, true);
+            for (int y = 0; y < 32; y++)
+            for (int x = 0; x < 32; x++)
+            {
+                float d = new Vector2(x - 15.5f, y - 15.5f).magnitude;
+                crosshair.SetPixel(x, y, d < 9 ? Color.white : d < 14 ? ColorOf("21150CCD") : Color.clear);
+            }
+            crosshair.Apply(true, true);
+            return crosshair;
         }
 
         static string FaceName(Face f) => new[] { "Kırmızı", "Sarı", "Mavi", "Siyah" }[(int)f.Color] + " " + f.Number;
@@ -269,7 +319,7 @@ namespace Okey.Game
             }
             top.text = $"Sıra: {v.chairs[v.turn].name}    •    Deste: {v.count}\n" +
                 $"Gösterge: {FaceName(new Tile(v.indicator).Printed.Value)}    Okey: {FaceName(v.Wild)}    Açmaya: {points}/101";
-            bottom.text = "Sol: Al    Sağ: Bırak    Ctrl: Seç    Shift + Sağ: Okey değiştir    Alt: Bak    Boşluk: Ortala    E: Çay/Sigara  B: İç    Tab: Puan    Esc: Ayrıl";
+            bottom.text = "Fareyle bak    Sol: Al    Sağ: Bırak    Ctrl + Sol: Seç    Shift + Sağ: Okey değiştir    Boşluk: Ortala    E: Al/Bırak    B: İç    Tab: Puan    Esc: Menü";
             hint.text = v.turn != v.me ? "Sıra bekleniyor" : v.phase == Phase.MustDraw ? "Ortadan çek veya soldan al" :
                 v.taken >= 0 ? "Soldan aldığın taşı kullan" : "Sağındaki alana taş at";
             bool end = v.phase == Phase.HandEnd;
@@ -281,9 +331,34 @@ namespace Okey.Game
             next.gameObject.SetActive(app.Host && v.finalized);
         }
 
-        public void Tick(Snapshot v)
+        void Lock()
         {
-            scores.gameObject.SetActive(v.phase == Phase.HandEnd || Keyboard.current?.tabKey.isPressed == true);
+            if (Application.isBatchMode || app.View?.phase == Phase.HandEnd || Keyboard.current?.tabKey.isPressed == true) return;
+            EventSystem.current?.SetSelectedGameObject(null);
+            resume.SetActive(false);
+            leave.SetActive(false);
+            dot.SetActive(true);
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+            lockedAt = Time.frameCount;
+        }
+
+        public bool Tick(Snapshot v)
+        {
+            bool showScores = v.phase == Phase.HandEnd || Keyboard.current?.tabKey.isPressed == true;
+            scores.gameObject.SetActive(showScores);
+            if (!resume.activeSelf && (showScores || Keyboard.current?.escapeKey.wasPressedThisFrame == true ||
+                !Application.isFocused || Cursor.lockState != CursorLockMode.Locked))
+            {
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+                dot.SetActive(false);
+                resume.SetActive(true);
+                leave.SetActive(true);
+                app.board.ClearHover();
+            }
+            // Never pass the click that closed the overlay through to the table.
+            return !resume.activeSelf && Time.frameCount > lockedAt;
         }
 
         public void Toast(string message)

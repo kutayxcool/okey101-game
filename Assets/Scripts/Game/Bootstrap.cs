@@ -13,6 +13,7 @@ namespace Okey.Game
     public sealed class Bootstrap : MonoBehaviour
     {
         public GameObject sessionPrefab;
+        public RoomArt art;
         public Shader lit, unlit;
         public Material glass, smokeBillboard;
         public static Bootstrap Current { get; private set; }
@@ -122,6 +123,7 @@ namespace Okey.Game
             waiting = false;
             if (!manager.ShutdownInProgress && manager.IsListening) manager.Shutdown();
             Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
             board?.Dispose();
             board = null;
             controls = null;
@@ -187,9 +189,8 @@ namespace Okey.Game
             if (quitAt != 0 && Time.time >= quitAt) { Application.Quit(); return; }
             if (View?.playing != true || !link) return;
             if (smoke) SmokeMove();
-            else controls?.Tick(View);
+            else controls?.Tick(View, ui.Tick(View));
             board?.Tick(View);
-            ui?.Tick(View);
         }
 
         void OnApplicationQuit() => leaving = true;

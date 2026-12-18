@@ -24,10 +24,15 @@ namespace Okey.Game
 
         public Tea(Transform seat)
         {
-            var stand = Root(seat, "Sehpa", new(-.77f, .7835f, -1.66f));
-            Disc(stand, new(0, -.0265f, 0), .51f, .053f, 0x974823);
-            Disc(stand, new(0, -.406f, 0), .096f, .72f, 0x5c341c);
-            Disc(stand, new(0, -.75f, 0), .37f, .058f, 0x5c341c);
+            var foot = new Vector3(-.77f, 0, -1.66f);
+            if (!RoomArt.Place(seat, "side_table_01", foot) && !RoomArt.Place(seat, "small_wooden_table_01", foot))
+            {
+                var stand = Root(seat, "Sehpa", foot + Vector3.up * .7835f);
+                Disc(stand, new(0, -.0265f, 0), .51f, .053f, 0x974823);
+                Disc(stand, new(0, -.406f, 0), .096f, .72f, 0x5c341c);
+                Disc(stand, new(0, -.75f, 0), .37f, .058f, 0x5c341c);
+            }
+            RoomArt.Place(seat, "cigarette_pack", new(-.922f, .7835f, -1.696f), 18);
             var plate = Root(seat, "Çay tabağı", Rest - Vector3.up * .05f);
             if (!saucer) saucer = Lathe(new(0, -12), new(36, -12), new(58, -5), new(69, 4),
                 new(68, 7), new(65, 7), new(54, 2), new(38, 0), new(0, 0));

@@ -1,5 +1,6 @@
 using UnityEngine;
 using static Okey.Game.Shapes;
+using static Okey.Game.RoomArt;
 
 namespace Okey.Game
 {
@@ -9,25 +10,40 @@ namespace Okey.Game
         public static void Build(Transform root)
         {
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(.62f, .53f, .46f);
-            for (int i = 0; i < 30; i++)
-                Box(root, new(-5.8f + i * .4f, -.055f, 0), new(.396f, .1f, 12), i % 3 == 0 ? 0x845336 : 0x74482e);
-            Box(root, new(0, 4, 0), new(12, .1f, 12), 0x826246);
+            RenderSettings.ambientLight = new Color(.49f, .435f, .385f);
+            if (Current && Current.floor)
+                Block(root, new(0, -.05f, 0), new(12, .1f, 12), Current.floor, Oak);
+            else
+                for (int i = 0; i < 30; i++)
+                    Box(root, new(-5.8f + i * .4f, -.055f, 0), new(.396f, .1f, 12), i % 3 == 0 ? 0x845336 : 0x74482e);
+            Box(root, new(0, 4, 0), new(12, .1f, 12), 0xcabb9c);
             for (int i = 0; i < 4; i++)
             {
                 var wall = Root(root, "Duvar");
                 wall.localRotation = Quaternion.Euler(0, i * 90, 0);
-                Box(wall, new(0, 2, 6), new(12, 4, .1f), 0xcca572);
-                Box(wall, new(0, .59f, 5.9f), new(12, 1.18f, .08f), Walnut);
-                Box(wall, new(0, 1.2f, 5.84f), new(12, .08f, .16f), Oak);
+                Block(wall, new(0, 2, 6), new(12, 4, .1f), Current?.plaster, 0xcca572);
+                Block(wall, new(0, .59f, 5.9f), new(12, 1.18f, .08f), Current?.panels, Walnut);
+                Block(wall, new(0, 1.2f, 5.84f), new(12, .08f, .16f), Current?.walnut, Oak);
+                Block(wall, new(0, 3.87f, 5.82f), new(12, .16f, .3f), Current?.walnut, Walnut);
                 for (int j = -5; j <= 5; j++)
-                    Box(wall, new(j, .58f, 5.83f), new(.07f, 1.16f, .1f), Oak);
+                    Block(wall, new(j, .58f, 5.83f), new(.07f, 1.16f, .1f), Current?.walnut, Oak);
                 var table = Root(wall, "Masa", new(3.58f, 0, 3.4f));
-                Disc(table, new(0, .74f, 0), 1.54f, .12f, Walnut);
-                Disc(table, new(0, .39f, 0), .24f, .75f, Oak);
-                Disc(table, new(0, .05f, 0), .86f, .1f, Walnut);
-                Chair(table, 1.05f);
-                Lamp(wall, new(2.9f, 2.85f, 3.3f), 3);
+                if (!Place(table, "round_wooden_table_01", default))
+                {
+                    Disc(table, new(0, .74f, 0), 1.54f, .12f, Walnut);
+                    Disc(table, new(0, .39f, 0), .24f, .75f, Oak);
+                    Disc(table, new(0, .05f, 0), .86f, .1f, Walnut);
+                }
+                for (int j = 0; j < 3; j++)
+                {
+                    var around = Root(table, "Oturma yeri");
+                    around.localRotation = Quaternion.Euler(0, i * 32 + j * 119, 0);
+                    if (j == 1 && Place(around, "wooden_stool_02", new(0, 0, -.88f))) continue;
+                    Chair(around, .98f);
+                }
+                Lamp(table, false);
+                Place(wall, "fancy_picture_frame_01", new(2.92f, 1.86f, 5.9f));
+                if (i % 2 == 0) Place(wall, "potted_plant_02", new(4.99f, 0, 5.02f), i * 39);
                 // Framed blue evening window, vertical mullions and brass sill.
                 Box(wall, new(-2.55f, 2.31f, 5.85f), new(2.52f, 2, .12f), Walnut);
                 Box(wall, new(-2.55f, 2.31f, 5.76f), new(2.3f, 1.8f, .06f), 0x385465, true);
@@ -36,7 +52,16 @@ namespace Okey.Game
                 Box(wall, new(-2.55f, 2.58f, 5.68f), new(2.36f, .05f, .09f), Walnut);
                 Box(wall, new(-2.55f, 1.38f, 5.65f), new(2.58f, .08f, .32f), Brass);
             }
-            Lamp(root, new(0, 2.56f, 0), 5);
+            Lamp(root, true);
+            var fan = Place(root, "ceiling_fan", new(-2.48f, 3.31f, 0));
+            if (fan) fan.gameObject.AddComponent<CeilingFan>();
+            if (!Place(root, "wall_clock", new(.13f, 2.72f, 5.87f))) Clock(root);
+            TeaCorner(root);
+            MainTable(root);
+        }
+
+        static void Clock(Transform root)
+        {
             var clock = Root(root, "Saat", new(0, 2.55f, 5.78f));
             Disc(clock, default, .98f, .14f, Walnut).localRotation = Quaternion.Euler(90, 0, 0);
             Disc(clock, new(0, 0, -.084f), .87f, .04f, 0xffedc6).localRotation = Quaternion.Euler(90, 0, 0);
@@ -48,45 +73,74 @@ namespace Okey.Game
             }
             Box(clock, new(.1f, .12f, -.14f), new(.024f, .33f, .02f), Walnut).localRotation = Quaternion.Euler(0, 0, -40);
             Box(clock, new(-.1f, .06f, -.14f), new(.04f, .25f, .02f), Walnut).localRotation = Quaternion.Euler(0, 0, 59);
+        }
+
+        static void TeaCorner(Transform root)
+        {
             Box(root, new(5.78f, 2.36f, 0), new(.25f, 1.4f, 2.32f), 0x231e1d);
             Box(root, new(5.64f, 2.36f, 0), new(.04f, 1.22f, 2.1f), 0x324542, true);
-            Box(root, new(.3f, .53f, 5.1f), new(3.4f, 1.06f, 1), Walnut);
-            Box(root, new(.3f, 1.09f, 5.1f), new(3.55f, .08f, 1.14f), Oak);
+            bool cabinet = Place(root, "vintage_cabinet_01", new(.2f, 0, 5.37f));
+            float z = cabinet ? 4.43f : 5.1f;
+            Block(root, new(.3f, .53f, z), new(2.52f, 1.06f, .75f), Current?.panels, Walnut);
+            Block(root, new(.3f, 1.09f, z), new(2.64f, .08f, .84f), Current?.walnut, Oak);
+            var light = Root(root, "Çay ocağı", new(.2f, 2.45f, 3.71f)).gameObject.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.color = new Color(1, .78f, .53f);
+            light.range = 3.4f;
+            light.intensity = 5;
             for (int i = 0; i < 2; i++)
             {
-                float x = .48f + .8f * i;
-                Disc(root, new(x, 1.43f, 5), .64f, .62f, 0xb76b3e);
-                Disc(root, new(x, 1.76f, 5), .69f, .05f, Brass);
-                Box(root, new(x, 1.25f, 4.6f), new(.08f, .08f, .26f), Brass);
+                float x = -.23f + .83f * i;
+                if (Place(root, "brass_pot_01", new(x, 1.13f, z), i * 70)) continue;
+                Disc(root, new(x, 1.43f, z), .64f, .62f, 0xb76b3e);
+                Disc(root, new(x, 1.76f, z), .69f, .05f, Brass);
+                Box(root, new(x, 1.25f, z - .4f), new(.08f, .08f, .26f), Brass);
             }
-            Box(root, new(0, .68f, 0), new(2.72f, .14f, 2.72f), Walnut);
-            Box(root, new(0, .753f, 0), new(2.56f, .014f, 2.56f), 0x126049);
+        }
+
+        static void MainTable(Transform root)
+        {
+            var wood = Current?.walnut;
+            Block(root, new(0, .68f, 0), new(2.72f, .14f, 2.72f), wood, Walnut);
+            Block(root, new(0, .753f, 0), new(2.56f, .014f, 2.56f), Current?.felt, 0x126049);
             for (int i = 0; i < 4; i++)
             {
                 var side = Root(root, "Kenar");
                 side.localRotation = Quaternion.Euler(0, i * 90, 0);
-                Box(side, new(0, .764f, -1.29f), new(2.68f, .032f, .12f), Oak);
+                Block(side, new(-.06f, .764f, -1.29f), new(2.58f, .032f, .12f), wood, Oak);
                 Box(side, new(0, .762f, -1.21f), new(2.42f, .003f, .009f), Brass);
-                Box(side, new(1.13f, .33f, -1.13f), new(.16f, .66f, .16f), Walnut);
-                Chair(side, 1.79f);
+                Block(side, new(1.13f, .33f, -1.13f), new(.16f, .66f, .16f), wood, Walnut);
+                Chair(side, 1.87f);
             }
         }
 
-        static void Lamp(Transform p, Vector3 pos, float intensity)
+        static void Lamp(Transform p, bool main)
         {
-            var lamp = Root(p, "Sarkıt", pos);
-            Disc(lamp, new(0, .78f, 0), .024f, 1.42f, Walnut);
-            Disc(lamp, new(0, .12f, 0), .72f, .23f, 0x1b4738);
-            Part(lamp, PrimitiveType.Sphere, default, new(.56f, .15f, .56f), 0xffdf98, true);
+            var lamp = Root(p, "Sarkıt", new(0, 2.56f, 0));
+            if (!Place(lamp, "hanging_industrial_lamp", default))
+            {
+                Disc(lamp, new(0, .78f, 0), .024f, 1.42f, Walnut);
+                Disc(lamp, new(0, .12f, 0), .72f, .23f, 0x1b4738);
+                Part(lamp, PrimitiveType.Sphere, default, new(.56f, .15f, .56f), 0xffdf98, true);
+            }
             var light = Root(lamp, "Işık", new(0, -.16f, 0)).gameObject.AddComponent<Light>();
-            light.type = LightType.Point;
-            light.color = new Color(1, .80f, .59f);
-            light.intensity = intensity;
-            light.range = 6;
+            light.type = main ? LightType.Spot : LightType.Point;
+            light.color = main ? new Color(1, .92f, .8f) : new Color(1, .83f, .66f);
+            light.intensity = main ? 8 : 5;
+            light.range = main ? 5 : 4.7f;
+            if (!main) return;
+            light.transform.localRotation = Quaternion.Euler(90, 0, 0);
+            light.spotAngle = 136;
+            light.innerSpotAngle = 98;
+            light.shadows = LightShadows.Soft;
+            light.shadowStrength = .7f;
+            light.shadowBias = .025f;
+            light.shadowNormalBias = .18f;
         }
 
         static void Chair(Transform p, float z)
         {
+            if (Place(p, "painted_wooden_chair_02", new(0, 0, -z))) return;
             var c = Root(p, "Sandalye", new(0, 0, -z));
             Box(c, new(0, .47f, 0), new(.64f, .1f, .6f), Walnut);
             Box(c, new(0, .9f, -.27f), new(.63f, .79f, .08f), Oak);

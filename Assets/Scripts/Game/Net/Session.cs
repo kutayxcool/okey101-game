@@ -84,12 +84,15 @@ namespace Okey.Game
         public void LookRpc(Vector2 look, Vector3 aim, RpcParams rpc = default)
         {
             int s = match.Seat(rpc.Receive.SenderClientId);
-            if (s < 0 || Time.time - lastLook[s] < .075f || !(look.sqrMagnitude <= 16000 && aim.sqrMagnitude <= 16)) return;
+            if (s < 0 || Time.time - lastLook[s] < .075f || !(look.sqrMagnitude <= 18500 && aim.sqrMagnitude <= 16)) return;
             lastLook[s] = Time.time;
-            HeadRpc(s, new Vector2(Mathf.Clamp(look.x, -100, 100), Mathf.Clamp(look.y, -75, 30)), aim);
+            HeadRpc(s, Controls.ClampLook(look), aim);
         }
 
         [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server, Delivery = RpcDelivery.Unreliable)]
-        void HeadRpc(int seat, Vector2 look, Vector3 aim) => app.board?.Pose(seat, look, aim);
+        void HeadRpc(int seat, Vector2 look, Vector3 aim)
+        {
+            if (seat != app.View?.me) app.board?.Pose(seat, look, aim);
+        }
     }
 }

@@ -5,10 +5,12 @@ using static Okey.Game.Shapes;
 
 namespace Okey.Game
 {
-    // One shared chamfered body mesh and at most 53 face materials.
+    // The printed front and the rounded rim share a mesh and a draw call.
     internal static class Tiles
     {
         static Mesh body;
+        static Material ivory;
+        static MaterialPropertyBlock selection;
         static readonly Material[] faces = new Material[53];
         static readonly string[] digits =
         {
@@ -26,50 +28,83 @@ namespace Okey.Game
             if (flat) t.localRotation = Quaternion.Euler(90, 0, 0);
             if (!body) body = Bevel();
             t.gameObject.AddComponent<MeshFilter>().sharedMesh = body;
-            t.gameObject.AddComponent<MeshRenderer>().sharedMaterial = Paint(selected ? 0xffac29 : 0xead7ae);
+            if (!ivory)
+            {
+                ivory = new Material(Bootstrap.Current.lit);
+                ivory.SetColor("_BaseColor", new Color32(255, 244, 219, 255));
+                ivory.SetFloat("_Smoothness", .46f);
+                selection = new MaterialPropertyBlock();
+                selection.SetColor("_BaseColor", new Color32(255, 183, 73, 255));
+            }
+            var renderer = t.gameObject.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = ivory;
             if (id >= 0)
             {
-                var face = Part(t, PrimitiveType.Quad, new(0, 0, -.502f), new(.91f, .93f, 1), 0xffffff);
                 int key = id / 2;
                 if (!faces[key]) faces[key] = Draw(new Tile(id));
-                face.GetComponent<Renderer>().sharedMaterial = faces[key];
+                renderer.sharedMaterial = faces[key];
             }
+            if (selected) renderer.SetPropertyBlock(selection);
             return t;
         }
 
         static Mesh Bevel()
         {
             var verts = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var uv = new List<Vector2>();
             var tris = new List<int>();
-            for (int ring = 0; ring < 4; ring++)
+            const int arc = 6, n = arc * 4, rings = 8;
+            const float radius = .093f, bevel = .047f;
+            // Work in tile widths, then compensate for the transform's aspect ratio.
+            for (int ring = 0; ring < rings; ring++)
             {
-                float z = new[] { -.50f, -.41f, .41f, .50f }[ring];
-                float r = ring == 0 || ring == 3 ? .46f : .5f;
-                for (int i = 0; i < 8; i++)
+                bool front = ring < 4;
+                float angle = (front ? ring - 3 : ring - 4) * Mathf.PI / 6;
+                float z = (front ? -1 : 1) * (.235f - bevel) + bevel * Mathf.Sin(angle);
+                float r = radius - bevel + bevel * Mathf.Cos(angle);
+                for (int i = 0; i < n; i++)
                 {
-                    float x = i is 0 or 3 or 4 or 7 ? r - .045f : r;
-                    float y = x == r ? r - .045f : r;
-                    verts.Add(new Vector3(i < 4 ? x : -x, i < 2 || i >= 6 ? y : -y, z));
-                    int a = 8 * ring + i, b = 8 * ring + (i + 1) % 8;
-                    if (ring < 3) tris.AddRange(new[] { a, a + 8, b, b, a + 8, b + 8 });
-                    if (i > 0 && i < 7) tris.AddRange(new[] { 0, i, i + 1, 24, 25 + i, 24 + i });
+                    int corner = i / arc;
+                    float a = (1 - corner - (float)(i % arc) / (arc - 1)) * Mathf.PI / 2;
+                    float x = Mathf.Cos(a), y = Mathf.Sin(a);
+                    var v = new Vector3((corner < 2 ? 1 : -1) * (.5f - radius) + x * r,
+                        ((corner is 0 or 3 ? 1 : -1) * (.67f - radius) + y * r) / 1.34f, z / .47f);
+                    verts.Add(v);
+                    normals.Add(new Vector3(x * Mathf.Cos(angle), 1.34f * y * Mathf.Cos(angle), .47f * Mathf.Sin(angle)).normalized);
+                    // All side UVs run along the unprinted margin. The back gets a single ivory texel.
+                    uv.Add(new Vector2(.5f + v.x, .5f + v.y));
+                    int p = ring * n + i, q = ring * n + (i + 1) % n;
+                    if (ring < rings - 1) tris.AddRange(new[] { p, p + n, q, q, p + n, q + n });
+                    if (ring == 0 && i > 0 && i < n - 1) tris.AddRange(new[] { 0, i, i + 1 });
                 }
+            }
+            int back = verts.Count;
+            for (int i = 0; i < n; i++)
+            {
+                verts.Add(verts[back - n + i]);
+                normals.Add(Vector3.forward);
+                uv.Add(Vector2.zero);
+                if (i > 0 && i < n - 1) tris.AddRange(new[] { back, back + i + 1, back + i });
             }
             var m = new Mesh { name = "Taş" };
             m.SetVertices(verts);
+            m.SetNormals(normals);
+            m.SetUVs(0, uv);
             m.SetTriangles(tris, 0);
-            m.RecalculateNormals();
+            m.UploadMeshData(true);
             return m;
         }
 
         static Material Draw(Tile tile)
         {
-            var tex = new Texture2D(128, 176, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp };
+            var tex = new Texture2D(128, 176, TextureFormat.RGBA32, true)
+                { wrapMode = TextureWrapMode.Clamp, anisoLevel = 4, filterMode = FilterMode.Trilinear };
             var ink = new[] { new Color32(197, 31, 31, 255), new Color32(203, 127, 4, 255),
                 new Color32(14, 74, 177, 255), new Color32(28, 31, 35, 255), new Color32(0, 116, 76, 255) };
             var color = ink[tile.FakeOkey ? 4 : (int)tile.Printed.Value.Color];
             var pixels = new Color32[128 * 176];
-            for (int i = 0; i < pixels.Length; i++) pixels[i] = new Color32(255, 241, 206, 255);
+            for (int i = 0; i < pixels.Length; i++) pixels[i] = new Color32(255, 255, 255, 255);
             void Dot(int x, int y, int radius)
             {
                 for (int i = -radius; i <= radius; i++)
@@ -98,7 +133,7 @@ namespace Okey.Game
             }
             tex.SetPixels32(pixels);
             tex.Apply(true, true);
-            var mat = new Material(Bootstrap.Current.unlit);
+            var mat = new Material(ivory);
             mat.SetTexture("_BaseMap", tex);
             return mat;
         }

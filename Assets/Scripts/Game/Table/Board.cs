@@ -17,6 +17,9 @@ namespace Okey.Game
         readonly AudioSource sound;
         readonly int me;
         readonly float fov;
+        readonly LineRenderer hover;
+        readonly BoxCollider stack;
+        readonly Transform[] slots = new Transform[30];
         Transform center;
         Vector3[] meldTargets = Array.Empty<Vector3>();
         Snapshot old;
@@ -29,6 +32,14 @@ namespace Okey.Game
             me = v.me;
             room = Root(null, "Masa");
             Room.Build(room);
+            hover = Root(room, "Hedef").gameObject.AddComponent<LineRenderer>();
+            hover.enabled = false;
+            hover.useWorldSpace = false;
+            hover.loop = true;
+            hover.positionCount = 4;
+            hover.numCornerVertices = 4;
+            hover.sharedMaterial = Paint(0xffd36b, true);
+            hover.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             for (int i = 0; i < 4; i++)
             {
                 var seat = seats[i] = Root(room, v.chairs[i].name);
@@ -36,21 +47,22 @@ namespace Okey.Game
                 people[i] = new PlayerFigure(seat, v.chairs[i].avatar, i == me);
                 var rack = racks[i] = Root(seat, "Istaka", new(0, .787f, -1.055f));
                 rack.localRotation = Quaternion.Euler(19, 0, 0);
-                Box(rack, new(0, .115f, .031f), new(1.253f, .25f, .05f), 0x8a4927);
+                var wood = RoomArt.Current?.rack;
+                Block(rack, new(0, .115f, .031f), new(1.253f, .25f, .05f), wood, 0x8a4927);
                 for (int j = 0; j <= 2; j++)
-                    Box(rack, new(0, j * .115f, 0), new(1.27f, .014f, .097f), 0xcf8444);
+                    Block(rack, new(0, j * .115f, 0), new(1.27f, .014f, .097f), wood, 0xcf8444);
                 for (int j = 0; j < 30; j++)
                 {
                     var slot = Slot(j);
-                    Box(rack, slot + Vector3.forward * .022f, new(.074f, .10f, .008f), 0x63341f);
-                    if (i == me) Target(rack, slot, new(.08f, .115f, .073f), Spot.Slot, j);
+                    if (!wood) Box(rack, slot + Vector3.forward * .022f, new(.074f, .10f, .008f), 0x63341f);
+                    if (i == me) slots[j] = Target(rack, slot, new(.08f, .115f, .042f), Spot.Slot, j).transform;
                 }
                 Box(seat, Pile, new(.204f, .008f, .204f), i == me ? 0xffc55d : 0xcca364);
                 Box(seat, Pile + .006f * Vector3.up, new(.184f, .008f, .184f), 0x174438);
                 Target(seat, Pile, new(.24f, .14f, .24f), Spot.Pile, i);
             }
             Target(room, new(0, .756f, 0), new(1.62f, .01f, 1.62f), Spot.Center);
-            Target(room, new(0, .853f, 0), new(.238f, .185f, .245f), Spot.Stack);
+            stack = Target(room, default, new(.102f, .044f, .133f), Spot.Stack).GetComponent<BoxCollider>();
             sound = room.gameObject.AddComponent<AudioSource>();
             float[] samples = new float[3200];
             var random = new System.Random(12);
@@ -92,9 +104,11 @@ namespace Okey.Game
                 rack.localRotation = racks[i].localRotation;
                 for (int j = 0; j < 30; j++)
                 {
-                    if ((c.occupied & (1 << j)) == 0 || c.heldSlot == j) continue;
-                    bool selected = (c.selected & (1 << j)) != 0;
+                    bool present = (c.occupied & (1 << j)) != 0 && c.heldSlot != j;
+                    bool selected = present && (c.selected & (1 << j)) != 0;
                     var pos = Slot(j) + (selected ? new Vector3(0, .026f, -.027f) : default);
+                    if (i == me) slots[j].localPosition = pos;
+                    if (!present) continue;
                     Tiles.Make(rack, pos, i == me ? v.rack[j] : -1, .074f, selected: selected);
                 }
                 if (picking[i] && c.heldSlot >= 0)
@@ -119,6 +133,9 @@ namespace Okey.Game
         {
             if (center) Object.Destroy(center.gameObject);
             center = Root(room, "Ortası");
+            float height = Mathf.Clamp(v.count, 1, 6) * .044f;
+            stack.transform.localPosition = Vector3.up * (.762f + height / 2);
+            stack.size = new Vector3(.102f, height, .133f);
             for (int i = 0; i < Mathf.Min(6, v.count); i++)
                 Tiles.Make(center, new(0, .784f + i * .044f, 0), -1, .091f, true);
             Tiles.Make(center, new(.163f, .786f, 0), v.indicator, .093f, true);
@@ -182,24 +199,58 @@ namespace Okey.Game
             camera.transform.SetPositionAndRotation(seat.TransformPoint(Eye), seat.rotation * Quaternion.Euler(-look.y, look.x, 0));
         }
 
-        internal PropState? LookedAtProp()
+        public void ClearHover() => hover.enabled = false;
+
+        void Outline(Transform basis, Vector3 pos, Vector2 size, bool flat)
         {
-            // Cast against the local place settings without adding colliders to the tile raycast.
-            var ray = new Ray(Eye, seats[me].InverseTransformDirection(camera.transform.forward));
+            if (!hover.enabled) hover.enabled = true;
+            hover.transform.SetPositionAndRotation(basis.TransformPoint(pos),
+                basis.rotation * (flat ? Quaternion.Euler(90, 0, 0) : Quaternion.identity));
+            hover.widthMultiplier = Mathf.Clamp(size.x * .04f, .003f, .009f);
+            var half = size * .5f;
+            hover.SetPosition(0, new(-half.x, -half.y, 0));
+            hover.SetPosition(1, new(-half.x, half.y, 0));
+            hover.SetPosition(2, new(half.x, half.y, 0));
+            hover.SetPosition(3, new(half.x, -half.y, 0));
+        }
+
+        PropState? LookedAtProp(Ray world)
+        {
+            var seat = seats[me];
+            var ray = new Ray(seat.InverseTransformPoint(world.origin), seat.InverseTransformDirection(world.direction));
             if (Tea.Target.IntersectRay(ray)) return PropState.TeaHand;
             if (Cigarette.Target.IntersectRay(ray)) return PropState.CigaretteHand;
             return null;
         }
 
-        public Hit Point(Vector2 look, Vector2 pointer, out Vector3 aim)
+        public Hit Point(Vector2 look, out Vector3 aim, out PropState? prop)
         {
             SetCamera(look);
-            var ray = camera.ScreenPointToRay(pointer);
+            var ray = camera.ViewportPointToRay(new Vector3(.5f, .5f, 0));
+            prop = old.chairs[me].prop == PropState.Rest ? LookedAtProp(ray) : null;
             bool found = Physics.Raycast(ray, out var hit, 5);
             aim = found ? seats[me].InverseTransformPoint(hit.point) : new Vector3(.35f, 1, -1.18f);
             if (aim.z > -.22f) aim.z = -.22f;
             Pose(me, look, aim);
-            return found ? hit.collider.GetComponent<Hit>() : null;
+            if (prop.HasValue)
+            {
+                var bounds = prop == PropState.TeaHand ? Tea.Target : Cigarette.Target;
+                Outline(seats[me], bounds.center, new(bounds.size.x, bounds.size.z), true);
+                return null;
+            }
+            if (!found || !hit.collider.TryGetComponent<Hit>(out var target))
+            {
+                ClearHover();
+                return null;
+            }
+            var size = ((BoxCollider)hit.collider).size;
+            if (target.spot == Spot.Center && old.chairs[me].selected == 0)
+                ClearHover(); // The felt is a drop target only while opening a group.
+            else if (target.spot == Spot.Slot)
+                Outline(target.transform, Vector3.back * .023f, new(.077f, .103f), false);
+            else
+                Outline(target.transform, Vector3.up * (size.y * .5f + .003f), new(size.x, size.z), true);
+            return target;
         }
 
         public void Pose(int s, Vector2 look, Vector3 aim)

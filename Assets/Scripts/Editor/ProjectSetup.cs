@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using Okey.Game;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
@@ -22,21 +23,31 @@ namespace Okey.EditorTools
             foreach (var folder in new[] { "Scenes", "Settings" })
                 if (!AssetDatabase.IsValidFolder("Assets/" + folder)) AssetDatabase.CreateFolder("Assets", folder);
 
-            const string rendererPath = "Assets/Settings/KahveRenderer.asset";
-            var renderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(rendererPath);
-            if (!renderer)
-            {
-                renderer = ScriptableObject.CreateInstance<UniversalRendererData>();
-                AssetDatabase.CreateAsset(renderer, rendererPath);
-            }
+            PlayerSettings.colorSpace = ColorSpace.Linear;
+            var renderer = Renderer("KahveRenderer");
+            var simple = Renderer("KahveSimple");
+            AddOcclusion(renderer);
             const string path = "Assets/Settings/KahveURP.asset";
             var pipeline = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(path);
             if (!pipeline)
             {
                 pipeline = UniversalRenderPipelineAsset.Create(renderer);
-                pipeline.maxAdditionalLightsCount = 4;
                 AssetDatabase.CreateAsset(pipeline, path);
             }
+            var urp = new SerializedObject(pipeline);
+            var list = urp.FindProperty("m_RendererDataList");
+            list.arraySize = 2;
+            list.GetArrayElementAtIndex(0).objectReferenceValue = renderer;
+            list.GetArrayElementAtIndex(1).objectReferenceValue = simple;
+            urp.FindProperty("m_AdditionalLightShadowsSupported").boolValue = true;
+            urp.FindProperty("m_SoftShadowsSupported").boolValue = true;
+            urp.ApplyModifiedPropertiesWithoutUndo();
+            pipeline.maxAdditionalLightsCount = 6;
+            pipeline.msaaSampleCount = 4;
+            pipeline.shadowDistance = 12;
+            pipeline.additionalLightsShadowmapResolution = 1024;
+            pipeline.supportsHDR = true;
+            EditorUtility.SetDirty(pipeline);
             GraphicsSettings.defaultRenderPipeline = pipeline;
             int current = QualitySettings.GetQualityLevel();
             for (int i = 0; i < QualitySettings.names.Length; i++)
@@ -72,10 +83,93 @@ namespace Okey.EditorTools
             app.unlit = Shader.Find("Universal Render Pipeline/Unlit");
             if (!app.lit || !app.unlit || !prefab) throw new System.Exception("Eksik sahne bağımlılığı");
             app.PreparePropMaterials();
+            app.art = ArtSetup.Generate(app.lit);
+            var volume = root.AddComponent<Volume>();
+            volume.isGlobal = true;
+            volume.sharedProfile = Profile();
             if (!EditorSceneManager.SaveScene(scene, Main)) throw new IOException(Main);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(Main, true) };
             AssetDatabase.SaveAssets();
-            Debug.Log("OKEY setup OK: Main + URP + Input System");
+            Debug.Log($"OKEY setup OK: Main + URP + Input System, {app.art.models.Length} model");
+        }
+
+        static UniversalRendererData Renderer(string name)
+        {
+            string path = $"Assets/Settings/{name}.asset";
+            var data = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(path);
+            if (!data)
+            {
+                data = ScriptableObject.CreateInstance<UniversalRendererData>();
+                AssetDatabase.CreateAsset(data, path);
+            }
+            data.postProcessData = AssetDatabase.LoadAssetAtPath<PostProcessData>(
+                "Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset");
+            if (!data.postProcessData) throw new IOException("URP efekt verisi bulunamadı.");
+            data.SetDirty();
+            EditorUtility.SetDirty(data);
+            return data;
+        }
+
+        static void AddOcclusion(UniversalRendererData data)
+        {
+            var ao = data.rendererFeatures.OfType<ScreenSpaceAmbientOcclusion>().FirstOrDefault();
+            if (!ao)
+            {
+                ao = ScriptableObject.CreateInstance<ScreenSpaceAmbientOcclusion>();
+                ao.name = "SSAO";
+                AssetDatabase.AddObjectToAsset(ao, data);
+                data.rendererFeatures.Add(ao);
+                var renderer = new SerializedObject(data);
+                var ids = renderer.FindProperty("m_RendererFeatureMap");
+                ids.arraySize = data.rendererFeatures.Count;
+                AssetDatabase.TryGetGUIDAndLocalFileIdentifier(ao, out _, out long id);
+                ids.GetArrayElementAtIndex(ids.arraySize - 1).longValue = id;
+                renderer.ApplyModifiedPropertiesWithoutUndo();
+            }
+            var feature = new SerializedObject(ao);
+            var settings = feature.FindProperty("m_Settings");
+            settings.FindPropertyRelative("Downsample").boolValue = true;
+            settings.FindPropertyRelative("Intensity").floatValue = 1.55f;
+            settings.FindPropertyRelative("Radius").floatValue = .12f;
+            settings.FindPropertyRelative("Falloff").floatValue = 9;
+            settings.FindPropertyRelative("DirectLightingStrength").floatValue = .33f;
+            feature.ApplyModifiedPropertiesWithoutUndo();
+            ao.SetActive(true);
+            EditorUtility.SetDirty(ao);
+            EditorUtility.SetDirty(data);
+        }
+
+        static VolumeProfile Profile()
+        {
+            const string path = "Assets/Settings/KahveVolume.asset";
+            var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(path);
+            if (!profile)
+            {
+                profile = ScriptableObject.CreateInstance<VolumeProfile>();
+                AssetDatabase.CreateAsset(profile, path);
+            }
+            T Effect<T>() where T : VolumeComponent
+            {
+                if (!profile.TryGet<T>(out var effect))
+                {
+                    effect = profile.Add<T>();
+                    AssetDatabase.AddObjectToAsset(effect, profile);
+                }
+                EditorUtility.SetDirty(effect);
+                return effect;
+            }
+            Effect<Tonemapping>().mode.Override(TonemappingMode.ACES);
+            var bloom = Effect<Bloom>();
+            bloom.threshold.Override(1.15f);
+            bloom.intensity.Override(.18f);
+            bloom.scatter.Override(.54f);
+            var color = Effect<ColorAdjustments>();
+            color.postExposure.Override(.25f);
+            color.colorFilter.Override(new Color(1, .98f, .94f));
+            color.contrast.Override(4);
+            Effect<Vignette>().intensity.Override(.19f);
+            EditorUtility.SetDirty(profile);
+            return profile;
         }
     }
 

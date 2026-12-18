@@ -3,65 +3,52 @@ using Okey.Core;
 using Okey.Core.Bot;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.EventSystems;
 
 namespace Okey.Game
 {
     public sealed class Controls
     {
         readonly Bootstrap app;
-        Vector2 look = new(0, -32);
+        const float MaxYaw = 110, Down = -80, Up = 35;
+        static readonly Vector2 Forward = new(0, -32);
+        Vector2 look = Forward, target = Forward;
         float sendAt;
-        bool looking, usingProp;
-        PropState fallback = PropState.TeaHand;
+        bool usingProp;
         public Controls(Bootstrap app) => this.app = app;
 
-        public void Tick(Snapshot v)
+        internal static Vector2 ClampLook(Vector2 angles) => new(
+            Mathf.Clamp(angles.x, -MaxYaw, MaxYaw), Mathf.Clamp(angles.y, Down, Up));
+
+        public void Tick(Snapshot v, bool playing)
         {
             var k = Keyboard.current;
             var m = Mouse.current;
             if (k == null || m == null) return;
             var net = app.link;
-            if (k.escapeKey.wasPressedThisFrame) { app.Leave(); return; }
             if (k.kKey.wasPressedThisFrame && v.phase == Phase.HandEnd) net.Send(Intent.ConfirmEnd);
-            bool rotate = k.altKey.isPressed || m.middleButton.isPressed;
-            if (rotate != looking)
-            {
-                looking = rotate;
-                Cursor.lockState = rotate ? CursorLockMode.Locked : CursorLockMode.None;
-            }
-            if (rotate)
-            {
-                var d = m.delta.ReadValue() * app.settings.sensitivity;
-                look.x = Mathf.Clamp(look.x + d.x, -100, 100);
-                look.y = Mathf.Clamp(look.y + d.y, -75, 30);
-            }
-            if (k.spaceKey.wasPressedThisFrame) look = new Vector2(0, -32);
-            var hit = app.board.Point(look, m.position.ReadValue(), out var aim);
-            if (Time.time >= sendAt) { sendAt = Time.time + .1f; net.LookRpc(look, aim); }
-
             var chair = v.chairs[v.me];
             if (chair.prop == PropState.Rest) usingProp = false;
+            if (!playing)
+            {
+                target = look;
+                if (usingProp) Use(chair.prop, false);
+                return;
+            }
+            target = ClampLook(target + m.delta.ReadValue() * app.settings.sensitivity);
+            look = Vector2.Lerp(look, target, 1 - Mathf.Exp(-32 * Time.unscaledDeltaTime));
+            if (k.spaceKey.wasPressedThisFrame) look = target = Forward;
+            var hit = app.board.Point(look, out var aim, out var prop);
+            if (Time.time >= sendAt) { sendAt = Time.time + .1f; net.LookRpc(look, aim); }
+
             if (k.eKey.wasPressedThisFrame)
             {
                 usingProp = false;
-                var pick = PropState.Rest;
-                if (chair.prop == PropState.Rest)
-                {
-                    pick = app.board.LookedAtProp() ?? fallback;
-                    fallback = pick == PropState.TeaHand ? PropState.CigaretteHand : PropState.TeaHand;
-                }
-                net.Send(Intent.Prop, (int)pick);
+                if (chair.prop != PropState.Rest) net.Send(Intent.Prop, (int)PropState.Rest);
+                else if (prop.HasValue) net.Send(Intent.Prop, (int)prop.Value);
             }
             else if (chair.prop != PropState.Rest && usingProp != k.bKey.isPressed)
-            {
-                usingProp = k.bKey.isPressed;
-                var pose = chair.prop is PropState.TeaHand or PropState.TeaMouth
-                    ? (usingProp ? PropState.TeaMouth : PropState.TeaHand)
-                    : (usingProp ? PropState.CigaretteMouth : PropState.CigaretteHand);
-                net.Send(Intent.Prop, (int)pose);
-            }
-            if (rotate || !hit || EventSystem.current.IsPointerOverGameObject()) return;
+                Use(chair.prop, k.bKey.isPressed);
+            if (!hit) return;
             if (!m.leftButton.wasPressedThisFrame && !m.rightButton.wasPressedThisFrame) return;
             int x = hit.index;
             var selected = Enumerable.Range(0, 30).Where(j => (chair.selected & (1 << j)) != 0)
@@ -90,6 +77,15 @@ namespace Okey.Game
                 net.Send(k.shiftKey.isPressed ? Intent.Swap : Intent.Meld, x);
             else if (selected.Count > 0 && (hit.spot == Spot.Center || hit.spot == Spot.Stack || hit.spot == Spot.Meld))
                 net.Send(Intent.OpenMelds, groups: Split(selected.ToArray(), v));
+        }
+
+        void Use(PropState prop, bool pressed)
+        {
+            usingProp = pressed;
+            var pose = prop is PropState.TeaHand or PropState.TeaMouth
+                ? (pressed ? PropState.TeaMouth : PropState.TeaHand)
+                : (pressed ? PropState.CigaretteMouth : PropState.CigaretteHand);
+            app.link.Send(Intent.Prop, (int)pose);
         }
 
         // Account for every selected tile, including invalid leftovers in free mode.

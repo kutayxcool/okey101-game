@@ -38,6 +38,12 @@ namespace Okey.Game
 
         public static Transform Box(Transform p, Vector3 pos, Vector3 size, int c, bool glow = false) =>
             Part(p, PrimitiveType.Cube, pos, size, c, glow);
+        public static Transform Block(Transform p, Vector3 pos, Vector3 size, Material finish, int fallback)
+        {
+            var t = Box(p, pos, size, fallback);
+            if (finish) t.GetComponent<Renderer>().sharedMaterial = finish;
+            return t;
+        }
         public static Transform Ball(Transform p, Vector3 pos, Vector3 size, int c) =>
             Part(p, PrimitiveType.Sphere, pos, size, c);
         public static Transform Disc(Transform p, Vector3 pos, float diameter, float height, int c) =>

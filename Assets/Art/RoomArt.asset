@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9228118704aa4994b73872338540b6a9, type: 3}
+  m_Name: RoomArt
+  m_EditorClassIdentifier: Okey.Game::Okey.Game.RoomArt
+  floor: {fileID: 2100000, guid: 84a10cec71de2ac42b81693a4a87b0a7, type: 2}
+  plaster: {fileID: 2100000, guid: 9251f2d40d73c8e4f9ce2f34cce69061, type: 2}
+  panels: {fileID: 2100000, guid: 64446a69def6f504e8a8f28423cda2cb, type: 2}
+  walnut: {fileID: 2100000, guid: 2dfd77b59dfc6ee408e98674e92b8f25, type: 2}
+  felt: {fileID: 2100000, guid: 30324697fd22acc42a8e9cae5fe2d93f, type: 2}
+  rack: {fileID: 2100000, guid: 1e223ab2d625fb34abe7d5a7ce81fc61, type: 2}
+  models:
+  - {fileID: 7446472974385218705, guid: 1da73c6bc221c6641b71988d66f7374a, type: 3}
+  - {fileID: 4359251878595259048, guid: eb9ef947019684d4a90c11688d6040d5, type: 3}
+  - {fileID: 3570468654661313310, guid: 6e6fba56ed292fa4a9c5e7db45e6d4bf, type: 3}
+  - {fileID: 5627242998923445540, guid: 8c936d9f348e69e498cb4e03672119a3, type: 3}
+  - {fileID: 7383568407522388678, guid: 7ab796296a8e4da409fb9742680d72f6, type: 3}
+  - {fileID: 4087868978253894431, guid: 9ac7ed63564379f4ca7db7f10783b4eb, type: 3}
+  - {fileID: 7103579405692751701, guid: 9e20f18e1eafac943bc3df312a340d24, type: 3}
+  - {fileID: 3675610515083278918, guid: 933f274a41e61d841ba885218c674d0b, type: 3}
+  - {fileID: 3345054560534417137, guid: 854468821c881fd478dd2ac94aee2905, type: 3}
+  - {fileID: 4465055279254843363, guid: 3c27a88fe8156db41a05b327d701dc46, type: 3}
+  - {fileID: 1169841175879392404, guid: 296180844c1fae840a2138372cb01baf, type: 3}
+  - {fileID: 2774422873471071844, guid: adac6dbe9705d1e49b6daa6bdac9cf84, type: 3}
+  - {fileID: 1450583413552773613, guid: cbfa045d82bec2d48822950814521af0, type: 3}
