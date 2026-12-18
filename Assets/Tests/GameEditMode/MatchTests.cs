@@ -58,7 +58,58 @@ namespace Okey.Tests
             CollectionAssert.AreEqual(second, output.views[1].rack);
             match.Handle(0, new Command { kind = Intent.Prop, value = 1 });
             match.Handle(0, new Command { kind = Intent.Prop, value = 2 });
-            Assert.AreEqual(2, output.views[1].chairs[0].tea);
+            Assert.AreEqual(PropState.TeaMouth, output.views[1].chairs[0].prop);
+        }
+
+        [Test]
+        public void PropsAreExclusiveAndOnlyValidChangesReachBothPlayers()
+        {
+            void Send(PropState state, bool accepted = true)
+            {
+                output.views.Clear();
+                match.Handle(1, new Command { kind = Intent.Prop, value = (int)state });
+                Assert.AreEqual(accepted ? 2 : 0, output.views.Count);
+                foreach (var view in output.views.Values)
+                {
+                    Assert.AreEqual(state, view.chairs[1].prop);
+                    Assert.AreEqual(PropState.Rest, view.chairs[0].prop);
+                }
+            }
+
+            Send(PropState.TeaMouth, false);
+            Send(PropState.TeaHand);
+            Send(PropState.CigaretteHand, false);
+            Send(PropState.CigaretteMouth, false);
+            Send(PropState.Rest);
+            Send(PropState.CigaretteHand);
+            Send(PropState.CigaretteMouth);
+            Send((PropState)99, false);
+            Send(PropState.TeaHand, false);
+            Send(PropState.CigaretteHand);
+            match.Leave(1);
+            Assert.AreEqual(PropState.Rest, output.views[0].chairs[1].prop);
+        }
+
+        [Test]
+        public void TeaLevelSurvivesPausesAndPeerReconnectUntilReturned()
+        {
+            void Send(PropState state) => match.Handle(0, new Command { kind = Intent.Prop, value = (int)state });
+            Send(PropState.TeaHand);
+            Send(PropState.TeaMouth);
+            output.Now = 3;
+            Send(PropState.TeaHand);
+            Assert.AreEqual(30, output.views[1].chairs[0].sip);
+            output.Now = 6;
+            Send(PropState.TeaMouth);
+            match.Leave(1);
+            output.Now = 8;
+            Assert.True(match.Join(3, "B", 1));
+            Assert.AreEqual(50, output.views[3].chairs[0].sip);
+            output.Now = 30;
+            Send(PropState.TeaHand);
+            Assert.AreEqual(Chair.Empty, output.views[3].chairs[0].sip);
+            Send(PropState.Rest);
+            Assert.Zero(output.views[3].chairs[0].sip);
         }
 
         [Test]

@@ -24,6 +24,7 @@ namespace Okey.Game
         readonly BotPlayer bot;
         readonly Chair[] seats = Enumerable.Range(0, 4).Select(_ => new Chair()).ToArray();
         readonly ulong?[] clients = new ulong?[4];
+        readonly float[] sipStart = new float[4];
         readonly IMatchOutput session;
         GameState game;
         int turns;
@@ -57,7 +58,7 @@ namespace Okey.Game
             if (drinking == s)
             {
                 drinking = -1;
-                seats[s].tea = 0;
+                SetProp(s, PropState.Rest);
             }
             session.Log($"OKEY connected {name} seat={s} humans={clients.Count(x => x.HasValue)}");
             Publish();
@@ -73,7 +74,8 @@ namespace Okey.Game
             else
             {
                 seats[s].bot = true;
-                seats[s].tea = seats[s].selected = 0;
+                seats[s].selected = 0;
+                SetProp(s, PropState.Rest);
                 next = session.Now + Delay;
                 session.Log($"OKEY bot takeover seat={s}");
             }
@@ -94,7 +96,11 @@ namespace Okey.Game
                 game = new GameState(random, mode);
             }
             else game.NewHand();
-            foreach (var c in seats) c.selected = c.tea = 0;
+            for (int s = 0; s < seats.Length; s++)
+            {
+                seats[s].selected = 0;
+                SetProp(s, PropState.Rest);
+            }
             turns = 0;
             pending = null;
             drinking = -1;
@@ -121,8 +127,7 @@ namespace Okey.Game
                     if (s == 0 && game.Finalized) Deal();
                     return;
                 case Intent.Prop:
-                    if ((uint)x > 2 || (x == 2 && c.tea == 0)) return;
-                    c.tea = x;
+                    if (!SetProp(s, (PropState)x)) return;
                     break;
                 case Intent.ConfirmEnd: game.ConfirmEnd(s); break;
                 case Intent.Pick:
@@ -174,6 +179,32 @@ namespace Okey.Game
             Publish();
         }
 
+        void UpdateSip(int s)
+        {
+            if (seats[s].prop == PropState.TeaMouth)
+                seats[s].sip = (byte)Math.Min(Chair.Empty, Math.Round((session.Now - sipStart[s]) * 10));
+        }
+
+        bool SetProp(int s, PropState state)
+        {
+            var c = seats[s];
+            bool valid = state switch
+            {
+                PropState.Rest => c.prop != PropState.Rest,
+                PropState.TeaHand => c.prop is PropState.Rest or PropState.TeaMouth,
+                PropState.TeaMouth => c.prop == PropState.TeaHand,
+                PropState.CigaretteHand => c.prop is PropState.Rest or PropState.CigaretteMouth,
+                PropState.CigaretteMouth => c.prop == PropState.CigaretteHand,
+                _ => false
+            };
+            if (!valid) return false;
+            UpdateSip(s);
+            if (state == PropState.Rest) c.sip = 0;
+            if (state == PropState.TeaMouth) sipStart[s] = session.Now - c.sip * .1f;
+            c.prop = state;
+            return true;
+        }
+
         void Draw(int s, bool pile)
         {
             var rack = game.View(s).Rack;
@@ -209,12 +240,12 @@ namespace Okey.Game
                 if (drinking < 0)
                 {
                     drinking = Array.FindIndex(seats, c => c.bot && c != seats[game.Turn]);
-                    if (drinking >= 0) seats[drinking].tea = 1;
+                    if (drinking >= 0) SetProp(drinking, PropState.TeaHand);
                 }
-                else if (seats[drinking].tea == 1) seats[drinking].tea = 2;
+                else if (seats[drinking].prop == PropState.TeaHand) SetProp(drinking, PropState.TeaMouth);
                 else
                 {
-                    seats[drinking].tea = 0;
+                    SetProp(drinking, PropState.Rest);
                     drinking = -1;
                 }
                 teaAt = session.Now + (drinking < 0 ? random.Next(15, 32) : Delay);
@@ -280,6 +311,7 @@ namespace Okey.Game
                 }
                 for (int s = 0; s < 4; s++)
                 {
+                    UpdateSip(s);
                     var v = game.View(s);
                     seats[s].heldSlot = v.Held.HasValue ? Array.FindIndex(v.Rack, t => t?.Id == v.Held.Value.Id) : -1;
                 }

@@ -42,6 +42,46 @@ namespace Okey.Game
             Part(p, PrimitiveType.Sphere, pos, size, c);
         public static Transform Disc(Transform p, Vector3 pos, float diameter, float height, int c) =>
             Part(p, PrimitiveType.Cylinder, pos, new Vector3(diameter, height / 2, diameter), c);
+
+        // Revolve a (radius, height) profile in millimetres around the vertical axis.
+        public static Mesh Lathe(params Vector2[] profile)
+        {
+            const int sides = 32;
+            var points = new Vector3[profile.Length * sides];
+            var triangles = new int[(profile.Length - 1) * sides * 6];
+            int index = 0;
+            for (int j = 0; j < sides; j++)
+            {
+                float angle = j * (2 * Mathf.PI / sides);
+                var radial = new Vector3(Mathf.Sin(angle), 0, Mathf.Cos(angle));
+                for (int i = 0; i < profile.Length; i++)
+                {
+                    int a = i * sides + j;
+                    points[a] = .001f * (radial * profile[i].x + Vector3.up * profile[i].y);
+                    if (i == 0) continue;
+                    int b = i * sides + (j + 1) % sides;
+                    triangles[index++] = a - sides;
+                    triangles[index++] = b - sides;
+                    triangles[index++] = a;
+                    triangles[index++] = a;
+                    triangles[index++] = b - sides;
+                    triangles[index++] = b;
+                }
+            }
+            var mesh = new Mesh { vertices = points, triangles = triangles };
+            mesh.RecalculateNormals();
+            mesh.UploadMeshData(true);
+            return mesh;
+        }
+
+        public static MeshFilter Vessel(Transform parent, string name, Mesh mesh, Material material)
+        {
+            var obj = Root(parent, name).gameObject;
+            var filter = obj.AddComponent<MeshFilter>();
+            filter.sharedMesh = mesh;
+            obj.AddComponent<MeshRenderer>().sharedMaterial = material;
+            return filter;
+        }
         public static void Link(Transform bone, Vector3 a, Vector3 b, float width)
         {
             bone.position = (a + b) * .5f;

@@ -5,6 +5,7 @@ using System.Net.Sockets;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEngine;
+using UnityEngine.Rendering;
 using Okey.Core;
 
 namespace Okey.Game
@@ -13,6 +14,7 @@ namespace Okey.Game
     {
         public GameObject sessionPrefab;
         public Shader lit, unlit;
+        public Material glass, smokeBillboard;
         public static Bootstrap Current { get; private set; }
         [NonSerialized] public Settings settings;
         [NonSerialized] public Session link;
@@ -28,6 +30,33 @@ namespace Okey.Game
         int smokeTurn = -1;
         readonly string[] args = Environment.GetCommandLineArgs();
 
+        // Also called by ProjectSetup so the player build retains the transparent shader variants.
+        public void PreparePropMaterials()
+        {
+            if (!glass)
+            {
+                glass = Transparent(lit, new Color(.84f, .95f, 1, .19f));
+                glass.SetFloat("_Smoothness", .94f);
+            }
+            if (!smokeBillboard) smokeBillboard = Transparent(unlit, new Color(.78f, .79f, .80f, .24f));
+        }
+
+        static Material Transparent(Shader shader, Color tint)
+        {
+            var m = new Material(shader);
+            m.SetColor("_BaseColor", tint);
+            m.SetFloat("_Surface", 1);
+            m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            m.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+            m.SetFloat("_ZWrite", 0);
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.renderQueue = (int)RenderQueue.Transparent;
+            m.SetShaderPassEnabled("ShadowCaster", false);
+            return m;
+        }
+
         string Arg(string key, string fallback)
         {
             int i = Array.IndexOf(args, key);
@@ -37,6 +66,7 @@ namespace Okey.Game
         void Awake()
         {
             Current = this;
+            PreparePropMaterials();
             Application.runInBackground = true;
             settings = new Settings();
             settings.Apply();

@@ -12,7 +12,8 @@ namespace Okey.Game
         readonly Bootstrap app;
         Vector2 look = new(0, -32);
         float sendAt;
-        bool looking, sipping;
+        bool looking, usingProp;
+        PropState fallback = PropState.TeaHand;
         public Controls(Bootstrap app) => this.app = app;
 
         public void Tick(Snapshot v)
@@ -40,15 +41,25 @@ namespace Okey.Game
             if (Time.time >= sendAt) { sendAt = Time.time + .1f; net.LookRpc(look, aim); }
 
             var chair = v.chairs[v.me];
+            if (chair.prop == PropState.Rest) usingProp = false;
             if (k.eKey.wasPressedThisFrame)
             {
-                sipping = false;
-                net.Send(Intent.Prop, chair.tea == 0 ? 1 : 0);
+                usingProp = false;
+                var pick = PropState.Rest;
+                if (chair.prop == PropState.Rest)
+                {
+                    pick = app.board.LookedAtProp() ?? fallback;
+                    fallback = pick == PropState.TeaHand ? PropState.CigaretteHand : PropState.TeaHand;
+                }
+                net.Send(Intent.Prop, (int)pick);
             }
-            else if (chair.tea != 0 && sipping != k.bKey.isPressed)
+            else if (chair.prop != PropState.Rest && usingProp != k.bKey.isPressed)
             {
-                sipping = k.bKey.isPressed;
-                net.Send(Intent.Prop, sipping ? 2 : 1);
+                usingProp = k.bKey.isPressed;
+                var pose = chair.prop is PropState.TeaHand or PropState.TeaMouth
+                    ? (usingProp ? PropState.TeaMouth : PropState.TeaHand)
+                    : (usingProp ? PropState.CigaretteMouth : PropState.CigaretteHand);
+                net.Send(Intent.Prop, (int)pose);
             }
             if (rotate || !hit || EventSystem.current.IsPointerOverGameObject()) return;
             if (!m.leftButton.wasPressedThisFrame && !m.rightButton.wasPressedThisFrame) return;

@@ -9,6 +9,10 @@ namespace Okey.Game
         readonly Transform root, head, right, left;
         readonly Arm[] arms = new Arm[2];
         readonly Tea tea;
+        readonly Cigarette cigarette;
+        float teaLift, cigaretteLift, toMouth;
+        static readonly Vector3 Hand = new(-.35f, 1.12f, -1.27f);
+        static readonly Vector3 Lips = new(0, -.099f, .166f);
         readonly bool local;
         public Vector2 Look = new(0, -26);
         public Vector3 Aim;
@@ -24,6 +28,7 @@ namespace Okey.Game
             Avatar = style;
             root = Root(seat, "Oyuncu");
             tea = new Tea(root);
+            cigarette = new Cigarette(root);
             int jacket = new[] { 0x614331, 0x314057, 0x21606b, 0x242225 }[style];
             int sleeve = style == 0 ? 0xe6cca6 : jacket;
             int hair = style == 1 ? Grey : Dark;
@@ -78,16 +83,58 @@ namespace Okey.Game
             head.gameObject.SetActive(!local);
         }
 
+        Quaternion ViewRotation => Quaternion.Euler(-Look.y, Look.x, 0);
+
+        public void SyncProp(Chair c, Chair previous)
+        {
+            tea.Sync(c.sip);
+            if (previous?.prop != PropState.CigaretteMouth || c.prop != PropState.CigaretteHand) return;
+            var origin = local ? Board.Eye + ViewRotation * new Vector3(0, -.11f, .23f)
+                : head.localPosition + head.localRotation * Lips;
+            var forward = local ? ViewRotation : head.localRotation;
+            cigarette.Puff(root.TransformPoint(origin), root.TransformDirection(forward * Vector3.forward));
+        }
+
+        void MoveProps(PropState state, float t)
+        {
+            bool teaHeld = state is PropState.TeaHand or PropState.TeaMouth;
+            bool cigaretteHeld = state is PropState.CigaretteHand or PropState.CigaretteMouth;
+            bool usingProp = state is PropState.TeaMouth or PropState.CigaretteMouth;
+            teaLift = Mathf.Lerp(teaLift, teaHeld ? 1 : 0, t);
+            cigaretteLift = Mathf.Lerp(cigaretteLift, cigaretteHeld ? 1 : 0, t);
+            toMouth = Mathf.Lerp(toMouth, usingProp ? 1 : 0, t);
+
+            // Blend the reach, not camera transforms. A fast turn must not sweep a prop through the eye.
+            var view = local ? ViewRotation : head.localRotation;
+            // Bring the grip above the chest when looking straight down.
+            var offset = Vector3.Lerp(new(-.103f, -.108f, .32f), new(-.078f, -.059f, .188f),
+                Mathf.InverseLerp(-50, -75, Look.y));
+            var mouth = local ? Board.Eye + view * offset
+                : head.localPosition + view * Lips;
+            var sip = view * Quaternion.Euler(local ? -60 : -48, 0, 0);
+            var glassCenter = local ? mouth : mouth - sip * new Vector3(0, .05f, -.03f);
+            tea.Glass.localPosition = Vector3.Lerp(Tea.Rest, Vector3.Lerp(Hand, glassCenter, toMouth), teaLift);
+            tea.Glass.localRotation = Quaternion.Slerp(Quaternion.identity, sip, teaLift * toMouth);
+            tea.Tick(state == PropState.TeaMouth);
+
+            var angle = Quaternion.Slerp(Quaternion.Euler(0, -40, 0),
+                view * Quaternion.Euler(12, local ? -58 : -26, 0), toMouth);
+            cigarette.Body.localPosition = Vector3.Lerp(Cigarette.Rest, Vector3.Lerp(Hand, mouth, toMouth), cigaretteLift);
+            cigarette.Body.localRotation = Quaternion.Slerp(Cigarette.RestRotation, angle, cigaretteLift);
+            cigarette.Glow(state == PropState.CigaretteMouth);
+
+            var wrist = new Vector3(-.47f, .84f, -1.37f);
+            var grip = Quaternion.Slerp(Quaternion.identity, view, toMouth);
+            if (teaHeld) wrist = tea.Glass.localPosition + grip * new Vector3(-.081f, -.012f, 0);
+            if (cigaretteHeld) wrist = cigarette.Body.localPosition + grip * new Vector3(-.071f, -.052f, .004f);
+            arms[0].Move(wrist, usingProp ? 1 : t);
+        }
+
         public void Tick(Chair c)
         {
             float t = 1 - Mathf.Exp(-Time.deltaTime * 12);
-            head.localRotation = Quaternion.Slerp(head.localRotation, Quaternion.Euler(-Look.y, Look.x, 0), t);
-            var mouth = head.localPosition + head.localRotation * new Vector3(0, -.125f, .24f);
-            var target = c.tea == 2 ? mouth : c.tea == 1 ? new Vector3(-.39f, 1.04f, -1.39f) : Tea.Rest;
-            var a = c.tea == 0 ? new Vector3(-.47f, .84f, -1.37f) : target + Vector3.left * .058f;
-            arms[0].Move(a, t);
-            tea.Glass.localPosition = Vector3.Lerp(tea.Glass.localPosition, target, t);
-            tea.Glass.localRotation = Quaternion.Slerp(tea.Glass.localRotation, Quaternion.Euler(c.tea == 2 ? -47 : 0, 0, 0), t);
+            head.localRotation = Quaternion.Slerp(head.localRotation, ViewRotation, t);
+            MoveProps(c.prop, t);
             var b = Time.time < Until ? Reach : c.heldSlot >= 0 ?
                 (Aim == default ? new Vector3(.32f, 1.04f, -1.21f) : Aim + new Vector3(.088f, .094f, 0)) :
                 new Vector3(.47f, .84f, -1.37f);

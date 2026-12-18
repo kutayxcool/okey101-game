@@ -71,6 +71,7 @@ namespace Okey.EditorTools
             app.lit = Shader.Find("Universal Render Pipeline/Lit");
             app.unlit = Shader.Find("Universal Render Pipeline/Unlit");
             if (!app.lit || !app.unlit || !prefab) throw new System.Exception("Eksik sahne bağımlılığı");
+            app.PreparePropMaterials();
             if (!EditorSceneManager.SaveScene(scene, Main)) throw new IOException(Main);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(Main, true) };
             AssetDatabase.SaveAssets();

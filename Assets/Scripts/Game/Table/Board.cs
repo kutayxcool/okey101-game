@@ -21,7 +21,7 @@ namespace Okey.Game
         Vector3[] meldTargets = Array.Empty<Vector3>();
         Snapshot old;
         static readonly Vector3 Pile = new(.88f, .775f, -.88f);
-        static readonly Vector3 Eye = new(0, 1.62f, -1.70f);
+        internal static readonly Vector3 Eye = new(0, 1.62f, -1.70f);
 
         public Board(Bootstrap app, Camera camera, Snapshot v)
         {
@@ -76,14 +76,15 @@ namespace Okey.Game
             {
                 var c = v.chairs[i];
                 var prev = old?.chairs[i];
-                if (prev != null && prev.occupied == c.occupied && prev.selected == c.selected &&
-                    prev.heldSlot == c.heldSlot && c.discards.SequenceEqual(prev.discards) &&
-                    (me != i || v.rack.SequenceEqual(old.rack)) && people[i].Avatar == c.avatar) continue;
                 if (people[i].Avatar != c.avatar)
                 {
                     Object.Destroy(people[i].RootObject.gameObject);
                     people[i] = new PlayerFigure(seats[i], c.avatar, i == me);
                 }
+                people[i].SyncProp(c, prev);
+                if (prev != null && prev.occupied == c.occupied && prev.selected == c.selected &&
+                    prev.heldSlot == c.heldSlot && c.discards.SequenceEqual(prev.discards) &&
+                    (me != i || v.rack.SequenceEqual(old.rack)) && prev.avatar == c.avatar) continue;
                 if (tiles[i]) Object.Destroy(tiles[i].gameObject);
                 if (grips[i]) Object.Destroy(grips[i].gameObject);
                 var row = tiles[i] = Root(seats[i], "Taşlar");
@@ -179,6 +180,15 @@ namespace Okey.Game
         {
             var seat = seats[me];
             camera.transform.SetPositionAndRotation(seat.TransformPoint(Eye), seat.rotation * Quaternion.Euler(-look.y, look.x, 0));
+        }
+
+        internal PropState? LookedAtProp()
+        {
+            // Cast against the local place settings without adding colliders to the tile raycast.
+            var ray = new Ray(Eye, seats[me].InverseTransformDirection(camera.transform.forward));
+            if (Tea.Target.IntersectRay(ray)) return PropState.TeaHand;
+            if (Cigarette.Target.IntersectRay(ray)) return PropState.CigaretteHand;
+            return null;
         }
 
         public Hit Point(Vector2 look, Vector2 pointer, out Vector3 aim)

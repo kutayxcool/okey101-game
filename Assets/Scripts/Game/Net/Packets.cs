@@ -4,6 +4,8 @@ using Okey.Core;
 
 namespace Okey.Game
 {
+    public enum PropState { Rest, TeaHand, TeaMouth, CigaretteHand, CigaretteMouth }
+
     public enum Intent
     {
         Start, Pick, DrawStack, TakeDiscard, Drop, Discard, Meld, Swap, Select, OpenMelds,
@@ -32,7 +34,10 @@ namespace Okey.Game
     public class Chair
     {
         public string name;
-        public int avatar, selected, occupied, heldSlot = -1, tea;
+        public int avatar, selected, occupied, heldSlot = -1;
+        public PropState prop;
+        public byte sip; // Tenths of a second consumed, including the current sip.
+        public const byte Empty = 120;
         public bool bot, confirmed;
         public int[] discards;
         public int score, total, penalty;

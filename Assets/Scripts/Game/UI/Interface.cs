@@ -234,9 +234,23 @@ namespace Okey.Game
             UnityEngine.Object.Destroy(preview.gameObject);
             preview = null;
             Clear();
-            top = Label(Box(page, 0, 322, 990, 52, "241912EE"), "", 0, 0, 19, 986);
-            bottom = Label(Box(page, 0, -326, 984, 40, "241912EE"), "", 0, 0, 16, 980);
-            hint = Label(Box(page, 0, -283, 404, 36, "143E36ED"), "", 0, 0, 18, 400, Gold);
+            var screen = (RectTransform)page;
+            screen.anchorMin = Vector2.zero;
+            screen.anchorMax = Vector2.one;
+            screen.sizeDelta = Vector2.zero;
+            var info = Box(page, 0, 0, 414, 51, "241912B8");
+            info.anchorMin = info.anchorMax = info.pivot = new Vector2(0, 1);
+            info.anchoredPosition = new Vector2(10, -10);
+            top = Label(info, "", 0, 0, 16, 394, height: 48);
+            top.alignment = TextAnchor.MiddleLeft;
+            top.resizeTextForBestFit = true;
+            top.resizeTextMinSize = 12;
+            top.resizeTextMaxSize = 16;
+            var keys = Box(page, 0, 0, 984, 40, "241912EE");
+            keys.anchorMin = keys.anchorMax = new Vector2(.5f, 0);
+            keys.anchoredPosition = new Vector2(0, 34);
+            bottom = Label(keys, "", 0, 0, 15, 972, height: 38);
+            hint = Label(Box(keys, 0, 43, 404, 36, "143E36ED"), "", 0, 0, 18, 400, Gold);
             scores = Box(page, 0, 0, 620, 454, "211710F9");
             scoreboard = Label(scores, "", 0, 26, 21, 600, Cream, 356);
             next = Action(scores, "Yeni El", -170, () => app.link.Send(Intent.NewHand));
@@ -253,9 +267,9 @@ namespace Okey.Game
                 rackKey = key;
                 points = HandPlanner.PlanHand(v.rack.Where(i => i >= 0).Select(i => new Tile(i)), v.Wild).Points;
             }
-            top.text = $"Sıra: {v.chairs[v.turn].name}     |     Deste: {v.count}     |     Gösterge: " +
-                $"{FaceName(new Tile(v.indicator).Printed.Value)}     |     Okey: {FaceName(v.Wild)}     |     Açmaya: {points}/101";
-            bottom.text = "Sol: Al    Sağ: Bırak    Ctrl: Seç    Shift + Sağ: Okey değiştir    Alt: Bak    Boşluk: Ortala    E / B: Çay    Tab: Puan    Esc: Ayrıl";
+            top.text = $"Sıra: {v.chairs[v.turn].name}    •    Deste: {v.count}\n" +
+                $"Gösterge: {FaceName(new Tile(v.indicator).Printed.Value)}    Okey: {FaceName(v.Wild)}    Açmaya: {points}/101";
+            bottom.text = "Sol: Al    Sağ: Bırak    Ctrl: Seç    Shift + Sağ: Okey değiştir    Alt: Bak    Boşluk: Ortala    E: Çay/Sigara  B: İç    Tab: Puan    Esc: Ayrıl";
             hint.text = v.turn != v.me ? "Sıra bekleniyor" : v.phase == Phase.MustDraw ? "Ortadan çek veya soldan al" :
                 v.taken >= 0 ? "Soldan aldığın taşı kullan" : "Sağındaki alana taş at";
             bool end = v.phase == Phase.HandEnd;
