@@ -1,0 +1,81 @@
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Okey.Core
+{
+    public enum RuleMode { Strict, Free }
+    public enum Phase { MustDraw, MustDiscard, HandEnd }
+    public enum Opening { None, Normal, Pairs }
+    public enum EventKind
+    {
+        Deal, Draw, TakeDiscard, Pick, Drop, MoveRack, Open, AddToMeld, Swap,
+        Discard, Penalty, Warning, HandEnd, Confirm, Finalized, Error
+    }
+
+    public readonly struct Result
+    {
+        public bool Ok { get; }
+        public string Message { get; }
+        public bool Warning => Ok && !string.IsNullOrEmpty(Message);
+        internal Result(bool ok, string message = "")
+        {
+            Ok = ok;
+            Message = message;
+        }
+    }
+
+    // Safe for broadcast. Private faces are supplied only by the recipient's snapshot.
+    public readonly struct GameEvent
+    {
+        public EventKind Kind { get; }
+        public int Seat { get; }
+        public int? TileId { get; }
+        public int? MeldIndex { get; }
+        public string Message { get; }
+
+        internal GameEvent(EventKind kind, int seat, int? tileId, int? meldIndex, string message)
+        {
+            Kind = kind;
+            Seat = seat;
+            TileId = tileId;
+            MeldIndex = meldIndex;
+            Message = message;
+        }
+    }
+
+    public sealed class SeatView
+    {
+        public bool[] Occupied { get; internal set; }
+        public int Count => Occupied.Count(x => x);
+        public bool Holding { get; internal set; }
+        public Tile[] Discards { get; internal set; }
+        public Opening Opening { get; internal set; }
+        public int Penalties { get; internal set; }
+        public bool Confirmed { get; internal set; }
+        public int Total { get; internal set; }
+        public int? HandScore { get; internal set; }
+    }
+
+    public sealed class GameView
+    {
+        public int Seat { get; internal set; }
+        public int Dealer { get; internal set; }
+        public int Turn { get; internal set; }
+        public int Next => (Seat + 1) % 4;
+        public int Previous => (Seat + 3) % 4;
+        public Phase Phase { get; internal set; }
+        public RuleMode Mode { get; internal set; }
+        public int StackCount { get; internal set; }
+        public Tile Indicator { get; internal set; }
+        public Face Okey => Indicator.IndicatorOkey();
+        public Tile?[] Rack { get; internal set; }
+        public IEnumerable<Tile> Hand => Rack.Where(t => t.HasValue).Select(t => t.Value);
+        public Tile? Held { get; internal set; }
+        public Tile? Taken { get; internal set; }
+        public SeatView[] Seats { get; internal set; }
+        public Meld[] Table { get; internal set; }
+        public GameEvent[] DiscardHistory { get; internal set; }
+        public int? Finisher { get; internal set; }
+        public bool Finalized { get; internal set; }
+    }
+}

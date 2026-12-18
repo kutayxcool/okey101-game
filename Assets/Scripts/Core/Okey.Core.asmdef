@@ -1,0 +1,6 @@
+{
+    "name": "Okey.Core",
+    "rootNamespace": "Okey.Core",
+    "references": [],
+    "noEngineReferences": true
+}
