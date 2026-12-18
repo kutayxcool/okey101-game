@@ -3,6 +3,7 @@
 Aynı yerel ağdaki (LAN) arkadaşlarla oynanan, birinci şahıs kahvehane okey 101 simülatörü. 4 kişiden az oyuncu varsa boş koltuklara bot oturur.
 
 - **Kurallar, ağ yapısı, kontroller ve mimari:** [`docs/SPEC.md`](docs/SPEC.md). Bu belge ekibin ortak sözleşmesidir.
+- **Yapay zekâ ajanları (Gemini, Claude, Codex) için talimatlar:** [`GEMINI.md`](GEMINI.md) (ayrıca `AGENTS.md`, `CLAUDE.md` buraya yönlendirir).
 - **Dış varlıklar ve lisanslar:** [`Assets/ThirdParty/CREDITS.md`](Assets/ThirdParty/CREDITS.md). Hepsi CC0.
 
 ## Gerekenler
