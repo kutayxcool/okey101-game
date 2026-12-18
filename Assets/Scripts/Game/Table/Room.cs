@@ -111,7 +111,17 @@ namespace Okey.Game
                 Box(side, new(0, .762f, -1.21f), new(2.42f, .003f, .009f), Brass);
                 Block(side, new(1.13f, .33f, -1.13f), new(.16f, .66f, .16f), wood, Walnut);
                 Chair(side, 1.87f);
+                SeatLamp(side);
             }
+        }
+
+        static void SeatLamp(Transform p)
+        {
+            var lamp = Root(p, "OyuncuLambası", new(0, 2.56f, -1.50f));
+            Disc(lamp, new(0, .74f, 0), .016f, 1.44f, Brass);
+            Disc(lamp, new(0, .09f, 0), .34f, .10f, 0x1e4d3d);
+            Disc(lamp, new(0, .03f, 0), .42f, .035f, Brass);
+            Part(lamp, PrimitiveType.Sphere, new(0, -.01f, 0), new(.16f, .12f, .16f), 0xffe8ad, true);
         }
 
         static void Lamp(Transform p, bool main)

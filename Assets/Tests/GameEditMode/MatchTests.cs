@@ -91,7 +91,7 @@ namespace Okey.Tests
         }
 
         [Test]
-        public void TeaLevelSurvivesPausesAndPeerReconnectUntilReturned()
+        public void TeaLevelSurvivesPausesAndRefillsOnlyAfterSpoonClink()
         {
             void Send(PropState state) => match.Handle(0, new Command { kind = Intent.Prop, value = (int)state });
             Send(PropState.TeaHand);
@@ -108,7 +108,14 @@ namespace Okey.Tests
             output.Now = 30;
             Send(PropState.TeaHand);
             Assert.AreEqual(Chair.Empty, output.views[3].chairs[0].sip);
+            // Returning empty glass to saucer keeps it empty until clinking spoon to call çaycı!
             Send(PropState.Rest);
+            Assert.AreEqual(Chair.Empty, output.views[3].chairs[0].sip);
+            Send(PropState.TeaClink);
+            Assert.AreEqual(PropState.TeaClink, output.views[3].chairs[0].prop);
+            output.Now = 32;
+            match.Tick(false);
+            Assert.AreEqual(PropState.Rest, output.views[3].chairs[0].prop);
             Assert.Zero(output.views[3].chairs[0].sip);
         }
 
@@ -161,6 +168,116 @@ namespace Okey.Tests
             match.Tick(false);
             Assert.AreEqual((dealer + 1) % 4, output.views[0].dealer);
             Assert.AreEqual(0, output.views[1].turns);
+        }
+
+        [Test]
+        public void CigaretteBurnsDownThenRefillsFromPackAndLightsWithLighter()
+        {
+            void Send(PropState state) => match.Handle(0, new Command { kind = Intent.Prop, value = (int)state });
+
+            // Pick up lit cigarette and inhale until it burns out.
+            Send(PropState.CigaretteHand);
+            Send(PropState.CigaretteMouth);
+            output.Now = 3f;
+            Send(PropState.CigaretteHand);
+            Assert.AreEqual(30, output.views[1].chairs[0].cig);
+            Assert.True(output.views[1].chairs[0].cigLit);
+
+            // Inhale remaining length (15s total) -> burns out and automatically stubs out to Rest.
+            Send(PropState.CigaretteMouth);
+            output.Now = 16f;
+            match.Tick(false);
+            Assert.AreEqual(PropState.Rest, output.views[1].chairs[0].prop);
+            Assert.False(output.views[1].chairs[0].cigLit);
+            Assert.AreEqual(Chair.CigEmpty, output.views[1].chairs[0].cig);
+
+            // Cannot pick up finished stub from ashtray.
+            output.views.Clear();
+            Send(PropState.CigaretteHand);
+            Assert.AreEqual(0, output.views.Count);
+
+            // Take fresh unlit cigarette from pack, then light with lighter on side table.
+            Send(PropState.CigaretteUnlit);
+            Assert.AreEqual(PropState.CigaretteUnlit, output.views[1].chairs[0].prop);
+            Assert.False(output.views[1].chairs[0].cigLit);
+            Assert.Zero(output.views[1].chairs[0].cig);
+
+            Send(PropState.CigaretteLighting);
+            Assert.AreEqual(PropState.CigaretteLighting, output.views[1].chairs[0].prop);
+            output.Now = 17.5f;
+            match.Tick(false);
+            Assert.AreEqual(PropState.CigaretteHand, output.views[1].chairs[0].prop);
+            Assert.True(output.views[1].chairs[0].cigLit);
+            Assert.Zero(output.views[1].chairs[0].cig);
+
+            // Q on ashtray stubs it out; fresh lit cig + Q elsewhere flicks it with FlickCigarette event!
+            match.Handle(0, new Command { kind = Intent.StubCigarette });
+            Assert.AreEqual(PropState.Rest, output.views[1].chairs[0].prop);
+            Assert.False(output.views[1].chairs[0].cigLit);
+            Send(PropState.CigaretteUnlit);
+            Send(PropState.CigaretteLighting);
+            output.Now = 19.2f;
+            match.Tick(false);
+            output.events.Clear();
+            match.Handle(0, new Command { kind = Intent.FlickCigarette, value = 120, x = .2f, z = 1.6f });
+            Assert.AreEqual(PropState.Rest, output.views[1].chairs[0].prop);
+            Assert.False(output.views[1].chairs[0].cigLit);
+            CollectionAssert.Contains(output.events, EventKind.FlickCigarette);
+        }
+
+        [Test]
+        public void RosaryEmoteReachAndMoveMeldWorkOverMatch()
+        {
+            match.Handle(0, new Command { kind = Intent.Prop, value = (int)PropState.RosaryHand });
+            Assert.AreEqual(PropState.RosaryHand, output.views[1].chairs[0].prop);
+            match.Handle(0, new Command { kind = Intent.Prop, value = (int)PropState.RosaryPull });
+            Assert.AreEqual(PropState.RosaryPull, output.views[1].chairs[0].prop);
+            match.Handle(0, new Command { kind = Intent.Prop, value = (int)PropState.Rest });
+            Assert.AreEqual(PropState.Rest, output.views[1].chairs[0].prop);
+
+            output.events.Clear();
+            output.Now = 5f;
+            match.Handle(0, new Command { kind = Intent.Emote, value = 1 });
+            match.Handle(0, new Command { kind = Intent.Reach, x = .6f, z = .7f });
+            CollectionAssert.Contains(output.events, EventKind.Emote);
+            CollectionAssert.Contains(output.events, EventKind.Reach);
+
+            // Flip a tile face-down on rack (mask synced without leaking tile ID), then flip back face-up.
+            int tile = output.views[0].rack[0];
+            match.Handle(0, new Command { kind = Intent.FlipTile, value = tile });
+            Assert.AreEqual(1, output.views[0].chairs[0].flippedMask & 1);
+            Assert.AreEqual(1, output.views[1].chairs[0].flippedMask & 1);
+            match.Handle(0, new Command { kind = Intent.FlipTile, value = tile });
+            Assert.Zero(output.views[0].chairs[0].flippedMask & 1);
+        }
+
+        [Test]
+        public void FreeModeMatchSyncsCustomMeldCoordinatesAndDiscardIndex()
+        {
+            var freeOut = new Output();
+            var freeMatch = new Match(freeOut, RuleMode.Free, Difficulty.Normal, new Random(77));
+            Assert.True(freeMatch.Join(0, "A", 0));
+            Assert.AreEqual(RuleMode.Free, freeOut.views[0].mode);
+            freeMatch.Handle(0, new Command { kind = Intent.Start });
+
+            var tile = freeOut.views[0].rack.First(id => id >= 0);
+            freeMatch.Handle(0, new Command
+            {
+                kind = Intent.OpenMelds,
+                groups = new[] { new Group { ids = new[] { tile }, hasPos = true, x = .42f, z = -.31f } }
+            });
+            Assert.AreEqual(1, freeOut.views[0].table.Length);
+            Assert.True(freeOut.views[0].table[0].hasPos);
+            Assert.AreEqual(.42f, freeOut.views[0].table[0].x, .001f);
+            // Holding a tile blocks drawing/taking a second tile until the held tile is dropped.
+            int countBefore = freeOut.views[0].count;
+            int holdTile = freeOut.views[0].rack.First(id => id >= 0);
+            freeMatch.Handle(0, new Command { kind = Intent.Pick, value = holdTile });
+            freeMatch.Handle(0, new Command { kind = Intent.DrawStack });
+            Assert.AreEqual(countBefore, freeOut.views[0].count);
+            freeMatch.Handle(0, new Command { kind = Intent.Drop });
+            freeMatch.Handle(0, new Command { kind = Intent.DrawStack });
+            Assert.AreEqual(countBefore - 1, freeOut.views[0].count);
         }
     }
 }

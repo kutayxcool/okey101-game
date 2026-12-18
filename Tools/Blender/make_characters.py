@@ -46,7 +46,7 @@ class Palette:
         self.materials[label] = mat
         mat.use_nodes = True
         nt = mat.node_tree
-        bs = nt.nodes.get('Principled BSDF')
+        bs = next((n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'), None) or nt.nodes.new('ShaderNodeBsdfPrincipled')
         bs.inputs['Roughness'].default_value = rough
         base = linear(rgb)
         bs.inputs['Base Color'].default_value = (*base, 1.)

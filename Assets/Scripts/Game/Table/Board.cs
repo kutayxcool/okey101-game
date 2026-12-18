@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Okey.Core;
 using UnityEngine;
@@ -9,31 +10,74 @@ namespace Okey.Game
 {
     public sealed class Board
     {
+        readonly Bootstrap app;
         readonly Transform room;
         readonly Transform[] seats = new Transform[4], racks = new Transform[4], tiles = new Transform[4], grips = new Transform[4];
+        readonly List<Transform>[] discardHolders = { new(), new(), new(), new() };
+        readonly float[] fanBlend = new float[4];
         readonly PlayerFigure[] people = new PlayerFigure[4];
         readonly bool[] picking = new bool[4];
         readonly Camera camera;
         readonly AudioSource sound;
+        readonly TileAudio tileAudio;
+        readonly Ambience ambience;
+        internal readonly Radio Radio;
+        readonly Renderer[] centerLampMeshes;
         readonly int me;
         readonly float fov;
         readonly LineRenderer hover;
-        readonly BoxCollider stack;
         readonly Transform[] slots = new Transform[30];
-        Transform center;
+        internal readonly struct MeldFrame
+        {
+            public readonly int MeldIndex;
+            public readonly Vector3 Center, Right, Forward;
+            public readonly float HalfW, HalfH;
+
+            public MeldFrame(int meldIndex, Vector3 center, Vector3 right, Vector3 forward, int count, float tileW)
+            {
+                MeldIndex = meldIndex;
+                Center = new Vector3(center.x, 0, center.z);
+                Right = new Vector3(right.x, 0, right.z).normalized;
+                Forward = new Vector3(forward.x, 0, forward.z).normalized;
+                HalfW = Mathf.Max(1, count) * tileW * .5f;
+                HalfH = tileW * .95f * 1.34f * .5f;
+            }
+        }
+
+        Transform center, previewRoot;
+        int previewCount;
+        bool previewSnapped;
+        MeshRenderer[] previewRenderers = Array.Empty<MeshRenderer>();
         Vector3[] meldTargets = Array.Empty<Vector3>();
+        readonly List<MeldFrame> meldFrames = new();
         Snapshot old;
+        int hoveredPile = -1;
+        float topDownBlend;
+        float dealAnim = 1f;
+        Vector2 lastLook = new(0, -32);
+        static Material rackWood, rackFelt, rackCap;
+        static Mesh rackWedge;
+
         static readonly Vector3 Pile = new(.88f, .775f, -.88f);
         internal static readonly Vector3 Eye = new(0, 1.62f, -1.70f);
         // Birinci şahıs kamerayı gözden biraz yukarı ve geriye al: ıstaka ve masa daha rahat görünür.
-        static readonly Vector3 CameraLift = new(0, .12f, -.04f);
+        internal static readonly Vector3 CameraLift = new(0, .12f, -.04f);
+
+        public bool TopDown { get; set; }
+        public bool Zooming { get; set; }
+        public Transform MySeat => seats[me];
+        public Transform RoomRoot => room;
 
         public Board(Bootstrap app, Camera camera, Snapshot v)
         {
+            this.app = app;
             this.camera = camera;
             me = v.me;
             room = Root(null, "Masa");
             Room.Build(room);
+            var centerLamp = room.Find("Sarkıt");
+            centerLampMeshes = centerLamp ? centerLamp.GetComponentsInChildren<Renderer>(true) : Array.Empty<Renderer>();
+            Radio = new Radio(room, app);
             hover = Root(room, "Hedef").gameObject.AddComponent<LineRenderer>();
             hover.enabled = false;
             hover.useWorldSpace = false;
@@ -42,6 +86,9 @@ namespace Okey.Game
             hover.numCornerVertices = 4;
             hover.sharedMaterial = Paint(0xffd36b, true);
             hover.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            EnsureRackAssets();
+
             for (int i = 0; i < 4; i++)
             {
                 var seat = seats[i] = Root(room, v.chairs[i].name);
@@ -49,40 +96,159 @@ namespace Okey.Game
                 people[i] = new PlayerFigure(seat, v.chairs[i].avatar, i == me);
                 var rack = racks[i] = Root(seat, "Istaka", new(0, .787f, -1.055f));
                 rack.localRotation = Quaternion.Euler(19, 0, 0);
-                var wood = RoomArt.Current?.rack;
-                Block(rack, new(0, .115f, .031f), new(1.253f, .25f, .05f), wood, 0x8a4927);
-                for (int j = 0; j <= 2; j++)
-                    Block(rack, new(0, j * .115f, 0), new(1.27f, .014f, .097f), wood, 0xcf8444);
+                BuildRack(rack);
                 for (int j = 0; j < 30; j++)
                 {
                     var slot = Slot(j);
-                    if (!wood) Box(rack, slot + Vector3.forward * .022f, new(.074f, .10f, .008f), 0x63341f);
-                    if (i == me) slots[j] = Target(rack, slot, new(.08f, .115f, .042f), Spot.Slot, j).transform;
+                    if (i == me) slots[j] = Target(rack, slot, new(.08f, .115f, .024f), Spot.Slot, j).transform;
                 }
                 Box(seat, Pile, new(.204f, .008f, .204f), i == me ? 0xffc55d : 0xcca364);
                 Box(seat, Pile + .006f * Vector3.up, new(.184f, .008f, .184f), 0x174438);
-                Target(seat, Pile, new(.24f, .14f, .24f), Spot.Pile, i);
+                Target(seat, Pile, new(.24f, .04f, .24f), Spot.Pile, i, -1);
+
+                // Dedicated overhead warm spotlight directly above our seat so rack tiles are clearly lit.
+                if (i == me)
+                {
+                    var lightObj = Root(seat, "OyuncuIşığı", new(0, 2.42f, -1.50f));
+                    lightObj.LookAt(seat.TransformPoint(new Vector3(0, .90f, -1.04f)));
+                    var spot = lightObj.gameObject.AddComponent<Light>();
+                    spot.type = LightType.Spot;
+                    spot.color = new Color(1f, .96f, .89f);
+                    spot.intensity = 4.2f;
+                    spot.range = 3.6f;
+                    spot.spotAngle = 86f;
+                    spot.innerSpotAngle = 58f;
+                    spot.shadows = LightShadows.None;
+                    spot.renderMode = LightRenderMode.ForcePixel;
+                }
             }
-            Target(room, new(0, .756f, 0), new(1.62f, .01f, 1.62f), Spot.Center);
-            stack = Target(room, default, new(.102f, .044f, .133f), Spot.Stack).GetComponent<BoxCollider>();
+            Target(room, new(0, .756f, 0), new(2.48f, .01f, 2.48f), Spot.Center);
             sound = room.gameObject.AddComponent<AudioSource>();
-            float[] samples = new float[3200];
-            var random = new System.Random(12);
-            for (int i = 0; i < samples.Length; i++)
-            {
-                float t = i / 44100f;
-                samples[i] = (.4f * Mathf.Sin(5900 * t) + .28f * Mathf.Sin(11700 * t)
-                    + .27f * (float)(random.NextDouble() - .5)) * Mathf.Exp(-91 * t);
-            }
-            sound.clip = AudioClip.Create("Taş", samples.Length, 1, 44100, false);
-            sound.clip.SetData(samples, 0);
+            tileAudio = new TileAudio(app);
+            ambience = new Ambience(room);
+            StartDealAnimation();
             fov = Mathf.Clamp(108 / camera.aspect, 67, 89);
             camera.fieldOfView = fov;
             SetCamera(new Vector2(0, -32));
             Debug.Log($"OKEY table ready seat={me} slots=120 eye={people[me].Eye + CameraLift}");
         }
 
-        static Vector3 Slot(int i) => new((i % 15 - 7) * .08f, .058f + (1 - i / 15) * .115f, -.016f);
+        static void EnsureRackAssets()
+        {
+            if (!rackWood)
+            {
+                // Natural warm honey-beech woodgrain matching classic Turkish wooden Okey racks.
+                var tex = new Texture2D(256, 128, TextureFormat.RGBA32, true)
+                    { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 8 };
+                var px = new Color32[256 * 128];
+                for (int y = 0; y < 128; y++)
+                for (int x = 0; x < 256; x++)
+                {
+                    float u = x / 256f, v = y / 128f;
+                    float wave = Mathf.Sin((v * 34f + Mathf.Sin(u * 6.283f) * .45f + Mathf.Sin(u * 18.85f + v * 4f) * .18f));
+                    float fine = Mathf.Sin(v * 110f + u * 6.283f * 2f) * .25f;
+                    float knot = Mathf.Sin(u * 12.566f + v * 2.5f) * .12f;
+                    float grain = Mathf.Clamp01(.5f + wave * .24f + fine * .11f + knot);
+                    var c = Color.Lerp(new Color(.68f, .47f, .28f), new Color(.87f, .69f, .47f), grain);
+                    px[y * 256 + x] = (Color32)c;
+                }
+                tex.SetPixels32(px);
+                tex.Apply(true, true);
+                rackWood = new Material(Bootstrap.Current.lit);
+                rackWood.SetTexture("_BaseMap", tex);
+                rackWood.SetColor("_BaseColor", Color.white);
+                rackWood.SetFloat("_Smoothness", .34f);
+            }
+            if (!rackFelt)
+            {
+                rackFelt = new Material(Bootstrap.Current.lit);
+                rackFelt.SetColor("_BaseColor", new Color(.14f, .13f, .13f));
+                rackFelt.SetFloat("_Smoothness", .08f);
+            }
+            if (!rackCap)
+            {
+                rackCap = new Material(Bootstrap.Current.lit);
+                rackCap.SetColor("_BaseColor", new Color(.95f, .93f, .88f));
+                rackCap.SetFloat("_Smoothness", .52f);
+            }
+            if (!rackWedge)
+            {
+                // Triangular dark felt-covered prism backing behind the sloped wooden front.
+                const float hw = .628f;
+                Vector3 fBot = new(0, -.005f, .026f);
+                Vector3 fTop = new(0, .239f, .026f);
+                Vector3 bBot = new(0, -.032f, .105f);
+                var v = new List<Vector3>();
+                var t = new List<int>();
+                void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d)
+                {
+                    int i = v.Count;
+                    v.Add(a); v.Add(b); v.Add(c); v.Add(d);
+                    t.AddRange(new[] { i, i + 1, i + 2, i, i + 2, i + 3 });
+                }
+                void Tri(Vector3 a, Vector3 b, Vector3 c)
+                {
+                    int i = v.Count;
+                    v.Add(a); v.Add(b); v.Add(c);
+                    t.AddRange(new[] { i, i + 1, i + 2 });
+                }
+                Vector3 L(Vector3 p) => new(-hw, p.y, p.z);
+                Vector3 R(Vector3 p) => new(hw, p.y, p.z);
+                // Back slope, bottom, front seal, and both triangular ends.
+                Quad(L(fTop), R(fTop), R(bBot), L(bBot));
+                Quad(L(bBot), R(bBot), R(fBot), L(fBot));
+                Quad(R(fTop), L(fTop), L(fBot), R(fBot));
+                Tri(L(fTop), L(bBot), L(fBot));
+                Tri(R(fTop), R(fBot), R(bBot));
+                rackWedge = new Mesh { name = "IstakaDestek", vertices = v.ToArray(), triangles = t.ToArray() };
+                rackWedge.RecalculateNormals();
+                rackWedge.UploadMeshData(true);
+            }
+        }
+
+        // Classic Turkish wooden Okey rack matching reference photo:
+        // warm beech wood front with 2 recessed tile ledges, dark triangular wedge back,
+        // and iconic stepped white end-caps with tiny screws on both ends.
+        static void BuildRack(Transform rack)
+        {
+            // Main sloped beech backplane behind both tile tiers.
+            Block(rack, new(0, .118f, .016f), new(1.258f, .244f, .024f), rackWood, 0xc99a6b);
+
+            // Bottom shelf + crisp front retaining lip.
+            Block(rack, new(0, .002f, -.007f), new(1.262f, .014f, .058f), rackWood, 0xc99a6b);
+            Block(rack, new(0, .011f, -.033f), new(1.262f, .014f, .008f), rackWood, 0xc99a6b);
+
+            // Middle divider shelf + front retaining lip + subtle recessed shadow groove underneath.
+            Block(rack, new(0, .116f, -.007f), new(1.262f, .014f, .058f), rackWood, 0xc99a6b);
+            Block(rack, new(0, .125f, -.033f), new(1.262f, .014f, .008f), rackWood, 0xc99a6b);
+            Box(rack, new(0, .107f, .003f), new(1.230f, .005f, .005f), 0x6a4326);
+
+            // Dark felt-covered triangular wedge backing & side profile.
+            Vessel(rack, "IstakaArka", rackWedge, rackFelt);
+
+            // Stepped white/cream end-caps with small screws on both left and right edges.
+            foreach (int side in new[] { -1, 1 })
+            {
+                float x = side * .630f;
+                Block(rack, new(x, .057f, -.007f), new(.028f, .124f, .062f), rackCap, 0xf3eee4);
+                Block(rack, new(x, .180f, .001f), new(.026f, .122f, .046f), rackCap, 0xf3eee4);
+                // Small dark metallic screws on each white cap.
+                Box(rack, new(x, .048f, -.039f), new(.006f, .006f, .004f), 0x45413c);
+                Box(rack, new(x, .196f, -.023f), new(.006f, .006f, .004f), 0x45413c);
+            }
+        }
+
+        static Vector3 Slot(int i) => new((i % 15 - 7) * .08f, .058f + (1 - i / 15) * .115f, -.006f);
+
+        static Vector3 DiscardStackedPos(int k) =>
+            Pile + new Vector3(((k * 7) % 5 - 2) * .0024f, .017f + k * .022f, ((k * 11) % 5 - 2) * .0024f);
+
+        static Vector3 DiscardFannedPos(int k)
+        {
+            // Fan rightward into the open bottom-right felt corner so tiles never clip into the rack.
+            int col = k % 4, row = k / 4;
+            return Pile + new Vector3(col * .094f, .017f, -row * .126f);
+        }
 
         public void Refresh(Snapshot v)
         {
@@ -97,10 +263,11 @@ namespace Okey.Game
                 }
                 people[i].SyncProp(c, prev);
                 if (prev != null && prev.occupied == c.occupied && prev.selected == c.selected &&
-                    prev.heldSlot == c.heldSlot && c.discards.SequenceEqual(prev.discards) &&
+                    prev.flippedMask == c.flippedMask && prev.heldSlot == c.heldSlot && c.discards.SequenceEqual(prev.discards) &&
                     (me != i || v.rack.SequenceEqual(old.rack)) && prev.avatar == c.avatar) continue;
                 if (tiles[i]) Object.Destroy(tiles[i].gameObject);
                 if (grips[i]) Object.Destroy(grips[i].gameObject);
+                discardHolders[i].Clear();
                 var row = tiles[i] = Root(seats[i], "Taşlar");
                 var rack = Root(row, "Sıralar", racks[i].localPosition);
                 rack.localRotation = racks[i].localRotation;
@@ -108,10 +275,12 @@ namespace Okey.Game
                 {
                     bool present = (c.occupied & (1 << j)) != 0 && c.heldSlot != j;
                     bool selected = present && (c.selected & (1 << j)) != 0;
+                    bool flipped = present && (c.flippedMask & (1 << j)) != 0;
                     var pos = Slot(j) + (selected ? new Vector3(0, .026f, -.027f) : default);
                     if (i == me) slots[j].localPosition = pos;
                     if (!present) continue;
-                    Tiles.Make(rack, pos, i == me ? v.rack[j] : -1, .074f, selected: selected);
+                    var tileObj = Tiles.Make(rack, pos, (i == me && !flipped) ? v.rack[j] : -1, .074f, selected: selected);
+                    if (flipped) tileObj.localRotation = Quaternion.Euler(0, 180, 0);
                 }
                 if (picking[i] && c.heldSlot >= 0)
                 {
@@ -121,59 +290,247 @@ namespace Okey.Game
                 }
                 picking[i] = false;
                 if (c.heldSlot >= 0)
-                    grips[i] = Tiles.Make(people[i].Grip, people[i].TileOffset, i == me ? v.held : -1, .078f, true);
-                if (c.discards.Length > 0)
-                    Tiles.Make(row, Pile + Vector3.up * .043f, c.discards.Last(), .099f, true);
+                {
+                    bool heldFlipped = (c.flippedMask & (1 << c.heldSlot)) != 0;
+                    grips[i] = Tiles.Make(people[i].Grip, people[i].TileOffset, (i == me && !heldFlipped) ? v.held : -1, .078f, true);
+                    if (heldFlipped) grips[i].localRotation = Quaternion.Euler(-90, 0, 0);
+                }
+
+                // Render ALL discarded tiles with individual colliders (supports Shift-fan & exact tile selection).
+                for (int k = 0; k < c.discards.Length; k++)
+                {
+                    var startPos = Vector3.Lerp(DiscardStackedPos(k), DiscardFannedPos(k), fanBlend[i]);
+                    var holder = Target(row, startPos, new(.090f, .022f, .120f), Spot.Pile, i, k).transform;
+                    Tiles.Make(holder, Vector3.zero, c.discards[k], .088f, true);
+                    discardHolders[i].Add(holder);
+                }
             }
             if (old == null || old.count != v.count || old.indicator != v.indicator ||
-                old.table.Length != v.table.Length || old.table.Where((g, i) => !g.ids.SequenceEqual(v.table[i].ids)).Any())
+                old.table.Length != v.table.Length || TableChanged(old.table, v.table))
                 Layout(v);
+            if (me != 0 && Radio != null)
+                Radio.SyncState(v.radioChannel, v.radioVolume, v.radioTime, v.radioSeekSeq);
             old = v;
+        }
+
+        static bool TableChanged(Group[] a, Group[] b)
+        {
+            for (int i = 0; i < a.Length; i++)
+                if (!a[i].ids.SequenceEqual(b[i].ids) || a[i].hasPos != b[i].hasPos ||
+                    a[i].flippedMask != b[i].flippedMask || a[i].rotation != b[i].rotation ||
+                    Mathf.Abs(a[i].x - b[i].x) > .001f || Mathf.Abs(a[i].z - b[i].z) > .001f)
+                    return true;
+            return false;
         }
 
         void Layout(Snapshot v)
         {
             if (center) Object.Destroy(center.gameObject);
             center = Root(room, "Ortası");
-            float height = Mathf.Clamp(v.count, 1, 6) * .044f;
-            stack.transform.localPosition = Vector3.up * (.762f + height / 2);
-            stack.size = new Vector3(.102f, height, .133f);
-            for (int i = 0; i < Mathf.Min(6, v.count); i++)
-                Tiles.Make(center, new(0, .784f + i * .044f, 0), -1, .091f, true);
-            Tiles.Make(center, new(.163f, .786f, 0), v.indicator, .093f, true);
+
+            // Render ALL remaining stock tiles in authentic Turkish 5-tile stacks (5'li kümeler).
+            const int perStack = 5;
+            const float tileW = .082f, tileThick = tileW * Tiles.ThicknessRatio, stepY = tileThick + .0008f;
+            int stackCount = v.count > 0 ? (v.count + perStack - 1) / perStack : 0;
+            int cols = Mathf.Min(5, Mathf.Max(1, stackCount));
+            int rows = stackCount > 0 ? (stackCount + 4) / 5 : 1;
+            const float dx = .096f, dz = .128f;
+            float baseZ = rows > 1 ? .02f : .05f;
+
+            for (int st = 0; st < stackCount; st++)
+            {
+                int inStack = Mathf.Min(perStack, v.count - st * perStack);
+                int r = st / 5;
+                int colsInRow = r == rows - 1 ? stackCount - r * 5 : 5;
+                int col = st % 5;
+                float sx = (col - (colsInRow - 1) * .5f) * dx;
+                float sz = baseZ + (r - (rows - 1) * .5f) * dz;
+                for (int k = 0; k < inStack; k++)
+                {
+                    var t = Tiles.Make(center, new(sx, .761f + tileThick * .5f + k * stepY, sz), -1, tileW, true);
+                    float jitter = ((st * 7 + k * 13) % 5 - 2) * 1.1f;
+                    t.localRotation = Quaternion.Euler(90, jitter, 0);
+                }
+                float h = inStack * stepY;
+                Target(center, new(sx, .761f + h * .5f, sz), new(.090f, h + .008f, .118f), Spot.Stack, st);
+            }
+
+            // Indicator tile (Gösterge) placed face-up clearly in front of the center stacks.
+            float indZ = rows > 1 ? -.185f : -.105f;
+            Tiles.Make(center, new(0, .761f + .088f * Tiles.ThicknessRatio * .5f, indZ), v.indicator, .088f, true);
+
+            // Melds: custom-positioned melds go to exact chosen (x, z); auto melds use clean per-seat lanes.
             meldTargets = new Vector3[v.table.Length];
+            meldFrames.Clear();
+            for (int j = 0; j < v.table.Length; j++)
+            {
+                var g = v.table[j];
+                if (!g.hasPos) continue;
+                var holder = Root(center, "SerbestPer", new(g.x, 0, g.z));
+                holder.localRotation = seats[g.owner].localRotation * Quaternion.Euler(0, 90f * g.rotation, 0);
+                const float w = .062f;
+                float mh = w * .95f * Tiles.ThicknessRatio;
+                float x0 = -(g.ids.Length - 1) * w * .5f;
+                for (int ti = 0; ti < g.ids.Length; ti++)
+                {
+                    var p = new Vector3(x0 + ti * w, .761f + mh * .5f, 0);
+                    bool flipped = (g.flippedMask & (1 << ti)) != 0;
+                    var tObj = Tiles.Make(holder, p, flipped ? -1 : g.ids[ti], w * .95f, true);
+                    if (flipped) tObj.localRotation = Quaternion.Euler(-90, 0, 0);
+                    Target(holder, p, new(w, mh + .006f, w * 1.35f), Spot.Meld, j, ti);
+                    meldTargets[j] = holder.TransformPoint(p);
+                }
+                meldFrames.Add(new MeldFrame(j, new Vector3(g.x, 0, g.z),
+                    holder.localRotation * Vector3.right, holder.localRotation * Vector3.forward, g.ids.Length, w));
+            }
+
             for (int i = 0; i < 4; i++)
             {
                 var lane = Root(center, "Perler");
                 lane.rotation = seats[i].rotation;
-                var indices = Enumerable.Range(0, v.table.Length).Where(j => v.table[j].owner == i).ToArray();
-                int count = indices.Sum(j => v.table[j].ids.Length + 1);
-                int rows = Mathf.Max(1, Mathf.CeilToInt(count / 15f));
-                float z = -.675f;
-                float w = Mathf.Min(.063f, .28f / rows);
-                float x = z + .08f;
-                foreach (int j in indices)
+                var indices = Enumerable.Range(0, v.table.Length)
+                    .Where(j => v.table[j].owner == i && !v.table[j].hasPos).ToArray();
+                if (indices.Length == 0) continue;
+
+                // Stack melds vertically (üstlü altlı) in tidy centered columns in front of each seat's rack.
+                int rowsPerCol = indices.Length > 8 ? 5 : 4;
+                int colCount = (indices.Length + rowsPerCol - 1) / rowsPerCol;
+                var colMaxTiles = new int[colCount];
+                for (int k = 0; k < indices.Length; k++)
                 {
+                    int col = k / rowsPerCol;
+                    int len = v.table[indices[k]].ids.Length;
+                    if (len > colMaxTiles[col]) colMaxTiles[col] = len;
+                }
+
+                const float baseW = .062f;
+                const float colGapUnits = .85f;
+                float totalUnits = colMaxTiles.Sum() + Mathf.Max(0, colCount - 1) * colGapUnits;
+                float w = Mathf.Min(baseW, .92f / Mathf.Max(1f, totalUnits));
+                float mh = w * .95f * Tiles.ThicknessRatio;
+                float colGap = w * colGapUnits;
+                float rowStep = w * 1.52f;
+                float zStart = rowsPerCol > 4 ? -.80f : -.78f;
+
+                float totalWidth = totalUnits * w;
+                var colLeft = new float[colCount];
+                float curX = -totalWidth * .5f;
+                for (int c = 0; c < colCount; c++)
+                {
+                    colLeft[c] = curX;
+                    curX += colMaxTiles[c] * w + colGap;
+                }
+
+                var laneRight = seats[i].localRotation * Vector3.right;
+                var laneForward = seats[i].localRotation * Vector3.forward;
+                for (int k = 0; k < indices.Length; k++)
+                {
+                    int j = indices[k];
                     var g = v.table[j];
-                    foreach (int id in g.ids)
+                    int col = k / rowsPerCol;
+                    int row = k % rowsPerCol;
+                    float x0 = colLeft[col] + w * .5f;
+                    float z = zStart + row * rowStep;
+                    for (int ti = 0; ti < g.ids.Length; ti++)
                     {
-                        if (x > -z - .08f) { z += w * 1.62f; x = z + .08f; }
-                        var p = new Vector3(x, .762f + w * .25f, z);
-                        Tiles.Make(lane, p, id, w * .95f, true);
-                        Target(lane, p, new(w, w * .62f, w * 1.35f), Spot.Meld, j);
+                        var p = new Vector3(x0 + ti * w, .761f + mh * .5f, z);
+                        bool flipped = (g.flippedMask & (1 << ti)) != 0;
+                        var tObj = Tiles.Make(lane, p, flipped ? -1 : g.ids[ti], w * .95f, true);
+                        if (flipped) tObj.localRotation = Quaternion.Euler(-90, 0, 0);
+                        Target(lane, p, new(w, mh + .006f, w * 1.35f), Spot.Meld, j, ti);
                         meldTargets[j] = lane.TransformPoint(p);
-                        x += w;
                     }
-                    x += w * .65f;
+                    var localMid = new Vector3(x0 + (g.ids.Length - 1) * w * .5f, 0, z);
+                    var roomMid = room.InverseTransformPoint(lane.TransformPoint(localMid));
+                    meldFrames.Add(new MeldFrame(j, roomMid, laneRight, laneForward, g.ids.Length, w));
                 }
             }
         }
 
+        public void StartDealAnimation()
+        {
+            dealAnim = 0f;
+            ambience?.PlayDeal();
+        }
+
+        public void PlayChatPop() => ambience?.PlayChatPop();
+
+        public Vector3 HeadWorld(int seat) =>
+            (uint)seat < 4 && people[seat] != null ? people[seat].HeadWorld : Vector3.up * 1.8f;
+
+        public void FlickCigarette(int s, Vector3 roomTarget, bool wasLit)
+        {
+            if ((uint)s >= 4 || people[s] == null) return;
+            var start = people[s].CigaretteWorld;
+            var target = room.TransformPoint(roomTarget);
+            var others = new List<Vector3>(6);
+            for (int i = 0; i < 4; i++)
+            {
+                if (i == s || people[i] == null) continue;
+                others.Add(people[i].TorsoWorld);
+                others.Add(people[i].HeadWorld - Vector3.up * .18f);
+            }
+            Cigarette.LaunchFlick(app, room, start, target, wasLit, others.ToArray());
+        }
+
+        public bool LookingAtAshtray()
+        {
+            var ray = camera.ViewportPointToRay(new Vector3(.5f, .5f, 0));
+            var seat = seats[me];
+            var localRay = new Ray(seat.InverseTransformPoint(ray.origin), seat.InverseTransformDirection(ray.direction));
+            return Cigarette.Target.IntersectRay(localRay);
+        }
+
+        public Vector3 AimRoomTarget()
+        {
+            var ray = camera.ViewportPointToRay(new Vector3(.5f, .5f, 0));
+            // Check if aiming directly toward one of the other 3 players first so flicking at a friend hits accurately!
+            float bestDist = 10f;
+            Vector3 bestWorld = default;
+            bool hitPlayer = false;
+            for (int i = 0; i < 4; i++)
+            {
+                if (i == me || people[i] == null) continue;
+                foreach (var pt in new[] { people[i].TorsoWorld, people[i].HeadWorld - Vector3.up * .18f })
+                {
+                    float along = Vector3.Dot(pt - ray.origin, ray.direction);
+                    if (along <= .2f || along >= bestDist) continue;
+                    float perp = Vector3.Distance(ray.origin + ray.direction * along, pt);
+                    if (perp < .34f)
+                    {
+                        bestDist = along;
+                        bestWorld = pt;
+                        hitPlayer = true;
+                    }
+                }
+            }
+            if (hitPlayer) return room.InverseTransformPoint(bestWorld);
+            if (Physics.Raycast(ray, out var hit, 9f)) return room.InverseTransformPoint(hit.point);
+            var felt = new Plane(Vector3.up, room.TransformPoint(new Vector3(0, .761f, 0)));
+            if (felt.Raycast(ray, out float enter) && enter > .1f && enter < 8f)
+                return room.InverseTransformPoint(ray.GetPoint(enter));
+            return room.InverseTransformPoint(ray.GetPoint(3.4f));
+        }
+
+        public void ReachTo(int s, float roomX, float roomZ)
+        {
+            if ((uint)s >= 4 || people[s] == null) return;
+            var worldTarget = room.TransformPoint(new Vector3(roomX, .83f, roomZ));
+            people[s].Reach = seats[s].InverseTransformPoint(worldTarget);
+            people[s].Until = Time.time + .95f;
+        }
+
         public void Animate(EventKind kind, int s, int meld)
         {
-            if (s < 0 || kind is EventKind.Warning or EventKind.Penalty or EventKind.Confirm) return;
-            sound.pitch = UnityEngine.Random.Range(.89f, 1.15f);
-            sound.PlayOneShot(sound.clip);
+            if (kind == EventKind.Deal)
+            {
+                StartDealAnimation();
+                return;
+            }
+            if (s < 0 || kind is EventKind.Warning or EventKind.Penalty or EventKind.Confirm or EventKind.Emote or EventKind.Reach or EventKind.FlickCigarette) return;
+            var clip = tileAudio.PickClip(kind);
+            sound.pitch = UnityEngine.Random.Range(.95f, 1.06f);
+            sound.PlayOneShot(clip, UnityEngine.Random.Range(.80f, .96f));
             var p = people[s];
             // A draw also emits Pick. Preserve the initial reach to the stack or pile.
             if (kind == EventKind.Pick)
@@ -181,28 +538,214 @@ namespace Okey.Game
                 picking[s] = p.Until <= Time.time;
                 return;
             }
-            var target = kind switch
+            Vector3 target;
+            if ((kind == EventKind.TakeDiscard || kind == EventKind.Discard) && (uint)meld < 4)
             {
-                EventKind.Draw => new Vector3(0, 1, 0),
-                EventKind.TakeDiscard => new Vector3(-Pile.x, .91f, Pile.z),
-                EventKind.Discard => Pile + Vector3.up * .102f,
-                EventKind.Open or EventKind.Swap or EventKind.AddToMeld =>
-                    (uint)meld < meldTargets.Length ? seats[s].InverseTransformPoint(meldTargets[meld]) + Vector3.up * .09f
-                        : new Vector3(0, .84f, -.65f),
-                _ => new Vector3(.25f, 1.04f, -1.13f)
-            };
+                target = seats[s].InverseTransformPoint(seats[meld].TransformPoint(Pile + Vector3.up * .08f));
+            }
+            else
+            {
+                target = kind switch
+                {
+                    EventKind.Draw => new Vector3(0, .90f, 0),
+                    EventKind.TakeDiscard => new Vector3(-Pile.x, .88f, Pile.z),
+                    EventKind.Discard => Pile + Vector3.up * .09f,
+                    EventKind.Open or EventKind.Swap or EventKind.AddToMeld or EventKind.TakeFromMeld or EventKind.MoveMeld =>
+                        (uint)meld < meldTargets.Length ? seats[s].InverseTransformPoint(meldTargets[meld]) + Vector3.up * .08f
+                            : new Vector3(0, .84f, -.55f),
+                    _ => new Vector3(.25f, 1.04f, -1.13f)
+                };
+            }
             p.Reach = target;
-            p.Until = Time.time + .43f;
+            float dist = Vector3.Distance(new Vector3(.35f, 1.15f, -1.65f), target);
+            p.Until = Time.time + Mathf.Clamp(.48f + dist * .16f, .52f, .92f);
         }
 
         void SetCamera(Vector2 look)
         {
+            lastLook = look;
             var seat = seats[me];
-            camera.transform.SetPositionAndRotation(seat.TransformPoint(people[me].Eye + CameraLift),
-                seat.rotation * Quaternion.Euler(-look.y, look.x, 0));
+            Vector3 seatedPos = seat.TransformPoint(people[me].Eye + CameraLift);
+            Quaternion seatedRot = seat.rotation * Quaternion.Euler(-look.y, look.x, 0);
+            // Position cleanly below the hanging lamp shade + hide lamp meshes in Top-Down so view is 100% unobstructed.
+            Vector3 topPos = seat.TransformPoint(new Vector3(0, 2.22f, -.06f));
+            Quaternion topRot = seat.rotation * Quaternion.Euler(90, 0, 0);
+            camera.transform.SetPositionAndRotation(
+                Vector3.Lerp(seatedPos, topPos, topDownBlend),
+                Quaternion.Slerp(seatedRot, topRot, topDownBlend));
+            bool showLamp = topDownBlend < .28f;
+            for (int i = 0; i < centerLampMeshes.Length; i++)
+                if (centerLampMeshes[i] && centerLampMeshes[i].enabled != showLamp)
+                    centerLampMeshes[i].enabled = showLamp;
+            float targetFov = TopDown
+                ? (Zooming ? 36f : 65f)
+                : (Zooming ? Mathf.Clamp(fov * .46f, 26f, 38f) : fov);
+            camera.fieldOfView = Mathf.Lerp(camera.fieldOfView, targetFov, 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime));
         }
 
-        public void ClearHover() => hover.enabled = false;
+        public void ClearHover()
+        {
+            hover.enabled = false;
+            HidePreview();
+        }
+
+        public void HidePreview()
+        {
+            if (previewRoot) previewRoot.gameObject.SetActive(false);
+        }
+
+        public Vector3 SnapTablePoint(Vector3 rawRoomPos, int placeCount, int ignoreMeld, int quarterTurns, out bool snapped)
+        {
+            int owner = (uint)ignoreMeld < (old?.table?.Length ?? 0) ? old.table[ignoreMeld].owner : me;
+            var rot = seats[owner].localRotation * Quaternion.Euler(0, 90f * quarterTurns, 0);
+            return SnapPoint(rawRoomPos, rot * Vector3.right, rot * Vector3.forward,
+                placeCount, meldFrames, ignoreMeld, out snapped);
+        }
+
+        internal static Vector3 SnapPoint(Vector3 raw, Vector3 myRight, Vector3 myForward,
+            int placeCount, IReadOnlyList<MeldFrame> frames, int ignoreMeld, out bool snapped)
+        {
+            const float W = .062f;
+            float myHalfW = Mathf.Max(1, placeCount) * W * .5f;
+            float myHalfH = W * .95f * 1.34f * .5f;
+            Vector3 clamped = new(Mathf.Clamp(raw.x, -1.16f, 1.16f), 0, Mathf.Clamp(raw.z, -1.16f, 1.16f));
+            snapped = false;
+            if (frames == null || frames.Count == 0) return clamped;
+
+            bool Overlaps(Vector3 pos)
+            {
+                for (int i = 0; i < frames.Count; i++)
+                {
+                    var f = frames[i];
+                    if (f.MeldIndex == ignoreMeld) continue;
+                    bool parallel = Mathf.Abs(Vector3.Dot(f.Right, myRight)) > .5f;
+                    float fHalfW = parallel ? f.HalfW : f.HalfH;
+                    float fHalfH = parallel ? f.HalfH : f.HalfW;
+                    Vector3 d = pos - f.Center;
+                    if (Mathf.Abs(Vector3.Dot(d, myRight)) < fHalfW + myHalfW - .008f &&
+                        Mathf.Abs(Vector3.Dot(d, myForward)) < fHalfH + myHalfH - .008f)
+                        return true;
+                }
+                return false;
+            }
+
+            Vector3 ClampFelt(Vector3 p) => new(Mathf.Clamp(p.x, -1.16f, 1.16f), 0, Mathf.Clamp(p.z, -1.16f, 1.16f));
+
+            // 1. Direct flush side-by-side snap on the exact same row (right or left of an existing tile/meld).
+            float bestDist = float.MaxValue;
+            Vector3 best = clamped;
+            bool found = false;
+            for (int i = 0; i < frames.Count; i++)
+            {
+                var f = frames[i];
+                if (f.MeldIndex == ignoreMeld) continue;
+                bool parallel = Mathf.Abs(Vector3.Dot(f.Right, myRight)) > .5f;
+                float fHalfW = parallel ? f.HalfW : f.HalfH;
+                Vector3 d = clamped - f.Center;
+                float dx = Vector3.Dot(d, myRight);
+                float dz = Vector3.Dot(d, myForward);
+                if (Mathf.Abs(dz) > .075f) continue;
+
+                float flush = fHalfW + myHalfW;
+                foreach (float sideX in new[] { flush, -flush })
+                {
+                    if (Mathf.Abs(dx - sideX) > .070f) continue;
+                    var cand = ClampFelt(f.Center + myRight * sideX);
+                    if (Overlaps(cand)) continue;
+                    float dist = Vector3.Distance(clamped, cand);
+                    if (dist < bestDist) { bestDist = dist; best = cand; found = true; }
+                }
+            }
+            if (found) { snapped = true; return best; }
+
+            // 2. Clean stacked row directly above or below an existing meld, aligning edges or centers when close.
+            for (int i = 0; i < frames.Count; i++)
+            {
+                var f = frames[i];
+                if (f.MeldIndex == ignoreMeld) continue;
+                bool parallel = Mathf.Abs(Vector3.Dot(f.Right, myRight)) > .5f;
+                float fHalfW = parallel ? f.HalfW : f.HalfH;
+                float fHalfH = parallel ? f.HalfH : f.HalfW;
+                Vector3 d = clamped - f.Center;
+                float dx = Vector3.Dot(d, myRight);
+                float dz = Vector3.Dot(d, myForward);
+                if (Mathf.Abs(dx) > fHalfW + myHalfW + .12f) continue;
+
+                float rowPitch = fHalfH + myHalfH + .014f;
+                foreach (float sideZ in new[] { rowPitch, -rowPitch })
+                {
+                    if (Mathf.Abs(dz - sideZ) > .042f) continue;
+                    float targetX = dx;
+                    float bestEdge = .045f;
+                    foreach (float alignX in new[] { -fHalfW + myHalfW, fHalfW - myHalfW, 0f })
+                    {
+                        float err = Mathf.Abs(dx - alignX);
+                        if (err < bestEdge) { bestEdge = err; targetX = alignX; }
+                    }
+                    var cand = ClampFelt(f.Center + myRight * targetX + myForward * sideZ);
+                    if (Overlaps(cand)) continue;
+                    float dist = Vector3.Distance(clamped, cand);
+                    if (dist < bestDist) { bestDist = dist; best = cand; found = true; }
+                }
+            }
+            if (found) { snapped = true; return best; }
+
+            // 3. Same-row horizontal line alignment for separate melds placed next to each other with a gap.
+            float bestRowErr = .052f;
+            for (int i = 0; i < frames.Count; i++)
+            {
+                var f = frames[i];
+                if (f.MeldIndex == ignoreMeld) continue;
+                bool parallel = Mathf.Abs(Vector3.Dot(f.Right, myRight)) > .5f;
+                float fHalfW = parallel ? f.HalfW : f.HalfH;
+                Vector3 d = clamped - f.Center;
+                float dx = Vector3.Dot(d, myRight);
+                float dz = Vector3.Dot(d, myForward);
+                float rowErr = Mathf.Abs(dz);
+                if (rowErr >= bestRowErr || Mathf.Abs(dx) > fHalfW + myHalfW + .42f) continue;
+                float minDx = fHalfW + myHalfW + .004f;
+                float safeDx = Mathf.Abs(dx) < minDx ? (dx >= 0 ? minDx : -minDx) : dx;
+                var cand = ClampFelt(f.Center + myRight * safeDx);
+                if (Overlaps(cand)) continue;
+                bestRowErr = rowErr;
+                best = cand;
+                found = true;
+            }
+            if (found) { snapped = true; return best; }
+
+            return clamped;
+        }
+
+        public void ShowPreview(Vector3 roomPos, int tileCount, bool snapped = false, int ownerSeat = -1, int quarterTurns = 0)
+        {
+            if (tileCount <= 0) { HidePreview(); return; }
+            if (!previewRoot || previewCount != tileCount)
+            {
+                if (previewRoot) Object.Destroy(previewRoot.gameObject);
+                previewRoot = Root(room, "YerleştirmeÖnizleme");
+                previewCount = tileCount;
+                previewSnapped = false;
+                const float w = .062f;
+                int shown = Mathf.Min(tileCount, 12);
+                float x0 = -(shown - 1) * w * .5f;
+                previewRenderers = new MeshRenderer[shown];
+                for (int i = 0; i < shown; i++)
+                    previewRenderers[i] = Tiles.MakeGhost(previewRoot,
+                        new Vector3(x0 + i * w, .761f + w * .95f * Tiles.ThicknessRatio * .5f + .003f, 0), w * .95f, true)
+                        .GetComponent<MeshRenderer>();
+            }
+            if (previewSnapped != snapped)
+            {
+                previewSnapped = snapped;
+                var mat = Tiles.GhostMaterial(snapped);
+                for (int i = 0; i < previewRenderers.Length; i++)
+                    if (previewRenderers[i]) previewRenderers[i].sharedMaterial = mat;
+            }
+            int seatIdx = (uint)ownerSeat < 4 ? ownerSeat : me;
+            previewRoot.gameObject.SetActive(true);
+            previewRoot.localPosition = new Vector3(Mathf.Clamp(roomPos.x, -1.16f, 1.16f), 0, Mathf.Clamp(roomPos.z, -1.16f, 1.16f));
+            previewRoot.localRotation = seats[seatIdx].localRotation * Quaternion.Euler(0, 90f * quarterTurns, 0);
+        }
 
         void Outline(Transform basis, Vector3 pos, Vector2 size, bool flat)
         {
@@ -217,40 +760,74 @@ namespace Okey.Game
             hover.SetPosition(3, new(half.x, -half.y, 0));
         }
 
-        PropState? LookedAtProp(Ray world)
+        PropState? LookedAtProp(Ray world, Chair myChair)
         {
             var seat = seats[me];
             var ray = new Ray(seat.InverseTransformPoint(world.origin), seat.InverseTransformDirection(world.direction));
-            if (Tea.Target.IntersectRay(ray)) return PropState.TeaHand;
+            if (myChair.prop == PropState.CigaretteUnlit)
+                return Cigarette.LighterTarget.IntersectRay(ray) ? PropState.CigaretteLighting : null;
+            if (myChair.prop != PropState.Rest) return null;
+            if (Tea.Target.IntersectRay(ray)) return myChair.sip >= Chair.Empty ? PropState.TeaClink : PropState.TeaHand;
+            if (Rosary.Target.IntersectRay(ray)) return PropState.RosaryHand;
+            if (Cigarette.PackTarget.IntersectRay(ray)) return PropState.CigaretteUnlit;
+            if (Cigarette.LighterTarget.IntersectRay(ray)) return PropState.CigaretteLighting;
             if (Cigarette.Target.IntersectRay(ray)) return PropState.CigaretteHand;
             return null;
         }
 
-        public Hit Point(Vector2 look, out Vector3 aim, out PropState? prop)
+        public Hit Point(Vector2 look, Vector2? screenCursor, out Vector3 aim, out PropState? prop, out Vector3 tablePoint)
         {
             SetCamera(look);
-            var ray = camera.ViewportPointToRay(new Vector3(.5f, .5f, 0));
-            prop = old.chairs[me].prop == PropState.Rest ? LookedAtProp(ray) : null;
-            bool found = Physics.Raycast(ray, out var hit, 5);
+            var ray = TopDown && screenCursor.HasValue
+                ? camera.ScreenPointToRay(screenCursor.Value)
+                : camera.ViewportPointToRay(new Vector3(.5f, .5f, 0));
+
+            // Compute exact intersection with the felt plane for free table placement.
+            var feltPlane = new Plane(Vector3.up, room.TransformPoint(new Vector3(0, .761f, 0)));
+            tablePoint = feltPlane.Raycast(ray, out float enter)
+                ? room.InverseTransformPoint(ray.GetPoint(enter))
+                : default;
+
+            prop = TopDown ? null : LookedAtProp(ray, old.chairs[me]);
+            bool found = Physics.Raycast(ray, out var hit, 6f);
             aim = found ? seats[me].InverseTransformPoint(hit.point) : new Vector3(.35f, 1, -1.18f);
-            if (aim.z > -.22f) aim.z = -.22f;
+            aim = new Vector3(Mathf.Clamp(aim.x, -1.28f, 1.28f), Mathf.Clamp(aim.y, .75f, 1.8f), Mathf.Clamp(aim.z, -1.95f, 1.28f));
             Pose(me, look, aim);
             if (prop.HasValue)
             {
-                var bounds = prop == PropState.TeaHand ? Tea.Target : Cigarette.Target;
+                var bounds = prop.Value switch
+                {
+                    PropState.TeaHand or PropState.TeaClink => Tea.Target,
+                    PropState.RosaryHand => Rosary.Target,
+                    PropState.CigaretteUnlit => Cigarette.PackTarget,
+                    PropState.CigaretteLighting => Cigarette.LighterTarget,
+                    _ => Cigarette.Target
+                };
                 Outline(seats[me], bounds.center, new(bounds.size.x, bounds.size.z), true);
+                hoveredPile = -1;
                 return null;
             }
             if (!found || !hit.collider.TryGetComponent<Hit>(out var target))
             {
+                if (!Zooming) hoveredPile = -1;
                 ClearHover();
                 return null;
             }
+            if (target.spot == Spot.Pile) hoveredPile = target.index;
+            else if (!Zooming) hoveredPile = -1;
+
             var size = ((BoxCollider)hit.collider).size;
-            if (target.spot == Spot.Center && old.chairs[me].selected == 0)
-                ClearHover(); // The felt is a drop target only while opening a group.
+            bool hasPlacement = old.chairs[me].selected != 0 || ((TopDown || old.mode == RuleMode.Free) && old.held >= 0);
+            if (target.spot == Spot.Center && !hasPlacement)
+                ClearHover();
+            else if (target.spot == Spot.Center && (TopDown || old.mode == RuleMode.Free))
+                hover.enabled = false; // Show translucent tile ghost instead of huge felt rectangle.
             else if (target.spot == Spot.Slot)
-                Outline(target.transform, Vector3.back * .023f, new(.077f, .103f), false);
+                Outline(target.transform, Vector3.back * .011f, new(.077f, .103f), false);
+            else if (target.spot is Spot.RadioVolume or Spot.RadioTune)
+                Outline(target.transform, Vector3.forward * .026f, new(.066f, .066f), false);
+            else if (target.spot == Spot.RadioSkip)
+                Outline(target.transform, Vector3.forward * .026f, new(.102f, .032f), false);
             else
                 Outline(target.transform, Vector3.up * (size.y * .5f + .003f), new(size.x, size.z), true);
             return target;
@@ -264,13 +841,54 @@ namespace Okey.Game
 
         public void Tick(Snapshot v)
         {
-            for (int i = 0; i < 4; i++) people[i].Tick(v.chairs[i]);
-            camera.transform.position = seats[me].TransformPoint(people[me].Eye + CameraLift);
+            float dt = Time.unscaledDeltaTime;
+            ambience?.Tick();
+            Radio?.Tick();
+            topDownBlend = Mathf.Lerp(topDownBlend, TopDown ? 1f : 0f, 1f - Mathf.Exp(-10f * dt));
+
+            // Smooth shuffle & deal slide-out animation at the start of every hand.
+            if (dealAnim < 1f)
+            {
+                dealAnim = Mathf.Min(1f, dealAnim + dt / 1.35f);
+                float ease = 1f - Mathf.Pow(1f - dealAnim, 3f);
+                if (center)
+                {
+                    center.localRotation = Quaternion.Euler(0, (1f - ease) * 140f, 0);
+                    center.localScale = Vector3.one * Mathf.Lerp(.78f, 1f, ease);
+                }
+                for (int i = 0; i < 4; i++)
+                {
+                    if (!tiles[i]) continue;
+                    var rackRow = tiles[i].Find("Sıralar");
+                    if (!rackRow) continue;
+                    var fromCenter = new Vector3(Mathf.Sin((1f - ease) * 4.5f + i) * .16f * (1f - ease), .79f, 0);
+                    rackRow.localPosition = Vector3.Lerp(fromCenter, racks[i].localPosition, ease);
+                    rackRow.localRotation = Quaternion.Slerp(Quaternion.Euler(90, (1f - ease) * 85f, 0), racks[i].localRotation, ease);
+                }
+            }
+
+            for (int i = 0; i < 4; i++)
+            {
+                people[i].Tick(v.chairs[i]);
+                bool shouldFan = Zooming && (hoveredPile == i || TopDown) && discardHolders[i].Count > 1;
+                float prev = fanBlend[i];
+                fanBlend[i] = Mathf.Lerp(fanBlend[i], shouldFan ? 1f : 0f, 1f - Mathf.Exp(-14f * dt));
+                if (Mathf.Abs(fanBlend[i] - prev) > .0005f)
+                {
+                    for (int k = 0; k < discardHolders[i].Count; k++)
+                    {
+                        var h = discardHolders[i][k];
+                        if (h) h.localPosition = Vector3.Lerp(DiscardStackedPos(k), DiscardFannedPos(k), fanBlend[i]);
+                    }
+                }
+            }
+            SetCamera(lastLook);
         }
 
         public void Dispose()
         {
-            Object.Destroy(sound.clip);
+            Radio?.Dispose();
+            tileAudio?.Dispose();
             Object.Destroy(room.gameObject);
         }
     }

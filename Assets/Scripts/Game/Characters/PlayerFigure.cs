@@ -11,7 +11,8 @@ namespace Okey.Game
         readonly Arm[] arms = new Arm[2];
         readonly Tea tea;
         readonly Cigarette cigarette;
-        float teaLift, cigaretteLift, toMouth;
+        readonly Rosary rosary;
+        float teaLift, cigaretteLift, rosaryLift, toMouth, lighterLift, lastCigActiveAt;
         static readonly Vector3 Hand = new(-.35f, 1.12f, -1.27f);
         static readonly Vector3 Lips = new(0, -.099f, .166f);
         readonly bool local;
@@ -22,6 +23,9 @@ namespace Okey.Game
         public Transform Grip => figure?.Grip ?? right;
         public Vector3 TileOffset => figure == null ? new(-.067f, .019f, .064f) : new(-.042f, .037f, .035f);
         public Vector3 Eye => figure?.Eye ?? Board.Eye;
+        public Vector3 HeadWorld => root.TransformPoint(figure != null ? figure.HeadTop : new Vector3(0, 1.92f, -1.82f));
+        public Vector3 TorsoWorld => root.TransformPoint(new Vector3(0, 1.28f, -1.78f));
+        public Vector3 CigaretteWorld => cigarette.Body.position;
         public int Avatar { get; }
         public Transform RootObject => root;
 
@@ -32,6 +36,7 @@ namespace Okey.Game
             root = Root(seat, "Oyuncu");
             tea = new Tea(root);
             cigarette = new Cigarette(root);
+            rosary = new Rosary(root);
             figure = SeatedFigure.Create(root, style, local);
             if (figure != null) return;
             int jacket = new[] { 0x614331, 0x314057, 0x21606b, 0x242225 }[style];
@@ -89,69 +94,141 @@ namespace Okey.Game
         }
 
         Quaternion ViewRotation => Quaternion.Euler(-Look.y, Look.x, 0);
+        Quaternion ClampedMouthGaze => Quaternion.Euler(-Mathf.Clamp(Look.y, -32f, 22f), Mathf.Clamp(Look.x, -42f, 42f), 0);
 
         public void SyncProp(Chair c, Chair previous)
         {
             tea.Sync(c.sip);
-            if (figure != null) return;
-            if (previous?.prop != PropState.CigaretteMouth || c.prop != PropState.CigaretteHand) return;
-            var origin = local ? Board.Eye + ViewRotation * new Vector3(0, -.11f, .23f)
-                : head.localPosition + head.localRotation * Lips;
-            var forward = local ? ViewRotation : head.localRotation;
+            cigarette.Sync(c.cig, c.cigLit);
+            if (previous != null)
+            {
+                if (previous.prop == PropState.TeaClink && c.prop == PropState.Rest && c.sip == 0)
+                    tea.PlayRefill();
+                if (previous.prop != PropState.CigaretteLighting && c.prop == PropState.CigaretteLighting)
+                    cigarette.PlayLighter();
+                if (previous.prop != PropState.CigaretteMouth && c.prop == PropState.CigaretteMouth)
+                    cigarette.PlayInhale();
+                if (previous.prop != c.prop && IsCigState(c.prop))
+                    lastCigActiveAt = Time.time;
+            }
+            bool exhaled = previous?.prop == PropState.CigaretteMouth &&
+                (c.prop == PropState.CigaretteHand || c.prop == PropState.Rest);
+            if (!exhaled) return;
+            Vector3 origin;
+            Quaternion forward;
+            if (local)
+            {
+                origin = Eye + Board.CameraLift + ViewRotation * new Vector3(0, -.10f, .24f);
+                forward = ViewRotation;
+            }
+            else if (figure != null)
+            {
+                origin = figure.Mouth + figure.Gaze * new Vector3(0, -.01f, .06f);
+                forward = figure.Gaze;
+            }
+            else
+            {
+                origin = head.localPosition + head.localRotation * Lips;
+                forward = head.localRotation;
+            }
             cigarette.Puff(root.TransformPoint(origin), root.TransformDirection(forward * Vector3.forward));
+        }
+
+        static bool IsCigState(PropState s) =>
+            s is PropState.CigaretteHand or PropState.CigaretteMouth or PropState.CigaretteUnlit or PropState.CigaretteLighting;
+
+        static bool IsRosaryState(PropState s) =>
+            s is PropState.RosaryHand or PropState.RosaryPull;
+
+        void PositionLighter(bool lighting, float t)
+        {
+            lighterLift = Mathf.Lerp(lighterLift, lighting ? 1 : 0, t);
+            var tipSeat = root.InverseTransformPoint(cigarette.Body.TransformPoint(cigarette.TipLocal));
+            var flameTarget = tipSeat + new Vector3(.004f, -.095f, .004f);
+            cigarette.Lighter.localPosition = Vector3.Lerp(Cigarette.LighterRest, flameTarget, lighterLift);
+            cigarette.Lighter.localRotation = Quaternion.Slerp(Cigarette.LighterRestRotation, Quaternion.Euler(0, -15, 0), lighterLift);
         }
 
         void MoveProps(PropState state, float t)
         {
             bool teaHeld = state is PropState.TeaHand or PropState.TeaMouth;
-            bool cigaretteHeld = state is PropState.CigaretteHand or PropState.CigaretteMouth;
-            bool usingProp = state is PropState.TeaMouth or PropState.CigaretteMouth;
+            bool teaClink = state == PropState.TeaClink;
+            bool cigaretteHeld = IsCigState(state);
+            bool rosaryHeld = IsRosaryState(state);
+            bool usingCig = state is PropState.CigaretteMouth or PropState.CigaretteLighting;
+            bool usingProp = state == PropState.TeaMouth || usingCig;
+            bool lighting = state == PropState.CigaretteLighting;
             teaLift = Mathf.Lerp(teaLift, teaHeld ? 1 : 0, t);
             cigaretteLift = Mathf.Lerp(cigaretteLift, cigaretteHeld ? 1 : 0, t);
+            rosaryLift = Mathf.Lerp(rosaryLift, rosaryHeld ? 1 : 0, t);
             toMouth = Mathf.Lerp(toMouth, usingProp ? 1 : 0, t);
 
             // Blend the reach, not camera transforms. A fast turn must not sweep a prop through the eye.
             var view = local ? ViewRotation : head.localRotation;
-            // Bring the grip above the chest when looking straight down.
             var offset = Vector3.Lerp(new(-.103f, -.108f, .32f), new(-.078f, -.059f, .188f),
                 Mathf.InverseLerp(-50, -75, Look.y));
-            var mouth = local ? Board.Eye + view * offset
+            var mouth = local ? Eye + Board.CameraLift + view * offset
                 : head.localPosition + view * Lips;
             var sip = view * Quaternion.Euler(local ? -60 : -48, 0, 0);
             var glassCenter = local ? mouth : mouth - sip * new Vector3(0, .05f, -.03f);
             tea.Glass.localPosition = Vector3.Lerp(Tea.Rest, Vector3.Lerp(Hand, glassCenter, toMouth), teaLift);
             tea.Glass.localRotation = Quaternion.Slerp(Quaternion.identity, sip, teaLift * toMouth);
-            tea.Tick(state == PropState.TeaMouth);
+            tea.Tick(state == PropState.TeaMouth, teaClink);
 
-            var angle = Quaternion.Slerp(Quaternion.Euler(0, -40, 0),
-                view * Quaternion.Euler(12, local ? -58 : -26, 0), toMouth);
-            cigarette.Body.localPosition = Vector3.Lerp(Cigarette.Rest, Vector3.Lerp(Hand, mouth, toMouth), cigaretteLift);
-            cigarette.Body.localRotation = Quaternion.Slerp(Cigarette.RestRotation, angle, cigaretteLift);
-            cigarette.Glow(state == PropState.CigaretteMouth);
+            var cigMouth = local ? Eye + Board.CameraLift + ClampedMouthGaze * new Vector3(-.05f, -.11f, .27f) : mouth;
+            var cigHand = new Vector3(-.30f, 1.15f, -1.30f);
+            var rosHand = new Vector3(-.33f, 1.09f, -1.32f);
 
             var wrist = new Vector3(-.47f, .84f, -1.37f);
-            var grip = Quaternion.Slerp(Quaternion.identity, view, toMouth);
+            var grip = Quaternion.Slerp(Quaternion.identity, ClampedMouthGaze, toMouth);
             if (teaHeld) wrist = tea.Glass.localPosition + grip * new Vector3(-.081f, -.012f, 0);
-            if (cigaretteHeld) wrist = cigarette.Body.localPosition + grip * new Vector3(-.071f, -.052f, .004f);
+            else if (teaClink) wrist = Tea.Rest + new Vector3(Mathf.Cos(Time.time * 16f) * .018f, .095f, Mathf.Sin(Time.time * 16f) * .018f);
+            else if (cigaretteHeld) wrist = Vector3.Lerp(cigHand, cigMouth, toMouth);
+            else if (rosaryHeld) wrist = rosHand + (state == PropState.RosaryPull ? new Vector3(0, Mathf.Sin(Time.time * 14f) * .014f, 0) : default);
             arms[0].Move(wrist, usingProp ? 1 : t);
+
+            // Anchor cigarette clearly above/between index & middle fingers so it's never hidden inside the palm.
+            var fingerPinch = arms[0].palm.localPosition + new Vector3(.018f, .028f, .048f);
+            var cigAngle = Quaternion.Slerp(Quaternion.Euler(-34f, 24f, 0),
+                ClampedMouthGaze * Quaternion.Euler(8f, -14f, 0), toMouth);
+            cigarette.Body.localPosition = Vector3.Lerp(Cigarette.Rest, fingerPinch, cigaretteLift);
+            cigarette.Body.localRotation = Quaternion.Slerp(Cigarette.RestRotation, cigAngle, cigaretteLift);
+            PositionLighter(lighting, t);
+            cigarette.TickVisual(state);
+
+            var rosaryGrip = arms[0].palm.localPosition + new Vector3(.015f, -.012f, .022f);
+            rosary.Body.localPosition = Vector3.Lerp(Rosary.Rest, rosaryGrip, rosaryLift);
+            rosary.Tick(rosaryHeld, state == PropState.RosaryPull);
         }
 
-        void MoveTea(PropState state, float t)
+        void MoveSeatedProps(PropState state, float t)
         {
-            bool held = state is PropState.TeaHand or PropState.TeaMouth;
+            bool teaHeld = state is PropState.TeaHand or PropState.TeaMouth;
+            bool teaClink = state == PropState.TeaClink;
             bool drinking = state == PropState.TeaMouth;
-            toMouth = Mathf.Lerp(toMouth, drinking ? 1 : 0, t);
-            var angle = Quaternion.Slerp(Quaternion.identity,
-                figure.Gaze * Quaternion.Euler(-52, 0, 0), toMouth);
-            var rim = figure.Mouth - angle * new Vector3(0, .05f, -.03f);
-            var offset = Vector3.Lerp(new(.058f, .008f, 0), new(.049f, .015f, -.008f), toMouth);
+            bool cigHeld = IsCigState(state);
+            bool cigAtMouth = state is PropState.CigaretteMouth or PropState.CigaretteLighting;
+            bool lighting = state == PropState.CigaretteLighting;
+            bool rosaryHeld = IsRosaryState(state);
+
+            teaLift = Mathf.Lerp(teaLift, teaHeld ? 1 : 0, t);
+            cigaretteLift = Mathf.Lerp(cigaretteLift, cigHeld ? 1 : 0, t);
+            rosaryLift = Mathf.Lerp(rosaryLift, rosaryHeld ? 1 : 0, t);
+            toMouth = Mathf.Lerp(toMouth, (drinking || cigAtMouth) ? 1 : 0, t);
+
             var rest = new Vector3(-.41f, .84f, -1.36f);
-            var target = Vector3.Lerp(Hand, rim, toMouth) - offset;
+            var view = local ? ViewRotation : figure.Gaze;
+
+            // Tea: wrap fingers snugly around the ince-belli glass waist with natural inward wrist angle!
             var glass = tea.Glass;
-            if (held)
+            if (teaHeld)
             {
+                var angle = Quaternion.Slerp(Quaternion.identity, figure.Gaze * Quaternion.Euler(-52, 0, 0), toMouth);
+                var rim = figure.Mouth - angle * new Vector3(0, .05f, -.03f);
+                var offset = Vector3.Lerp(new(.028f, .004f, .024f), new(.024f, .010f, .016f), toMouth);
+                var target = Vector3.Lerp(Hand, rim, toMouth) - offset;
                 if (glass.parent != figure.TeaGrip) glass.SetParent(figure.TeaGrip, true);
-                figure.MoveLeft(target, t);
+                figure.MoveLeft(target, t, wristRoll: 34f, wristPitch: 6f);
                 glass.localPosition = Vector3.Lerp(glass.localPosition, offset, t);
                 glass.localRotation = Quaternion.Slerp(glass.localRotation, angle, t);
             }
@@ -160,28 +237,111 @@ namespace Okey.Game
                 if (glass.parent != root) glass.SetParent(root, true);
                 glass.localPosition = Vector3.Lerp(glass.localPosition, Tea.Rest, t);
                 glass.localRotation = Quaternion.Slerp(glass.localRotation, Quaternion.identity, t);
+            }
+            tea.Tick(drinking, teaClink);
+
+            // Solve left arm in seat space (never camera-turret rotated) so looking left/down never twists the arm backward!
+            if (teaClink)
+            {
+                var stir = Tea.Rest + new Vector3(Mathf.Cos(Time.time * 16f) * .020f, .092f, Mathf.Sin(Time.time * 16f) * .020f);
+                figure.MoveLeft(stir, Mathf.Min(1f, t * 1.8f));
+            }
+            else if (cigHeld)
+            {
+                if (cigAtMouth) lastCigActiveAt = Time.time;
+                bool idleRelaxed = !cigAtMouth && Time.time - lastCigActiveAt >= 5f;
+                var mouthPose = local
+                    ? Eye + Board.CameraLift + ClampedMouthGaze * new Vector3(-.042f, -.155f, .265f)
+                    : figure.Mouth + figure.Gaze * new Vector3(-.022f, -.035f, .025f);
+                // After 5 seconds without puffing, lower the left hand with cigarette naturally to rest position.
+                // While holding/smoking, turn the palm naturally toward our face (+124° holding -> +154° puffing)!
+                var handPose = idleRelaxed ? new Vector3(-.41f, .86f, -1.36f) : new Vector3(-.28f, 1.15f, -1.28f);
+                float cigRoll = idleRelaxed ? 36f : Mathf.Lerp(124f, 154f, toMouth);
+                float cigPitch = idleRelaxed ? 0f : Mathf.Lerp(-10f, -22f, toMouth);
+                figure.MoveLeft(Vector3.Lerp(handPose, mouthPose, toMouth),
+                    cigAtMouth ? Mathf.Min(1f, t * 1.6f) : t * .55f, cigRoll, cigPitch);
+            }
+            else if (rosaryHeld)
+            {
+                bool pulling = state == PropState.RosaryPull;
+                var rosHand = new Vector3(-.28f, 1.21f, -1.25f);
+                if (pulling)
+                    rosHand += new Vector3(Mathf.Sin(Time.time * 10.7f) * .010f, Mathf.Sin(Time.time * 21.4f) * .012f, 0);
+                // Positive roll turns the left palm naturally inward (thumb up toward camera, NEVER backwards!).
+                float roll = 48f + (pulling ? Mathf.Sin(Time.time * 21.4f) * 10f : Mathf.Sin(Time.time * 2.5f) * 3f);
+                float pitch = pulling ? Mathf.Cos(Time.time * 21.4f) * 10f : 6f;
+                figure.MoveLeft(rosHand, pulling ? Mathf.Min(1f, t * 1.6f) : t, roll, pitch);
+            }
+            else if (!teaHeld)
+            {
                 figure.MoveLeft(rest, t);
             }
-            tea.Tick(drinking);
+
+            // Apply articulated finger pose for Left hand!
+            var leftPose = teaHeld ? HandPose.TeaGrip
+                : cigHeld ? HandPose.CigarettePinch
+                : state == PropState.RosaryPull ? HandPose.RosaryPull
+                : state == PropState.RosaryHand ? HandPose.RosaryHold
+                : HandPose.Relaxed;
+            figure.PoseLeftFingers(leftPose, t);
+
+            // Anchor cigarette dead-center between the live Index & Middle finger bones!
+            // With palm facing us while smoking, filter points toward palm/mouth and glowing tip points outward!
+            var solvedFinger = root.InverseTransformPoint(figure.TeaGrip.position);
+            var fDir = root.InverseTransformDirection(figure.LeftForearmDir).normalized;
+            Vector3 fingerPinch;
+            Quaternion cigAngle;
+            if (figure.TryGetCigarettePinch(out var pinchW, out var backW, out var fingerW))
+            {
+                var pinchLocal = root.InverseTransformPoint(pinchW);
+                var backLocal = root.InverseTransformDirection(backW).normalized;
+                var fingerLocal = root.InverseTransformDirection(fingerW).normalized;
+                var cigDir = (backLocal * .90f + fingerLocal * .43f).normalized;
+                fingerPinch = pinchLocal - cigDir * .018f;
+                cigAngle = Quaternion.LookRotation(cigDir, fingerLocal);
+            }
+            else
+            {
+                var thumbSide = Vector3.Cross(Vector3.up, fDir).normalized;
+                fingerPinch = solvedFinger + fDir * .036f + thumbSide * .022f + Vector3.up * .006f;
+                cigAngle = Quaternion.Slerp(
+                    Quaternion.Euler(-52f, -38f, 0),
+                    (local ? ClampedMouthGaze : figure.Gaze) * Quaternion.Euler(8f, -14f, 0), toMouth);
+            }
+            cigarette.Body.localPosition = Vector3.Lerp(Cigarette.Rest, fingerPinch, cigaretteLift);
+            cigarette.Body.localRotation = Quaternion.Slerp(Cigarette.RestRotation, cigAngle, cigaretteLift);
+            PositionLighter(lighting, t);
+            cigarette.TickVisual(state);
+
+            // Rosary draped cleanly over the front/side of the turned fingers so all beads & tassel are clearly visible!
+            var rosaryAnchor = solvedFinger + fDir * .058f + new Vector3(.026f, .016f, .012f);
+            rosary.Body.localPosition = Vector3.Lerp(Rosary.Rest, rosaryAnchor, rosaryLift);
+            rosary.Tick(rosaryHeld, state == PropState.RosaryPull);
         }
 
         public void Tick(Chair c)
         {
             float t = 1 - Mathf.Exp(-Time.deltaTime * 12);
-            var b = Time.time < Until ? Reach : c.heldSlot >= 0 ?
-                (Aim == default ? new Vector3(.32f, 1.04f, -1.21f) : Aim + new Vector3(.088f, .094f, 0)) :
-                new Vector3(.47f, .84f, -1.37f);
-            if (local && Time.time >= Until && c.heldSlot < 0) b.z -= .07f;
+            bool lighting = c.prop == PropState.CigaretteLighting;
+            bool reaching = Time.time < Until;
+            var b = lighting
+                ? cigarette.Lighter.localPosition + new Vector3(.045f, -.025f, -.01f)
+                : reaching ? Reach : c.heldSlot >= 0 ?
+                    (Aim == default ? new Vector3(.32f, 1.04f, -1.21f) : Aim + new Vector3(.088f, .094f, 0)) :
+                    new Vector3(.47f, .84f, -1.37f);
+            if (!lighting && !reaching && local && c.heldSlot < 0) b.z -= .07f;
+            float rightBlend = reaching ? 1 - Mathf.Exp(-Time.deltaTime * 6.5f) : t;
             if (figure != null)
             {
-                figure.Pose(Look, t);
-                figure.MoveRight(b, t);
-                MoveTea(c.prop, t);
+                figure.Pose(Look, reaching ? rightBlend : t, reaching ? Reach : default);
+                MoveSeatedProps(c.prop, t);
+                figure.MoveRight(b, rightBlend);
+                figure.PoseRightFingers(c.heldSlot >= 0 || lighting ? HandPose.TileGrip : HandPose.Relaxed, t);
                 return;
             }
             head.localRotation = Quaternion.Slerp(head.localRotation, ViewRotation, t);
             MoveProps(c.prop, t);
-            arms[1].Move(b, t);
+            arms[1].Move(b, rightBlend);
         }
 
         sealed class Arm

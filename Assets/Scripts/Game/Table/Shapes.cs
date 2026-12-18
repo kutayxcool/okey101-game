@@ -95,13 +95,14 @@ namespace Okey.Game
             bone.localScale = new Vector3(width, Vector3.Distance(a, b) * .53f, width);
         }
 
-        public static Hit Target(Transform parent, Vector3 pos, Vector3 size, Spot spot, int index = 0)
+        public static Hit Target(Transform parent, Vector3 pos, Vector3 size, Spot spot, int index = 0, int subIndex = -1)
         {
             var obj = Root(parent, spot.ToString(), pos).gameObject;
             obj.AddComponent<BoxCollider>().size = size;
             var hit = obj.AddComponent<Hit>();
             hit.spot = spot;
             hit.index = index;
+            hit.subIndex = subIndex;
             return hit;
         }
     }

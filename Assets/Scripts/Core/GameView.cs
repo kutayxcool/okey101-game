@@ -9,7 +9,8 @@ namespace Okey.Core
     public enum EventKind
     {
         Deal, Draw, TakeDiscard, Pick, Drop, MoveRack, Open, AddToMeld, Swap,
-        Discard, Penalty, Warning, HandEnd, Confirm, Finalized, Error
+        Discard, Penalty, Warning, HandEnd, Confirm, Finalized, Error, TakeFromMeld,
+        MoveMeld, Emote, Reach, FlickCigarette
     }
 
     public readonly struct Result
@@ -33,7 +34,7 @@ namespace Okey.Core
         public int? MeldIndex { get; }
         public string Message { get; }
 
-        internal GameEvent(EventKind kind, int seat, int? tileId, int? meldIndex, string message)
+        public GameEvent(EventKind kind, int seat, int? tileId = null, int? meldIndex = null, string message = "")
         {
             Kind = kind;
             Seat = seat;

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using Okey.Core;
@@ -8,34 +9,21 @@ namespace Okey.Game
     // The printed front and the rounded rim share a mesh and a draw call.
     internal static class Tiles
     {
+        public const float ThicknessRatio = .24f;
+        const int TexW = 256, TexH = 352;
         static Mesh body;
-        static Material ivory;
+        static Material ivory, ghost, ghostSnapped;
         static MaterialPropertyBlock selection;
         static readonly Material[] faces = new Material[53];
-        static readonly string[] digits =
-        {
-            "01110100011001110101110011000101110", "00100011000010000100001000010001110",
-            "01110100010000100010001000100011111", "11110000010000101110000010000111110",
-            "00010001100101010010111110001000010", "11111100001000011110000010000111110",
-            "01110100001000011110100011000101110", "11111000010001000100010000100001000",
-            "01110100011000101110100011000101110", "01110100011000101111000010000101110"
-        };
 
         public static Transform Make(Transform parent, Vector3 pos, int id, float width, bool flat = false, bool selected = false)
         {
             var t = Root(parent, "Taş", pos);
-            t.localScale = new Vector3(width, width * 1.34f, width * .47f);
+            t.localScale = new Vector3(width, width * 1.34f, width * ThicknessRatio);
             if (flat) t.localRotation = Quaternion.Euler(90, 0, 0);
             if (!body) body = Bevel();
             t.gameObject.AddComponent<MeshFilter>().sharedMesh = body;
-            if (!ivory)
-            {
-                ivory = new Material(Bootstrap.Current.lit);
-                ivory.SetColor("_BaseColor", new Color32(255, 244, 219, 255));
-                ivory.SetFloat("_Smoothness", .46f);
-                selection = new MaterialPropertyBlock();
-                selection.SetColor("_BaseColor", new Color32(255, 183, 73, 255));
-            }
+            EnsureMaterials();
             var renderer = t.gameObject.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = ivory;
             if (id >= 0)
@@ -48,6 +36,40 @@ namespace Okey.Game
             return t;
         }
 
+        public static Transform MakeGhost(Transform parent, Vector3 pos, float width, bool flat = true)
+        {
+            var t = Root(parent, "ÖnizlemeTaş", pos);
+            t.localScale = new Vector3(width, width * 1.34f, width * ThicknessRatio);
+            if (flat) t.localRotation = Quaternion.Euler(90, 0, 0);
+            if (!body) body = Bevel();
+            t.gameObject.AddComponent<MeshFilter>().sharedMesh = body;
+            EnsureMaterials();
+            var renderer = t.gameObject.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = ghost;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return t;
+        }
+
+        public static Material GhostMaterial(bool snapped)
+        {
+            EnsureMaterials();
+            return snapped ? ghostSnapped : ghost;
+        }
+
+        static void EnsureMaterials()
+        {
+            if (ivory) return;
+            ivory = new Material(Bootstrap.Current.lit);
+            ivory.SetColor("_BaseColor", new Color32(252, 244, 224, 255));
+            ivory.SetFloat("_Smoothness", .58f);
+            selection = new MaterialPropertyBlock();
+            selection.SetColor("_BaseColor", new Color32(255, 198, 96, 255));
+            ghost = new Material(Bootstrap.Current.glass);
+            ghost.SetColor("_BaseColor", new Color(.98f, .86f, .38f, .46f));
+            ghostSnapped = new Material(Bootstrap.Current.glass);
+            ghostSnapped.SetColor("_BaseColor", new Color(.56f, .96f, .60f, .56f));
+        }
+
         static Mesh Bevel()
         {
             var verts = new List<Vector3>();
@@ -55,13 +77,13 @@ namespace Okey.Game
             var uv = new List<Vector2>();
             var tris = new List<int>();
             const int arc = 6, n = arc * 4, rings = 8;
-            const float radius = .093f, bevel = .047f;
+            const float radius = .093f, halfThick = ThicknessRatio * .5f, bevel = .034f;
             // Work in tile widths, then compensate for the transform's aspect ratio.
             for (int ring = 0; ring < rings; ring++)
             {
                 bool front = ring < 4;
                 float angle = (front ? ring - 3 : ring - 4) * Mathf.PI / 6;
-                float z = (front ? -1 : 1) * (.235f - bevel) + bevel * Mathf.Sin(angle);
+                float z = (front ? -1 : 1) * (halfThick - bevel) + bevel * Mathf.Sin(angle);
                 float r = radius - bevel + bevel * Mathf.Cos(angle);
                 for (int i = 0; i < n; i++)
                 {
@@ -69,9 +91,9 @@ namespace Okey.Game
                     float a = (1 - corner - (float)(i % arc) / (arc - 1)) * Mathf.PI / 2;
                     float x = Mathf.Cos(a), y = Mathf.Sin(a);
                     var v = new Vector3((corner < 2 ? 1 : -1) * (.5f - radius) + x * r,
-                        ((corner is 0 or 3 ? 1 : -1) * (.67f - radius) + y * r) / 1.34f, z / .47f);
+                        ((corner is 0 or 3 ? 1 : -1) * (.67f - radius) + y * r) / 1.34f, z / ThicknessRatio);
                     verts.Add(v);
-                    normals.Add(new Vector3(x * Mathf.Cos(angle), 1.34f * y * Mathf.Cos(angle), .47f * Mathf.Sin(angle)).normalized);
+                    normals.Add(new Vector3(x * Mathf.Cos(angle), 1.34f * y * Mathf.Cos(angle), ThicknessRatio * Mathf.Sin(angle)).normalized);
                     // All side UVs run along the unprinted margin. The back gets a single ivory texel.
                     uv.Add(new Vector2(.5f + v.x, .5f + v.y));
                     int p = ring * n + i, q = ring * n + (i + 1) % n;
@@ -96,46 +118,255 @@ namespace Okey.Game
             return m;
         }
 
+        // Smooth analytical SDF renderer for realistic engraved Okey tile typography.
         static Material Draw(Tile tile)
         {
-            var tex = new Texture2D(128, 176, TextureFormat.RGBA32, true)
-                { wrapMode = TextureWrapMode.Clamp, anisoLevel = 4, filterMode = FilterMode.Trilinear };
-            var ink = new[] { new Color32(197, 31, 31, 255), new Color32(203, 127, 4, 255),
-                new Color32(14, 74, 177, 255), new Color32(28, 31, 35, 255), new Color32(0, 116, 76, 255) };
-            var color = ink[tile.FakeOkey ? 4 : (int)tile.Printed.Value.Color];
-            var pixels = new Color32[128 * 176];
-            for (int i = 0; i < pixels.Length; i++) pixels[i] = new Color32(255, 255, 255, 255);
-            void Dot(int x, int y, int radius)
+            var tex = new Texture2D(TexW, TexH, TextureFormat.RGBA32, true)
+                { wrapMode = TextureWrapMode.Clamp, anisoLevel = 8, filterMode = FilterMode.Trilinear };
+            var inkPalette = new[]
             {
-                for (int i = -radius; i <= radius; i++)
-                for (int j = -radius; j <= radius; j++)
-                    if (i * i + j * j <= radius * radius) pixels[(y + j) * 128 + x + i] = color;
-            }
-            if (tile.FakeOkey)
+                new Color(.82f, .10f, .11f), // Kırmızı
+                new Color(.88f, .55f, .02f), // Sarı
+                new Color(.06f, .30f, .76f), // Mavi
+                new Color(.10f, .11f, .13f), // Siyah
+                new Color(.04f, .49f, .30f)  // Sahte Okey (yonca)
+            };
+            var ink = inkPalette[tile.FakeOkey ? 4 : (int)tile.Printed.Value.Color];
+            var shadowInk = Color.Lerp(ink, Color.black, .36f);
+            var sdfGrid = new float[TexW * TexH];
+            int number = tile.FakeOkey ? 0 : tile.Printed.Value.Number;
+            const float aa = .0085f;
+
+            for (int py = 0; py < TexH; py++)
             {
-                Dot(64, 130, 24); Dot(38, 95, 24); Dot(90, 95, 24);
-                for (int i = 36; i <= 115; i++) Dot(64, i, 6);
-            }
-            else
-            {
-                var number = tile.Printed.Value.Number.ToString();
-                int step = number.Length == 1 ? 16 : 10;
-                for (int d = 0; d < number.Length; d++)
-                for (int i = 0; i < 35; i++)
+                float ny = (py + .5f) / TexH;
+                int row = py * TexW;
+                for (int px = 0; px < TexW; px++)
                 {
-                    if (digits[number[d] - '0'][i] == '0') continue;
-                    int x = 64 + (i % 5 - 2 + 6 * d - 3 * (number.Length - 1)) * step;
-                    int y = 148 - i / 5 * 15;
-                    for (int a = -step / 2 + 2; a <= step / 2 - 2; a++)
-                    for (int b = -6; b <= 6; b++) Dot(x + a, y + b, 2);
+                    float nx = (px + .5f) / TexW;
+                    sdfGrid[row + px] = tile.FakeOkey ? CloverSdf(nx, ny) : TileFaceSdf(nx, ny, number);
                 }
-                Dot(64, 24, 10);
             }
+
+            var pixels = new Color32[TexW * TexH];
+            for (int py = 0; py < TexH; py++)
+            {
+                float ny = (py + .5f) / TexH;
+                int row = py * TexW;
+                int shadowRow = Mathf.Min(TexH - 1, py + 3) * TexW;
+                for (int px = 0; px < TexW; px++)
+                {
+                    float nx = (px + .5f) / TexW;
+                    float dx = (nx - .5f) * 2f, dy = (ny - .5f) * 2f;
+                    float rim = Mathf.Clamp01((dx * dx + dy * dy) * .36f);
+                    float baseTone = 1f - rim * .045f;
+                    var col = new Color(baseTone, baseTone * .992f, baseTone * .974f, 1f);
+
+                    float sdf = sdfGrid[row + px];
+                    float sdfShadow = sdfGrid[shadowRow + px];
+
+                    if (sdf < aa * 2.5f)
+                    {
+                        float fill = Smooth(-aa, aa, -sdf);
+                        float bevelShade = Smooth(-aa, aa * 1.4f, sdfShadow) * .55f;
+                        var carved = Color.Lerp(ink, shadowInk, bevelShade);
+                        col = Color.Lerp(col, carved, fill);
+                    }
+                    else if (sdf < .020f)
+                    {
+                        float edge = Smooth(.020f, .003f, sdf) * Smooth(-.006f, .009f, sdf - sdfShadow);
+                        col = Color.Lerp(col, Color.white, edge * .18f);
+                    }
+
+                    pixels[row + px] = (Color32)col;
+                }
+            }
+
             tex.SetPixels32(pixels);
             tex.Apply(true, true);
             var mat = new Material(ivory);
             mat.SetTexture("_BaseMap", tex);
             return mat;
+        }
+
+        static float Smooth(float a, float b, float x)
+        {
+            float t = Mathf.Clamp01((x - a) / (b - a));
+            return t * t * (3f - 2f * t);
+        }
+
+        static float TileFaceSdf(float nx, float ny, int number)
+        {
+            // Recessed circular dot near the bottom center (classic Turkish Okey tile accent).
+            float aspect = (float)TexW / TexH;
+            Vector2 dotDelta = new((nx - .5f) * aspect, ny - .175f);
+            float d = dotDelta.magnitude - .046f;
+
+            // Small curved distinguisher bar under 6 and 9 so they're instantly clear from any angle.
+            if (number == 6 || number == 9)
+            {
+                float bar = SegDist(new Vector2(nx * aspect, ny),
+                    new Vector2(.37f * aspect, .258f), new Vector2(.63f * aspect, .258f)) - .014f;
+                d = Mathf.Min(d, bar);
+            }
+
+            // Number area: ny in [0.33, 0.89], centered horizontally.
+            const float top = .885f, bot = .340f, h = top - bot;
+            if (number < 10)
+            {
+                float w = .58f;
+                float u = (nx - (.5f - w * .5f)) / w;
+                float v = (ny - bot) / h;
+                if (u > -.25f && u < 1.25f && v > -.25f && v < 1.25f)
+                    d = Mathf.Min(d, DigitSdf(number, u, v, .105f) * w * aspect);
+            }
+            else
+            {
+                int d1 = number / 10, d2 = number % 10;
+                // Slightly narrower box for '1' so 10, 11, 12, 13 have natural typographic kerning.
+                float w1 = .36f, w2 = d2 == 1 ? .36f : .43f;
+                float gap = d2 == 1 ? -.02f : -.035f;
+                float total = w1 + w2 + gap;
+                float x0 = .5f - total * .5f;
+                float v = (ny - bot) / h;
+                if (v > -.25f && v < 1.25f)
+                {
+                    float u1 = (nx - x0) / w1;
+                    if (u1 > -.3f && u1 < 1.3f)
+                        d = Mathf.Min(d, DigitSdf(d1, u1, v, .112f) * w1 * aspect * 1.15f);
+                    float u2 = (nx - (x0 + w1 + gap)) / w2;
+                    if (u2 > -.3f && u2 < 1.3f)
+                        d = Mathf.Min(d, DigitSdf(d2, u2, v, .108f) * w2 * aspect * 1.05f);
+                }
+            }
+            return d;
+        }
+
+        // Authentic 4-leaf clover emblem + curved stem for Sahte Okey.
+        static float CloverSdf(float nx, float ny)
+        {
+            float aspect = (float)TexW / TexH;
+            Vector2 p = new((nx - .5f) * aspect, ny - .56f);
+            float d = 1e6f;
+            // 4 symmetrical lobes rotated at 45°, 135°, 225°, 315° (heart-shaped pairs).
+            for (int i = 0; i < 4; i++)
+            {
+                float ang = (45f + i * 90f) * Mathf.Deg2Rad;
+                float c = Mathf.Cos(ang), s = Mathf.Sin(ang);
+                Vector2 q = new(c * p.x + s * p.y, -s * p.x + c * p.y);
+                // Heart-like leaf made of two overlapping circles + tapered base.
+                float l1 = (q - new Vector2(.115f, .042f)).magnitude - .072f;
+                float l2 = (q - new Vector2(.115f, -.042f)).magnitude - .072f;
+                float core = SegDist(q, Vector2.zero, new Vector2(.095f, 0)) - .044f;
+                d = Mathf.Min(d, Mathf.Min(core, Mathf.Min(l1, l2)));
+            }
+            // Gracefully curved stem extending downward.
+            float stem = QuadBezierDist(p, new Vector2(0, -.02f), new Vector2(-.015f, -.18f), new Vector2(.065f, -.30f)) - .022f;
+            d = Mathf.Min(d, stem);
+            // Small decorative dot below stem.
+            float dot = (p - new Vector2(0, -.37f)).magnitude - .030f;
+            return Mathf.Min(d, dot);
+        }
+
+        static float DigitSdf(int digit, float u, float v, float r)
+        {
+            Vector2 p = new(u, v);
+            float d = 1e6f;
+            switch (digit)
+            {
+                case 0:
+                    d = EllipseRingDist(p, new(.50f, .50f), .30f, .40f);
+                    break;
+                case 1:
+                    d = Mathf.Min(d, SegDist(p, new(.54f, .10f), new(.54f, .90f)));
+                    d = Mathf.Min(d, SegDist(p, new(.25f, .70f), new(.54f, .90f)));
+                    d = Mathf.Min(d, SegDist(p, new(.26f, .10f), new(.80f, .10f)));
+                    break;
+                case 2:
+                    d = Mathf.Min(d, ArcDist(p, new(.49f, .69f), .29f, .21f, 162f, -20f));
+                    d = Mathf.Min(d, QuadBezierDist(p, new(.76f, .62f), new(.60f, .37f), new(.20f, .10f)));
+                    d = Mathf.Min(d, SegDist(p, new(.20f, .10f), new(.82f, .10f)));
+                    break;
+                case 3:
+                    d = Mathf.Min(d, ArcDist(p, new(.48f, .71f), .27f, .19f, 152f, -90f));
+                    d = Mathf.Min(d, ArcDist(p, new(.48f, .31f), .31f, .21f, 90f, -155f));
+                    break;
+                case 4:
+                    d = Mathf.Min(d, SegDist(p, new(.66f, .10f), new(.66f, .90f)));
+                    d = Mathf.Min(d, SegDist(p, new(.66f, .90f), new(.17f, .35f)));
+                    d = Mathf.Min(d, SegDist(p, new(.17f, .35f), new(.84f, .35f)));
+                    break;
+                case 5:
+                    d = Mathf.Min(d, SegDist(p, new(.78f, .90f), new(.25f, .90f)));
+                    d = Mathf.Min(d, SegDist(p, new(.25f, .90f), new(.22f, .55f)));
+                    d = Mathf.Min(d, ArcDist(p, new(.49f, .33f), .31f, .23f, 130f, -152f));
+                    break;
+                case 6:
+                    d = Mathf.Min(d, EllipseRingDist(p, new(.50f, .32f), .30f, .22f));
+                    d = Mathf.Min(d, QuadBezierDist(p, new(.20f, .34f), new(.18f, .92f), new(.72f, .87f)));
+                    break;
+                case 7:
+                    d = Mathf.Min(d, SegDist(p, new(.18f, .90f), new(.83f, .90f)));
+                    d = Mathf.Min(d, QuadBezierDist(p, new(.83f, .90f), new(.56f, .54f), new(.36f, .10f)));
+                    break;
+                case 8:
+                    d = Mathf.Min(d, EllipseRingDist(p, new(.50f, .71f), .25f, .19f));
+                    d = Mathf.Min(d, EllipseRingDist(p, new(.50f, .30f), .30f, .20f));
+                    break;
+                case 9:
+                    d = Mathf.Min(d, EllipseRingDist(p, new(.50f, .68f), .30f, .22f));
+                    d = Mathf.Min(d, QuadBezierDist(p, new(.80f, .66f), new(.82f, .08f), new(.28f, .13f)));
+                    break;
+            }
+            return d - r;
+        }
+
+        static float SegDist(Vector2 p, Vector2 a, Vector2 b)
+        {
+            Vector2 pa = p - a, ba = b - a;
+            float h = Mathf.Clamp01(Vector2.Dot(pa, ba) / Mathf.Max(1e-6f, Vector2.Dot(ba, ba)));
+            return (pa - ba * h).magnitude;
+        }
+
+        static float EllipseRingDist(Vector2 p, Vector2 c, float rx, float ry)
+        {
+            float dx = (p.x - c.x) / rx, dy = (p.y - c.y) / ry;
+            float k0 = Mathf.Sqrt(dx * dx + dy * dy);
+            if (k0 < 1e-4f) return Mathf.Min(rx, ry);
+            float gx = dx / rx, gy = dy / ry;
+            float k1 = Mathf.Sqrt(gx * gx + gy * gy);
+            return Mathf.Abs(k0 - 1f) * k0 / k1;
+        }
+
+        static float ArcDist(Vector2 p, Vector2 c, float rx, float ry, float degStart, float degEnd)
+        {
+            const int steps = 10;
+            float best = 1e6f;
+            float a0 = degStart * Mathf.Deg2Rad, a1 = degEnd * Mathf.Deg2Rad;
+            Vector2 prev = c + new Vector2(Mathf.Cos(a0) * rx, Mathf.Sin(a0) * ry);
+            for (int i = 1; i <= steps; i++)
+            {
+                float a = Mathf.Lerp(a0, a1, (float)i / steps);
+                Vector2 cur = c + new Vector2(Mathf.Cos(a) * rx, Mathf.Sin(a) * ry);
+                best = Mathf.Min(best, SegDist(p, prev, cur));
+                prev = cur;
+            }
+            return best;
+        }
+
+        static float QuadBezierDist(Vector2 p, Vector2 a, Vector2 b, Vector2 c)
+        {
+            const int steps = 8;
+            float best = 1e6f;
+            Vector2 prev = a;
+            for (int i = 1; i <= steps; i++)
+            {
+                float t = (float)i / steps, u = 1f - t;
+                Vector2 cur = u * u * a + 2f * u * t * b + t * t * c;
+                best = Mathf.Min(best, SegDist(p, prev, cur));
+                prev = cur;
+            }
+            return best;
         }
     }
 }

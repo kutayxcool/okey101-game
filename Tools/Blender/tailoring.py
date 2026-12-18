@@ -502,14 +502,32 @@ def tailor(name,pal):
             return p(sx+375+.65*t+.76*a,925-.76*t+.65*a,-48-.13*t+b)
         m.rings([[palm(t,r*1.82*cos(i*TAU/12),s*r*sin(i*TAU/12)) for i in range(12)]
                  for t,r in [(-6,15),(10,17),(46,21),(76,20),(90,14)]],skin)
-        for j,length in enumerate((71,80,75,60)):
+        # Articulated 2-joint finger bones (Index, Middle, Ring, Pinky) + Thumb for realistic gripping & tespih!
+        finger_names = ('Index','Middle','Ring','Pinky')
+        for j,(fname,length) in enumerate(zip(finger_names,(71,80,75,60))):
             u = j*18-27
-            m.tube([palm(76+t*length,u*(1+.11*t),v) for t,v in
-                    [(0,0),(.33,-1),(.61,-4),(.92,-10),(1,-14)]],
-                   [10,9,8.5,7,4],skin,8)
-        m.tube([palm(t,u,v) for t,u,v in [(22,-17,0),(39,-37,-3),(60,-50,-8),
-                                          (78,-55,-15),(84,-55,-19)]],
-               [16,15,12,10,5],skin,9)
+            f1,f2 = side+fname+'1', side+fname+'2'
+            f_pts = [palm(76+t*length,u*(1+.11*t),v) for t,v in
+                     [(0,0),(.33,-1),(.61,-4),(.92,-10),(1,-14)]]
+            specs += [(f1,f_pts[0],f_pts[2],hand), (f2,f_pts[2],f_pts[4],f1)]
+            def make_fw(b1,b2):
+                def fw(k):
+                    if k==0: return mix(hand,b1,.35)
+                    if k==1: return b1
+                    if k==2: return mix(b1,b2,.5)
+                    return b2
+                return fw
+            m.tube(f_pts,[10,9,8.5,7,4],skin,8,make_fw(f1,f2))
+        th1,th2 = side+'Thumb1', side+'Thumb2'
+        th_pts = [palm(t,u,v) for t,u,v in [(22,-17,0),(39,-37,-3),(60,-50,-8),
+                                            (78,-55,-15),(84,-55,-19)]]
+        specs += [(th1,th_pts[0],th_pts[2],hand), (th2,th_pts[2],th_pts[4],th1)]
+        def thumb_w(k, b1=th1, b2=th2):
+            if k==0: return mix(hand,b1,.45)
+            if k==1: return b1
+            if k==2: return mix(b1,b2,.5)
+            return b2
+        m.tube(th_pts,[16,15,12,10,5],skin,9,thumb_w)
     factor = [.998,.982,1.065,1.035][idx]
     rig = make_rig(name,[(key,V(a)*factor,V(b)*factor,parent) for key,a,b,parent in specs])
     m.v = [v*factor for v in m.v]

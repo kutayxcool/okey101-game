@@ -14,14 +14,53 @@ namespace Okey.Core
         public IReadOnlyList<Tile> Tiles { get; }
         public IReadOnlyList<Face> Faces { get; }
         public int Points { get; }
+        public bool HasPosition { get; }
+        public float X { get; }
+        public float Z { get; }
+        public int Rotation { get; }
 
-        internal Meld(int owner, MeldKind kind, Tile[] tiles, Face[] faces)
+        internal Meld(int owner, MeldKind kind, Tile[] tiles, Face[] faces,
+            bool hasPosition = false, float x = 0, float z = 0, int rotation = 0)
         {
             Owner = owner;
             Kind = kind;
             Tiles = Array.AsReadOnly(tiles);
             Faces = Array.AsReadOnly(faces);
             Points = faces.Sum(f => f.Number);
+            HasPosition = hasPosition;
+            X = x;
+            Z = z;
+            Rotation = ((rotation % 4) + 4) % 4;
+        }
+
+        internal Meld WithPosition(float x, float z, int rotation = 0) =>
+            new(Owner, Kind, Tiles.ToArray(), Faces.ToArray(), true, x, z, rotation);
+
+        internal Meld AppendRaw(Tile tile, Face okey, bool left = false)
+        {
+            if (Tiles.Contains(tile)) return null;
+            var tiles = Tiles.ToList();
+            var faces = Faces.ToList();
+            int index = left ? 0 : tiles.Count;
+            tiles.Insert(index, tile);
+            faces.Insert(index, tile.Resolve(okey));
+            var validated = Validate(tiles, okey, Owner);
+            if (validated != null)
+                return HasPosition ? validated.WithPosition(X, Z, Rotation) : validated;
+            return new Meld(Owner, MeldKind.Invalid, tiles.ToArray(), faces.ToArray(), HasPosition, X, Z, Rotation);
+        }
+
+        internal Meld RemoveAt(int index, Face okey)
+        {
+            if ((uint)index >= Tiles.Count || Tiles.Count <= 1) return null;
+            var tiles = Tiles.ToList();
+            var faces = Faces.ToList();
+            tiles.RemoveAt(index);
+            faces.RemoveAt(index);
+            var validated = Validate(tiles, okey, Owner);
+            if (validated != null)
+                return HasPosition ? validated.WithPosition(X, Z, Rotation) : validated;
+            return new Meld(Owner, MeldKind.Invalid, tiles.ToArray(), faces.ToArray(), HasPosition, X, Z, Rotation);
         }
 
         public static Meld Validate(IEnumerable<Tile> source, Face okey, int owner = -1)
@@ -85,7 +124,7 @@ namespace Okey.Core
         {
             var copy = Tiles.ToArray();
             copy[index] = tile;
-            return new Meld(Owner, Kind, copy, Faces.ToArray());
+            return new Meld(Owner, Kind, copy, Faces.ToArray(), HasPosition, X, Z, Rotation);
         }
 
         public Meld Extend(Tile tile, Face okey, bool preferLeft = false)
@@ -119,7 +158,7 @@ namespace Okey.Core
                 int index = left ? 0 : tiles.Count;
                 tiles.Insert(index, tile);
                 faces.Insert(index, face);
-                return new Meld(Owner, Kind, tiles.ToArray(), faces.ToArray());
+                return new Meld(Owner, Kind, tiles.ToArray(), faces.ToArray(), HasPosition, X, Z, Rotation);
             }
         }
     }

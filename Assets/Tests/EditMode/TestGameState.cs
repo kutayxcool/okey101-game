@@ -346,5 +346,171 @@ namespace Okey.Tests
             Assert.AreEqual((dealer + 1) % 4, game.Dealer);
             Assert.True(game.View(0).Seats.All(p => !p.Confirmed && p.Total == 202 && p.HandScore == null));
         }
+
+        [Test]
+        public void FreeModeAllowsUnrestrictedPlayStealingAndCustomPlacement()
+        {
+            var game = new GameState(42, RuleMode.Free);
+            int turn = game.Turn;
+            int other = (turn + 2) % 4;
+            int stackBefore = game.View(other).StackCount;
+
+            // Out-of-turn player can draw from center stack in Free mode.
+            Ok(game.DrawFromStack(other));
+            Assert.AreEqual(stackBefore - 1, game.View(other).StackCount);
+
+            // Out-of-turn player can discard 5 tiles to their right pile with zero penalties.
+            var discardedIds = new List<int>();
+            for (int i = 0; i < 5; i++)
+            {
+                int id = game.View(other).Hand.First().Id;
+                Ok(game.Discard(other, id));
+                discardedIds.Add(id);
+            }
+            Assert.AreEqual(5, game.View(other).Seats[other].Discards.Length);
+            Assert.AreEqual(0, game.View(other).Seats[other].Penalties);
+
+            // Pick the exact 3rd tile (index 2) out of the 5 discarded tiles on their own right side!
+            int thirdId = discardedIds[2];
+            Ok(game.TakeDiscard(other, other, 2));
+            Assert.AreEqual(4, game.View(other).Seats[other].Discards.Length);
+            Assert.True(game.View(other).Hand.Any(t => t.Id == thirdId));
+            Assert.False(game.View(other).Seats[other].Discards.Any(t => t.Id == thirdId));
+
+            // Place a single tile anywhere on the table with custom (x, z) coordinates even out of turn.
+            var res = game.OpenMelds(other, new[] { new[] { thirdId } }, new[] { (true, .35f, -.25f) });
+            Assert.True(res.Ok);
+            var placed = game.View(other).Table.Single();
+            Assert.True(placed.HasPosition);
+            Assert.AreEqual(.35f, placed.X, .001f);
+            Assert.AreEqual(-.25f, placed.Z, .001f);
+
+            // Lay off another tile onto that meld without opening 101 first, then take it back.
+            int extraId = game.View(other).Hand.First().Id;
+            Ok(game.AddToMeld(other, 0, extraId));
+            Assert.AreEqual(2, game.View(other).Table[0].Tiles.Count);
+            Ok(game.TakeFromMeld(other, 0, 1));
+            Assert.AreEqual(1, game.View(other).Table[0].Tiles.Count);
+            Assert.True(game.View(other).Hand.Any(t => t.Id == extraId));
+        }
+
+        [Test]
+        public void ClassicModeBlocksMiddleDiscardAndTableSteal()
+        {
+            var game = new GameState(42, RuleMode.Strict);
+            int first = game.Turn;
+            int next = (first + 1) % 4;
+            Ok(game.Discard(first, game.View(first).Hand.First().Id));
+            // Classic mode rejects taking from own right pile or non-top index or taking from meld.
+            Reject(game.TakeDiscard(next, next, 0));
+            Reject(game.TakeFromMeld(next, 0, 0));
+            // Classic mode rejects out-of-turn draw.
+            Reject(game.DrawFromStack(first));
+        }
+
+        [Test]
+        public void MoveMeldRespectsOwnershipInClassicAndIsUnrestrictedInFree()
+        {
+            var runs = Runs(20, 46, 72);
+            var classic = Deal(Flatten(runs), 100, RuleMode.Strict);
+            Ok(classic.DrawFromStack(1));
+            Ok(classic.OpenMelds(1, runs));
+            Ok(classic.MoveMeld(1, 0, .25f, -.40f, 1));
+            Assert.True(classic.View(1).Table[0].HasPosition);
+            Assert.AreEqual(.25f, classic.View(1).Table[0].X, .001f);
+            Assert.AreEqual(1, classic.View(1).Table[0].Rotation);
+            Ok(classic.MoveMeld(1, 0, .28f, -.38f));
+            Assert.AreEqual(1, classic.View(1).Table[0].Rotation);
+            Reject(classic.MoveMeld(2, 0, 0f, 0f));
+
+            var free = Deal(Flatten(runs), 100, RuleMode.Free);
+            Ok(free.OpenMelds(1, runs, runs.Select(_ => (true, .1f, -.1f, 3))));
+            Assert.AreEqual(3, free.View(1).Table[0].Rotation);
+            Ok(free.MoveMeld(2, 0, -.50f, .30f, 2));
+            Assert.AreEqual(-.50f, free.View(2).Table[0].X, .001f);
+            Assert.AreEqual(.30f, free.View(2).Table[0].Z, .001f);
+            Assert.AreEqual(2, free.View(2).Table[0].Rotation);
+        }
+
+        [Test]
+        public void RackMeldPointsCountsOnlyValidSeparatedBlocks()
+        {
+            var okey = new Face(TileColor.Kirmizi, 4); // Red 3 indicator -> Red 4 okey
+            var rack = Enumerable.Repeat(-1, 30).ToArray();
+            // Red 8 (14), Red 9 (16), Red 10 (18) separated on bottom row -> 27 pts.
+            rack[25] = 14; rack[26] = 16; rack[27] = 18;
+            // Random non-meld tiles elsewhere on top row.
+            rack[0] = 22; rack[1] = 80; rack[2] = 19;
+            Assert.AreEqual(27, Scoring.RackMeldPoints(rack, okey, out int pairs));
+            Assert.AreEqual(0, pairs);
+
+            // Placing Yellow 8 (40) right next to Red 8-9-10 with no gap invalidates the whole block -> 0 pts!
+            rack[28] = 40;
+            Assert.AreEqual(0, Scoring.RackMeldPoints(rack, okey, out _));
+
+            // Lifting Yellow 8 (ignoreSlot = 28) restores 27 pts immediately!
+            Assert.AreEqual(27, Scoring.RackMeldPoints(rack, okey, out _, ignoreSlot: 28));
+        }
+
+        [Test]
+        public void FreeModeAllowsReturningTileToLeftDiscardPileWithoutEndingTurn()
+        {
+            var game = new GameState(42, RuleMode.Free);
+            int first = game.Turn;
+            int next = (first + 1) % 4;
+            int thrown = game.View(first).Hand.First().Id;
+            Ok(game.Discard(first, thrown));
+            Assert.AreEqual(next, game.Turn);
+
+            // Next player takes tile from left pile, then puts it back onto the left pile!
+            Ok(game.TakeDiscard(next, first, -1));
+            Assert.AreEqual(Phase.MustDiscard, game.Phase);
+            Ok(game.Discard(next, thrown, first));
+            Assert.AreEqual(next, game.Turn);
+            Assert.AreEqual(Phase.MustDraw, game.Phase);
+            Assert.AreEqual(thrown, game.View(next).Seats[first].Discards.Last().Id);
+        }
+
+        [Test]
+        public void BotDiscardsLowNonPlayableTileWithoutBreakingMelds()
+        {
+            // Deal reserves 102 (Black 13) as indicator -> Okey = Black 1 (78/79).
+            // Seat 1 hand: Red 1-2-3 meld (0,2,4) + loose dead Yellow 2 (28), Blue 5 (60), Black 12 (100), Blue 13 (76).
+            var hand = new[]
+            {
+                0, 2, 4,        // Red 1-2-3 (valid meld -> must NOT be broken!)
+                28,             // Yellow 2 (low loose dead tile -> should be discarded first!)
+                60,             // Blue 5 (medium loose tile)
+                100, 76,        // Black 12, Blue 13 (high tiles -> must NOT be discarded!)
+                16, 40, 68, 92, // Red 9, Yellow 8, Blue 9, Black 8
+                12, 36, 64, 88, // Red 7, Yellow 6, Blue 7, Black 6
+                20, 46, 72, 96, // Red 11, Yellow 11, Blue 11, Black 10
+                24, 10          // Red 13, Red 6
+            };
+            var game = Deal(hand, 50);
+            var bot = new BotPlayer();
+            var pick = bot.ChooseDiscard(game.View(1));
+            // Must pick low loose Yellow 2 (id 28), never high tiles and never break Red 1-2-3 (0,2,4)!
+            Assert.AreEqual(28, pick.Id);
+
+            // If Red 4 (id 6) is an işlek tile (playable onto opened Red 1-2-3),
+            // bot must skip Red 4 and discard a low non-işlek loose tile instead of Red 4 or high 12/13!
+            var handWithIslek = new[]
+            {
+                0, 2, 4,        // Red 1-2-3 (opened on table)
+                6,              // Red 4 (işlek onto Red 1-2-3 -> must NOT discard!)
+                60,             // Blue 5 (lowest non-işlek loose tile)
+                100, 76,        // Black 12, Blue 13 (high -> keep!)
+                16, 40, 68, 92,
+                12, 36, 64, 88,
+                20, 46, 72, 96,
+                24, 10
+            };
+            var gIslek = Deal(handWithIslek, 50, RuleMode.Free);
+            Ok(gIslek.OpenMelds(1, new[] { new[] { 0, 2, 4 } }));
+            var pick2 = bot.ChooseDiscard(gIslek.View(1));
+            Assert.AreNotEqual(6, pick2.Id); // Never throw işlek Red 4!
+            Assert.LessOrEqual(pick2.Resolve(gIslek.Okey).Number, 6); // Throws low non-işlek tile, not 12/13!
+        }
     }
 }

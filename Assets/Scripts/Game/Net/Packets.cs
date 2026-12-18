@@ -4,12 +4,30 @@ using Okey.Core;
 
 namespace Okey.Game
 {
-    public enum PropState { Rest, TeaHand, TeaMouth, CigaretteHand, CigaretteMouth }
+    public static class Emotes
+    {
+        public static readonly string[] Lines =
+        {
+            "Çaylar geldi!",
+            "Hile var!",
+            "Hadi oyna!",
+            "Okey döner mi?",
+            "Bittim!",
+            "Helal olsun!"
+        };
+    }
+
+    public enum PropState
+    {
+        Rest = 0, TeaHand = 1, TeaMouth = 2, CigaretteHand = 3, CigaretteMouth = 4,
+        CigaretteUnlit = 5, CigaretteLighting = 6, TeaClink = 7, RosaryHand = 8, RosaryPull = 9
+    }
 
     public enum Intent
     {
         Start, Pick, DrawStack, TakeDiscard, Drop, Discard, Meld, Swap, Select, OpenMelds,
-        MoveRack, Prop, ConfirmEnd, NewHand
+        MoveRack, Prop, ConfirmEnd, NewHand, TakeFromMeld, MoveMeld, Emote, Reach, FlipTile, Radio,
+        StubCigarette, FlickCigarette
     }
 
     [Serializable]
@@ -18,6 +36,10 @@ namespace Okey.Game
         public int[] ids;
         public int owner;
         public int[] faces;
+        public bool hasPos;
+        public float x, z;
+        public int rotation;
+        public int flippedMask;
     }
 
     [Serializable]
@@ -25,6 +47,9 @@ namespace Okey.Game
     {
         public Intent kind;
         public int value;
+        public int seat = -1;
+        public int sub = -1;
+        public float x, z;
         public int[] ids;
         public Group[] groups;
     }
@@ -34,10 +59,13 @@ namespace Okey.Game
     public class Chair
     {
         public string name;
-        public int avatar, selected, occupied, heldSlot = -1;
+        public int avatar, selected, occupied, flippedMask, heldSlot = -1;
         public PropState prop;
         public byte sip; // Tenths of a second consumed, including the current sip.
         public const byte Empty = 120;
+        public byte cig; // Tenths of a second inhaled; reaches CigEmpty (15s) when burned out.
+        public bool cigLit = true;
+        public const byte CigEmpty = 150; // Exact 15 seconds of holding B to finish a cigarette.
         public bool bot, confirmed;
         public int[] discards;
         public int score, total, penalty;
@@ -54,6 +82,10 @@ namespace Okey.Game
         public Phase phase;
         public RuleMode mode;
         public Group[] table;
+        public int radioChannel = -1;
+        public float radioVolume = .45f;
+        public float radioTime = -1f;
+        public int radioSeekSeq;
         public Face Wild => new Tile(indicator).IndicatorOkey();
 
         public static Snapshot From(GameView v, Chair[] chairs, int turns)
@@ -80,7 +112,8 @@ namespace Okey.Game
                 winner = v.Finisher ?? -1, finalized = v.Finalized,
                 rack = v.Rack.Select(t => t?.Id ?? -1).ToArray(),
                 table = v.Table.Select(m => new Group { owner = m.Owner,
-                    ids = m.Tiles.Select(t => t.Id).ToArray(), faces = m.Faces.Select(f => f.Index).ToArray()
+                    ids = m.Tiles.Select(t => t.Id).ToArray(), faces = m.Faces.Select(f => f.Index).ToArray(),
+                    hasPos = m.HasPosition, x = m.X, z = m.Z, rotation = m.Rotation
                 }).ToArray()
             };
         }

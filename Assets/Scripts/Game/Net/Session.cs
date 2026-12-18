@@ -46,15 +46,19 @@ namespace Okey.Game
                 NetworkManager.DisconnectClient(sender, "Ad kullanımda, masa dolu veya oyun başladı.");
         }
 
-        public void Send(Intent kind, int value = 0, int[] ids = null, Group[] groups = null)
+        public void Send(Intent kind, int value = 0, int[] ids = null, Group[] groups = null,
+            int seat = -1, int sub = -1, float x = 0, float z = 0)
         {
-            IntentRpc(JsonUtility.ToJson(new Command { kind = kind, value = value, ids = ids, groups = groups }));
+            IntentRpc(JsonUtility.ToJson(new Command
+            {
+                kind = kind, value = value, seat = seat, sub = sub, x = x, z = z, ids = ids, groups = groups
+            }));
         }
 
         [Rpc(SendTo.Server)]
         void IntentRpc(string json, RpcParams rpc = default)
         {
-            if (string.IsNullOrEmpty(json) || json.Length > 4096) return;
+            if (string.IsNullOrEmpty(json) || json.Length > 8192) return;
             Command cmd;
             try { cmd = JsonUtility.FromJson<Command>(json); }
             catch (System.ArgumentException) { return; }
@@ -76,6 +80,37 @@ namespace Okey.Game
         [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
         internal void AnimateRpc(EventKind kind, int seat, int meld, string message)
         {
+            if (kind == EventKind.Emote)
+            {
+                app.ShowEmote(seat, meld);
+                return;
+            }
+            if (kind == EventKind.Reach)
+            {
+                if (!string.IsNullOrEmpty(message))
+                {
+                    var parts = message.Split(';');
+                    if (parts.Length == 2 &&
+                        float.TryParse(parts[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float rx) &&
+                        float.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float rz))
+                        app.board?.ReachTo(seat, rx, rz);
+                }
+                return;
+            }
+            if (kind == EventKind.FlickCigarette)
+            {
+                if (!string.IsNullOrEmpty(message))
+                {
+                    var parts = message.Split(';');
+                    var inv = System.Globalization.CultureInfo.InvariantCulture;
+                    if (parts.Length == 3 &&
+                        float.TryParse(parts[0], System.Globalization.NumberStyles.Float, inv, out float tx) &&
+                        float.TryParse(parts[1], System.Globalization.NumberStyles.Float, inv, out float ty) &&
+                        float.TryParse(parts[2], System.Globalization.NumberStyles.Float, inv, out float tz))
+                        app.board?.FlickCigarette(seat, new Vector3(tx, ty, tz), meld != 0);
+                }
+                return;
+            }
             if (!string.IsNullOrEmpty(message)) app.Toast(message);
             app.board?.Animate(kind, seat, meld);
         }
@@ -84,7 +119,7 @@ namespace Okey.Game
         public void LookRpc(Vector2 look, Vector3 aim, RpcParams rpc = default)
         {
             int s = match.Seat(rpc.Receive.SenderClientId);
-            if (s < 0 || Time.time - lastLook[s] < .075f || !(look.sqrMagnitude <= 18500 && aim.sqrMagnitude <= 16)) return;
+            if (s < 0 || Time.time - lastLook[s] < .075f || !(look.sqrMagnitude <= 25000 && aim.sqrMagnitude <= 16)) return;
             lastLook[s] = Time.time;
             HeadRpc(s, Controls.ClampLook(look), aim);
         }
