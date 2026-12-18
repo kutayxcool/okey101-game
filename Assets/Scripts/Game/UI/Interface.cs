@@ -9,6 +9,7 @@ using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 using Okey.Core;
 using Okey.Core.Bot;
+using Okey.Game.Updating;
 
 namespace Okey.Game
 {
@@ -31,7 +32,12 @@ namespace Okey.Game
         float hide;
         string rackKey;
         int points, rackPairs;
-        const string Cream = "FFF0D4", Gold = "F5C478", Ink = "241912", Pine = "16604E";
+
+        const string Cream = "FFF2DC", MutedCream = "D7C3A5", Gold = "F5C478", SoftGold = "C89F62";
+        const string Ink = "221710", CardBg = "1D130EF6", InsetBg = "140D09EB";
+        const string Pine = "196B56", Teal = "1F505E", Amber = "633D22", Walnut = "3D271C", Crimson = "542621";
+        static readonly string[] AvatarNames = { "Kasketli", "Emekli", "Genç", "Tespihli" };
+
         public Camera Camera { get; }
 
         public Interface(Bootstrap bootstrap)
@@ -53,8 +59,8 @@ namespace Okey.Game
             scale.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scale.referenceResolution = new Vector2(1280, 720);
             scale.matchWidthOrHeight = .65f;
-            var notice = Box(canvas, 0, 224, 760, 58, "8D3724");
-            toast = Label(notice, "", 0, 0, 20, 742);
+            var notice = Surface(canvas, 0, 232, 760, 56, "7C2E1EF5", radius: 12, rimHex: "F5C47855", shadow: true);
+            toast = Label(notice, "", 0, 0, 19, 726);
             notice.gameObject.SetActive(false);
             Menu();
         }
@@ -83,14 +89,50 @@ namespace Okey.Game
             return r;
         }
 
+        static RectTransform Surface(Transform p, float x, float y, float w, float h, string color,
+            int radius = 12, string rimHex = "F5C4782E", bool shadow = false, float gradient = 0.16f)
+        {
+            var r = Rect(p, x, y, w, h);
+            if (shadow)
+            {
+                var sh = Rect(r, 0, -6, w + 34, h + 34);
+                var shImg = sh.gameObject.AddComponent<Image>();
+                shImg.sprite = MenuVisuals.SoftShadow();
+                shImg.type = Image.Type.Sliced;
+                shImg.color = new Color(0f, 0f, 0f, 0.56f);
+                shImg.raycastTarget = false;
+            }
+
+            var fill = r.gameObject.AddComponent<Image>();
+            fill.sprite = MenuVisuals.RoundedFill(radius, gradient);
+            fill.type = Image.Type.Sliced;
+            fill.color = ColorOf(color);
+            fill.raycastTarget = false;
+
+            if (!string.IsNullOrEmpty(rimHex))
+            {
+                var rimRect = Rect(r, 0, 0, 0, 0);
+                rimRect.anchorMin = Vector2.zero;
+                rimRect.anchorMax = Vector2.one;
+                var rim = rimRect.gameObject.AddComponent<Image>();
+                rim.sprite = MenuVisuals.RoundedRim(radius, 1.6f);
+                rim.type = Image.Type.Sliced;
+                rim.color = ColorOf(rimHex);
+                rim.raycastTarget = false;
+                rimRect.gameObject.name = "Rim";
+            }
+            return r;
+        }
+
         Text Label(Transform p, string title, float x, float y, int size, float width = 420,
-            string color = Cream, float height = 50)
+            string color = Cream, float height = 50, FontStyle style = FontStyle.Normal)
         {
             var t = Rect(p, x, y, width, height).gameObject.AddComponent<Text>();
             t.font = font;
             t.text = title;
             t.color = ColorOf(color);
             t.fontSize = size;
+            t.fontStyle = style;
             t.alignment = TextAnchor.MiddleCenter;
             t.raycastTarget = false;
             t.supportRichText = false;
@@ -98,29 +140,119 @@ namespace Okey.Game
         }
 
         Button Action(Transform parent, string title, float y, Action click, float x = 0,
-            float w = 364, string bg = Pine)
+            float w = 420, string bg = Pine, float h = 46, string accentHex = Gold, int fontSize = 19)
         {
-            var r = Box(parent, x, y, w, 48, bg);
+            var r = Surface(parent, x, y, w, h, bg, radius: 10, rimHex: "FFE2B02B", shadow: false, gradient: 0.18f);
+            var fill = r.GetComponent<Image>();
+            fill.raycastTarget = true;
+
+            var rimTf = r.Find("Rim");
+            var rimImg = rimTf ? rimTf.GetComponent<Image>() : null;
+
+            Image accentImg = null;
+            if (!string.IsNullOrEmpty(accentHex))
+            {
+                var acc = Rect(r, -w * 0.5f + 8f, 0, 4f, h * 0.44f);
+                accentImg = acc.gameObject.AddComponent<Image>();
+                accentImg.sprite = MenuVisuals.RoundedFill(2, 0f);
+                accentImg.type = Image.Type.Sliced;
+                accentImg.color = ColorOf(accentHex);
+                accentImg.raycastTarget = false;
+            }
+
             var b = r.gameObject.AddComponent<Button>();
-            b.targetGraphic = r.GetComponent<Image>();
-            b.targetGraphic.raycastTarget = true;
-            var colors = b.colors;
-            colors.highlightedColor = ColorOf("FFD089");
-            b.colors = colors;
+            b.targetGraphic = fill;
+            b.transition = Selectable.Transition.None;
             b.onClick.AddListener(() => click());
-            Label(r, title, 0, 0, 21, w - 6);
+
+            var lbl = Label(r, title, 0, 0, fontSize, w - 28, Cream, h - 4, FontStyle.Bold);
+            var shadow = lbl.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0f, 0f, 0f, 0.42f);
+            shadow.effectDistance = new Vector2(0f, -1f);
+
+            var motion = r.gameObject.AddComponent<ModernButtonMotion>();
+            motion.Configure(b, fill, rimImg, accentImg, null, ColorOf(bg),
+                ColorOf("FFE2B02B"), ColorOf(string.IsNullOrEmpty(accentHex) ? Gold : accentHex),
+                h * 0.42f, h * 0.68f);
             return b;
         }
 
-        InputField Field(string value, int y, int width = 364, int x = 0)
+        Button HeroAction(Transform parent, string title, string subtitle, float y, Action click,
+            string bg, string accentHex = Gold, string badgeText = null, float h = 64, float w = 428)
         {
-            var r = Box(card, x, y, width, 48, Cream);
+            var r = Surface(parent, 0, y, w, h, bg, radius: 12, rimHex: "FFE3B338", shadow: true, gradient: 0.20f);
+            var fill = r.GetComponent<Image>();
+            fill.raycastTarget = true;
+
+            var rimTf = r.Find("Rim");
+            var rimImg = rimTf ? rimTf.GetComponent<Image>() : null;
+
+            var acc = Rect(r, -w * 0.5f + 10f, 0, 5f, h * 0.48f);
+            var accentImg = acc.gameObject.AddComponent<Image>();
+            accentImg.sprite = MenuVisuals.RoundedFill(2, 0f);
+            accentImg.type = Image.Type.Sliced;
+            accentImg.color = ColorOf(accentHex);
+            accentImg.raycastTarget = false;
+
+            var titleText = Label(r, title, -8, 10, 21, w - 84, Cream, 28, FontStyle.Bold);
+            titleText.alignment = TextAnchor.MiddleLeft;
+            var titleShadow = titleText.gameObject.AddComponent<Shadow>();
+            titleShadow.effectColor = new Color(0f, 0f, 0f, 0.48f);
+            titleShadow.effectDistance = new Vector2(0f, -1f);
+
+            var subText = Label(r, subtitle, -8, -13, 13, w - 84, MutedCream, 20);
+            subText.alignment = TextAnchor.MiddleLeft;
+
+            RectTransform chevronRect = null;
+            if (!string.IsNullOrEmpty(badgeText))
+            {
+                var pill = Surface(r, w * 0.5f - 46f, 0, 66f, 24f, "140D09AA", radius: 8, rimHex: "F5C47844", gradient: 0f);
+                Label(pill, badgeText, 0, 0, 12, 60f, Gold, 22, FontStyle.Bold);
+                chevronRect = pill;
+            }
+            else
+            {
+                var chev = Label(r, "›", w * 0.5f - 24f, 1, 28, 28f, Gold, 36, FontStyle.Bold);
+                chevronRect = chev.rectTransform;
+            }
+
+            var b = r.gameObject.AddComponent<Button>();
+            b.targetGraphic = fill;
+            b.transition = Selectable.Transition.None;
+            b.onClick.AddListener(() => click());
+
+            var motion = r.gameObject.AddComponent<ModernButtonMotion>();
+            motion.Configure(b, fill, rimImg, accentImg, chevronRect, ColorOf(bg),
+                ColorOf("FFE3B338"), ColorOf(accentHex), h * 0.46f, h * 0.72f);
+            return b;
+        }
+
+        static void SetButtonTint(Button b, string hex)
+        {
+            if (!b) return;
+            var c = ColorOf(hex);
+            var img = b.GetComponent<Image>();
+            if (img) img.color = c;
+            var motion = b.GetComponent<ModernButtonMotion>();
+            if (motion) motion.SetBaseColor(c);
+        }
+
+        InputField Field(string value, int y, int width = 364, int x = 0, int charLimit = 18,
+            int height = 44, bool password = false, string placeholderText = "")
+        {
+            var r = Surface(card, x, y, width, height, "F6E7CE", radius: 9, rimHex: "C5965688", gradient: 0.06f);
             r.GetComponent<Image>().raycastTarget = true;
             var field = r.gameObject.AddComponent<InputField>();
             field.targetGraphic = r.GetComponent<Image>();
-            field.textComponent = Label(r, "", 0, 0, 21, width - 16, Ink);
-            field.characterLimit = 18;
-            field.text = value;
+            field.textComponent = Label(r, "", 0, 0, 19, width - 20, Ink, height - 4, FontStyle.Bold);
+            if (!string.IsNullOrEmpty(placeholderText))
+            {
+                var ph = Label(r, placeholderText, 0, 0, 14, width - 20, "7A6652", height - 4, FontStyle.Italic);
+                field.placeholder = ph;
+            }
+            field.characterLimit = charLimit;
+            if (password) field.contentType = InputField.ContentType.Password;
+            field.text = value ?? string.Empty;
             return field;
         }
 
@@ -131,15 +263,29 @@ namespace Okey.Game
             toast.transform.parent.SetAsLastSibling();
         }
 
-        void Panel(string title)
+        void Panel(string title, string subtitle = "K A H V E H A N E")
         {
             Clear();
-            card = Box(page, 0, 0, 464, 642, "271A14F5");
-            Box(card, 0, 318, 464, 6, Gold);
-            Label(card, "K A H V E H A N E", 0, 266, 17, 420, Gold);
-            Label(card, title, 0, 212, 39);
-            Box(card, 0, 169, 364, 2, "815936");
+            card = Surface(page, 0, 0, 504, 660, CardBg, radius: 18, rimHex: "F5C47840", shadow: true, gradient: 0.14f);
+
+            // Top warm gold accent pill
+            var topAccent = Surface(card, 0, 316, 148, 5, Gold, radius: 2, rimHex: null, gradient: 0f);
+            topAccent.GetComponent<Image>().raycastTarget = false;
+
+            Label(card, subtitle, 0, 282, 14, 440, Gold, 24, FontStyle.Bold);
+            var titleLbl = Label(card, title, 0, 232, 40, 448, Cream, 52, FontStyle.Bold);
+            var titleShadow = titleLbl.gameObject.AddComponent<Shadow>();
+            titleShadow.effectColor = new Color(0f, 0f, 0f, 0.55f);
+            titleShadow.effectDistance = new Vector2(0f, -2f);
+
+            // Subtle ornamental divider line with center diamond
+            Box(card, -112, 168, 176, 1.5f, "8C633C66");
+            Box(card, 112, 168, 176, 1.5f, "8C633C66");
+            Label(card, "◆", 0, 168, 13, 28, Gold, 20);
         }
+
+        string CurrentVersionTag =>
+            app.Updater != null ? app.Updater.CurrentVersion.ToTagString() : "v" + Application.version;
 
         public void Menu()
         {
@@ -150,68 +296,89 @@ namespace Okey.Game
                 Camera.transform.SetPositionAndRotation(new Vector3(-1, 1.84f, -2.65f), Quaternion.Euler(20, 21, 0));
                 Camera.fieldOfView = 50;
             }
-            Panel("OKEY 101");
-            Label(card, "Hoş geldin, " + prefs.name, 0, 116, 21);
-            Action(card, "Oyun Kur", 36, () => Connection(true));
-            Action(card, "Oyuna Bağlan", -28, () => Connection(false));
-            Action(card, "Ayarlar", -92, Options, bg: "76402A");
-            Action(card, "Çıkış", -156, () => Application.Quit(), bg: "503326");
-            Label(card, "YEREL AĞ     /     4 KİŞİLİK MASA", 0, -264, 15, 420, Gold);
+            Panel("OKEY 101", "K A H V E H A N E   S İ M Ü L A T Ö R Ü");
+
+            // Player profile summary pill right below title
+            string avatar = AvatarNames[Mathf.Clamp(prefs.avatar, 0, AvatarNames.Length - 1)];
+            string modeName = prefs.mode == RuleMode.Free ? "Serbest Mod" : "Klasik 101";
+            var profilePill = Surface(card, 0, 194, 428, 30, "2B1C14E8", radius: 10, rimHex: "F5C47828", gradient: 0.08f);
+            Label(profilePill, $"●  {prefs.name}   ·   {avatar}   ·   {modeName}", 0, 0, 14, 412, MutedCream, 28);
+
+            // Modern Hero Action Buttons
+            HeroAction(card, "Oyun Kur", "Yerel ağda yeni 4 kişilik masa başlat", 104,
+                () => Connection(true), bg: Pine, accentHex: Gold, h: 64);
+
+            HeroAction(card, "Oyuna Bağlan", "Arkadaşının kurduğu masaya IP ile katıl", 28,
+                () => Connection(false), bg: Teal, accentHex: "8BE0E8", h: 64);
+
+            HeroAction(card, "Güncellemeleri Kontrol Et", "GitHub Releases üzerinden yeni sürümü denetle", -46,
+                UpdateScreen, bg: Amber, accentHex: Gold, badgeText: CurrentVersionTag, h: 58);
+
+            // Clean two-column secondary actions row (Ayarlar | Çıkış)
+            Action(card, "Ayarlar", -118, Options, x: -110, w: 208, bg: Walnut, h: 48, accentHex: SoftGold, fontSize: 18);
+            Action(card, "Çıkış", -118, () => Application.Quit(), x: 110, w: 208, bg: Crimson, h: 48, accentHex: "D97B6C", fontSize: 18);
+
+            // Bottom subtle divider and clean metadata footer
+            Box(card, 0, -214, 428, 1, "8C633C44");
+            Label(card, $"YEREL AĞ (LAN)   •   4 KİŞİLİK MASA   •   {CurrentVersionTag}", 0, -248, 13, 448, Gold, 24, FontStyle.Bold);
+            Label(card, "github.com/kutayxcool/okey101-game", 0, -278, 12, 440, "93775C", 20);
         }
 
         void Connection(bool host)
         {
             Panel(host ? "Oyun Kur" : "Oyuna Bağlan");
-            Label(card, host ? "Bağlantı noktası" : "Sunucu IPv4 adresi      /      Port", 0, 122, 20);
-            var ip = host ? null : Field(prefs.address, 68, 236, -64);
-            var port = Field(prefs.port.ToString(), 68, host ? 364 : 114, host ? 0 : 125);
+            Label(card, host ? "Bağlantı noktası (UDP Port)" : "Sunucu IPv4 adresi      /      Port", 0, 126, 18, 428, MutedCream);
+            var ip = host ? null : Field(prefs.address, 74, 272, -78, height: 46);
+            var port = Field(prefs.port.ToString(), 74, host ? 428 : 140, host ? 0 : 144, height: 46);
             port.contentType = InputField.ContentType.IntegerNumber;
             if (host)
             {
-                Label(card, "Oyun Modu", 0, 8, 19, 364, Gold);
+                Label(card, "Masa Kural Modu", 0, 14, 17, 428, Gold, 28, FontStyle.Bold);
                 Button classicBtn = null, freeBtn = null;
-                var desc = Label(card, "", 0, -96, 15, 410, Cream, 44);
+                var descBox = Surface(card, 0, -96, 428, 52, InsetBg, radius: 10, rimHex: "F5C47822", gradient: 0f);
+                var desc = Label(descBox, "", 0, 0, 14, 404, MutedCream, 46);
                 void RefreshMode()
                 {
                     bool free = prefs.mode == RuleMode.Free;
-                    classicBtn.GetComponent<Image>().color = ColorOf(free ? "54382A" : Pine);
-                    freeBtn.GetComponent<Image>().color = ColorOf(free ? Pine : "54382A");
+                    SetButtonTint(classicBtn, free ? Walnut : Pine);
+                    SetButtonTint(freeBtn, free ? Pine : Walnut);
                     desc.text = free
                         ? "Yasak yok: istediğin zaman aç, taş çek/at; hileye oyuncular karar verir."
                         : "Klasik 101 kuralları ve cezalar bilgisayar tarafından denetlenir.";
                 }
-                classicBtn = Action(card, "Klasik Mod", -42, () => { prefs.mode = RuleMode.Strict; RefreshMode(); }, -94, 176);
-                freeBtn = Action(card, "Serbest Mod", -42, () => { prefs.mode = RuleMode.Free; RefreshMode(); }, 94, 176);
+                classicBtn = Action(card, "Klasik Mod", -36, () => { prefs.mode = RuleMode.Strict; RefreshMode(); }, -110, 208, h: 46);
+                freeBtn = Action(card, "Serbest Mod", -36, () => { prefs.mode = RuleMode.Free; RefreshMode(); }, 110, 208, h: 46);
                 RefreshMode();
             }
-            Action(card, host ? "Masayı Kur" : "Bağlan", host ? -168 : -60, () =>
+            Action(card, host ? "Masayı Kur" : "Masaya Bağlan", host ? -174 : -46, () =>
             {
                 if (host) prefs.Apply(true);
                 app.Connect(host, ip ? ip.text : "127.0.0.1", port.text);
-            });
-            Action(card, "Geri", -246, Menu, bg: "503326");
+            }, w: 428, bg: Pine, h: 52, fontSize: 20);
+            Action(card, "Ana Menüye Dön", -248, Menu, w: 428, bg: Walnut, h: 46, accentHex: SoftGold, fontSize: 18);
         }
 
         void Options()
         {
             Panel("Ayarlar");
-            Label(card, "Oyuncu adı", -127, 126, 18, 132);
-            var name = Field(prefs.name, 126, 225, 70);
+            Label(card, "Oyuncu adı", -142, 124, 17, 144, MutedCream);
+            var name = Field(prefs.name, 124, 272, 78, height: 42);
             void Cycle(int y, Func<string> read, Action change)
             {
-                var b = Action(card, read(), y, change, bg: "643E2B");
+                var b = Action(card, read(), y, change, w: 428, bg: Walnut, h: 43, accentHex: SoftGold, fontSize: 17);
                 b.onClick.AddListener(() => b.GetComponentInChildren<Text>().text = read());
             }
-            Cycle(68, () => "Karakter   /   " + (prefs.avatar + 1) + "   " +
-                new[] { "Kasketli", "Emekli", "Genç", "Tespihli" }[prefs.avatar],
+            Cycle(72, () => "Karakter   /   " + (prefs.avatar + 1) + "   " + AvatarNames[prefs.avatar],
                 () => prefs.avatar = (prefs.avatar + 1) % 4);
-            Cycle(11, () => $"Fare hassasiyeti   /   {prefs.sensitivity:F2}",
+            Cycle(21, () => $"Fare hassasiyeti   /   {prefs.sensitivity:F2}",
                 () => prefs.sensitivity = prefs.sensitivity >= .39f ? .05f : prefs.sensitivity + .05f);
-            Cycle(-46, () => $"Ses   /   %{prefs.volume * 100:0}",
+            Cycle(-30, () => $"Ses seviyesi   /   %{prefs.volume * 100:0}",
                 () => prefs.volume = prefs.volume >= .99f ? 0 : prefs.volume + .1f);
-            var quality = Action(card, "", -103, () => prefs.quality = (prefs.quality + 1) % 3,
-                -76, 212, "643E2B");
-            var aa = Action(card, "", -103, () => prefs.fxaa = !prefs.fxaa, 110, 144, "643E2B");
+
+            var quality = Action(card, "", -81, () => prefs.quality = (prefs.quality + 1) % 3,
+                -84, 260, Walnut, h: 43, accentHex: SoftGold, fontSize: 17);
+            var aa = Action(card, "", -81, () => prefs.fxaa = !prefs.fxaa,
+                136, 156, Walnut, h: 43, accentHex: SoftGold, fontSize: 17);
             void GraphicsLabels()
             {
                 quality.GetComponentInChildren<Text>().text = "Grafik / " + new[] { "Düşük", "Orta", "Yüksek" }[prefs.quality];
@@ -221,27 +388,248 @@ namespace Okey.Game
             quality.onClick.AddListener(GraphicsLabels);
             aa.onClick.AddListener(GraphicsLabels);
             GraphicsLabels();
-            Cycle(-160, () => "Bot   /   " + new[] { "Kolay", "Normal", "Zor" }[(int)prefs.difficulty],
+
+            Cycle(-132, () => "Bot zorluğu   /   " + new[] { "Kolay", "Normal", "Zor" }[(int)prefs.difficulty],
                 () => prefs.difficulty = (Difficulty)(((int)prefs.difficulty + 1) % 3));
-            Cycle(-217, () => "Oyun modu   /   " + (prefs.mode == RuleMode.Strict ? "Klasik" : "Serbest"),
+            Cycle(-183, () => "Varsayılan mod   /   " + (prefs.mode == RuleMode.Strict ? "Klasik" : "Serbest"),
                 () => prefs.mode = prefs.mode == RuleMode.Strict ? RuleMode.Free : RuleMode.Strict);
-            Action(card, "Kaydet ve Dön", -279, () =>
+
+            bool TrySavePrefs()
             {
                 string n = name.text.Trim();
                 if (n.Length == 0 || n.Any(c => c == '<' || c == '>' || char.IsControl(c)) ||
                     n.StartsWith("Bot · ", StringComparison.OrdinalIgnoreCase))
-                { Toast("Geçerli bir ad yazın."); return; }
+                { Toast("Geçerli bir ad yazın."); return false; }
                 prefs.name = n;
                 prefs.Apply(true);
                 prefs.ApplyGraphics(Camera);
-                Menu();
-            });
+                return true;
+            }
+
+            Action(card, "Güncellemeler", -246, () => { if (TrySavePrefs()) UpdateScreen(); },
+                x: -114, w: 200, bg: Amber, h: 48, accentHex: Gold, fontSize: 17);
+            Action(card, "Kaydet ve Dön", -246, () => { if (TrySavePrefs()) Menu(); },
+                x: 106, w: 216, bg: Pine, h: 48, accentHex: Gold, fontSize: 18);
+            Label(card, $"Sürüm {CurrentVersionTag}   •   kutayxcool/okey101-game", 0, -296, 12, 428, "93775C", 20);
+        }
+
+        void UpdateScreen()
+        {
+            var updater = app.Updater;
+            Panel("Güncellemeler", "G I T H U B   R E L E A S E S");
+
+            string repoLabel = updater != null ? updater.Repository.ToString() : "kutayxcool/okey101-game";
+            var verPill = Surface(card, 0, 126, 428, 36, "2B1C14EB", radius: 9, rimHex: "F5C47828", gradient: 0.08f);
+            Label(verPill, $"Mevcut Sürüm: {CurrentVersionTag}   •   {repoLabel}", 0, 0, 14, 410, Gold, 32, FontStyle.Bold);
+
+            var statusBox = Surface(card, 0, 66, 428, 54, Walnut, radius: 10, rimHex: "F5C47838", gradient: 0.14f);
+            var statusImg = statusBox.GetComponent<Image>();
+            var statusText = Label(statusBox, "GitHub Releases kontrol ediliyor…", 0, 0, 16, 404, Cream, 48, FontStyle.Bold);
+            statusText.resizeTextForBestFit = true;
+            statusText.resizeTextMinSize = 12;
+            statusText.resizeTextMaxSize = 17;
+
+            var notesBox = Surface(card, 0, -30, 428, 112, InsetBg, radius: 10, rimHex: "F5C47822", gradient: 0f);
+            var notesText = Label(notesBox, "Sunucudan en güncel sürüm ve paket bilgileri alınıyor…",
+                0, 0, 14, 398, MutedCream, 98);
+            notesText.alignment = TextAnchor.UpperLeft;
+            notesText.resizeTextForBestFit = true;
+            notesText.resizeTextMinSize = 11;
+            notesText.resizeTextMaxSize = 14;
+
+            // Masked token input (only shown if private repo requires authentication and gh CLI isn't logged in)
+            var tokenField = Field("", -114, 428, 0, charLimit: 140, height: 38, password: true,
+                placeholderText: "GitHub Token (ghp_... — yalnızca bu bilgisayarda saklanır)");
+            tokenField.gameObject.SetActive(false);
+
+            // Download progress bar (only shown while downloading an update package)
+            var progressTrack = Surface(card, 0, -114, 428, 30, "140D09F2", radius: 8, rimHex: "F5C47833", gradient: 0f);
+            var progressFill = Surface(progressTrack, 0, 0, 0, 26, Pine, radius: 7, rimHex: null, gradient: 0.18f);
+            progressFill.anchorMin = new Vector2(0, 0.5f);
+            progressFill.anchorMax = new Vector2(0, 0.5f);
+            progressFill.pivot = new Vector2(0, 0.5f);
+            progressFill.anchoredPosition = new Vector2(2, 0);
+            var progressLabel = Label(progressTrack, "", 0, 0, 13, 412, Cream, 26, FontStyle.Bold);
+            progressTrack.gameObject.SetActive(false);
+
+            ReleaseInfo activeRelease = null;
+            UpdateCheckStatus lastStatus = UpdateCheckStatus.Error;
+            Button primaryBtn = null;
+            Button githubBtn = null;
+            Button backBtn = null;
+            Button clearTokenBtn = null;
+
+            void SetPrimaryLabel(string text, string tintHex, bool interactable = true)
+            {
+                if (!primaryBtn) return;
+                primaryBtn.interactable = interactable;
+                primaryBtn.GetComponentInChildren<Text>().text = text;
+                SetButtonTint(primaryBtn, tintHex);
+            }
+
+            void RefreshClearTokenVisibility()
+            {
+                if (clearTokenBtn)
+                    clearTokenBtn.gameObject.SetActive(updater != null && updater.HasSavedManualToken);
+            }
+
+            void StartDownload()
+            {
+                if (updater == null || activeRelease == null) return;
+                tokenField.gameObject.SetActive(false);
+                progressTrack.gameObject.SetActive(true);
+                progressFill.sizeDelta = new Vector2(4f, 26f);
+                progressLabel.text = "İndirme başlatılıyor…";
+                SetPrimaryLabel("İndiriliyor…", Walnut, interactable: false);
+                if (backBtn) backBtn.interactable = false;
+
+                updater.DownloadAndApply(activeRelease,
+                    (ratio, progressMsg) =>
+                    {
+                        if (!statusBox) return;
+                        float barWidth = Mathf.Max(6f, 424f * Mathf.Clamp01(ratio));
+                        progressFill.sizeDelta = new Vector2(barWidth, 26f);
+                        progressLabel.text = progressMsg;
+                    },
+                    (ok, doneMsg) =>
+                    {
+                        if (!statusBox) return;
+                        if (backBtn) backBtn.interactable = true;
+                        statusImg.color = ColorOf(ok ? Pine : Amber);
+                        statusText.text = ok ? "Güncelleme Kuruluyor…" : "Bilgi";
+                        notesText.text = doneMsg;
+                        if (!ok)
+                        {
+                            progressTrack.gameObject.SetActive(false);
+                            SetPrimaryLabel("Tekrar Dene", Pine, interactable: true);
+                        }
+                    });
+            }
+
+            void RunCheck()
+            {
+                if (updater == null)
+                {
+                    statusImg.color = ColorOf(Crimson);
+                    statusText.text = "Güncelleme servisi başlatılamadı.";
+                    return;
+                }
+
+                activeRelease = null;
+                tokenField.gameObject.SetActive(false);
+                progressTrack.gameObject.SetActive(false);
+                statusImg.color = ColorOf(Walnut);
+                statusText.text = "GitHub Releases kontrol ediliyor…";
+                notesText.text = "kutayxcool/okey101-game deposundaki yayınlanmış sürümler sorgulanıyor…";
+                SetPrimaryLabel("Kontrol Ediliyor…", Walnut, interactable: false);
+                RefreshClearTokenVisibility();
+
+                updater.CheckForUpdates(result =>
+                {
+                    if (!statusBox) return; // User navigated back before async completion
+                    lastStatus = result.Status;
+                    activeRelease = result.LatestRelease;
+                    RefreshClearTokenVisibility();
+
+                    switch (result.Status)
+                    {
+                        case UpdateCheckStatus.UpdateAvailable:
+                            statusImg.color = ColorOf(Pine);
+                            statusText.text = $"★ Yeni Güncelleme Mevcut: {activeRelease.Version.ToTagString()}";
+                            string sizeInfo = activeRelease.PrimaryAsset != null
+                                ? $"Paket: {activeRelease.PrimaryAsset.Name} ({activeRelease.PrimaryAsset.SizeMegabytes:F1} MB)"
+                                : "Paket: GitHub sayfasından indirilebilir";
+                            notesText.text = $"{activeRelease.Title}   •   {sizeInfo}\n{activeRelease.Notes}";
+                            string cta = updater.CanSelfInstall && activeRelease.PrimaryAsset != null && activeRelease.PrimaryAsset.IsZipArchive
+                                ? $"İndir ve Otomatik Güncelle ({activeRelease.Version.ToTagString()})"
+                                : $"Sürüm Sayfasını Aç ({activeRelease.Version.ToTagString()})";
+                            SetPrimaryLabel(cta, Pine, interactable: true);
+                            break;
+
+                        case UpdateCheckStatus.UpToDate:
+                            statusImg.color = ColorOf("175443");
+                            statusText.text = $"✓ Oyununuz Güncel ({result.CurrentVersion.ToTagString()})";
+                            notesText.text = activeRelease != null
+                                ? $"Son Yayınlanan Sürüm: {activeRelease.Title} ({activeRelease.Version.ToTagString()})\n{activeRelease.Notes}"
+                                : result.Message;
+                            SetPrimaryLabel("Tekrar Kontrol Et", Teal, interactable: true);
+                            break;
+
+                        case UpdateCheckStatus.NoReleaseFound:
+                            statusImg.color = ColorOf(Walnut);
+                            statusText.text = "Henüz Yayınlanmış Sürüm Yok";
+                            notesText.text = result.Message;
+                            SetPrimaryLabel("Tekrar Kontrol Et", Teal, interactable: true);
+                            break;
+
+                        case UpdateCheckStatus.AuthRequired:
+                            statusImg.color = ColorOf(Amber);
+                            statusText.text = "Gizli Depo (Private) — Erişim Anahtarı Gerekli";
+                            notesText.text =
+                                "Depo şu an gizli olduğu için kişisel bir GitHub Token (repo okuma yetkili) girebilir veya " +
+                                "bilgisayarınızda 'gh auth login' yapabilirsiniz. Anahtar yalnızca bu bilgisayarda yerel saklanır.";
+                            tokenField.gameObject.SetActive(true);
+                            SetPrimaryLabel("Anahtarı Kaydet ve Kontrol Et", Amber, interactable: true);
+                            break;
+
+                        default:
+                            statusImg.color = ColorOf(Crimson);
+                            statusText.text = "Güncelleme Kontrolü Başarısız";
+                            notesText.text = result.Message;
+                            SetPrimaryLabel("Tekrar Dene", Amber, interactable: true);
+                            break;
+                    }
+                });
+            }
+
+            primaryBtn = Action(card, "Kontrol Ediliyor…", -172, () =>
+            {
+                if (updater == null || updater.IsBusy) return;
+                if (lastStatus == UpdateCheckStatus.UpdateAvailable && activeRelease != null)
+                {
+                    StartDownload();
+                    return;
+                }
+                if (lastStatus == UpdateCheckStatus.AuthRequired && tokenField.gameObject.activeSelf)
+                {
+                    string entered = tokenField.text.Trim();
+                    if (entered.Length == 0)
+                    {
+                        Toast("Lütfen geçerli bir GitHub erişim anahtarı girin.");
+                        return;
+                    }
+                    updater.SaveManualToken(entered);
+                    tokenField.text = string.Empty;
+                }
+                RunCheck();
+            }, w: 428, bg: Pine, h: 50, accentHex: Gold, fontSize: 18);
+
+            githubBtn = Action(card, "GitHub'da Aç", -234, () =>
+            {
+                string url = activeRelease != null && !string.IsNullOrWhiteSpace(activeRelease.HtmlUrl)
+                    ? activeRelease.HtmlUrl
+                    : updater != null ? updater.Repository.ReleasesWebUrl : "https://github.com/kutayxcool/okey101-game/releases";
+                Application.OpenURL(url);
+            }, x: -110, w: 208, bg: Teal, h: 46, accentHex: "8BE0E8", fontSize: 17);
+
+            backBtn = Action(card, "Ana Menüye Dön", -234, Menu,
+                x: 110, w: 208, bg: Walnut, h: 46, accentHex: SoftGold, fontSize: 17);
+
+            clearTokenBtn = Action(card, "Kayıtlı Yerel Anahtarı Sil", -288, () =>
+            {
+                updater?.SaveManualToken(string.Empty);
+                RefreshClearTokenVisibility();
+                Toast("Yerel GitHub erişim anahtarı temizlendi.");
+            }, w: 248, bg: Crimson, h: 32, accentHex: null, fontSize: 13);
+
+            RunCheck();
         }
 
         public void Connecting()
         {
             Panel("Bağlanıyor…");
-            Action(card, "İptal", -246, () => app.Leave());
+            Label(card, "Masaya bağlantı kuruluyor, lütfen bekleyin…", 0, 42, 18, 420, MutedCream);
+            Action(card, "İptal", -246, () => app.Leave(), w: 428, bg: Crimson, h: 48);
         }
 
         public void Lobby(Snapshot v)
@@ -258,21 +646,31 @@ namespace Okey.Game
                 }
                 catch (SocketException) { addresses = "127.0.0.1"; }
             }
-            Label(card, $"{addresses}    /    {prefs.port}", 0, 134, 17, 430, Gold, 44);
-            Label(card, "Mod: " + (v.mode == RuleMode.Free ? "Serbest (Yasaksız)" : "Klasik (Kurallı)"), 0, 98, 17, 430, Cream, 32);
+            var ipPill = Surface(card, 0, 134, 428, 36, "2B1C14EB", radius: 9, rimHex: "F5C47830", gradient: 0.08f);
+            Label(ipPill, $"{addresses}    /    Port {prefs.port}", 0, 0, 16, 412, Gold, 32, FontStyle.Bold);
+            Label(card, "Mod: " + (v.mode == RuleMode.Free ? "Serbest (Yasaksız)" : "Klasik 101 (Kurallı)"), 0, 96, 16, 428, MutedCream, 28);
             for (int i = 0; i < 4; i++)
-                Label(card, $"{i + 1}     {(string.IsNullOrEmpty(v.chairs[i].name) ? "Boş" : v.chairs[i].name)}" +
-                    (i == v.me ? "    (sen)" : ""), 0, 58 - 47 * i, 22);
-            if (app.Host) Action(card, "Başlat", -178, () => app.link.Send(Intent.Start));
-            else Label(card, "Kurucunun başlatması bekleniyor", 0, -178, 18);
-            Action(card, "Masadan Ayrıl", -246, () => app.Leave(), bg: "503326");
+            {
+                bool occupied = !string.IsNullOrEmpty(v.chairs[i].name);
+                var row = Surface(card, 0, 52 - 46 * i, 428, 38, occupied ? "2A1E16E8" : InsetBg,
+                    radius: 8, rimHex: i == v.me ? "F5C47866" : "F5C4781C", gradient: 0.06f);
+                string seatText = $"{i + 1}. Koltuk   ·   {(occupied ? v.chairs[i].name : "Boş (Bot oturacak)")}" +
+                    (i == v.me ? "   (Sen)" : "");
+                Label(row, seatText, 0, 0, 17, 404, occupied ? Cream : "9D866E", 34, i == v.me ? FontStyle.Bold : FontStyle.Normal);
+            }
+            if (app.Host) Action(card, "Oyunu Başlat", -178, () => app.link.Send(Intent.Start), w: 428, bg: Pine, h: 52, fontSize: 20);
+            else Label(card, "Kurucunun oyunu başlatması bekleniyor…", 0, -178, 17, 428, Gold);
+            Action(card, "Masadan Ayrıl", -246, () => app.Leave(), w: 428, bg: Crimson, h: 46);
         }
 
         public void Play()
         {
-            preview.gameObject.SetActive(false);
-            UnityEngine.Object.Destroy(preview.gameObject);
-            preview = null;
+            if (preview)
+            {
+                preview.gameObject.SetActive(false);
+                UnityEngine.Object.Destroy(preview.gameObject);
+                preview = null;
+            }
             Clear();
             var screen = (RectTransform)page;
             screen.anchorMin = Vector2.zero;
@@ -302,6 +700,7 @@ namespace Okey.Game
             handScoreLabel.resizeTextForBestFit = true;
             handScoreLabel.resizeTextMinSize = 12;
             handScoreLabel.resizeTextMaxSize = 16;
+
             // Temporary action hint pill (hidden during normal play so the bottom stays completely clean).
             var hintRect = Box(page, 0, 0, 520, 34, "143E36E0");
             hintRect.anchorMin = hintRect.anchorMax = new Vector2(.5f, 0);
@@ -321,12 +720,12 @@ namespace Okey.Game
             resumeButton.onClick.AddListener(Lock);
             resume = overlay.gameObject;
 
-            var menuCard = Box(overlay, 0, 0, 650, 520, "241912F7");
+            var menuCard = Surface(overlay, 0, 0, 656, 526, CardBg, radius: 16, rimHex: "F5C47840", shadow: true);
             menuCard.GetComponent<Image>().raycastTarget = true;
-            Box(menuCard, 0, 257, 650, 6, Gold);
-            Label(menuCard, "OYUN MENÜSÜ", 0, 222, 30, 600, Cream, 42);
-            pauseModeLabel = Label(menuCard, "", 0, 186, 16, 600, Gold, 28);
-            Box(menuCard, 0, 164, 580, 2, "815936");
+            Surface(menuCard, 0, 250, 150, 5, Gold, radius: 2, rimHex: null, gradient: 0f);
+            Label(menuCard, "OYUN MENÜSÜ", 0, 220, 30, 600, Cream, 42, FontStyle.Bold);
+            pauseModeLabel = Label(menuCard, "", 0, 184, 16, 600, Gold, 28);
+            Box(menuCard, 0, 162, 580, 1.5f, "81593666");
             var controlsText = Label(menuCard,
                 "Sol Tık  ·  Taş al / bırak / çek        |        Sol Tık (2 sn basılı)  ·  Taşı ters çevir\n" +
                 "Sağ Tık  ·  Istakaya koy / atık at / pere işle        |        Alt + Sağ Tık  ·  Okey değiştir\n" +
@@ -343,15 +742,15 @@ namespace Okey.Game
             controlsText.resizeTextForBestFit = true;
             controlsText.resizeTextMinSize = 11;
             controlsText.resizeTextMaxSize = 15;
-            Action(menuCard, "Devam Et", -204, Lock, -196, 178, Pine);
-            Action(menuCard, "Radyo (Y)", -204, () => { Lock(); if (app.View?.me == 0) app.SetRadioOpen(true); else app.Toast("Radyo 1. oyuncunun sağ arkasında; şarkıyı o değiştirir."); }, 0, 178, "7A4B26");
-            Action(menuCard, "Masadan Ayrıl", -204, () => app.Leave(), 196, 178, "703522");
+            Action(menuCard, "Devam Et", -206, Lock, -196, 180, Pine);
+            Action(menuCard, "Radyo (Y)", -206, () => { Lock(); if (app.View?.me == 0) app.SetRadioOpen(true); else app.Toast("Radyo 1. oyuncunun sağ arkasında; şarkıyı o değiştirir."); }, 0, 180, Amber);
+            Action(menuCard, "Masadan Ayrıl", -206, () => app.Leave(), 196, 180, Crimson);
             pauseCard = menuCard.gameObject;
 
-            scores = Box(page, 0, 0, 620, 454, "211710F9");
+            scores = Surface(page, 0, 0, 624, 458, CardBg, radius: 16, rimHex: "F5C47840", shadow: true);
             scores.GetComponent<Image>().raycastTarget = true;
-            scoreboard = Label(scores, "", 0, 26, 21, 600, Cream, 356);
-            next = Action(scores, "Yeni El", -170, () => app.link.Send(Intent.NewHand));
+            scoreboard = Label(scores, "", 0, 26, 21, 590, Cream, 356);
+            next = Action(scores, "Yeni El", -170, () => app.link.Send(Intent.NewHand), w: 280, bg: Pine);
             scores.gameObject.SetActive(false);
 
             // Speech bubbles (1 per seat, projected above character heads).
@@ -370,15 +769,15 @@ namespace Okey.Game
 
             // Radial Kahvehane Quick-Phrase Wheel (T key).
             var wheel = Rect(page, 0, 0, 560, 420);
-            Box(wheel, 0, 0, 176, 48, "241912E8");
-            Label(wheel, "SÖZLER (T / 1-6)", 0, 0, 15, 170, Gold, 40);
+            Surface(wheel, 0, 0, 184, 48, "241912F0", radius: 10, rimHex: "F5C47844");
+            Label(wheel, "SÖZLER (T / 1-6)", 0, 0, 15, 174, Gold, 40, FontStyle.Bold);
             for (int i = 0; i < Emotes.Lines.Length; i++)
             {
                 float ang = (90f - i * (360f / Emotes.Lines.Length)) * Mathf.Deg2Rad;
-                float bx = Mathf.Cos(ang) * 195f;
-                float by = Mathf.Sin(ang) * 135f;
+                float bx = Mathf.Cos(ang) * 198f;
+                float by = Mathf.Sin(ang) * 136f;
                 int idx = i;
-                Action(wheel, $"{i + 1} · {Emotes.Lines[i]}", by, () => app.SendEmote(idx), bx, 186, "2B1D15F2");
+                Action(wheel, $"{i + 1} · {Emotes.Lines[i]}", by, () => app.SendEmote(idx), bx, 188, "2B1D15F2", h: 44, fontSize: 16);
             }
             wheel.gameObject.SetActive(false);
             emoteWheel = wheel;
@@ -396,20 +795,18 @@ namespace Okey.Game
             int rows = Mathf.Max(1, (totalEntries + cols - 1) / cols);
             float cardH = Mathf.Clamp(320f + rows * 54f, 380f, 600f);
 
-            var panel = Box(page, 0, 0, 520, cardH, "271A14F7");
+            var panel = Surface(page, 0, 0, 524, cardH, CardBg, radius: 16, rimHex: "F5C47840", shadow: true);
             panel.GetComponent<Image>().raycastTarget = true;
-            Box(panel, 0, cardH * .5f - 3f, 520, 6, Gold);
-            Label(panel, "KAHVEHANE RADYOSU", 0, cardH * .5f - 34f, 24, 480, Gold, 36);
+            Surface(panel, 0, cardH * .5f - 12f, 140, 5, Gold, radius: 2, rimHex: null, gradient: 0f);
+            Label(panel, "KAHVEHANE RADYOSU", 0, cardH * .5f - 36f, 24, 480, Gold, 36, FontStyle.Bold);
 
             // Retro amber backlit dial display.
-            var dial = Box(panel, 0, cardH * .5f - 82f, 456, 48, "422914FF");
-            Box(dial, 0, 23, 456, 2, Gold);
-            Box(dial, 0, -23, 456, 2, Gold);
-            radioTitle = Label(dial, "Kapalı", 0, 0, 20, 440, "FFD275", 42);
+            var dial = Surface(panel, 0, cardH * .5f - 84f, 460, 48, "3B2412FF", radius: 8, rimHex: "F5C47855");
+            radioTitle = Label(dial, "Kapalı", 0, 0, 19, 440, "FFD275", 42, FontStyle.Bold);
 
             // Previous / +1 min Fast-Forward / Next channel controls.
-            float navY = cardH * .5f - 138f;
-            Action(panel, "◀ Önceki", navY, () => { app.board?.Radio?.PrevChannel(); SyncRadioNet(); RefreshRadioPanel(); }, -154, 144, "5A3824");
+            float navY = cardH * .5f - 140f;
+            Action(panel, "◀ Önceki", navY, () => { app.board?.Radio?.PrevChannel(); SyncRadioNet(); RefreshRadioPanel(); }, -154, 144, Walnut, h: 44, fontSize: 16);
             Action(panel, "+1 dk >>", navY, () =>
             {
                 if (app.board?.Radio != null && app.board.Radio.SeekForward(60f))
@@ -421,8 +818,8 @@ namespace Okey.Game
                 {
                     app.Toast("Önce bir kanal aç!");
                 }
-            }, 0, 144, "8C5A24");
-            Action(panel, "Sonraki ▶", navY, () => { app.board?.Radio?.NextChannel(); SyncRadioNet(); RefreshRadioPanel(); }, 154, 144, "5A3824");
+            }, 0, 144, Amber, h: 44, fontSize: 16);
+            Action(panel, "Sonraki ▶", navY, () => { app.board?.Radio?.NextChannel(); SyncRadioNet(); RefreshRadioPanel(); }, 154, 144, Walnut, h: 44, fontSize: 16);
 
             // Dynamic channel buttons from Downloads & Radio/ folder (0 = Kapalı, 1..N = channels).
             var btns = new System.Collections.Generic.List<Button>();
@@ -434,7 +831,7 @@ namespace Okey.Game
                 float bx = (c == 0 ? -116f : 116f);
                 float by = listTop - r * 54f;
                 string label = idx < 0 ? "Kapalı" : $"{chs[idx].Name}";
-                var b = Action(panel, label, by, () => { app.board?.Radio?.SelectChannel(idx); SyncRadioNet(); RefreshRadioPanel(); }, bx, 220, "472E20");
+                var b = Action(panel, label, by, () => { app.board?.Radio?.SelectChannel(idx); SyncRadioNet(); RefreshRadioPanel(); }, bx, 220, "472E20", h: 44, fontSize: 16);
                 b.GetComponentInChildren<Text>().resizeTextForBestFit = true;
                 b.GetComponentInChildren<Text>().resizeTextMinSize = 12;
                 b.GetComponentInChildren<Text>().resizeTextMaxSize = 18;
@@ -443,15 +840,15 @@ namespace Okey.Game
             radioChannelBtns = btns.ToArray();
 
             if (chs.Count == 0)
-                Label(panel, "İndirilenler klasöründe .mp3/.wav bulunamadı", 0, listTop - 54f, 14, 460, Cream, 32);
+                Label(panel, "İndirilenler klasöründe .mp3/.wav bulunamadı", 0, listTop - 54f, 14, 460, MutedCream, 32);
 
             // Volume controls + Close button at bottom.
             float volY = -cardH * .5f + 96f;
-            Action(panel, "Ses −", volY, () => { app.board?.Radio?.ChangeVolume(-.1f); SyncRadioNet(); RefreshRadioPanel(); }, -154, 128, "5A3824");
-            radioVolLabel = Label(Box(panel, 0, volY, 160, 44, "1A110CFF"), "Ses: %45", 0, 0, 18, 152, Gold, 40);
-            Action(panel, "Ses +", volY, () => { app.board?.Radio?.ChangeVolume(.1f); SyncRadioNet(); RefreshRadioPanel(); }, 154, 128, "5A3824");
+            Action(panel, "Ses −", volY, () => { app.board?.Radio?.ChangeVolume(-.1f); SyncRadioNet(); RefreshRadioPanel(); }, -154, 128, Walnut, h: 42, fontSize: 16);
+            radioVolLabel = Label(Surface(panel, 0, volY, 160, 42, InsetBg, radius: 8), "Ses: %45", 0, 0, 17, 152, Gold, 38, FontStyle.Bold);
+            Action(panel, "Ses +", volY, () => { app.board?.Radio?.ChangeVolume(.1f); SyncRadioNet(); RefreshRadioPanel(); }, 154, 128, Walnut, h: 42, fontSize: 16);
 
-            Action(panel, "Kapat (Y)", -cardH * .5f + 38f, () => app.SetRadioOpen(false), 0, 220, Pine);
+            Action(panel, "Kapat (Y)", -cardH * .5f + 38f, () => app.SetRadioOpen(false), 0, 220, Pine, h: 44);
 
             panel.gameObject.SetActive(false);
             radioPanel = panel;
@@ -475,7 +872,7 @@ namespace Okey.Game
             for (int i = 0; i < radioChannelBtns.Length; i++)
             {
                 bool active = (i - 1) == radio.ChannelIndex;
-                radioChannelBtns[i].GetComponent<Image>().color = ColorOf(active ? Pine : "472E20");
+                SetButtonTint(radioChannelBtns[i], active ? Pine : "472E20");
             }
         }
 
