@@ -7,6 +7,7 @@ using Unity.Netcode.Transports.UTP;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Okey.Core;
+using Okey.Game.Updating;
 
 namespace Okey.Game
 {
@@ -21,6 +22,7 @@ namespace Okey.Game
         [NonSerialized] public Session link;
         [NonSerialized] public Board board;
         [NonSerialized] public bool autoStart;
+        public GameUpdateService Updater { get; private set; }
         public Snapshot View { get; private set; }
         public bool Host => manager.IsHost;
         public bool TopDown => controls != null && controls.TopDown;
@@ -79,6 +81,7 @@ namespace Okey.Game
             Application.runInBackground = true;
             settings = new Settings();
             settings.Apply();
+            Updater = GameUpdateService.CreateDefault(this);
             manager = GetComponent<NetworkManager>();
         }
 

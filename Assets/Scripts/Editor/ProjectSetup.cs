@@ -1,4 +1,5 @@
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using Okey.Game;
 using Unity.Netcode;
@@ -57,6 +58,7 @@ namespace Okey.EditorTools
             }
             QualitySettings.SetQualityLevel(current, false);
             PlayerSettings.companyName = PlayerSettings.productName = "Okey 101 Kahvehane";
+            PlayerSettings.bundleVersion = "1.1.0";
             PlayerSettings.runInBackground = true;
             var settings = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0]);
             settings.FindProperty("activeInputHandler").intValue = 1;
@@ -183,6 +185,50 @@ namespace Okey.EditorTools
                 BuildTarget.StandaloneWindows64, BuildOptions.None);
             Debug.Log($"OKEY Windows {report.summary.result} errors={report.summary.totalErrors}");
             if (report.summary.result != BuildResult.Succeeded) throw new System.Exception("Derleme başarısız");
+        }
+
+        [MenuItem("Okey/Windows Sürüm Paketi (.zip)")]
+        public static string PackageWindowsRelease()
+        {
+            const string buildDir = "Builds/Windows";
+            if (!File.Exists(Path.Combine(buildDir, "Okey101.exe"))) BuildWindows();
+
+            string version = string.IsNullOrWhiteSpace(PlayerSettings.bundleVersion) ? "1.0.0" : PlayerSettings.bundleVersion.Trim();
+            Directory.CreateDirectory("Builds/Releases");
+            string zipPath = Path.GetFullPath($"Builds/Releases/Okey101-v{version}-win64.zip");
+            string stageDir = Path.GetFullPath($"Builds/Stage_v{version}");
+
+            if (Directory.Exists(stageDir)) Directory.Delete(stageDir, true);
+            Directory.CreateDirectory(stageDir);
+            try
+            {
+                foreach (string entry in Directory.GetFileSystemEntries(buildDir))
+                {
+                    string name = Path.GetFileName(entry);
+                    if (name.IndexOf("BackUpThisFolder", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                    string dest = Path.Combine(stageDir, name);
+                    if (Directory.Exists(entry)) CopyDirectory(entry, dest);
+                    else File.Copy(entry, dest, true);
+                }
+
+                if (File.Exists(zipPath)) File.Delete(zipPath);
+                ZipFile.CreateFromDirectory(stageDir, zipPath, System.IO.Compression.CompressionLevel.Optimal, false);
+                Debug.Log($"OKEY sürüm paketi hazır: {zipPath}");
+                return zipPath;
+            }
+            finally
+            {
+                if (Directory.Exists(stageDir)) Directory.Delete(stageDir, true);
+            }
+        }
+
+        static void CopyDirectory(string sourceDir, string destinationDir)
+        {
+            Directory.CreateDirectory(destinationDir);
+            foreach (string file in Directory.GetFiles(sourceDir))
+                File.Copy(file, Path.Combine(destinationDir, Path.GetFileName(file)), true);
+            foreach (string dir in Directory.GetDirectories(sourceDir))
+                CopyDirectory(dir, Path.Combine(destinationDir, Path.GetFileName(dir)));
         }
     }
 }
