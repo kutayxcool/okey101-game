@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using static Okey.Game.Shapes;
 
@@ -6,15 +7,34 @@ namespace Okey.Game
     internal sealed class Cigarette
     {
         static readonly Vector3 tray = new(-.828f, .7835f, -1.565f);
+        static readonly Vector3 packPos = new(-.922f, .7835f, -1.696f);
+        public static readonly Vector3 LighterRest = new(-.668f, .7835f, -1.555f);
+        public static readonly Quaternion LighterRestRotation = Quaternion.Euler(0, -24, 0);
+
         public static readonly Bounds Target = new(tray + Vector3.up * .025f, new(.16f, .086f, .15f));
+        public static readonly Bounds PackTarget = new(packPos + Vector3.up * .055f, new(.13f, .12f, .13f));
+        public static readonly Bounds LighterTarget = new(LighterRest + Vector3.up * .04f, new(.12f, .10f, .12f));
+
         public static readonly Vector3 Rest = tray + new Vector3(.072f, .037f, -.032f);
         public static readonly Quaternion RestRotation = Quaternion.Euler(6, -66, 0);
+
         public readonly Transform Body;
+        public readonly Transform Lighter;
+        readonly Transform paper, ash, tip, flame, flameInner;
         readonly Renderer ember;
         readonly MaterialPropertyBlock tint = new();
         readonly ParticleSystem smoke;
-        static Material haze, metal;
+        readonly AudioSource sfx;
+        static Material haze, metal, sparkMat;
         static Mesh dish;
+        static AudioClip flickClip, inhaleClip, exhaleClip, sparkClip;
+
+        float burned, syncedAt;
+        bool lit = true;
+        float currentLen = .072f;
+        const float FullPaper = .072f, MinPaper = .012f, FilterLen = .026f, Dia = .0108f;
+
+        public Vector3 TipLocal => new(0, 0, FilterLen + currentLen);
 
         public Cigarette(Transform seat)
         {
@@ -28,34 +48,124 @@ namespace Okey.Game
             }
             Vessel(seat, "Küllük", dish, metal).transform.localPosition = tray;
             Disc(seat, tray + Vector3.up * .009f, .084f, .002f, 0x585451);
+
+            // Cigarette body: scaled cleanly for 1.18x character hands so filter, paper, ash & ember stay clearly visible.
             Body = Root(seat, "Sigara", Rest);
             Body.localRotation = RestRotation;
-            Disc(Body, new(0, 0, .011f), .0085f, .022f, 0xd48137).localRotation = Quaternion.Euler(90, 0, 0);
-            Disc(Body, new(0, 0, .052f), .0084f, .060f, 0xfff9ed).localRotation = Quaternion.Euler(90, 0, 0);
-            var tip = Part(Body, PrimitiveType.Sphere, new(0, 0, .082f), Vector3.one * .009f, 0xff5916, true);
+            Disc(Body, new(0, 0, FilterLen * .5f), Dia * 1.02f, FilterLen, 0xd48137).localRotation = Quaternion.Euler(90, 0, 0);
+            paper = Disc(Body, new(0, 0, FilterLen + FullPaper * .5f), Dia, FullPaper, 0xfff9ed);
+            paper.localRotation = Quaternion.Euler(90, 0, 0);
+            ash = Disc(Body, new(0, 0, FilterLen + FullPaper), Dia * .96f, .007f, 0x5c5855);
+            ash.localRotation = Quaternion.Euler(90, 0, 0);
+            tip = Part(Body, PrimitiveType.Sphere, new(0, 0, FilterLen + FullPaper), Vector3.one * (Dia * 1.04f), 0xff5916, true);
             ember = tip.GetComponent<Renderer>();
+
+            // Pocket lighter resting on the side table.
+            Lighter = Root(seat, "Çakmak", LighterRest);
+            Lighter.localRotation = LighterRestRotation;
+            Box(Lighter, new(0, .031f, 0), new(.024f, .062f, .013f), 0xb82626);
+            var hood = Box(Lighter, new(0, .068f, 0), new(.0235f, .016f, .0128f), 0xcacbc8);
+            hood.GetComponent<Renderer>().sharedMaterial = metal;
+            Disc(Lighter, new(.005f, .077f, 0), .0085f, .006f, 0x3a3a3a).localRotation = Quaternion.Euler(90, 0, 0);
+            flame = Part(Lighter, PrimitiveType.Sphere, new(-.003f, .095f, 0), new(.011f, .026f, .011f), 0xff8b1e, true);
+            flameInner = Part(Lighter, PrimitiveType.Sphere, new(-.003f, .091f, 0), new(.006f, .015f, .006f), 0xfff4b8, true);
+            flame.gameObject.SetActive(false);
+            flameInner.gameObject.SetActive(false);
+
+            sfx = Lighter.gameObject.AddComponent<AudioSource>();
+            sfx.spatialBlend = 1f;
+            sfx.minDistance = .6f;
+            sfx.maxDistance = 4f;
+            if (!flickClip)
+            {
+                float[] s = new float[5200];
+                var r = new System.Random(42);
+                for (int i = 0; i < s.Length; i++)
+                {
+                    float t = i / 44100f;
+                    float click = i < 900 ? Mathf.Sin(18000f * t) * Mathf.Exp(-140f * t) * .55f : 0f;
+                    float whoosh = i >= 700 ? (float)(r.NextDouble() - .5) * .35f * Mathf.Exp(-24f * (t - .016f)) : 0f;
+                    s[i] = click + whoosh;
+                }
+                flickClip = AudioClip.Create("Çakmak", s.Length, 1, 44100, false);
+                flickClip.SetData(s, 0);
+            }
+            if (!inhaleClip)
+            {
+                float[] s = new float[24000];
+                var r = new System.Random(55);
+                float lp = 0f;
+                for (int i = 0; i < s.Length; i++)
+                {
+                    float env = Mathf.Sin(Mathf.PI * i / s.Length);
+                    float n = (float)(r.NextDouble() * 2 - 1);
+                    lp = lp * .68f + n * .32f;
+                    float crackle = r.NextDouble() < .004 ? (float)(r.NextDouble() * .6) : 0f;
+                    s[i] = (lp * .24f + crackle) * env * .42f;
+                }
+                inhaleClip = AudioClip.Create("NefesÇekme", s.Length, 1, 44100, false);
+                inhaleClip.SetData(s, 0);
+            }
+            if (!exhaleClip)
+            {
+                float[] s = new float[32000];
+                var r = new System.Random(66);
+                float lp = 0f;
+                for (int i = 0; i < s.Length; i++)
+                {
+                    float u = (float)i / s.Length;
+                    float env = Mathf.Pow(Mathf.Sin(Mathf.PI * u), .7f) * (1f - .35f * u);
+                    float n = (float)(r.NextDouble() * 2 - 1);
+                    lp = lp * .84f + n * .16f;
+                    s[i] = lp * env * .36f;
+                }
+                exhaleClip = AudioClip.Create("DumanÜfleme", s.Length, 1, 44100, false);
+                exhaleClip.SetData(s, 0);
+            }
+            if (!sparkClip)
+            {
+                float[] s = new float[8000];
+                var r = new System.Random(99);
+                for (int i = 0; i < s.Length; i++)
+                {
+                    float t = i / 44100f;
+                    float crack = (r.NextDouble() < .03 ? (float)(r.NextDouble() * 2 - 1) : (float)(r.NextDouble() * .35 - .175))
+                        * Mathf.Exp(-34f * t);
+                    s[i] = crack * .65f;
+                }
+                sparkClip = AudioClip.Create("Kıvılcım", s.Length, 1, 44100, false);
+                sparkClip.SetData(s, 0);
+            }
+
             smoke = Root(Body, "Duman", tip.localPosition).gameObject.AddComponent<ParticleSystem>();
             smoke.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = smoke.main;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.maxParticles = 48;
+            main.maxParticles = 96;
             main.startSpeed = 0;
-            main.startSize = new ParticleSystem.MinMaxCurve(.04f, .068f);
-            main.startLifetime = new ParticleSystem.MinMaxCurve(1.1f, 1.8f);
+            main.startSize = new ParticleSystem.MinMaxCurve(.032f, .062f);
+            main.startLifetime = new ParticleSystem.MinMaxCurve(1.2f, 2.0f);
             var shape = smoke.shape;
             shape.enabled = false;
             var emission = smoke.emission;
-            emission.rateOverTime = 9;
+            emission.rateOverTime = 10;
             var velocity = smoke.velocityOverLifetime;
             velocity.enabled = true;
             velocity.space = ParticleSystemSimulationSpace.World;
-            velocity.x = new ParticleSystem.MinMaxCurve(-.017f, .032f);
-            velocity.y = new ParticleSystem.MinMaxCurve(.11f, .16f);
-            velocity.z = new ParticleSystem.MinMaxCurve(-.018f, .018f);
+            velocity.x = new ParticleSystem.MinMaxCurve(-.02f, .03f);
+            velocity.y = new ParticleSystem.MinMaxCurve(.10f, .17f);
+            velocity.z = new ParticleSystem.MinMaxCurve(-.02f, .02f);
             var size = smoke.sizeOverLifetime;
             size.enabled = true;
             size.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(
-                new Keyframe(0, .2f), new Keyframe(.56f, 1), new Keyframe(1, 0)));
+                new Keyframe(0, .18f), new Keyframe(.45f, 1), new Keyframe(1, 1.45f)));
+            var col = smoke.colorOverLifetime;
+            col.enabled = true;
+            var grad = new Gradient();
+            grad.SetKeys(
+                new[] { new GradientColorKey(new Color(.88f, .90f, .92f), 0), new GradientColorKey(new Color(.75f, .78f, .82f), 1) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(.52f, .18f), new GradientAlphaKey(.32f, .65f), new GradientAlphaKey(0f, 1f) });
+            col.color = grad;
             if (!haze)
             {
                 var texture = new Texture2D(32, 32, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
@@ -73,24 +183,204 @@ namespace Okey.Game
             smoke.Play();
         }
 
-        public void Glow(bool atMouth)
+        public void Sync(byte cig, bool isLit)
         {
-            float pulse = .5f + .5f * Mathf.Sin(Time.time * 8);
-            float light = atMouth ? .74f + .26f * pulse : .18f + .09f * pulse;
-            tint.SetColor("_BaseColor", Color.Lerp(new Color(.5f, .035f, .01f), new Color(2, .68f, .08f), light));
-            ember.SetPropertyBlock(tint);
+            burned = cig;
+            lit = isLit;
+            syncedAt = Time.time;
+        }
+
+        public void PlayLighter()
+        {
+            if (sfx && flickClip) sfx.PlayOneShot(flickClip, .75f);
+        }
+
+        public void PlayInhale()
+        {
+            if (sfx && inhaleClip) { sfx.pitch = Random.Range(.94f, 1.08f); sfx.PlayOneShot(inhaleClip, .6f); }
+        }
+
+        public void TickVisual(PropState state)
+        {
+            bool inhaling = state == PropState.CigaretteMouth && lit;
+            bool lighting = state == PropState.CigaretteLighting;
+            bool burning = lit || lighting;
+            float elapsed = burned + (inhaling ? (Time.time - syncedAt) * 10f : 0f);
+            float progress = Mathf.Clamp01(elapsed / Chair.CigEmpty);
+            if (state == PropState.CigaretteUnlit || lighting) progress = 0f;
+
+            currentLen = Mathf.Lerp(FullPaper, MinPaper, progress);
+            paper.localPosition = new Vector3(0, 0, FilterLen + currentLen * .5f);
+            paper.localScale = new Vector3(Dia, currentLen * .5f, Dia);
+
+            bool hasAsh = burning || progress > .05f;
+            ash.gameObject.SetActive(hasAsh);
+            ash.localPosition = new Vector3(0, 0, FilterLen + currentLen - .001f);
+
+            tip.gameObject.SetActive(burning);
+            tip.localPosition = new Vector3(0, 0, FilterLen + currentLen + .0015f);
+            smoke.transform.localPosition = tip.localPosition;
+
+            var emission = smoke.emission;
+            emission.rateOverTime = burning ? (inhaling ? 16f : 9f) : 0f;
+
+            if (burning)
+            {
+                float pulse = .5f + .5f * Mathf.Sin(Time.time * (inhaling ? 14f : 7f));
+                float heat = (inhaling || lighting) ? .78f + .22f * pulse : .22f + .10f * pulse;
+                tint.SetColor("_BaseColor", Color.Lerp(new Color(.45f, .04f, .01f), new Color(2.4f, .72f, .09f), heat));
+                ember.SetPropertyBlock(tint);
+            }
+
+            flame.gameObject.SetActive(lighting);
+            flameInner.gameObject.SetActive(lighting);
+            if (lighting)
+            {
+                float flick = .85f + .28f * Mathf.Sin(Time.time * 38f) * Mathf.Cos(Time.time * 23f);
+                flame.localScale = new Vector3(.011f, .026f * flick, .011f);
+                flameInner.localScale = new Vector3(.006f, .015f * flick, .006f);
+            }
         }
 
         public void Puff(Vector3 origin, Vector3 forward)
         {
-            for (int i = 0; i < 10; i++)
+            if (sfx && exhaleClip) { sfx.pitch = Random.Range(.92f, 1.06f); sfx.PlayOneShot(exhaleClip, .68f); }
+            for (int i = 0; i < 18; i++)
+            {
+                float frac = i / 17f;
                 smoke.Emit(new ParticleSystem.EmitParams
                 {
-                    position = origin,
-                    velocity = forward * (.19f + i * .025f) + Random.insideUnitSphere * .065f,
-                    startLifetime = 1.05f,
-                    startSize = .115f
+                    position = origin + forward * (frac * .06f) + Random.insideUnitSphere * .018f,
+                    velocity = forward * (.22f + frac * .20f) + Vector3.up * (.04f + frac * .05f) + Random.insideUnitSphere * .065f,
+                    startLifetime = 1.25f + frac * .65f,
+                    startSize = .095f + frac * .075f
                 }, 1);
+            }
+        }
+
+        // Launches a spinning thrown cigarette along a ballistic arc and bursts bright sparks on impact!
+        public static void LaunchFlick(MonoBehaviour host, Transform roomRoot, Vector3 startWorld, Vector3 targetWorld,
+            bool wasLit, Vector3[] otherPlayerCenters)
+        {
+            if (!host) return;
+            host.StartCoroutine(FlickRoutine(roomRoot, startWorld, targetWorld, wasLit, otherPlayerCenters));
+        }
+
+        static IEnumerator FlickRoutine(Transform roomRoot, Vector3 startWorld, Vector3 targetWorld,
+            bool wasLit, Vector3[] otherPlayerCenters)
+        {
+            var proj = Root(roomRoot, "FırlatılanSigara");
+            proj.position = startWorld;
+            Disc(proj, new(0, 0, .012f), .0105f, .024f, 0xd48137).localRotation = Quaternion.Euler(90, 0, 0);
+            Disc(proj, new(0, 0, .038f), .010f, .032f, 0xfff9ed).localRotation = Quaternion.Euler(90, 0, 0);
+            if (wasLit) Part(proj, PrimitiveType.Sphere, new(0, 0, .055f), Vector3.one * .0115f, 0xff6e18, true);
+
+            Vector3 delta = targetWorld - startWorld;
+            float dist = Mathf.Max(.4f, delta.magnitude);
+            float flightTime = Mathf.Clamp(dist / 4.2f, .16f, .72f);
+            Vector3 vel = (delta - .5f * Physics.gravity * flightTime * flightTime) / flightTime;
+
+            float elapsed = 0f;
+            Vector3 prev = startWorld;
+            bool impacted = false;
+            Vector3 impactPos = targetWorld;
+
+            while (elapsed < flightTime + .35f && proj)
+            {
+                float dt = Time.deltaTime;
+                elapsed += dt;
+                Vector3 next = startWorld + vel * elapsed + .5f * Physics.gravity * (elapsed * elapsed);
+                proj.position = next;
+                proj.Rotate(540f * dt, 310f * dt, 220f * dt, Space.Self);
+
+                // Check hit against other players' torsos/heads first!
+                if (otherPlayerCenters != null)
+                {
+                    for (int i = 0; i < otherPlayerCenters.Length; i++)
+                    {
+                        if (Vector3.Distance(next, otherPlayerCenters[i]) < .34f)
+                        {
+                            impacted = true;
+                            impactPos = next;
+                            break;
+                        }
+                    }
+                }
+                if (!impacted && elapsed >= flightTime)
+                {
+                    impacted = true;
+                    impactPos = next;
+                }
+                else if (!impacted && next.y <= .768f && Mathf.Abs(next.x) < 1.38f && Mathf.Abs(next.z) < 1.38f)
+                {
+                    impacted = true;
+                    impactPos = new Vector3(next.x, .768f, next.z);
+                }
+                else if (!impacted && next.y <= .04f)
+                {
+                    impacted = true;
+                    impactPos = new Vector3(next.x, .04f, next.z);
+                }
+                if (impacted) break;
+                prev = next;
+                yield return null;
+            }
+
+            if (proj)
+            {
+                proj.position = impactPos;
+                if (wasLit) SpawnSparks(roomRoot, impactPos);
+                // Short little bounce & settle before disappearing.
+                Vector3 bounceVel = (prev - impactPos).normalized * .35f + Vector3.up * .45f;
+                float bTime = 0f;
+                while (bTime < .35f && proj)
+                {
+                    bTime += Time.deltaTime;
+                    proj.position = impactPos + bounceVel * bTime + .5f * Physics.gravity * (bTime * bTime);
+                    if (proj.position.y < .03f) proj.position = new Vector3(proj.position.x, .03f, proj.position.z);
+                    proj.Rotate(220f * Time.deltaTime, 120f * Time.deltaTime, 0, Space.Self);
+                    yield return null;
+                }
+                yield return new WaitForSeconds(2.5f);
+                if (proj) Object.Destroy(proj.gameObject);
+            }
+        }
+
+        static void SpawnSparks(Transform roomRoot, Vector3 worldPos)
+        {
+            var holder = Root(roomRoot, "Kıvılcım");
+            holder.position = worldPos;
+            var audio = holder.gameObject.AddComponent<AudioSource>();
+            audio.spatialBlend = 1f;
+            audio.minDistance = .8f;
+            audio.maxDistance = 6f;
+            if (sparkClip) { audio.pitch = Random.Range(.92f, 1.15f); audio.PlayOneShot(sparkClip, .8f); }
+
+            var ps = holder.gameObject.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(.18f, .46f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(.45f, 1.55f);
+            main.startSize = new ParticleSystem.MinMaxCurve(.014f, .028f);
+            main.gravityModifier = .65f;
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, .88f, .28f), new Color(1f, .32f, .05f));
+            var emission = ps.emission;
+            emission.rateOverTime = 0;
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Sphere;
+            shape.radius = .018f;
+            var size = ps.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, 1), new Keyframe(1, 0)));
+            if (!sparkMat)
+            {
+                sparkMat = new Material(Bootstrap.Current.unlit);
+                sparkMat.SetColor("_BaseColor", new Color(2.4f, 1.15f, .25f, 1f));
+            }
+            ps.GetComponent<ParticleSystemRenderer>().sharedMaterial = sparkMat;
+            ps.Emit(16);
+            Object.Destroy(holder.gameObject, 1.2f);
         }
     }
 }

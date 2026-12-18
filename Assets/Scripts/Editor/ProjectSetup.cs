@@ -42,7 +42,7 @@ namespace Okey.EditorTools
             urp.FindProperty("m_AdditionalLightShadowsSupported").boolValue = true;
             urp.FindProperty("m_SoftShadowsSupported").boolValue = true;
             urp.ApplyModifiedPropertiesWithoutUndo();
-            pipeline.maxAdditionalLightsCount = 6;
+            pipeline.maxAdditionalLightsCount = 8;
             pipeline.msaaSampleCount = 4;
             pipeline.shadowDistance = 12;
             pipeline.additionalLightsShadowmapResolution = 1024;

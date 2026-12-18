@@ -23,6 +23,14 @@ namespace Okey.Game
         [NonSerialized] public bool autoStart;
         public Snapshot View { get; private set; }
         public bool Host => manager.IsHost;
+        public bool TopDown => controls != null && controls.TopDown;
+        public bool EmoteOpen => controls != null && controls.EmoteOpen;
+        public bool RadioOpen => controls != null && controls.RadioOpen;
+        public bool MovingMeld => controls != null && controls.MovingMeld;
+        public bool CursorFree => TopDown || EmoteOpen || RadioOpen;
+        public float FlipProgress => controls != null ? controls.FlipProgress : 0f;
+        public Spot? ActiveRadioKnob => controls?.ActiveRadioKnob;
+        public Spot? HoveredRadioKnob => controls?.HoveredRadioKnob;
         NetworkManager manager;
         Interface ui;
         Controls controls;
@@ -137,6 +145,20 @@ namespace Okey.Game
             Debug.Log("OKEY " + msg);
             ui?.Toast(msg);
         }
+
+        public void ShowEmote(int seat, int phraseIndex)
+        {
+            board?.PlayChatPop();
+            ui?.ShowBubble(seat, phraseIndex);
+        }
+
+        public void SendEmote(int phraseIndex)
+        {
+            if (link) link.Send(Intent.Emote, phraseIndex);
+            controls?.CloseEmote();
+        }
+
+        public void SetRadioOpen(bool open) => controls?.SetRadioOpen(open);
 
         public void Receive(Snapshot v)
         {
