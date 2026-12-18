@@ -7,6 +7,7 @@ namespace Okey.Game
     {
         const int Skin = 0xd89568, Dark = 0x2e211c, Grey = 0xb2a798;
         readonly Transform root, head, right, left;
+        readonly SeatedFigure figure;
         readonly Arm[] arms = new Arm[2];
         readonly Tea tea;
         readonly Cigarette cigarette;
@@ -18,7 +19,9 @@ namespace Okey.Game
         public Vector3 Aim;
         public Vector3 Reach;
         public float Until;
-        public Transform Grip => right;
+        public Transform Grip => figure?.Grip ?? right;
+        public Vector3 TileOffset => figure == null ? new(-.067f, .019f, .064f) : new(-.042f, .037f, .035f);
+        public Vector3 Eye => figure?.Eye ?? Board.Eye;
         public int Avatar { get; }
         public Transform RootObject => root;
 
@@ -29,6 +32,8 @@ namespace Okey.Game
             root = Root(seat, "Oyuncu");
             tea = new Tea(root);
             cigarette = new Cigarette(root);
+            figure = SeatedFigure.Create(root, style, local);
+            if (figure != null) return;
             int jacket = new[] { 0x614331, 0x314057, 0x21606b, 0x242225 }[style];
             int sleeve = style == 0 ? 0xe6cca6 : jacket;
             int hair = style == 1 ? Grey : Dark;
@@ -88,6 +93,7 @@ namespace Okey.Game
         public void SyncProp(Chair c, Chair previous)
         {
             tea.Sync(c.sip);
+            if (figure != null) return;
             if (previous?.prop != PropState.CigaretteMouth || c.prop != PropState.CigaretteHand) return;
             var origin = local ? Board.Eye + ViewRotation * new Vector3(0, -.11f, .23f)
                 : head.localPosition + head.localRotation * Lips;
@@ -130,15 +136,51 @@ namespace Okey.Game
             arms[0].Move(wrist, usingProp ? 1 : t);
         }
 
+        void MoveTea(PropState state, float t)
+        {
+            bool held = state is PropState.TeaHand or PropState.TeaMouth;
+            bool drinking = state == PropState.TeaMouth;
+            toMouth = Mathf.Lerp(toMouth, drinking ? 1 : 0, t);
+            var angle = Quaternion.Slerp(Quaternion.identity,
+                figure.Gaze * Quaternion.Euler(-52, 0, 0), toMouth);
+            var rim = figure.Mouth - angle * new Vector3(0, .05f, -.03f);
+            var offset = Vector3.Lerp(new(.058f, .008f, 0), new(.049f, .015f, -.008f), toMouth);
+            var rest = new Vector3(-.41f, .84f, -1.36f);
+            var target = Vector3.Lerp(Hand, rim, toMouth) - offset;
+            var glass = tea.Glass;
+            if (held)
+            {
+                if (glass.parent != figure.TeaGrip) glass.SetParent(figure.TeaGrip, true);
+                figure.MoveLeft(target, t);
+                glass.localPosition = Vector3.Lerp(glass.localPosition, offset, t);
+                glass.localRotation = Quaternion.Slerp(glass.localRotation, angle, t);
+            }
+            else
+            {
+                if (glass.parent != root) glass.SetParent(root, true);
+                glass.localPosition = Vector3.Lerp(glass.localPosition, Tea.Rest, t);
+                glass.localRotation = Quaternion.Slerp(glass.localRotation, Quaternion.identity, t);
+                figure.MoveLeft(rest, t);
+            }
+            tea.Tick(drinking);
+        }
+
         public void Tick(Chair c)
         {
             float t = 1 - Mathf.Exp(-Time.deltaTime * 12);
-            head.localRotation = Quaternion.Slerp(head.localRotation, ViewRotation, t);
-            MoveProps(c.prop, t);
             var b = Time.time < Until ? Reach : c.heldSlot >= 0 ?
                 (Aim == default ? new Vector3(.32f, 1.04f, -1.21f) : Aim + new Vector3(.088f, .094f, 0)) :
                 new Vector3(.47f, .84f, -1.37f);
             if (local && Time.time >= Until && c.heldSlot < 0) b.z -= .07f;
+            if (figure != null)
+            {
+                figure.Pose(Look, t);
+                figure.MoveRight(b, t);
+                MoveTea(c.prop, t);
+                return;
+            }
+            head.localRotation = Quaternion.Slerp(head.localRotation, ViewRotation, t);
+            MoveProps(c.prop, t);
             arms[1].Move(b, t);
         }
 

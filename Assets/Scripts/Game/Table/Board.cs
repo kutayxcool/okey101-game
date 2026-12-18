@@ -25,6 +25,8 @@ namespace Okey.Game
         Snapshot old;
         static readonly Vector3 Pile = new(.88f, .775f, -.88f);
         internal static readonly Vector3 Eye = new(0, 1.62f, -1.70f);
+        // Birinci şahıs kamerayı gözden biraz yukarı ve geriye al: ıstaka ve masa daha rahat görünür.
+        static readonly Vector3 CameraLift = new(0, .12f, -.04f);
 
         public Board(Bootstrap app, Camera camera, Snapshot v)
         {
@@ -77,7 +79,7 @@ namespace Okey.Game
             fov = Mathf.Clamp(108 / camera.aspect, 67, 89);
             camera.fieldOfView = fov;
             SetCamera(new Vector2(0, -32));
-            Debug.Log($"OKEY table ready seat={me} slots=120");
+            Debug.Log($"OKEY table ready seat={me} slots=120 eye={people[me].Eye + CameraLift}");
         }
 
         static Vector3 Slot(int i) => new((i % 15 - 7) * .08f, .058f + (1 - i / 15) * .115f, -.016f);
@@ -119,7 +121,7 @@ namespace Okey.Game
                 }
                 picking[i] = false;
                 if (c.heldSlot >= 0)
-                    grips[i] = Tiles.Make(people[i].Grip, new(-.067f, .019f, .064f), i == me ? v.held : -1, .078f, true);
+                    grips[i] = Tiles.Make(people[i].Grip, people[i].TileOffset, i == me ? v.held : -1, .078f, true);
                 if (c.discards.Length > 0)
                     Tiles.Make(row, Pile + Vector3.up * .043f, c.discards.Last(), .099f, true);
             }
@@ -196,7 +198,8 @@ namespace Okey.Game
         void SetCamera(Vector2 look)
         {
             var seat = seats[me];
-            camera.transform.SetPositionAndRotation(seat.TransformPoint(Eye), seat.rotation * Quaternion.Euler(-look.y, look.x, 0));
+            camera.transform.SetPositionAndRotation(seat.TransformPoint(people[me].Eye + CameraLift),
+                seat.rotation * Quaternion.Euler(-look.y, look.x, 0));
         }
 
         public void ClearHover() => hover.enabled = false;
@@ -262,6 +265,7 @@ namespace Okey.Game
         public void Tick(Snapshot v)
         {
             for (int i = 0; i < 4; i++) people[i].Tick(v.chairs[i]);
+            camera.transform.position = seats[me].TransformPoint(people[me].Eye + CameraLift);
         }
 
         public void Dispose()

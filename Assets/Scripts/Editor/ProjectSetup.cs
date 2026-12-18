@@ -90,7 +90,7 @@ namespace Okey.EditorTools
             if (!EditorSceneManager.SaveScene(scene, Main)) throw new IOException(Main);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(Main, true) };
             AssetDatabase.SaveAssets();
-            Debug.Log($"OKEY setup OK: Main + URP + Input System, {app.art.models.Length} model");
+            Debug.Log($"OKEY kurulum tamamlandı. {app.art.models.Length} model, {app.art.characters.Count(c => c)} karakter.");
         }
 
         static UniversalRendererData Renderer(string name)

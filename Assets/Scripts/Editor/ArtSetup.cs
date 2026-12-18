@@ -106,6 +106,7 @@ namespace Okey.EditorTools
             Model("cigarette_pack", .102f);
             Model("wooden_stool_02", .43f);
             art.models = models.ToArray();
+            art.characters = CharacterSetup.Generate(lit);
             EditorUtility.SetDirty(art);
             return art;
         }

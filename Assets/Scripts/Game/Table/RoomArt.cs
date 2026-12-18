@@ -7,8 +7,10 @@ namespace Okey.Game
     {
         public Material floor, plaster, panels, walnut, felt, rack;
         public GameObject[] models;
+        // Fixed avatar indices in the same order as Settings and the network snapshot.
+        public GameObject[] characters;
 
-        public static RoomArt Current => Bootstrap.Current.art ? Bootstrap.Current.art : null;
+        public static RoomArt Current => Bootstrap.Current && Bootstrap.Current.art ? Bootstrap.Current.art : null;
 
         public static Transform Place(Transform parent, string name, Vector3 pos, float yaw = 0)
         {
