@@ -7,6 +7,7 @@ using Unity.Netcode.Transports.UTP;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Okey.Core;
+using Okey.Game.Audio;
 using Okey.Game.Updating;
 
 namespace Okey.Game
@@ -23,6 +24,7 @@ namespace Okey.Game
         [NonSerialized] public Board board;
         [NonSerialized] public bool autoStart;
         public GameUpdateService Updater { get; private set; }
+        public IMenuMusicController MenuMusic { get; private set; }
         public Snapshot View { get; private set; }
         public bool Host => manager.IsHost;
         public bool TopDown => controls != null && controls.TopDown;
@@ -82,6 +84,11 @@ namespace Okey.Game
             settings = new Settings();
             settings.Apply();
             Updater = GameUpdateService.CreateDefault(this);
+            var musicObj = new GameObject("MenuMuzigi");
+            musicObj.transform.SetParent(transform, false);
+            var musicPlayer = musicObj.AddComponent<MenuMusicPlayer>();
+            musicPlayer.Initialize(new KahvehaneMenuMusicGenerator(), settings.menuMusic);
+            MenuMusic = musicPlayer;
             manager = GetComponent<NetworkManager>();
         }
 
