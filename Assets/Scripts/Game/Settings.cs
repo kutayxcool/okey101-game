@@ -9,6 +9,9 @@ namespace Okey.Game
     {
         public string name = PlayerPrefs.GetString("player", "Misafir" + Random.Range(100, 999));
         public int avatar = PlayerPrefs.GetInt("avatar");
+        public int finishMove = Mathf.Clamp(PlayerPrefs.GetInt("finishMove"), 0, 2);
+        public int look = Cosmetics.Sanitize(PlayerPrefs.GetInt("cosmetics"));
+        public static readonly string[] FinishMoves = { "Sağa vur", "Sola vur", "İkisi birden" };
         public float sensitivity = PlayerPrefs.GetFloat("look", .15f);
         public float volume = PlayerPrefs.GetFloat("volume", .7f);
         public bool menuMusic = PlayerPrefs.GetInt("menuMusic", 1) != 0;
@@ -24,7 +27,8 @@ namespace Okey.Game
             Assisted = PlayerPrefs.GetInt("assisted") != 0,
             Doubling = PlayerPrefs.GetInt("doubling") != 0,
             PartnerDoubling = PlayerPrefs.GetInt("partnerDoubling") != 0,
-            Penalties = PlayerPrefs.GetInt("penalties", 1) != 0
+            Penalties = PlayerPrefs.GetInt("penalties", 1) != 0,
+            Map = PlayerPrefs.GetInt("map")
         };
         public ushort port = 7777;
         public string address = "127.0.0.1";
@@ -47,6 +51,8 @@ namespace Okey.Game
             if (!save) return;
             PlayerPrefs.SetString("player", name);
             PlayerPrefs.SetInt("avatar", avatar);
+            PlayerPrefs.SetInt("finishMove", finishMove);
+            PlayerPrefs.SetInt("cosmetics", look);
             PlayerPrefs.SetFloat("look", sensitivity);
             PlayerPrefs.SetFloat("volume", volume);
             PlayerPrefs.SetInt("menuMusic", menuMusic ? 1 : 0);
@@ -61,6 +67,7 @@ namespace Okey.Game
             PlayerPrefs.SetInt("doubling", rules.Doubling ? 1 : 0);
             PlayerPrefs.SetInt("partnerDoubling", rules.PartnerDoubling ? 1 : 0);
             PlayerPrefs.SetInt("penalties", rules.Penalties ? 1 : 0);
+            PlayerPrefs.SetInt("map", rules.Map);
             PlayerPrefs.Save();
         }
     }

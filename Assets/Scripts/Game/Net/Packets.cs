@@ -8,13 +8,34 @@ namespace Okey.Game
     {
         public static readonly string[] Lines =
         {
-            "Çaylar geldi!",
-            "Hile var!",
+            "Evet",
+            "Hayır",
+            "Olur",
+            "Bilmem",
+            "Bekle biraz",
             "Hadi oyna!",
+            "Çaylar geldi!",
             "Okey döner mi?",
+            "Hile var!",
+            "Helal olsun!",
             "Bittim!",
-            "Helal olsun!"
+            "Şansına küs",
+            "Bu el benim",
+            "Yazık oldu",
+            "Eyvallah",
+            "Bir çay daha!"
         };
+
+        // Cemal Dayı konuşunca oyuncunun 1/2/3 ile verebileceği cevaplar (Lines içindeki sıralar; sesli)
+        // ve Cemal Dayı'nın bunlara karşılığı. "Bir çay daha!" cevabında Cemal Dayı o oyuncuya çay getirir.
+        public static readonly int[] CemalReplies = { 14, 9, 15 };
+        public static readonly string[] CemalAnswers =
+        {
+            "Eyvallah evlat, rastgele.",
+            "Sağ ol aslanım, afiyet olsun.",
+            "Hemen getiriyorum, tavşan kanı!"
+        };
+        public const int CemalTeaReply = 2;
 
         public static readonly string[] CemalLines =
         {
@@ -27,6 +48,17 @@ namespace Okey.Game
         };
     }
 
+    // Oynanabilir karakterler; sıra CharacterSetup.Styles ile aynıdır. Botlar boştaki ilk karakteri alır.
+    public static class Avatars
+    {
+        public static readonly string[] Names =
+            { "Kasketli", "Emekli", "Genç", "Tespihli", "Hoca", "Bakkal", "Muhtar", "Delikanlı" };
+        public static readonly string[] BotNames =
+            { "Hasan", "Nihat", "Can", "Ali", "Hüseyin", "Ramazan", "Necati", "Emre" };
+        public static int Count => Names.Length;
+        public static int Clamp(int avatar) => avatar < 0 || avatar >= Count ? 0 : avatar;
+    }
+
     public enum PropState
     {
         Rest = 0, TeaHand = 1, TeaMouth = 2, CigaretteHand = 3, CigaretteMouth = 4,
@@ -37,7 +69,7 @@ namespace Okey.Game
     {
         Start, Pick, DrawStack, TakeDiscard, Drop, Discard, Meld, Swap, Select, OpenMelds,
         MoveRack, Prop, ConfirmEnd, NewHand, TakeFromMeld, MoveMeld, Emote, Reach, FlipTile, Radio,
-        StubCigarette, FlickCigarette, SmokeRing, AutoArrange, NewMatch, AutoOpen, ServeTea
+        StubCigarette, FlickCigarette, SmokeRing, AutoArrange, NewMatch, AutoOpen, ServeTea, CemalReply
     }
 
     [Serializable]
@@ -70,11 +102,15 @@ namespace Okey.Game
     {
         public string name;
         public int avatar, selected, occupied, flippedMask, heldSlot = -1;
+        public int look; // Karakterim seçimleri (Cosmetics paketli değer: kıyafet, kolye, takı, saat, tesbih, paket, duman).
+        public int finishMove; // 0 sağa vur, 1 sola vur, 2 ikisi birden (el bitirince komşu ıstakaya vurma).
         public PropState prop;
         public byte sip; // Tenths of a second consumed, including the current sip.
         public const byte Empty = 120;
         public byte cig; // Tenths of a second inhaled; reaches CigEmpty (15s) when burned out.
         public bool cigLit = true;
+        public byte butts; // Küllükteki izmarit sayısı (oturum boyunca birikir, en çok ButtMax).
+        public const byte ButtMax = 14;
         public const byte CigEmpty = 150; // Exact 15 seconds of holding B to finish a cigarette.
         public bool bot, confirmed;
         public int[] discards;
@@ -91,7 +127,7 @@ namespace Okey.Game
         public int me, dealer, turn, count, indicator, held, taken, winner, turns;
         public int[] rack;
         public bool playing, finalized, matchOver, mustDrawStack;
-        public int rounds, handNumber, openThreshold, stake;
+        public int rounds, handNumber, openThreshold, stake, map;
         public int[] handScoresFlat;
         public bool teams, assisted, doubling, partnerDoubling, penalties;
 
@@ -113,6 +149,7 @@ namespace Okey.Game
             doubling = rules.Doubling;
             partnerDoubling = rules.PartnerDoubling;
             penalties = rules.Penalties;
+            map = rules.Map;
         }
 
         public static Snapshot From(GameView v, Chair[] chairs, int turns)

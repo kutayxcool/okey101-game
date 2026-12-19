@@ -16,6 +16,10 @@ namespace Okey.Core
         public bool Doubling { get; set; }
         public bool PartnerDoubling { get; set; }
         public bool Penalties { get; set; } = true;
+        // Masanın kurulduğu kahvehane (oyun kuralı değil, yalnızca ortam). Adlar MapNames'te.
+        public static readonly string[] MapNames = { "Mahalle Kahvesi", "Cerrahpaşalılar Kahvehanesi" };
+        private int map;
+        public int Map { get => map; set => map = Math.Max(0, Math.Min(MapNames.Length - 1, value)); }
 
         public static int Partner(int seat) => (seat + 2) % 4;
         public bool SameTeam(int a, int b) => a == b || (Teams && Partner(a) == b);

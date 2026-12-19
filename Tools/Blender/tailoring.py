@@ -9,6 +9,38 @@ from mathutils import Vector as V
 
 TAU = 2*pi
 
+# Yeni karakterler mevcut dört gövdeden türetilir: (taban, renk değişiklikleri, ölçü ve aksesuarlar).
+# Renkler Palette etiketine göre değişir (make_characters.Palette bunları uygular).
+VARIANTS = {
+    'Hoca': ('Emekli', {'Jacket': 'b9a888', 'Trim': '8a7a5e', 'Shirt': 'f2efe6', 'Pants': '6b604f',
+                        'Hair': 'e4e0d8', 'Brow': 'cfc9bd', 'Highlights': 'f4f1ea', 'Tie': '2f4a3a',
+                        'Skin': 'c9906c', 'Stubble': 'c9906c', 'Shoes': '3a2a20'},
+             dict(width=1.0, belly=70, factor=.99, kufi=True, beard=True,
+                  face=dict(W=.97, jaw=.94, nose=1.0, noseLen=1.3, brow=1.45, tilt=3, cheek=.6, chin=0))),
+    'Bakkal': ('Amca', {'Jacket': '2e5a3c', 'Trim': '1c3424', 'Shirt': 'e6dcc6', 'Pants': '4a4238',
+                        'Tweed': '3f4448', 'Band': '25292c', 'Hair': '2b2522', 'Skin': 'b98463',
+                        'Stubble': 'b98463'},
+               dict(width=1.12, belly=88, factor=.985,
+                    face=dict(W=1.13, jaw=1.14, nose=1.35, noseLen=.85, brow=1.15, tilt=0, cheek=1.8, chin=0))),
+    'Muhtar': ('Abi', {'Jacket': '1f2a44', 'Trim': '141b2c', 'Shirt': 'dfe4ea', 'Pants': '1d2333',
+                       'Hair': '6d6862', 'Brow': '4b4540', 'Highlights': 'a8a39c', 'Skin': 'c38b66',
+                       'Stubble': 'c38b66', 'Tie': '7a1f24'},
+               dict(width=1.08, belly=55, factor=1.01, moustache=True,
+                    face=dict(W=1.03, jaw=1.17, nose=1.15, noseLen=1.15, brow=1.7, tilt=-5, cheek=.8, chin=1))),
+    'Delikanli': ('Genc', {'Jacket': '6e1f25', 'Trim': '3a1013', 'Shirt': 'f1efe9', 'Pants': '2b3440',
+                           'Shoes': 'd9d4c8', 'Hair': '7a5232', 'Brow': '4a3020', 'Highlights': 'a8774a', 'Skin': 'c48a62',
+                           'Stubble': 'c48a62'},
+                  dict(width=.92, belly=0, factor=1.05,
+                       face=dict(W=.92, jaw=.86, nose=.82, noseLen=1.05, brow=.85, tilt=2, cheek=.7, chin=.6),
+                       shave=True, crown=13)),
+}
+BASES = ['Amca', 'Emekli', 'Genc', 'Abi']
+
+
+def variant(name):
+    base, colors, shape = VARIANTS.get(name, (name, {}, {}))
+    return BASES.index(base), colors, shape
+
 
 def mix(a,b,t):
     if t <= 0:
@@ -142,7 +174,8 @@ def moustache(m, mid, hair, fleck, scale=1):
                    [.3,.73,.25],fleck if i%4==0 else hair,4)
 
 
-def portrait(m,pal,idx,skin):
+def portrait(m,pal,idx,skin,shape=None):
+    shape = shape or {}
     m.bone = 'Head'
     hair = pal('Hair',['403633','aea9a1','241d1b','362720'][idx],.68,'cloth')
     dark = pal('Brow',['352922','736962','221817','35251f'][idx])
@@ -154,7 +187,8 @@ def portrait(m,pal,idx,skin):
     iris = pal('Iris',['493023','605439','523324','362620'][idx],.32)
     pupil = pal('Pupil','100e0d',.28)
     stubble = pal('Stubble',['c78964','cc9574','d39871','bd805c'][idx],.65,'stubble')
-    W = [1.05,1.09,.96,1.06][idx]
+    face = shape.get('face', {})
+    W = face.get('W', [1.05,1.09,.96,1.06][idx])
     # A continuous jaw, cheek, brow and cranium with paired orbital depressions.
     skull = [(-119,16,27,-51),(-115,32,48,-34),(-108,43,62,-23),
              (-98,54,71,-14),(-86,61,78,-6),(-75,65,83,3),(-65,68,86,5),
@@ -168,28 +202,31 @@ def portrait(m,pal,idx,skin):
         row = []
         for i in range(56):
             a = TAU*i/56
-            jaw = [1.03,1.07,.91,1.09][idx] if z< -68 else 1
+            jaw = face.get('jaw', [1.03,1.07,.91,1.09][idx]) if z< -68 else 1
             x = W*rx*sin(a)*jaw
             y = cy-ry*cos(a)
             if cos(a)>0:
                 def bulge(cx,cz,sx,sz):
                     return exp(-((abs(x)-cx)/sx)**2-((z-cz)/sz)**2)
-                y += 8*bulge(32,-8,21,11)-6*bulge(40,-30,24,19)-5*bulge(31,11,29,9)
+                y += 8*bulge(32,-8,21,11)-6*face.get('cheek',1)*bulge(40,-30,24,19)-5*bulge(31,11,29,9)
+                y -= 7*face.get('chin',0)*bulge(0,-104,20,10)
                 y -= 5*bulge(16,-65,29,19)+4*bulge(9,-99,30,11)
             row.append((x,y,z+1610))
         rows.append(row)
-    m.rings(rows,stubble if idx>=2 else skin)
+    m.rings(rows,stubble if idx>=2 and not shape.get('shave') else skin)
     def oval(x,y,z,rx,ry,rz,mat,n=12,k=7):
         m.oval((x,y,1610+z),(rx,ry,rz),mat,n,k)
     def stroke(points,r,mat,n=6):
         m.tube([(x,y,1610+z) for x,y,z in points],r,mat,n)
-    m.loft([(1610+z,rx*[1.1,1.08,.86,1.16][idx],ry,0,y) for z,rx,ry,y in [
+    nl = face.get('noseLen',1)
+    m.loft([(1610+z,rx*face.get('nose',[1.1,1.08,.86,1.16][idx]),ry,0,-84+(y+84)*nl) for z,rx,ry,y in [
         (-48,6,7,-91),(-44,13,12,-94),(-39,15,15,-96),(-33,12,16,-96),
         (-23,10,15,-91),(-8,9,12,-86),(7,10,9,-84),(16,12,6,-83)]],skin,16)
     for s in (-1,1):
         x = s*32*W
-        oval(s*12,-97,-42,7,9,6,skin)
-        oval(s*11,-104,-45,4,2.2,1.9,line,8,5)
+        nw = face.get('nose',1)
+        oval(s*12*nw,-84-13*nl,-42,7*nw,9,6,skin)
+        oval(s*11*nw,-84-20*nl,-45,4,2.2,1.9,line,8,5)
         oval(s*76*W,1,-22,12,15,32,skin)
         oval(s*80*W,-10,-21,7,5,19,shadow,10)
         oval(s*79*W,-14,-26,4,4,10,skin,8)
@@ -201,8 +238,9 @@ def portrait(m,pal,idx,skin):
             pts = [(x+s*dx,-83+dx*.24+.014*dx*dx,-8+sign*h+dx*.06)
                    for dx,h in [(-16,0),(-10,4),(-3,6),(4,6),(11,4),(16,0)]]
             stroke(pts,[1,2,2,2,1.6,.6],dark if sign==1 else skin)
-        stroke([(s*11,-94,7),(s*22,-94,10),(s*34,-89,13),(s*45,-81,13),
-                (s*55,-69,8)],[2.5,4.8,4.6,3.5,.8],dark,8)
+        bw, tilt = face.get('brow',1), face.get('tilt',0)
+        stroke([(s*11,-94,7+tilt),(s*22,-94,10+tilt*.6),(s*34,-89,13+tilt*.2),(s*45,-81,13),
+                (s*55,-69,8)],[2.5*bw,4.8*bw,4.6*bw,3.5*bw,.8],dark,8)
         if idx!=2:
             stroke([(s*18,-86,-19),(s*32,-81,-22),(s*46,-73,-18)],[.3,.9,.2],shadow)
             stroke([(s*20,-88,-43),(s*29,-83,-55),(s*34,-80,-69)],[.2,.9,.2],shadow)
@@ -249,7 +287,7 @@ def portrait(m,pal,idx,skin):
                 _,rx,ry,cy = [u+(v-u)*f for u,v in zip(lo,hi)]
                 rise = sin(t*pi/2)
                 ridge = 1.35*sin(23*a-4*t)+.6*sin(31*a-4*t)
-                bulk = 1+4*rise+ridge+sin(pi*t)*(7 if idx==2 else 2)
+                bulk = 1+4*rise+ridge+sin(pi*t)*shape.get('crown',7 if idx==2 else 2)
                 row.append(((rx+bulk)*W*sin(a)-t*6,cy-(ry+bulk)*cos(a),
                             1610+z+(8 if idx==1 else 17)*rise+ridge*rise))
             crown.append(row)
@@ -264,6 +302,29 @@ def portrait(m,pal,idx,skin):
                     for t in [i*TAU/24 for i in range(25)]],2.1,frame)
             stroke([(s*62,-96,-4),(s*80,-65,-1),(s*82,8,1),(s*82,20,-12)],2.2,frame)
         stroke([(-9,-106,-6),(0,-109,-3),(9,-106,-6)],2.1,frame)
+    if shape.get('moustache') and idx!=0:
+        moustache(m,(0,-92,1552),dark,fleck,.9)
+    if shape.get('beard'):
+        # Kısa, kırpılmış sakal: çene hattını izleyen ince halkalar.
+        # Çeneyi saran tek parça kısa sakal; arka yarısı kafanın içinde kalır.
+        jw = [1.03,1.07,.91,1.09][idx]
+        rows = []
+        for z,rx,ry,cy,th in [(-70,66,85,4,1.5),(-80,63,81,-1,4.5),(-92,58,75,-10,6),(-103,49,67,-18,6),
+                              (-111,38,56,-28,5),(-117,24,38,-38,3.5),(-120,8,14,-44,1)]:
+            row = []
+            for i in range(40):
+                a = TAU*i/40
+                front = cos(a) > 0
+                mouth = exp(-((sin(a)*rx)/26)**2-((z+68)/7)**2)
+                d = (th - 6*mouth) if front else -12
+                row.append(((rx+d)*W*jw*sin(a), cy-(ry+d)*cos(a), 1610+z))
+            rows.append(row)
+        m.rings(rows,hair,caps=False)
+    if shape.get('kufi'):
+        # Beyaz örgü takke.
+        kufi = pal('Kufi','f1ede2',.86,'cloth')
+        m.loft([(1694,91,105,0,8),(1710,93,107,0,8),(1728,82,94,0,10),(1740,56,64,0,12),
+                (1745,14,16,0,12)],kufi,32)
 
 def rounded(rows):
     """Add a Catmull-Rom midpoint to each interval, keeping the tailored landmarks."""
@@ -316,7 +377,7 @@ def pant_leg(m,rows,weight,s,width,seam,material):
 
 
 def tailor(name,pal):
-    idx = ['Amca','Emekli','Genc','Abi'].index(name)
+    idx, _, shape = variant(name)
     m = Mesh()
     skin = pal('Skin',['c78964','cc9574','d39871','bd805c'][idx],.62,'skin')
     coat = pal('Jacket',['3a3433','475264','16483e','392921'][idx],
@@ -328,8 +389,8 @@ def tailor(name,pal):
     trousers = pal('Pants',['343237','333e4d','132a38','292a30'][idx],.74,'cloth')
     accent = pal('Metal','bf9e64',.31)
     tie = pal('Tie','792d2c',.54,'cloth')
-    width = [1.05,1.10,.89,1.14][idx]
-    belly = [44,117,0,32][idx]
+    width = shape.get('width',[1.05,1.10,.89,1.14][idx])
+    belly = shape.get('belly',[44,117,0,32][idx])
     hip = 97*width
     sx = 201*width
     specs = [
@@ -346,7 +407,7 @@ def tailor(name,pal):
     m.loft([(1390,84,83,0,7),(1450,66,67,0,6),(1498,58,61,0,7),
             (1550,57,59,0,9)],skin,20,weights=lambda j:['Chest','Neck',mix('Neck','Head',.36),'Head'][j])
     head = Mesh()
-    portrait(head,pal,idx,skin)
+    portrait(head,pal,idx,skin,shape)
     seam = {}
     sections = [(874,193,126,.32),(904,195,130,.47),(946,191,127,.67),(984,190,125,.84),
                 (1034,188,124,.97),(1090,185,123,1),(1155,184,122,.87),(1220,191,126,.63),
@@ -474,11 +535,11 @@ def tailor(name,pal):
                    2.5,trim if idx==2 else sole,5)
         sleeve = shirt if idx==0 else coat
         points = [p(sx+x,z,y) for x,z,y in [
-            (-67,1374,0),(-34,1368,0),(0,1350,0),(32,1325,0),(70,1284,0),
+            (-67,1364,0),(-34,1358,0),(0,1342,0),(32,1319,0),(70,1282,0),
             (120,1221,-2),(164,1167,-6),(179,1152,-7),(194,1135,-8),(210,1117,-11),
             (224,1102,-15),(246,1076,-20),(293,1021,-30),(338,969,-40),
             (347,957,-43),(355,948,-45),(376,923,-48)]]
-        radii = [39,64,79,80,71,65,60,63,60,63,60,61,54,46,48,42,40]
+        radii = [28,46,57,60,62,62,60,63,60,63,60,61,54,46,48,42,40]
         profile = rounded([(*point,r*width) for point,r in zip(points,radii)])
         points,radii = [row[:3] for row in profile],[row[3] for row in profile]
         def arm_w(j):
@@ -528,7 +589,7 @@ def tailor(name,pal):
             if k==2: return mix(b1,b2,.5)
             return b2
         m.tube(th_pts,[16,15,12,10,5],skin,9,thumb_w)
-    factor = [.998,.982,1.065,1.035][idx]
+    factor = shape.get('factor',[.998,.982,1.065,1.035][idx])
     rig = make_rig(name,[(key,V(a)*factor,V(b)*factor,parent) for key,a,b,parent in specs])
     m.v = [v*factor for v in m.v]
     head.v = [v*factor for v in head.v]

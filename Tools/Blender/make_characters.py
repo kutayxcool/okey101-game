@@ -25,6 +25,10 @@ PROFILES = {
     'Abi': (.64, .72, .73, .50, .45, 'middleage_caucasian_male',
             'male_casualsuit01', '302420', None)
 }
+# Türetilmiş karakterler (tailoring.VARIANTS) MPFB yolunda tabanlarının profilini kullanır.
+from tailoring import VARIANTS
+for _name, (_base, _colors, _shape) in VARIANTS.items():
+    PROFILES[_name] = PROFILES[_base]
 
 
 def linear(rgb):
@@ -34,6 +38,7 @@ def linear(rgb):
 class Palette:
     def __init__(self, name, out):
         self.name = name
+        self.overrides = VARIANTS.get(name, (None, {}, {}))[1]
         self.out = out
         self.materials = {}
         self.rng = np.random.default_rng(35)
@@ -41,6 +46,7 @@ class Palette:
     def __call__(self, label, rgb, rough=.65, weave='', image=None, alpha=False):
         if label in self.materials:
             return self.materials[label]
+        rgb = self.overrides.get(label, rgb)
         tag = self.name + '_' + label
         mat = bpy.data.materials.new(tag)
         self.materials[label] = mat
@@ -134,7 +140,13 @@ def studio(out, name, height, render):
     scene.render.filepath = str(out / ('preview_' + name + '.png'))
     scene.world = bpy.data.worlds.new('Studio')
     scene.world.use_nodes = True
-    scene.world.node_tree.nodes['Background'].inputs[0].default_value = (.24, .29, .34, 1)
+    nodes = scene.world.node_tree.nodes
+    bg = next((n for n in nodes if n.type == 'BACKGROUND'), None)
+    if bg is None:
+        bg = nodes.new('ShaderNodeBackground')
+        out_node = next((n for n in nodes if n.type == 'OUTPUT_WORLD'), None) or nodes.new('ShaderNodeOutputWorld')
+        scene.world.node_tree.links.new(bg.outputs[0], out_node.inputs['Surface'])
+    bg.inputs[0].default_value = (.24, .29, .34, 1)
     scene.view_settings.view_transform = 'AgX'
     scene.view_settings.look = 'AgX - Medium High Contrast'
     def aim(obj, z):

@@ -113,6 +113,11 @@ namespace Okey.Game
                 Ambience.PrewarmClips();
                 StartCoroutine(Tiles.PrewarmAllFaces(2));
             }
+            if (int.TryParse(Arg("-okeyMap", ""), out int map)) settings.rules.Map = map;
+            string shots = Arg("-okeyShots", "");
+            if (shots.Length > 0) StartCoroutine(TakeShots(shots));
+            string looks = Arg("-okeyLookShots", "");
+            if (looks.Length > 0) StartCoroutine(TakeLookShots(looks));
             if (args.Contains("-okeyHost") || args.Contains("-okeyJoin"))
                 Connect(args.Contains("-okeyHost"), settings.address, Arg("-okeyPort", "7777"));
         }
@@ -215,12 +220,39 @@ namespace Okey.Game
         {
             board?.PlayChatPop();
             ui?.ShowBubble(seat, phraseIndex);
+            if (View != null && (uint)seat < View.chairs.Length)
+                board?.Speak(seat, Voices.Emote(Voices.VoiceFor(View.chairs[seat].avatar), phraseIndex));
         }
 
         public void ShowCemalRemark(int remarkIndex)
         {
             if (remarkIndex < 0 || remarkIndex >= Emotes.CemalLines.Length) return;
             ui?.ShowCemalBubble(Emotes.CemalLines[remarkIndex]);
+            cemalReplyUntil = Time.time + 7.5f;
+        }
+
+        float cemalReplyUntil;
+        public bool CemalReplyOpen => Time.time < cemalReplyUntil && View != null && View.playing;
+
+        public void SendCemalReply(int reply)
+        {
+            if (!CemalReplyOpen || (uint)reply >= Emotes.CemalReplies.Length) return;
+            cemalReplyUntil = 0f;
+            if (link) link.Send(Intent.CemalReply, reply);
+        }
+
+        public void ShowCemalReply(int seat, int reply)
+        {
+            if ((uint)reply >= Emotes.CemalReplies.Length) return;
+            ShowEmote(seat, Emotes.CemalReplies[reply]);
+            StartCoroutine(CemalAnswer(seat, reply));
+        }
+
+        System.Collections.IEnumerator CemalAnswer(int seat, int reply)
+        {
+            yield return new WaitForSeconds(1.5f);
+            ui?.ShowCemalBubble(Emotes.CemalAnswers[reply]);
+            if (Host && reply == Emotes.CemalTeaReply) board?.RequestTea(seat);
         }
 
         public void SendEmote(int phraseIndex)
@@ -291,5 +323,62 @@ namespace Okey.Game
         }
 
         void OnApplicationQuit() => leaving = true;
+
+        // Geliştirici testi: -okeyLookShots <klasör> Karakterim sayfasını açar, birkaç karakter/aksesuar
+        // birleşimini PNG olarak kaydeder ve çıkar.
+        System.Collections.IEnumerator TakeLookShots(string folder)
+        {
+            System.IO.Directory.CreateDirectory(folder);
+            yield return null;
+            var rng = new System.Random(11);
+            for (int i = 0; i < 6; i++)
+            {
+                settings.avatar = i == 0 ? 0 : (i * 3) % Avatars.Count;
+                settings.look = 0;
+                for (int s = 0; s < Cosmetics.Count; s++)
+                    settings.look = Cosmetics.Set(settings.look, (Cosmetics.Slot)s,
+                        i == 0 ? 0 : 1 + (i + s) % (Cosmetics.Options[s].Length - 1));
+                ui.OpenCharacterPage();
+                yield return new WaitForSeconds(i == 0 ? 2.5f : 1.6f);
+                yield return new WaitForEndOfFrame();
+                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, $"karakter_{i}.png"));
+                yield return null;
+            }
+            yield return new WaitForSeconds(.5f);
+            Application.Quit();
+        }
+
+        // Geliştirici testi: -okeyHost -okeyShots <klasör> masayı kurar, birkaç sabit açıdan PNG kaydeder ve çıkar.
+        System.Collections.IEnumerator TakeShots(string folder)
+        {
+            System.IO.Directory.CreateDirectory(folder);
+            float until = Time.time + 30f;
+            while (!link && Time.time < until) yield return null;
+            yield return new WaitForSeconds(1f);
+            if (link) link.Send(Intent.Start);
+            while ((board == null || View?.playing != true) && Time.time < until) yield return null;
+            yield return new WaitForSeconds(2.5f);
+            var poses = new (string name, Vector3 pos, Vector3 euler)[]
+            {
+                ("oturan", default, default),
+                ("genel_kuzey", new(0, 3.2f, -5.2f), new(24, 0, 0)),
+                ("genel_guney", new(0, 3.2f, 5.2f), new(24, 180, 0)),
+                ("kose_gb", new(-1.2f, 2.2f, -1.6f), new(18, -135, 0)),
+                ("kose_kb", new(-1.4f, 2.2f, 1.4f), new(18, -45, 0)),
+                ("kose_gd", new(1.4f, 2.2f, -1.6f), new(18, 135, 0)),
+                ("oyuncu_isigi", new(-1.6f, 1.9f, -2.9f), new(34, 30, 0)),
+            };
+            foreach (var canvas in FindObjectsByType<Canvas>(FindObjectsSortMode.None)) canvas.enabled = false;
+            foreach (var p in poses)
+            {
+                if (board == null) break;
+                board.ShotPose = p.pos == default ? null : (p.pos, Quaternion.Euler(p.euler));
+                yield return new WaitForSeconds(.6f);
+                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, p.name + ".png"));
+                yield return new WaitForSeconds(.4f);
+            }
+            Debug.Log("OKEY shots saved " + folder);
+            Application.Quit();
+        }
     }
 }

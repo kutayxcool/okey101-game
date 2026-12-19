@@ -7,8 +7,18 @@ namespace Okey.Game
     internal static class Room
     {
         const int Walnut = 0x633521, Oak = 0xb77944, Brass = 0xcb9950;
-        public static void Build(Transform root)
+        // map: 0 Mahalle Kahvesi, 1 Cerrahpaşalılar Kahvehanesi (RoomRules.MapNames). Ana masa, oyuncu
+        // lambaları, çay ocağı ve tavan lambası her haritada aynı yerdedir; Cemal Dayı'nın yolu değişmez.
+        public static void Build(Transform root, int map = 0)
         {
+            if (map == 1)
+            {
+                CerrahpasaRoom.Build(root);
+                Lamp(root, true);
+                TeaCorner(root);
+                MainTable(root);
+                return;
+            }
             // Moody dim Turkish coffeehouse ambient & smoky exponential fog fading distant walls into darkness.
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(.058f, .045f, .036f);
@@ -80,7 +90,7 @@ namespace Okey.Game
             Box(clock, new(-.1f, .06f, -.14f), new(.04f, .25f, .02f), Walnut).localRotation = Quaternion.Euler(0, 0, 59);
         }
 
-        static void TeaCorner(Transform root)
+        internal static void TeaCorner(Transform root)
         {
             Box(root, new(5.78f, 2.36f, 0), new(.25f, 1.4f, 2.32f), 0x231e1d);
             Box(root, new(5.64f, 2.36f, 0), new(.04f, 1.22f, 2.1f), 0x324542, true);
@@ -127,9 +137,19 @@ namespace Okey.Game
             Disc(lamp, new(0, .09f, 0), .34f, .10f, 0x1e4d3d);
             Disc(lamp, new(0, .03f, 0), .42f, .035f, Brass);
             Part(lamp, PrimitiveType.Sphere, new(0, -.01f, 0), new(.16f, .12f, .16f), 0xffe8ad, true);
+            // Loş ortamı bozmadan oyuncunun ıstakasını ve yan sehpasını aydınlatan küçük spot.
+            var light = Root(lamp, "OyuncuIşığı", new(0, -.06f, 0)).gameObject.AddComponent<Light>();
+            light.type = LightType.Spot;
+            light.transform.localRotation = Quaternion.Euler(78, 0, 0);
+            light.color = new Color(1f, .84f, .62f);
+            light.intensity = 3.2f;
+            light.range = 3.2f;
+            light.spotAngle = 90;
+            light.innerSpotAngle = 50;
+            light.shadows = LightShadows.None;
         }
 
-        static void Lamp(Transform p, bool main)
+        internal static void Lamp(Transform p, bool main)
         {
             var lamp = Root(p, "Sarkıt", new(0, 2.56f, 0));
             if (!Place(lamp, "hanging_industrial_lamp", default))
@@ -161,7 +181,7 @@ namespace Okey.Game
             bounce.shadows = LightShadows.None;
         }
 
-        static void Chair(Transform p, float z)
+        internal static void Chair(Transform p, float z)
         {
             if (Place(p, "painted_wooden_chair_02", new(0, 0, -z))) return;
             var c = Root(p, "Sandalye", new(0, 0, -z));

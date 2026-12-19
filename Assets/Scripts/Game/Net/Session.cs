@@ -19,7 +19,7 @@ namespace Okey.Game
                 match = new Match(this, app.settings.mode, app.settings.difficulty, new System.Random(), app.settings.rules);
                 NetworkManager.OnClientDisconnectCallback += Lost;
             }
-            HelloRpc(app.settings.name.Trim(), app.settings.avatar);
+            HelloRpc(app.settings.name.Trim(), app.settings.avatar, app.settings.finishMove, app.settings.look);
         }
 
         public override void OnNetworkDespawn()
@@ -39,10 +39,10 @@ namespace Okey.Game
         }
 
         [Rpc(SendTo.Server)]
-        void HelloRpc(string player, int avatar, RpcParams rpc = default)
+        void HelloRpc(string player, int avatar, int finishMove, int look, RpcParams rpc = default)
         {
             var sender = rpc.Receive.SenderClientId;
-            if (!match.Join(sender, player, avatar))
+            if (!match.Join(sender, player, avatar, finishMove, look))
                 NetworkManager.DisconnectClient(sender, "Ad kullanımda, masa dolu veya oyun başladı.");
         }
 
@@ -82,7 +82,8 @@ namespace Okey.Game
         {
             if (kind == EventKind.Emote)
             {
-                app.ShowEmote(seat, meld);
+                if (message == Match.CemalReplyTag) app.ShowCemalReply(seat, meld);
+                else app.ShowEmote(seat, meld);
                 return;
             }
             if (kind == EventKind.TeaServed)

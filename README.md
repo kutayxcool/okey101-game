@@ -4,7 +4,7 @@ Aynı yerel ağdaki (LAN) arkadaşlarla oynanan, birinci şahıs kahvehane okey 
 
 - **Kurallar, ağ yapısı, kontroller ve mimari:** [`docs/SPEC.md`](docs/SPEC.md). Bu belge ekibin ortak sözleşmesidir.
 - **Yapay zekâ ajanları (Gemini, Claude, Codex) için talimatlar:** [`GEMINI.md`](GEMINI.md) (ayrıca `AGENTS.md`, `CLAUDE.md` buraya yönlendirir).
-- **Dış varlıklar ve lisanslar:** [`Assets/ThirdParty/CREDITS.md`](Assets/ThirdParty/CREDITS.md). Hepsi CC0.
+- **Dış varlıklar ve lisanslar:** [`Assets/ThirdParty/CREDITS.md`](Assets/ThirdParty/CREDITS.md). Söz sesleri dışında hepsi CC0.
 
 ## Gerekenler
 

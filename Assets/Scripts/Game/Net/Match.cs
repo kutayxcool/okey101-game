@@ -59,7 +59,7 @@ namespace Okey.Game
             this.rules = new RoomRules
             {
                 Rounds = rules.Rounds, Stake = rules.Stake, Teams = rules.Teams, Assisted = rules.Assisted,
-                Doubling = rules.Doubling, Penalties = rules.Penalties,
+                Doubling = rules.Doubling, Penalties = rules.Penalties, Map = rules.Map,
                 PartnerDoubling = rules.Teams && rules.Doubling && rules.PartnerDoubling
             };
             this.session = session;
@@ -69,7 +69,10 @@ namespace Okey.Game
         }
 
         public int Seat(ulong id) => Array.IndexOf(clients, (ulong?)id);
-        public bool Join(ulong id, string name, int avatar)
+        public const string CemalReplyTag = "cemal";
+        float cemalSpokeAt = -100f;
+
+        public bool Join(ulong id, string name, int avatar, int finishMove = 0, int look = 0)
         {
             if (Seat(id) >= 0) return true;
             if (string.IsNullOrWhiteSpace(name) || name.Length > 18 || name.StartsWith("Bot · ", StringComparison.OrdinalIgnoreCase) ||
@@ -80,7 +83,9 @@ namespace Okey.Game
             clients[s] = id;
             seats[s].bot = false;
             seats[s].name = name;
-            seats[s].avatar = Math.Max(0, Math.Min(avatar, 3));
+            seats[s].avatar = Avatars.Clamp(avatar);
+            seats[s].finishMove = Math.Max(0, Math.Min(finishMove, 2));
+            seats[s].look = Cosmetics.Sanitize(look);
             if (pending?.Seat == s) pending = null;
             if (drinking == s)
             {
@@ -116,9 +121,9 @@ namespace Okey.Game
                 for (int s = 0; s < 4; s++)
                 {
                     if (clients[s].HasValue) continue;
-                    int avatar = Enumerable.Range(0, 4).First(a => !seats.Any(c => c.name != null && c.avatar == a));
-                    seats[s] = new Chair { name = "Bot · " + new[] { "Hasan", "Nihat", "Can", "Ali" }[avatar],
-                        bot = true, avatar = avatar };
+                    int avatar = Enumerable.Range(0, Avatars.Count).First(a => !seats.Any(c => c.name != null && c.avatar == a));
+                    seats[s] = new Chair { name = "Bot · " + Avatars.BotNames[avatar],
+                        bot = true, avatar = avatar, look = Cosmetics.Random(new Random(avatar * 7919 + s)) }; // Ayrı kaynak: dağıtımın rastgele akışını değiştirmez.
                 }
                 game = new GameState(random, rules, mode);
             }
@@ -128,6 +133,7 @@ namespace Okey.Game
             {
                 seats[s].selected = 0;
                 seats[s].flippedMask = 0;
+                if (seats[s].bot) seats[s].finishMove = random.Next(3);
                 seats[s].cig = 0;
                 seats[s].cigLit = true;
                 SetProp(s, PropState.Rest);
@@ -182,7 +188,7 @@ namespace Okey.Game
                 {
                     if (v.Held.HasValue) game.Drop(s);
                     var openView = game.View(s);
-                    var autoGroups = RackLayout.SelectAutoOpenGroups(openView, out string autoErr);
+                    var autoGroups = RackLayout.ArrangedGroups(openView, out string autoErr);
                     if (autoGroups == null)
                     {
                         if (clients[s].HasValue && !string.IsNullOrEmpty(autoErr))
@@ -190,17 +196,7 @@ namespace Okey.Game
                         Publish();
                         return;
                     }
-                    if (game.OpenMelds(s, autoGroups).Ok)
-                    {
-                        c.selected = 0;
-                        // If player just opened with 5 pairs and still holds a 6th pair + discard tile, lay down extra pair too.
-                        var afterView = game.View(s);
-                        if (afterView.Seats[s].Opening == Opening.Pairs)
-                        {
-                            var extra = RackLayout.SelectAutoOpenGroups(afterView, out _);
-                            if (extra != null && extra.Length > 0) game.OpenMelds(s, extra);
-                        }
-                    }
+                    if (game.OpenMelds(s, autoGroups).Ok) c.selected = 0;
                     break;
                 }
                 case Intent.ServeTea:
@@ -211,6 +207,7 @@ namespace Okey.Game
                     if (seats[ts].prop == PropState.TeaClink) seats[ts].prop = PropState.Rest;
                     else if (seats[ts].prop == PropState.TeaMouth) sipStart[ts] = session.Now;
                     int lineIdx = cmd.value >= 0 && cmd.value < Emotes.CemalLines.Length ? cmd.value : -1;
+                    if (lineIdx >= 0) cemalSpokeAt = session.Now;
                     session.Animate(new GameEvent(EventKind.TeaServed, ts, null, lineIdx));
                     break;
                 }
@@ -321,6 +318,13 @@ namespace Okey.Game
                 case Intent.MoveMeld:
                     game.MoveMeld(s, x, cmd.x, cmd.z, cmd.sub);
                     break;
+                case Intent.CemalReply:
+                    // Cemal Dayı'nın son sözünden sonraki 8 saniye içinde cevap verilebilir.
+                    if ((uint)x >= Emotes.CemalReplies.Length || session.Now - cemalSpokeAt > 8f ||
+                        session.Now - lastEmote[s] < 1.2f) return;
+                    lastEmote[s] = session.Now;
+                    session.Animate(new GameEvent(EventKind.Emote, s, null, x, CemalReplyTag));
+                    return;
                 case Intent.Emote:
                     if ((uint)x >= Emotes.Lines.Length || session.Now - lastEmote[s] < 1.2f) return;
                     lastEmote[s] = session.Now;
@@ -544,7 +548,13 @@ namespace Okey.Game
                 puffBegan[s] = session.Now;
                 puffUntil[s] = session.Now + MinimumSip;
             }
-            if (state == PropState.CigaretteUnlit) { c.cig = 0; c.cigLit = false; }
+            if (state == PropState.CigaretteUnlit)
+            {
+                // Yeni sigara alınırken içilmiş olan küllüğe bırakılır.
+                if (c.cig > 0 && c.butts < Chair.ButtMax) c.butts++;
+                c.cig = 0;
+                c.cigLit = false;
+            }
             if (state == PropState.CigaretteLighting) lightEnd[s] = session.Now + 1.35f;
             c.prop = state;
             return true;

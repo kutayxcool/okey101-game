@@ -39,6 +39,7 @@ namespace Okey.Game
             rosary = new Rosary(root);
             figure = SeatedFigure.Create(root, style, local);
             if (figure != null) return;
+            style %= 4;
             int jacket = new[] { 0x614331, 0x314057, 0x21606b, 0x242225 }[style];
             int sleeve = style == 0 ? 0xe6cca6 : jacket;
             int hair = style == 1 ? Grey : Dark;
@@ -96,10 +97,23 @@ namespace Okey.Game
         Quaternion ViewRotation => Quaternion.Euler(-Look.y, Look.x, 0);
         Quaternion ClampedMouthGaze => Quaternion.Euler(-Mathf.Clamp(Look.y, -32f, 22f), Mathf.Clamp(Look.x, -42f, 42f), 0);
 
+        int dressed = -1;
+
+        // Karakterim seçimlerini figüre ve sehpadaki tesbih, paket ve dumana uygular.
+        public void Dress(int look)
+        {
+            if (look == dressed) return;
+            dressed = look;
+            figure?.Dress(look);
+            Cosmetics.ApplyProps(root, rosary, cigarette, look);
+        }
+
         public void SyncProp(Chair c, Chair previous)
         {
+            Dress(c.look);
             tea.Sync(c.sip);
             cigarette.Sync(c.cig, c.cigLit);
+            cigarette.SetButts(c.butts);
             if (previous != null)
             {
                 if ((previous.sip > 0 && c.sip == 0) || (previous.prop == PropState.TeaClink && c.prop == PropState.Rest && c.sip == 0))
