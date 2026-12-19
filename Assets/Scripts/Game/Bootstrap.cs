@@ -33,6 +33,7 @@ namespace Okey.Game
         public bool MovingMeld => controls != null && controls.MovingMeld;
         public bool CursorFree => TopDown || EmoteOpen || RadioOpen;
         public float FlipProgress => controls != null ? controls.FlipProgress : 0f;
+        public string HoverPrompt => controls?.HoverPrompt;
         public Spot? ActiveRadioKnob => controls?.ActiveRadioKnob;
         public Spot? HoveredRadioKnob => controls?.HoveredRadioKnob;
         NetworkManager manager;
@@ -83,6 +84,7 @@ namespace Okey.Game
             Application.runInBackground = true;
             settings = new Settings();
             settings.Apply();
+            Radio.EnsureMusicFolder();
             Updater = GameUpdateService.CreateDefault(this);
             var musicObj = new GameObject("MenuMuzigi");
             musicObj.transform.SetParent(transform, false);
@@ -167,6 +169,12 @@ namespace Okey.Game
             ui?.ShowBubble(seat, phraseIndex);
         }
 
+        public void ShowCemalRemark(int remarkIndex)
+        {
+            if (remarkIndex < 0 || remarkIndex >= Emotes.CemalLines.Length) return;
+            ui?.ShowCemalBubble(Emotes.CemalLines[remarkIndex]);
+        }
+
         public void SendEmote(int phraseIndex)
         {
             if (link) link.Send(Intent.Emote, phraseIndex);
@@ -174,6 +182,7 @@ namespace Okey.Game
         }
 
         internal void Arrange(int layout) => controls?.Arrange(layout);
+        internal void AutoOpen() => controls?.AutoOpen();
         internal bool OverHelpers(Vector2 cursor) => ui != null && ui.OverHelpers(cursor);
 
         public void SetRadioOpen(bool open) => controls?.SetRadioOpen(open);

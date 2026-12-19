@@ -134,7 +134,11 @@ namespace Okey.Game
             sound = room.gameObject.AddComponent<AudioSource>();
             tileAudio = new TileAudio(app);
             ambience = new Ambience(room);
-            cemalDayi = new CemalDayiNpc(room);
+            cemalDayi = new CemalDayiNpc(room, (servedSeat, remarkIdx) =>
+            {
+                if (app.Host && app.link)
+                    app.link.Send(Intent.ServeTea, value: remarkIdx, seat: servedSeat);
+            });
             StartDealAnimation();
             fov = Mathf.Clamp(108 / camera.aspect, 67, 89);
             camera.fieldOfView = fov;
@@ -321,6 +325,8 @@ namespace Okey.Game
                 old.table.Length != v.table.Length || TableChanged(old.table, v.table))
                 Layout(v);
             if (me != 0 && Radio != null)
+                Radio.SyncState(v.radioChannel, v.radioVolume, v.radioTime, v.radioSeekSeq);
+            else if (me == 0 && Radio != null && old != null && (old.radioChannel != v.radioChannel || Mathf.Abs(old.radioVolume - v.radioVolume) > .01f))
                 Radio.SyncState(v.radioChannel, v.radioVolume, v.radioTime, v.radioSeekSeq);
             old = v;
         }
@@ -537,6 +543,8 @@ namespace Okey.Game
 
         public Vector3 HeadWorld(int seat) =>
             (uint)seat < 4 && people[seat] != null ? people[seat].HeadWorld : Vector3.up * 1.8f;
+
+        public Vector3 CemalHeadWorld => cemalDayi != null ? cemalDayi.HeadWorld : new Vector3(2.25f, 1.85f, 4.25f);
 
         public void FlickCigarette(int s, Vector3 roomTarget, bool wasLit)
         {

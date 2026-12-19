@@ -1,11 +1,14 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using Okey.Game.Audio;
 using UnityEngine;
 using UnityEngine.Networking;
 using static Okey.Game.Shapes;
+using Debug = UnityEngine.Debug;
 
 namespace Okey.Game
 {
@@ -18,8 +21,62 @@ namespace Okey.Game
             public string Name;
             public string Path;
             public AudioType Type;
+            public AudioClip BuiltInClip;
             public float Freq;
             public float SavedTime;
+        }
+
+        public static string MusicFolderPath
+        {
+            get
+            {
+                string gameRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+                return Path.Combine(gameRoot, "RadioMusic");
+            }
+        }
+
+        public static string EnsureMusicFolder()
+        {
+            string folder = MusicFolderPath;
+            try
+            {
+                if (!Directory.Exists(folder)) Directory.CreateDirectory(folder);
+                string readme = Path.Combine(folder, "BENI_OKU.txt");
+                if (!File.Exists(readme))
+                {
+                    File.WriteAllText(readme,
+                        "Okey 101 Kahvehane — Radyo Müzik Klasörü\r\n" +
+                        "-----------------------------------------\r\n" +
+                        "Bu klasöre .mp3, .wav veya .ogg uzantılı müzik dosyalarınızı kopyalayabilirsiniz.\r\n" +
+                        "Oyun içinde Y tuşuna basarak (veya 3B radyonun KANAL düğmesini çevirerek) şarkılarınızı dinleyebilirsiniz.\r\n");
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"OKEY RadioMusic klasörü oluşturulamadı: {ex.Message}");
+            }
+            return folder;
+        }
+
+        public static bool OpenMusicFolder()
+        {
+            string folder = EnsureMusicFolder();
+            if (Application.isBatchMode) return Directory.Exists(folder);
+            try
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = "explorer.exe",
+                    Arguments = $"\"{folder}\"",
+                    UseShellExecute = true
+                });
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"OKEY RadioMusic klasörü açılamadı: {ex.Message}");
+                return false;
+            }
         }
 
         // Placed right beside Seat 0's right side (mirroring the left side table at x=-0.77, z=-1.66),
@@ -196,20 +253,30 @@ namespace Okey.Game
             }
         }
 
+        public void RefreshChannels() => DiscoverChannels();
+
         void DiscoverChannels()
         {
+            string activePath = channelIndex >= 0 && channelIndex < channels.Count ? channels[channelIndex].Path : null;
+            bool wasBuiltIn = channelIndex >= 0 && channelIndex < channels.Count && channels[channelIndex].BuiltInClip != null;
+            var savedTimes = channels.ToDictionary(c => c.Path ?? "__builtin__", c => c.SavedTime, StringComparer.OrdinalIgnoreCase);
+
             channels.Clear();
-            var dirs = new List<string>();
-            string localRadio = Path.Combine(Application.streamingAssetsPath, "Radio");
-            if (Directory.Exists(localRadio)) dirs.Add(localRadio);
-            string exeDir = Path.GetDirectoryName(Application.dataPath);
-            if (!string.IsNullOrEmpty(exeDir))
+
+            // Always include a built-in instrumental Kahvehane FM station so the radio works immediately out of the box.
+            var builtInClip = Application.isBatchMode ? null : new KahvehaneMenuMusicGenerator().GetOrCreateClip();
+            channels.Add(new Channel
             {
-                string nextRadio = Path.Combine(exeDir, "Radio");
-                if (Directory.Exists(nextRadio)) dirs.Add(nextRadio);
-            }
-            string downloads = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
-            if (Directory.Exists(downloads)) dirs.Add(downloads);
+                Name = "Kahvehane FM",
+                Path = null,
+                BuiltInClip = builtInClip,
+                Freq = 88.6f,
+                SavedTime = savedTimes.TryGetValue("__builtin__", out float bt) ? bt : 0f
+            });
+
+            var dirs = new List<string> { EnsureMusicFolder() };
+            string streamingRadio = Path.Combine(Application.streamingAssetsPath, "Radio");
+            if (Directory.Exists(streamingRadio)) dirs.Add(streamingRadio);
 
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var found = new List<(string name, string path, AudioType type)>();
@@ -218,7 +285,6 @@ namespace Okey.Game
                 string[] files;
                 try { files = Directory.GetFiles(dir); }
                 catch { continue; }
-                bool isDownloads = string.Equals(dir, downloads, StringComparison.OrdinalIgnoreCase);
                 foreach (string file in files)
                 {
                     string ext = Path.GetExtension(file).ToLowerInvariant();
@@ -230,13 +296,8 @@ namespace Okey.Game
                         _ => AudioType.UNKNOWN
                     };
                     if (type == AudioType.UNKNOWN) continue;
-                    if (isDownloads)
-                    {
-                        try { if (new FileInfo(file).Length < 500 * 1024) continue; }
-                        catch { continue; }
-                    }
                     string rawName = Path.GetFileNameWithoutExtension(file).Trim();
-                    if (string.IsNullOrEmpty(rawName) || TileAudio.IsTileSoundFileName(rawName) || !seen.Add(rawName)) continue;
+                    if (string.IsNullOrEmpty(rawName) || !seen.Add(rawName)) continue;
                     found.Add((FormatChannelName(rawName), file, type));
                 }
             }
@@ -249,9 +310,17 @@ namespace Okey.Game
                     Name = found[i].name,
                     Path = found[i].path,
                     Type = found[i].type,
-                    Freq = 88.6f + i * 3.4f
+                    Freq = 91.8f + i * 2.8f,
+                    SavedTime = savedTimes.TryGetValue(found[i].path, out float st) ? st : 0f
                 });
             }
+
+            if (wasBuiltIn) channelIndex = 0;
+            else if (!string.IsNullOrEmpty(activePath))
+                channelIndex = channels.FindIndex(c => string.Equals(c.Path, activePath, StringComparison.OrdinalIgnoreCase));
+            else if (channelIndex >= channels.Count)
+                channelIndex = -1;
+
             Debug.Log($"OKEY radio channels={channels.Count} ({string.Join(", ", channels.Select(c => c.Name))})");
         }
 
@@ -354,12 +423,17 @@ namespace Okey.Game
             return $"{total / 60:00}:{total % 60:00}";
         }
 
-        public void SetVolume(float v)
+        public void SetVolume(float v, bool playClick = true)
         {
             volume = Mathf.Clamp01(v);
             if (music) music.volume = volume;
             PlayerPrefs.SetFloat("radioVol", volume);
-            if (sfx && knobClip) { sfx.pitch = .95f + volume * .2f; sfx.PlayOneShot(knobClip, .45f); }
+            if (playClick && sfx && knobClip) { sfx.pitch = .95f + volume * .2f; sfx.PlayOneShot(knobClip, .40f); }
+            else if (!playClick && Mathf.Abs(volume - lastVolClick) >= .09f)
+            {
+                lastVolClick = volume;
+                if (sfx && knobClip) { sfx.pitch = .92f + volume * .24f; sfx.PlayOneShot(knobClip, .28f); }
+            }
             UpdateKnobs();
         }
 
@@ -399,12 +473,17 @@ namespace Okey.Game
             if (sfx && staticClip) sfx.PlayOneShot(staticClip, Mathf.Max(.2f, volume * .7f));
 
             var ch = channels[channelIndex];
-            if (loaded.TryGetValue(ch.Path, out var cached) && cached)
+            if (ch.BuiltInClip)
+            {
+                PlayClip(ch.BuiltInClip, ch);
+                return;
+            }
+            if (!string.IsNullOrEmpty(ch.Path) && loaded.TryGetValue(ch.Path, out var cached) && cached)
             {
                 PlayClip(cached, ch);
                 return;
             }
-            if (host) loadRoutine = host.StartCoroutine(LoadAndPlay(ch));
+            if (host && !string.IsNullOrEmpty(ch.Path)) loadRoutine = host.StartCoroutine(LoadAndPlay(ch));
         }
 
         IEnumerator LoadAndPlay(Channel ch)

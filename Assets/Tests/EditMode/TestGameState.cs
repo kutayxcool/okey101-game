@@ -211,7 +211,7 @@ namespace Okey.Tests
         {
             Assert.AreEqual(5, new RoomRules().Rounds);
             Assert.AreEqual(1, new RoomRules { Rounds = 0 }.Rounds);
-            Assert.AreEqual(20, new RoomRules { Rounds = 21 }.Rounds);
+            Assert.AreEqual(7, new RoomRules { Rounds = 8 }.Rounds);
             var game = new GameState(77, new RoomRules { Teams = teams, Rounds = 2, Penalties = false });
             Reject(game.NewMatch());
             for (int hand = 1; hand <= 2; hand++)

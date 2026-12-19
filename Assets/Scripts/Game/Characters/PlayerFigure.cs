@@ -102,7 +102,7 @@ namespace Okey.Game
             cigarette.Sync(c.cig, c.cigLit);
             if (previous != null)
             {
-                if (previous.prop == PropState.TeaClink && c.prop == PropState.Rest && c.sip == 0)
+                if ((previous.sip > 0 && c.sip == 0) || (previous.prop == PropState.TeaClink && c.prop == PropState.Rest && c.sip == 0))
                     tea.PlayRefill();
                 if (previous.prop != PropState.CigaretteLighting && c.prop == PropState.CigaretteLighting)
                     cigarette.PlayLighter();

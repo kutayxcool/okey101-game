@@ -138,8 +138,9 @@ namespace Okey.Game
         {
             if (ivory) return;
             ivory = new Material(Bootstrap.Current.lit);
-            ivory.SetColor("_BaseColor", new Color32(252, 244, 224, 255));
-            ivory.SetFloat("_Smoothness", .58f);
+            // Warm matte-satin melamine ivory prevents harsh overhead specular glare on flat face-up indicator/meld tiles.
+            ivory.SetColor("_BaseColor", new Color32(236, 227, 206, 255));
+            ivory.SetFloat("_Smoothness", .16f);
             selection = new MaterialPropertyBlock();
             selection.SetColor("_BaseColor", new Color32(255, 198, 96, 255));
             clearBlock = new MaterialPropertyBlock();
@@ -204,11 +205,11 @@ namespace Okey.Game
                 { wrapMode = TextureWrapMode.Clamp, anisoLevel = 8, filterMode = FilterMode.Trilinear };
             var inkPalette = new[]
             {
-                new Color(.82f, .10f, .11f), // Kırmızı
-                new Color(.88f, .55f, .02f), // Sarı
-                new Color(.06f, .30f, .76f), // Mavi
-                new Color(.10f, .11f, .13f), // Siyah
-                new Color(.04f, .49f, .30f)  // Sahte Okey (yonca)
+                new Color(.76f, .07f, .08f), // Kırmızı
+                new Color(.78f, .43f, .01f), // Sarı (deep amber-gold so it stays crisp under warm spotlight)
+                new Color(.05f, .26f, .72f), // Mavi
+                new Color(.08f, .09f, .11f), // Siyah
+                new Color(.03f, .44f, .26f)  // Sahte Okey (yonca)
             };
             var ink = inkPalette[tile.FakeOkey ? 4 : (int)tile.Printed.Value.Color];
             var shadowInk = Color.Lerp(ink, Color.black, .36f);
@@ -254,7 +255,7 @@ namespace Okey.Game
                     else if (sdf < .020f)
                     {
                         float edge = Smooth(.020f, .003f, sdf) * Smooth(-.006f, .009f, sdf - sdfShadow);
-                        col = Color.Lerp(col, Color.white, edge * .18f);
+                        col = Color.Lerp(col, Color.white, edge * .08f);
                     }
 
                     pixels[row + px] = (Color32)col;
