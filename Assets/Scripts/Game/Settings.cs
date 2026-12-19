@@ -11,6 +11,7 @@ namespace Okey.Game
         public int avatar = PlayerPrefs.GetInt("avatar");
         public float sensitivity = PlayerPrefs.GetFloat("look", .15f);
         public float volume = PlayerPrefs.GetFloat("volume", .7f);
+        public bool menuMusic = PlayerPrefs.GetInt("menuMusic", 1) != 0;
         public int quality = Mathf.Clamp(PlayerPrefs.GetInt("quality", 2), 0, 2);
         public bool fxaa = PlayerPrefs.GetInt("fxaa") != 0;
         public Difficulty difficulty = (Difficulty)PlayerPrefs.GetInt("bot", 1);
@@ -38,6 +39,7 @@ namespace Okey.Game
             PlayerPrefs.SetInt("avatar", avatar);
             PlayerPrefs.SetFloat("look", sensitivity);
             PlayerPrefs.SetFloat("volume", volume);
+            PlayerPrefs.SetInt("menuMusic", menuMusic ? 1 : 0);
             PlayerPrefs.SetInt("quality", quality);
             PlayerPrefs.SetInt("fxaa", fxaa ? 1 : 0);
             PlayerPrefs.SetInt("bot", (int)difficulty);

@@ -296,6 +296,7 @@ namespace Okey.Game
                 Camera.transform.SetPositionAndRotation(new Vector3(-1, 1.84f, -2.65f), Quaternion.Euler(20, 21, 0));
                 Camera.fieldOfView = 50;
             }
+            app.MenuMusic?.SetMenuActive(true);
             Panel("OKEY 101", "K A H V E H A N E   S İ M Ü L A T Ö R Ü");
 
             // Player profile summary pill right below title
@@ -317,6 +318,18 @@ namespace Okey.Game
             // Clean two-column secondary actions row (Ayarlar | Çıkış)
             Action(card, "Ayarlar", -118, Options, x: -110, w: 208, bg: Walnut, h: 48, accentHex: SoftGold, fontSize: 18);
             Action(card, "Çıkış", -118, () => Application.Quit(), x: 110, w: 208, bg: Crimson, h: 48, accentHex: "D97B6C", fontSize: 18);
+
+            // Compact 1-click Main Menu music toggle pill
+            Button musicToggle = null;
+            string MusicText() => prefs.menuMusic ? "♪  Menü Müziği: Açık" : "♪  Menü Müziği: Kapalı";
+            musicToggle = Action(card, MusicText(), -178, () =>
+            {
+                prefs.menuMusic = !prefs.menuMusic;
+                prefs.Apply(true);
+                app.MenuMusic?.SetEnabled(prefs.menuMusic);
+                musicToggle.GetComponentInChildren<Text>().text = MusicText();
+                SetButtonTint(musicToggle, prefs.menuMusic ? "2D2118" : InsetBg);
+            }, w: 244, bg: prefs.menuMusic ? "2D2118" : InsetBg, h: 34, accentHex: prefs.menuMusic ? Gold : SoftGold, fontSize: 14);
 
             // Bottom subtle divider and clean metadata footer
             Box(card, 0, -214, 428, 1, "8C633C44");
@@ -372,8 +385,20 @@ namespace Okey.Game
                 () => prefs.avatar = (prefs.avatar + 1) % 4);
             Cycle(21, () => $"Fare hassasiyeti   /   {prefs.sensitivity:F2}",
                 () => prefs.sensitivity = prefs.sensitivity >= .39f ? .05f : prefs.sensitivity + .05f);
-            Cycle(-30, () => $"Ses seviyesi   /   %{prefs.volume * 100:0}",
-                () => prefs.volume = prefs.volume >= .99f ? 0 : prefs.volume + .1f);
+            var volBtn = Action(card, $"Ses   /   %{prefs.volume * 100:0}", -30, () =>
+            {
+                prefs.volume = prefs.volume >= .99f ? 0 : prefs.volume + .1f;
+                AudioListener.volume = prefs.volume;
+            }, x: -110, w: 208, bg: Walnut, h: 43, accentHex: SoftGold, fontSize: 16);
+            volBtn.onClick.AddListener(() => volBtn.GetComponentInChildren<Text>().text = $"Ses   /   %{prefs.volume * 100:0}");
+
+            var menuMusicBtn = Action(card, "Menü Müziği: " + (prefs.menuMusic ? "Açık" : "Kapalı"), -30, () =>
+            {
+                prefs.menuMusic = !prefs.menuMusic;
+                app.MenuMusic?.SetEnabled(prefs.menuMusic);
+            }, x: 110, w: 208, bg: Walnut, h: 43, accentHex: SoftGold, fontSize: 15);
+            menuMusicBtn.onClick.AddListener(() =>
+                menuMusicBtn.GetComponentInChildren<Text>().text = "Menü Müziği: " + (prefs.menuMusic ? "Açık" : "Kapalı"));
 
             var quality = Action(card, "", -81, () => prefs.quality = (prefs.quality + 1) % 3,
                 -84, 260, Walnut, h: 43, accentHex: SoftGold, fontSize: 17);
@@ -665,6 +690,7 @@ namespace Okey.Game
 
         public void Play()
         {
+            app.MenuMusic?.SetMenuActive(false);
             if (preview)
             {
                 preview.gameObject.SetActive(false);
