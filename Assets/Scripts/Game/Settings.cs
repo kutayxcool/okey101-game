@@ -28,7 +28,10 @@ namespace Okey.Game
             Doubling = PlayerPrefs.GetInt("doubling") != 0,
             PartnerDoubling = PlayerPrefs.GetInt("partnerDoubling") != 0,
             Penalties = PlayerPrefs.GetInt("penalties", 1) != 0,
-            Map = PlayerPrefs.GetInt("map")
+            Map = PlayerPrefs.GetInt("map"),
+            Game = PlayerPrefs.GetInt("game"),
+            PistiTarget = PlayerPrefs.GetInt("pistiTarget", 151),
+            PistiFour = PlayerPrefs.GetInt("pistiFour", 1) != 0
         };
         public ushort port = 7777;
         public string address = "127.0.0.1";
@@ -68,6 +71,9 @@ namespace Okey.Game
             PlayerPrefs.SetInt("partnerDoubling", rules.PartnerDoubling ? 1 : 0);
             PlayerPrefs.SetInt("penalties", rules.Penalties ? 1 : 0);
             PlayerPrefs.SetInt("map", rules.Map);
+            PlayerPrefs.SetInt("game", rules.Game);
+            PlayerPrefs.SetInt("pistiTarget", rules.PistiTarget);
+            PlayerPrefs.SetInt("pistiFour", rules.PistiFour ? 1 : 0);
             PlayerPrefs.Save();
         }
     }

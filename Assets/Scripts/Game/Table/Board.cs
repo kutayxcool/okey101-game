@@ -75,6 +75,9 @@ namespace Okey.Game
         public (Vector3 pos, Quaternion rot)? ShotPose;
         public bool TopDown { get; set; }
         public bool Zooming { get; set; }
+        // Pişti masasında ıstaka ve taş yerine kartlar (CardTable) kullanılır.
+        internal CardTable Cards { get; private set; }
+        readonly bool cardMode;
         public Transform MySeat => seats[me];
         public Transform RoomRoot => room;
 
@@ -83,6 +86,7 @@ namespace Okey.Game
             this.app = app;
             this.camera = camera;
             me = v.me;
+            cardMode = v.IsPisti && v.pisti != null;
             room = Root(null, "Masa");
             Room.Build(room, v.map);
             var centerLamp = room.Find("Sarkıt");
@@ -101,20 +105,28 @@ namespace Okey.Game
 
             for (int i = 0; i < 4; i++)
             {
-                var seat = seats[i] = Root(room, v.chairs[i].name);
+                var seat = seats[i] = Root(room, v.chairs[i].name ?? "Boş Koltuk");
                 seat.localRotation = Quaternion.Euler(0, -90 * i, 0);
                 people[i] = new PlayerFigure(seat, v.chairs[i].avatar, i == me);
                 var rack = racks[i] = Root(seat, "Istaka", new(0, .787f, -1.055f));
                 rack.localRotation = Quaternion.Euler(19, 0, 0);
-                BuildRack(rack);
-                for (int j = 0; j < 30; j++)
+                if (cardMode)
                 {
-                    var slot = Slot(j);
-                    if (i == me) slots[j] = Target(rack, slot, new(.08f, .115f, .024f), Spot.Slot, j).transform;
+                    // 2 kişilik piştide yan koltuklar boş kalır.
+                    if (!v.pisti.Plays(i)) people[i].RootObject.gameObject.SetActive(false);
                 }
-                Box(seat, Pile, new(.204f, .008f, .204f), i == me ? 0xffc55d : 0xcca364);
-                Box(seat, Pile + .006f * Vector3.up, new(.184f, .008f, .184f), 0x174438);
-                Target(seat, Pile, new(.24f, .04f, .24f), Spot.Pile, i, -1);
+                else
+                {
+                    BuildRack(rack);
+                    for (int j = 0; j < 30; j++)
+                    {
+                        var slot = Slot(j);
+                        if (i == me) slots[j] = Target(rack, slot, new(.08f, .115f, .024f), Spot.Slot, j).transform;
+                    }
+                    Box(seat, Pile, new(.204f, .008f, .204f), i == me ? 0xffc55d : 0xcca364);
+                    Box(seat, Pile + .006f * Vector3.up, new(.184f, .008f, .184f), 0x174438);
+                    Target(seat, Pile, new(.24f, .04f, .24f), Spot.Pile, i, -1);
+                }
 
                 // Dedicated focused warm spotlight directly above our rack so tile numbers stay crisp in the dim room.
                 if (i == me)
@@ -133,6 +145,7 @@ namespace Okey.Game
                 }
             }
             Target(room, new(0, .756f, 0), new(2.48f, .01f, 2.48f), Spot.Center);
+            if (cardMode) Cards = new CardTable(room, seats, me);
             sound = room.gameObject.AddComponent<AudioSource>();
             tileAudio = new TileAudio(app);
             ambience = new Ambience(room);
@@ -267,6 +280,24 @@ namespace Okey.Game
 
         public void Refresh(Snapshot v)
         {
+            if (cardMode)
+            {
+                for (int i = 0; i < 4; i++)
+                {
+                    var c = v.chairs[i];
+                    if (people[i].Avatar != c.avatar && c.name != null)
+                    {
+                        Object.Destroy(people[i].RootObject.gameObject);
+                        people[i] = new PlayerFigure(seats[i], c.avatar, i == me);
+                    }
+                    people[i].SyncProp(c, old?.chairs[i]);
+                }
+                Cards.Refresh(v);
+                if (me != 0 && Radio != null)
+                    Radio.SyncState(v.radioChannel, v.radioVolume, v.radioTime, v.radioSeekSeq);
+                old = v;
+                return;
+            }
             for (int i = 0; i < 4; i++)
             {
                 var c = v.chairs[i];
@@ -571,6 +602,7 @@ namespace Okey.Game
 
         public void StartDealAnimation()
         {
+            if (cardMode) return;
             // Deduplicate rapid double calls (Board ctor + initial Deal RPC) so audio never overlaps.
             if (Time.unscaledTime - lastDealStartedAt < 0.85f) return;
             lastDealStartedAt = Time.unscaledTime;
@@ -1094,6 +1126,7 @@ namespace Okey.Game
             float dt = Time.unscaledDeltaTime;
             ambience?.Tick();
             Radio?.Tick();
+            Cards?.Tick();
             cemalDayi?.Tick(dt, v);
             topDownBlend = Mathf.Lerp(topDownBlend, TopDown ? 1f : 0f, 1f - Mathf.Exp(-10f * dt));
 
@@ -1136,8 +1169,19 @@ namespace Okey.Game
             SetCamera(lastLook);
         }
 
+        // Pişti olayları: kart sesi ve oyuncunun ortadaki yığına uzanması.
+        public void CardEvent(EventKind kind, int s, int value)
+        {
+            Cards?.Animate(kind, s, value);
+            if ((uint)s >= 4 || kind is not (EventKind.CardPlayed or EventKind.CardCaptured or EventKind.CardPisti)) return;
+            var p = people[s];
+            p.Reach = seats[s].InverseTransformPoint(room.TransformPoint(new Vector3(0, .84f, 0)));
+            p.Until = Time.time + (kind == EventKind.CardPlayed ? .6f : .8f);
+        }
+
         public void Dispose()
         {
+            Cards?.Dispose();
             if (dealRoutine != null && app) app.StopCoroutine(dealRoutine);
             dealRoutine = null;
             for (int i = 0; i < 4; i++) Tiles.ReleaseList(seatTilesPool[i]);

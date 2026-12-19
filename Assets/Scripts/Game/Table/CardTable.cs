@@ -1,0 +1,379 @@
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using Okey.Core;
+using Okey.Core.Pisti;
+using static Okey.Game.Shapes;
+
+namespace Okey.Game
+{
+    // Pişti masası: elindeki kartlar sana dönük, rakiplerinki ters; ortada yığın, dağıtanın yanında deste,
+    // herkesin önünde aldığı kartlar. Kartlar hedeflerine yumuşakça kayar (CardMotion).
+    internal sealed class CardTable
+    {
+        public const float W = .074f, H = .104f, T = .0014f, Felt = .7625f;
+        // Uzaktan okunsun diye ortadaki yığın ve kendi elin gerçek boydan büyük.
+        const float HandScale = 1.3f, PileScale = 1.65f, DeckScale = 1.3f;
+        static Material body, back;
+        static Font font;
+        static AudioClip flick, sweep;
+
+        readonly Transform root;
+        readonly Transform[] seats;
+        readonly int me;
+        readonly AudioSource audio;
+        readonly Dictionary<int, CardMotion> faces = new();
+        readonly List<CardMotion>[] oppHands = { new(), new(), new(), new() };
+        readonly List<CardMotion> pileBacks = new();
+        readonly Dictionary<int, int> playedBy = new();
+        readonly Transform deckStack;
+        readonly Transform[] takenStacks = new Transform[4];
+        int[] hand = new int[0];
+        int hovered = -1;
+        PistiInfo info;
+
+        public CardTable(Transform room, Transform[] seats, int me)
+        {
+            this.seats = seats;
+            this.me = me;
+            root = Root(room, "Kartlar");
+            EnsureAssets();
+            audio = root.gameObject.AddComponent<AudioSource>();
+            audio.spatialBlend = .6f;
+            audio.volume = .8f;
+            deckStack = Stack("Deste");
+            for (int s = 0; s < 4; s++) takenStacks[s] = Stack("AlınanKartlar");
+        }
+
+        public int Hovered => hovered;
+        public void Hover(int id) => hovered = id;
+        public bool InHand(int id) => System.Array.IndexOf(hand, id) >= 0;
+
+        static void EnsureAssets()
+        {
+            if (body) return;
+            font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            body = new Material(Bootstrap.Current.lit);
+            body.SetColor("_BaseColor", new Color32(226, 220, 207, 255));
+            body.SetFloat("_Smoothness", .08f);
+            back = new Material(Bootstrap.Current.lit);
+            back.SetTexture("_BaseMap", BackTexture());
+            back.SetColor("_BaseColor", Color.white);
+            back.SetFloat("_Smoothness", .25f);
+            flick = Noise("KartSesi", .085f, 55f, .55f);
+            sweep = Noise("KartToplama", .32f, 9f, .35f);
+        }
+
+        // Kart arkası: koyu kırmızı zemin, açık baklava kafes ve krem çerçeve.
+        static Texture2D BackTexture()
+        {
+            const int w = 128, h = 180;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, anisoLevel = 4 };
+            var px = new Color32[w * h];
+            var cream = new Color32(240, 228, 204, 255);
+            var red = new Color32(138, 24, 30, 255);
+            var light = new Color32(176, 52, 54, 255);
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    int border = Mathf.Min(Mathf.Min(x, w - 1 - x), Mathf.Min(y, h - 1 - y));
+                    Color32 c;
+                    if (border < 7) c = cream;
+                    else if (border < 9) c = red;
+                    else if (border < 11) c = cream;
+                    else
+                    {
+                        float u = (x + y) % 16, v = (x - y + 1600) % 16;
+                        c = u < 2 || v < 2 ? light : red;
+                    }
+                    px[y * w + x] = c;
+                }
+            tex.SetPixels32(px);
+            tex.Apply(true, true);
+            return tex;
+        }
+
+        static AudioClip Noise(string name, float seconds, float decay, float gain)
+        {
+            int rate = 44100, n = Mathf.CeilToInt(rate * seconds);
+            var data = new float[n];
+            var rnd = new System.Random(name.Length * 7);
+            float lp = 0;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)rate;
+                float white = (float)(rnd.NextDouble() * 2 - 1);
+                lp += (white - lp) * .35f;
+                float env = Mathf.Exp(-t * decay) * Mathf.Clamp01(t * 900f);
+                data[i] = (white - lp) * env * gain;
+            }
+            var clip = AudioClip.Create(name, n, 1, rate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        Transform Stack(string name)
+        {
+            var t = Root(root, name);
+            var b = Box(t, default, new(W, 1, H), 0xf6f2e8);
+            b.name = "Gövde";
+            b.GetComponent<Renderer>().sharedMaterial = body;
+            var top = Box(t, default, new(W * .94f, .0003f, H * .95f), 0);
+            top.name = "Sırt";
+            top.GetComponent<Renderer>().sharedMaterial = back;
+            t.gameObject.SetActive(false);
+            return t;
+        }
+
+        static void SetStack(Transform stack, int count, (Vector3 pos, Quaternion rot) pose)
+        {
+            stack.gameObject.SetActive(count > 0);
+            if (count <= 0) return;
+            float h = Mathf.Max(T, count * T * 1.1f);
+            stack.localPosition = pose.pos;
+            stack.localRotation = pose.rot;
+            stack.localScale = new Vector3(DeckScale, 1, DeckScale);
+            var b = stack.Find("Gövde");
+            b.localScale = new Vector3(W, h, H);
+            b.localPosition = new Vector3(0, h * .5f, 0);
+            stack.Find("Sırt").localPosition = new Vector3(0, h + .0002f, 0);
+        }
+
+        CardMotion MakeCard(int id, (Vector3 pos, Quaternion rot) spawn)
+        {
+            var t = Root(root, id >= 0 ? new Card(id).ToString() : "Kart");
+            var b = Box(t, default, new(W, T, H), 0xf6f2e8);
+            b.GetComponent<Renderer>().sharedMaterial = body;
+            var plate = Box(t, new(0, id >= 0 ? -T * .5f - .0002f : T * .5f + .0002f, 0), new(W * .94f, .0003f, H * .95f), 0);
+            plate.GetComponent<Renderer>().sharedMaterial = back;
+            if (id >= 0) PrintFace(t, new Card(id));
+            t.localPosition = spawn.pos;
+            t.localRotation = spawn.rot;
+            var m = t.gameObject.AddComponent<CardMotion>();
+            m.Set(spawn.pos, spawn.rot);
+            return m;
+        }
+
+        static void PrintFace(Transform card, Card c)
+        {
+            var ink = c.IsRed ? new Color(.78f, .1f, .12f) : new Color(.07f, .07f, .08f);
+            string rank = c.RankText, suit = Card.SuitSymbols[c.Suit];
+            float top = T * .5f + .0004f;
+            Ink(card, rank + "\n" + suit, new(-W * .5f + .0095f, top, H * .5f - .005f), 0, .0125f, ink, TextAnchor.UpperCenter);
+            Ink(card, rank + "\n" + suit, new(W * .5f - .0095f, top, -H * .5f + .005f), 180, .0125f, ink, TextAnchor.UpperCenter);
+            // Ortada iri sayı ve renk: masanın öbür ucundan da okunur.
+            Ink(card, rank, new(0, top, .01f), 0, rank.Length > 1 ? .03f : .036f, ink, TextAnchor.MiddleCenter);
+            Ink(card, suit, new(0, top, -.025f), 0, .026f, ink, TextAnchor.MiddleCenter);
+        }
+
+        static void Ink(Transform card, string text, Vector3 pos, float yaw, float lineHeight, Color color, TextAnchor anchor)
+        {
+            var t = Root(card, "Yazı", pos);
+            t.localRotation = Quaternion.Euler(90, yaw, 0);
+            var tm = t.gameObject.AddComponent<TextMesh>();
+            tm.font = font;
+            if (font && font.material) t.GetComponent<MeshRenderer>().sharedMaterial = font.material;
+            tm.text = text;
+            tm.fontSize = 64;
+            tm.characterSize = .5f;
+            tm.lineSpacing = .9f;
+            tm.fontStyle = FontStyle.Bold;
+            tm.alignment = TextAlignment.Center;
+            tm.anchor = anchor;
+            tm.color = color;
+            t.localScale = Vector3.one * (lineHeight / 3.2f);
+        }
+
+        Vector3 SeatPoint(int s, Vector3 local) => seats[s].localRotation * local;
+
+        (Vector3, Quaternion) HandPose(int s, int k, int n)
+        {
+            bool mine = s == me;
+            float off = k - (n - 1) * .5f;
+            float tilt = mine ? -62f : -72f;
+            float size = mine ? HandScale : 1f;
+            var local = new Vector3(off * (mine ? .084f * HandScale : .05f), Felt + H * .5f * size * Mathf.Sin(-tilt * Mathf.Deg2Rad) + .004f, mine ? -.98f : -1.0f);
+            var rot = Quaternion.Euler(tilt, 0, 0) * Quaternion.Euler(0, off * (mine ? 2.5f : 5f), 0);
+            if (!mine) rot *= Quaternion.Euler(0, 0, 180);
+            if (mine && hand.Length > k && hand[k] == hovered) local += rot * Vector3.forward * .024f;
+            return (SeatPoint(s, local), seats[s].localRotation * rot);
+        }
+
+        (Vector3, Quaternion) PilePose(int i, int id)
+        {
+            float jx = (id * 53 % 9 - 4) * .003f, jz = (id * 29 % 9 - 4) * .003f, yaw = id * 37 % 31 - 15;
+            return (new Vector3(jx * PileScale, Felt + (T * .5f + (i + .5f) * T * 1.2f) * PileScale, jz * PileScale), seats[me].localRotation * Quaternion.Euler(0, yaw, 0));
+        }
+
+        (Vector3, Quaternion) PileBackPose(int i) =>
+            (new Vector3(0, Felt + (T * .5f + i * T * 1.2f) * PileScale, 0), Quaternion.Euler(0, 40 + i * 33, 0));
+
+        (Vector3, Quaternion) DeckPose() =>
+            (SeatPoint(info?.dealer ?? 0, new Vector3(-.5f, Felt, -.52f)), seats[info?.dealer ?? 0].localRotation * Quaternion.Euler(0, 24, 0));
+
+        (Vector3, Quaternion) DeckTop()
+        {
+            var (pos, rot) = DeckPose();
+            return (pos + Vector3.up * ((info?.deck ?? 0) * T * 1.1f + T), rot);
+        }
+
+        (Vector3, Quaternion) TakenPose(int s) =>
+            (SeatPoint(s, new Vector3(.5f, Felt, -.6f)), seats[s].localRotation * Quaternion.Euler(0, -14, 0));
+
+        (Vector3, Quaternion) TakenTop(int s)
+        {
+            var (pos, rot) = TakenPose(s);
+            return (pos + Vector3.up * ((info?.captured?[s] ?? 0) * T * 1.1f + T * 2), rot);
+        }
+
+        (Vector3, Quaternion) HandCenter(int s)
+        {
+            int n = Mathf.Max(1, s == me ? hand.Length : oppHands[s].Count);
+            var (pos, rot) = HandPose(s, (n - 1) / 2, n);
+            return (pos + Vector3.up * .05f, rot);
+        }
+
+        public void Animate(EventKind kind, int seat, int value)
+        {
+            if (kind == EventKind.CardPlayed)
+            {
+                if (value >= 0) playedBy[value] = seat;
+                audio.pitch = Random.Range(.92f, 1.1f);
+                audio.PlayOneShot(flick, .9f);
+            }
+            else if (kind is EventKind.CardCaptured or EventKind.CardPisti)
+            {
+                audio.pitch = kind == EventKind.CardPisti ? 1.15f : 1f;
+                audio.PlayOneShot(sweep, .8f);
+            }
+            else if (kind == EventKind.CardDeal)
+            {
+                audio.pitch = 1.25f;
+                audio.PlayOneShot(sweep, .5f);
+            }
+        }
+
+        public void Refresh(Snapshot v)
+        {
+            info = v.pisti;
+            if (info == null) return;
+            hand = info.hand ?? new int[0];
+            var keep = new HashSet<int>();
+            foreach (int id in hand)
+            {
+                keep.Add(id);
+                if (!faces.ContainsKey(id)) faces[id] = MakeCard(id, DeckTop());
+                SetHit(faces[id], id, true);
+            }
+            var pile = info.pile ?? new int[0];
+            int down = 0;
+            for (int i = 0; i < pile.Length; i++)
+            {
+                int id = pile[i];
+                if (id < 0) { down++; continue; }
+                keep.Add(id);
+                if (!faces.TryGetValue(id, out var m))
+                {
+                    var from = playedBy.TryGetValue(id, out int s) && s != me ? HandCenter(s) : DeckTop();
+                    m = faces[id] = MakeCard(id, from);
+                }
+                SetHit(m, id, false);
+                m.Set(PilePose(i, id), PileScale);
+            }
+            int taker = info.lastCapturer >= 0 ? info.lastCapturer : me;
+            foreach (int id in faces.Keys.Where(id => !keep.Contains(id)).ToList())
+            {
+                faces[id].Retire(TakenTop(taker));
+                faces.Remove(id);
+                playedBy.Remove(id);
+            }
+            Sync(pileBacks, down, PileBackPose, TakenTop(taker), PileScale);
+            for (int s = 0; s < 4; s++)
+            {
+                if (s == me) continue;
+                int n = info.Plays(s) ? info.handCounts[s] : 0;
+                int seat = s;
+                Sync(oppHands[s], n, k => HandPose(seat, k, n), null, 1f);
+            }
+            SetStack(deckStack, info.deck, DeckPose());
+            for (int s = 0; s < 4; s++) SetStack(takenStacks[s], info.captured[s], TakenPose(s));
+        }
+
+        void Sync(List<CardMotion> list, int n, System.Func<int, (Vector3, Quaternion)> pose, (Vector3, Quaternion)? retireTo, float size)
+        {
+            while (list.Count > n)
+            {
+                var m = list[list.Count - 1];
+                list.RemoveAt(list.Count - 1);
+                if (retireTo.HasValue) m.Retire(retireTo.Value);
+                else if (m) Object.Destroy(m.gameObject);
+            }
+            while (list.Count < n) list.Add(MakeCard(-1, DeckTop()));
+            for (int i = 0; i < list.Count; i++) list[i].Set(pose(i), size);
+        }
+
+        static void SetHit(CardMotion m, int id, bool on)
+        {
+            var hit = m.GetComponent<Hit>();
+            if (on && !hit)
+            {
+                m.gameObject.AddComponent<BoxCollider>().size = new Vector3(W, T * 6, H);
+                hit = m.gameObject.AddComponent<Hit>();
+                hit.spot = Spot.Card;
+                hit.index = id;
+            }
+            else if (!on && hit)
+            {
+                Object.Destroy(hit);
+                Object.Destroy(m.GetComponent<BoxCollider>());
+            }
+        }
+
+        public void Tick()
+        {
+            for (int k = 0; k < hand.Length; k++)
+                if (faces.TryGetValue(hand[k], out var m)) m.Set(HandPose(me, k, hand.Length), HandScale);
+        }
+
+        public void Dispose()
+        {
+            if (root) Object.Destroy(root.gameObject);
+        }
+    }
+
+    // Her kart kendi hedefine kayar; toplanan kart alan oyuncunun destesine uçup yok olur.
+    internal sealed class CardMotion : MonoBehaviour
+    {
+        Vector3 pos;
+        Quaternion rot;
+        float dieAt = -1;
+
+        float scale = 1f;
+        public void Set((Vector3 pos, Quaternion rot) pose, float size = 1f) => Set(pose.pos, pose.rot, size);
+        public void Set(Vector3 p, Quaternion r, float size = 1f)
+        {
+            pos = p;
+            rot = r;
+            scale = size;
+        }
+
+        public void Retire((Vector3 pos, Quaternion rot) to)
+        {
+            Set(to);
+            dieAt = Time.time + .55f;
+            var hit = GetComponent<Hit>();
+            if (hit) Destroy(hit);
+            var col = GetComponent<BoxCollider>();
+            if (col) Destroy(col);
+        }
+
+        void Update()
+        {
+            float k = 1f - Mathf.Exp(-11f * Time.deltaTime);
+            transform.localPosition = Vector3.Lerp(transform.localPosition, pos, k);
+            transform.localRotation = Quaternion.Slerp(transform.localRotation, rot, k);
+            transform.localScale = Vector3.Lerp(transform.localScale, Vector3.one * scale, k);
+            if (dieAt > 0 && Time.time >= dieAt) Destroy(gameObject);
+        }
+    }
+}

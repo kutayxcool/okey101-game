@@ -21,6 +21,14 @@ namespace Okey.Core
         private int map;
         public int Map { get => map; set => map = Math.Max(0, Math.Min(MapNames.Length - 1, value)); }
 
+        // Masada oynanan oyun: Okey 101 ya da Pişti. Pişti 2 kişi (karşılıklı) veya 4 kişi (eşli) oynanır.
+        public const int Okey = 0, Pisti = 1;
+        public static readonly string[] GameNames = { "Okey 101", "Pişti" };
+        private int game, pistiTarget = 151;
+        public int Game { get => game; set => game = value == Pisti ? Pisti : Okey; }
+        public int PistiTarget { get => pistiTarget; set => pistiTarget = value <= 51 ? 51 : value <= 101 ? 101 : 151; }
+        public bool PistiFour { get; set; } = true;
+
         public static int Partner(int seat) => (seat + 2) % 4;
         public bool SameTeam(int a, int b) => a == b || (Teams && Partner(a) == b);
         internal RoomRules Copy() => (RoomRules)MemberwiseClone();

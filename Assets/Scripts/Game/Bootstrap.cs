@@ -108,6 +108,8 @@ namespace Okey.Game
             settings.address = Arg("-okeyJoin", settings.address);
             autoStart = args.Contains("-okeyAutoStart");
             smoke = args.Contains("-okeySmoke");
+            if (int.TryParse(Arg("-okeySmokeTurns", ""), out int st)) smokeTurns = Mathf.Max(1, st);
+            endShot = Arg("-okeyEndShot", "");
             if (Application.isBatchMode) Application.targetFrameRate = 35;
             if (!Application.isBatchMode || args.Contains("-okeySceneTest")) ui = new Interface(this);
             if (!Application.isBatchMode)
@@ -116,6 +118,13 @@ namespace Okey.Game
                 StartCoroutine(Tiles.PrewarmAllFaces(2));
             }
             if (int.TryParse(Arg("-okeyMap", ""), out int map)) settings.rules.Map = map;
+            // Geliştirici testi: -okeyPisti 2|4 masayı (kaydetmeden) pişti olarak kurar.
+            string pistiArg = Arg("-okeyPisti", "");
+            if (pistiArg.Length > 0)
+            {
+                settings.rules.Game = RoomRules.Pisti;
+                settings.rules.PistiFour = pistiArg != "2";
+            }
             string shots = Arg("-okeyShots", "");
             if (shots.Length > 0) StartCoroutine(TakeShots(shots));
             string looks = Arg("-okeyLookShots", "");
@@ -226,6 +235,15 @@ namespace Okey.Game
                 board?.Speak(seat, Voices.Emote(Voices.VoiceFor(View.chairs[seat].avatar), phraseIndex));
         }
 
+        // Pişti yapan oyuncu "Bu el benim!" der; herkese puanıyla duyurulur.
+        public void ShowPisti(int seat, int points)
+        {
+            if (View == null || (uint)seat >= View.chairs.Length) return;
+            ShowEmote(seat, 12);
+            string who = seat == View.me ? "Sen" : View.chairs[seat].name;
+            Toast($"{(points >= 20 ? "VALE PİŞTİSİ" : "PİŞTİ")}!  {who}  +{points}");
+        }
+
         public void ShowCemalRemark(int remarkIndex)
         {
             if (remarkIndex < 0 || remarkIndex >= Emotes.CemalLines.Length) return;
@@ -269,6 +287,9 @@ namespace Okey.Game
 
         public void SetRadioOpen(bool open) => controls?.SetRadioOpen(open);
 
+        int smokeTurns = 4;
+        string endShot = "";
+
         public void Receive(Snapshot v)
         {
             waiting = false;
@@ -289,7 +310,7 @@ namespace Okey.Game
             if (previous?.playing != true || v.turns != previous.turns)
             {
                 Debug.Log($"OKEY turns={v.turns} next={v.turn} phase={v.phase} stack={v.count}");
-                if (smoke && v.turns >= 4 && quitAt == 0)
+                if (smoke && v.turns >= smokeTurns && quitAt == 0)
                 {
                     Debug.Log("OKEY smoke round complete");
                     quitAt = Time.time + (Host ? 3 : 1);
@@ -297,6 +318,20 @@ namespace Okey.Game
             }
             board?.Refresh(v);
             ui?.Hud(v);
+            // Geliştirici testi: -okeyEndShot <dosya> ilk el sonu tablosunu kaydeder.
+            if (endShot.Length > 0 && v.IsPisti && v.pisti?.stage > 0 && ui != null)
+            {
+                string file = endShot;
+                endShot = "";
+                StartCoroutine(CaptureLater(file));
+            }
+        }
+
+        System.Collections.IEnumerator CaptureLater(string file)
+        {
+            yield return new WaitForSeconds(1.2f);
+            ScreenCapture.CaptureScreenshot(file);
+            Debug.Log("OKEY end shot " + file);
         }
 
         void SmokeMove()
@@ -304,6 +339,11 @@ namespace Okey.Game
             var v = View;
             if (v.turn != v.me || Time.time < nextMove || quitAt != 0 || !link) return;
             nextMove = Time.time + .5f;
+            if (v.IsPisti)
+            {
+                if (v.pisti?.hand?.Length > 0 && v.pisti.stage == 0) link.Send(Intent.PlayCard, v.pisti.hand[0]);
+                return;
+            }
             if (v.phase == Phase.MustDraw) link.Send(Intent.DrawStack);
             else if (v.held < 0 || smokeTurn != v.turns)
             {
@@ -319,7 +359,7 @@ namespace Okey.Game
             if (waiting && Time.time > deadline) Leave("Bağlantı zaman aşımına uğradı.");
             if (quitAt != 0 && Time.time >= quitAt) { Application.Quit(); return; }
             if (View?.playing != true || !link) return;
-            if (smoke) SmokeMove();
+            if (smoke) { SmokeMove(); ui?.Tick(View); }
             else controls?.Tick(View, ui.Tick(View));
             board?.Tick(View);
         }
@@ -381,6 +421,16 @@ namespace Okey.Game
                 ("kose_gd", new(1.4f, 2.2f, -1.6f), new(18, 135, 0)),
                 ("oyuncu_isigi", new(-1.6f, 1.9f, -2.9f), new(34, 30, 0)),
             };
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, "arayuz.png"));
+            yield return new WaitForSeconds(.5f);
+            if (View?.IsPisti == true)
+            {
+                board.ShotPose = (new Vector3(0, 2.3f, -1.25f), Quaternion.Euler(58, 0, 0));
+                yield return new WaitForSeconds(.6f);
+                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, "kartlar_ust.png"));
+                yield return new WaitForSeconds(.4f);
+                board.ShotPose = null;
+            }
             foreach (var canvas in FindObjectsByType<Canvas>(FindObjectsSortMode.None)) canvas.enabled = false;
             foreach (var p in poses)
             {

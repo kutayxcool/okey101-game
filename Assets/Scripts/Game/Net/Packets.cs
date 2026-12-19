@@ -69,7 +69,7 @@ namespace Okey.Game
     {
         Start, Pick, DrawStack, TakeDiscard, Drop, Discard, Meld, Swap, Select, OpenMelds,
         MoveRack, Prop, ConfirmEnd, NewHand, TakeFromMeld, MoveMeld, Emote, Reach, FlipTile, Radio,
-        StubCigarette, FlickCigarette, SmokeRing, AutoArrange, NewMatch, AutoOpen, ServeTea, CemalReply
+        StubCigarette, FlickCigarette, SmokeRing, AutoArrange, NewMatch, AutoOpen, ServeTea, CemalReply, PlayCard
     }
 
     [Serializable]
@@ -120,6 +120,17 @@ namespace Okey.Game
     }
 
     [Serializable]
+    public class PistiInfo
+    {
+        public int[] hand, handCounts, pile, captured, sideCards, sidePistis, totals, players;
+        public int[] lastCards, lastCardPoints, lastPistiPoints, lastMajority;
+        public int deck, stage, winner = -1, lastCapturer = -1, dealer, target;
+        // Taraf: 4 kişide koltuk % 2, 2 kişide koltuk 0 → 0, koltuk 2 → 1.
+        public int Side(int seat) => Math.Max(0, Array.IndexOf(players, seat)) % 2;
+        public bool Plays(int seat) => Array.IndexOf(players, seat) >= 0;
+    }
+
+    [Serializable]
     public class Snapshot
     {
         public const string FlipWarning = "Bu taş okey değil; yalnızca okey ters çevrilebilir.";
@@ -138,6 +149,11 @@ namespace Okey.Game
         public float radioVolume = .45f;
         public float radioTime = -1f;
         public int radioSeekSeq;
+        public int game; // RoomRules.Okey / RoomRules.Pisti
+        public int pistiTarget;
+        public bool pistiFour;
+        public PistiInfo pisti;
+        public bool IsPisti => game == RoomRules.Pisti;
         public Face Wild => new Tile(indicator).IndicatorOkey();
 
         internal void SetRules(RoomRules rules)
@@ -150,7 +166,48 @@ namespace Okey.Game
             partnerDoubling = rules.PartnerDoubling;
             penalties = rules.Penalties;
             map = rules.Map;
+            game = rules.Game;
+            pistiTarget = rules.PistiTarget;
+            pistiFour = rules.PistiFour;
         }
+
+        // Pişti masası: okey alanları boş/nötr kalır, oyun durumu pisti içinde gider. Rakiplerin kartlarından yalnızca sayı.
+        internal static Snapshot FromPisti(Okey.Core.Pisti.PistiGame g, int me, Chair[] chairs, int turns, RoomRules rules)
+        {
+            var info = new PistiInfo
+            {
+                hand = g.Plays(me) ? g.Hand(me).ToArray() : new int[0],
+                handCounts = Enumerable.Range(0, 4).Select(s => g.Plays(s) ? g.Hand(s).Count : 0).ToArray(),
+                pile = g.Pile.Select((id, i) => i < g.PileFaceDown ? -1 : id).ToArray(),
+                captured = Enumerable.Range(0, 4).Select(g.Captured).ToArray(),
+                sideCards = new[] { g.SideCards(0), g.SideCards(1) },
+                sidePistis = new[] { g.SidePistis(0), g.SidePistis(1) },
+                totals = new[] { g.Total(0), g.Total(1) },
+                players = g.Players.ToArray(),
+                deck = g.DeckCount, stage = (int)g.Stage, winner = g.Winner, lastCapturer = g.LastCapturer,
+                dealer = g.Dealer, target = g.Target
+            };
+            var r = g.LastHand;
+            if (r != null)
+            {
+                info.lastCards = r.Cards.ToArray();
+                info.lastCardPoints = r.CardPoints.ToArray();
+                info.lastPistiPoints = r.PistiPoints.ToArray();
+                info.lastMajority = r.Majority.ToArray();
+            }
+            foreach (var c in chairs) c.discards ??= new int[0];
+            var state = new Snapshot
+            {
+                chairs = chairs, me = me, playing = true, turn = g.Turn, turns = turns, dealer = g.Dealer,
+                handNumber = g.HandNumber, count = g.DeckCount, held = -1, taken = -1, winner = -1,
+                phase = Phase.MustDiscard, finalized = g.Stage != Okey.Core.Pisti.PistiStage.Playing,
+                matchOver = g.Stage == Okey.Core.Pisti.PistiStage.MatchOver,
+                rack = Enumerable.Repeat(-1, 30).ToArray(), table = new Group[0], handScoresFlat = new int[0], pisti = info
+            };
+            state.SetRules(rules);
+            return state;
+        }
+
 
         public static Snapshot From(GameView v, Chair[] chairs, int turns)
         {

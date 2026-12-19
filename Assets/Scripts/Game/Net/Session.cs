@@ -86,6 +86,12 @@ namespace Okey.Game
                 else app.ShowEmote(seat, meld);
                 return;
             }
+            if (kind is EventKind.CardDeal or EventKind.CardPlayed or EventKind.CardCaptured or EventKind.CardPisti)
+            {
+                app.board?.CardEvent(kind, seat, meld);
+                if (kind == EventKind.CardPisti) app.ShowPisti(seat, meld);
+                return;
+            }
             if (kind == EventKind.TeaServed)
             {
                 app.ShowCemalRemark(meld);

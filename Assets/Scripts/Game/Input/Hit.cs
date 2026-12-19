@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Okey.Game
 {
-    public enum Spot { Center, Stack, Pile, Slot, Meld, RadioVolume, RadioTune, RadioSkip }
+    public enum Spot { Center, Stack, Pile, Slot, Meld, RadioVolume, RadioTune, RadioSkip, Card }
 
     public sealed class Hit : MonoBehaviour
     {
