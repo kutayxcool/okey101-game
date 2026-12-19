@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using static Okey.Game.Shapes;
@@ -13,29 +14,45 @@ namespace Okey.Game
     }
 
     /// <summary>
-    /// Controls the coffeehouse tea-server NPC ("Cemal Dayı"): emerges periodically (or on TeaClink)
-    /// from the dim tea hearth, walks around the table perimeter to serve/refill a player's tea glass
-    /// without obstructing gameplay, then retreats smoothly back into the shadows.
+    /// Coffeehouse tea-server NPC ("Cemal Dayı"): emerges periodically (or immediately on TeaClink)
+    /// from the dim tea hearth, navigates cleanly around an 8-node outer perimeter ring (never clipping
+    /// through the Okey table or chairs), faces forward along his movement vector, refills the target
+    /// player's tea glass, shares occasional Turkish coffeehouse remarks, and walks back into the shadows.
     /// </summary>
     public sealed class CemalDayiNpc
     {
         const float ScaleFactor = 1.12f;
-        const float WalkSpeed = 1.08f;
-        const float TurnSpeed = 5.5f;
+        const float WalkSpeed = 1.10f;
+        const float TurnSpeed = 7.5f;
         const float ServeDuration = 2.6f;
-        const float CorridorRadius = 2.52f;
 
-        static readonly Vector3 ShadowHome = new(1.65f, 0f, 4.55f);
+        static readonly Vector3 ShadowHome = new(2.25f, 0f, 4.25f);
+
+        // 8-node octagonal perimeter ring around the Okey table (every edge stays >= 2.36m from table center (0,0)).
+        static readonly Vector3[] PerimeterRing =
+        {
+            new( 2.36f, 0f,  2.36f), // 0: NE
+            new( 2.58f, 0f,  0.00f), // 1: E
+            new( 2.36f, 0f, -2.36f), // 2: SE
+            new( 0.00f, 0f, -2.58f), // 3: S
+            new(-2.36f, 0f, -2.36f), // 4: SW
+            new(-2.58f, 0f,  0.00f), // 5: W
+            new(-2.36f, 0f,  2.36f), // 6: NW
+            new( 0.00f, 0f,  2.58f)  // 7: N
+        };
 
         readonly Transform root;
         readonly Transform bodyPivot, upperBody, headPivot, rightArmPivot, leftArmPivot, teaProp, leftFoot, rightFoot;
+        readonly Action<int, int> onTeaServed;
         readonly AudioSource sfx;
         readonly AudioClip serveClink;
-        readonly List<Vector3> path = new(8);
+        readonly List<Vector3> path = new(10);
 
         int waypointIndex;
         int targetSeat = -1;
         int nextCycleSeat;
+        int nextRemarkCursor;
+        float lastRemarkAt = -30f;
         float stateTimer;
         float stridePhase;
         float serveBlend;
@@ -44,9 +61,13 @@ namespace Okey.Game
         public CemalState State { get; private set; } = CemalState.WaitingInShadows;
         public int TargetSeat => targetSeat;
         public Vector3 LocalPosition => root ? root.localPosition : ShadowHome;
+        public Vector3 Forward => root ? root.forward : Vector3.forward;
+        public Vector3 HeadWorld => root ? root.TransformPoint(new Vector3(0f, 1.84f, 0f)) : Vector3.up * 2f;
+        public Vector3 TeaWorld => teaProp ? teaProp.position : (root ? root.TransformPoint(new Vector3(0.16f, 1.18f, 0.32f)) : Vector3.forward);
 
-        public CemalDayiNpc(Transform roomRoot)
+        public CemalDayiNpc(Transform roomRoot, Action<int, int> onTeaServed = null)
         {
+            this.onTeaServed = onTeaServed;
             root = Root(roomRoot, "CemalDayi", ShadowHome);
             root.localRotation = Quaternion.Euler(0, 180f, 0);
             root.localScale = Vector3.one * ScaleFactor;
@@ -54,7 +75,7 @@ namespace Okey.Game
             var prefab = RoomArt.Current ? RoomArt.Current.cemalDayi : null;
             if (prefab)
             {
-                var inst = Object.Instantiate(prefab, root, false).transform;
+                var inst = UnityEngine.Object.Instantiate(prefab, root, false).transform;
                 inst.localPosition = Vector3.zero;
                 inst.localRotation = Quaternion.identity;
                 bodyPivot = FindDeep(inst, "BodyPivot") ?? inst;
@@ -65,10 +86,13 @@ namespace Okey.Game
                 teaProp = FindDeep(inst, "TeaProp");
                 leftFoot = FindDeep(inst, "LeftFoot");
                 rightFoot = FindDeep(inst, "RightFoot");
+
+                // Guarantee the character mesh faces root's local +Z forward (never walks backwards!).
+                if (teaProp && root.InverseTransformPoint(teaProp.position).z < 0f)
+                    inst.localRotation = Quaternion.Euler(0f, 180f, 0f);
             }
             else
             {
-                // Minimal lightweight fallback if prefab is absent in unit tests / stripped setups.
                 bodyPivot = Root(root, "BodyPivot");
                 upperBody = Root(bodyPivot, "UpperBody", new(0, .99f, 0));
                 headPivot = Root(upperBody, "HeadPivot", new(0, .46f, 0));
@@ -93,34 +117,26 @@ namespace Okey.Game
                 serveClink = BuildClinkClip();
             }
 
-            // First atmospheric tea round begins ~9 seconds after match start.
-            stateTimer = 9.5f;
+            stateTimer = 8.5f;
             SetTeaVisible(false);
         }
 
         public void RequestServiceForSeat(int seat)
         {
             if ((uint)seat >= 4) return;
-            if (State == CemalState.WaitingInShadows)
-            {
+            if (State == CemalState.WaitingInShadows || (State == CemalState.ReturningToShadows && seat != targetSeat))
                 BeginVisit(seat);
-            }
-            else if (State == CemalState.ReturningToShadows && seat != targetSeat)
-            {
-                BeginVisit(seat);
-            }
         }
 
         public void Tick(float dt, Snapshot v)
         {
             if (!root || dt <= 0f) return;
 
-            // Respond promptly when any player clinks an empty tea glass for a refill.
             if (v?.chairs != null && State == CemalState.WaitingInShadows)
             {
                 for (int i = 0; i < 4; i++)
                 {
-                    if (v.chairs[i].prop == PropState.TeaClink)
+                    if (v.chairs[i].prop == PropState.TeaClink || v.chairs[i].sip >= Chair.Empty)
                     {
                         BeginVisit(i);
                         break;
@@ -134,10 +150,7 @@ namespace Okey.Game
                     stateTimer -= dt;
                     AnimateIdle(dt);
                     if (stateTimer <= 0f)
-                    {
-                        int chosen = PickNextSeat(v);
-                        BeginVisit(chosen);
-                    }
+                        BeginVisit(PickNextSeat(v));
                     break;
 
                 case CemalState.WalkingToSeat:
@@ -151,21 +164,30 @@ namespace Okey.Game
 
                 case CemalState.ServingTea:
                     stateTimer -= dt;
-                    Vector3 faceTarget = SeatSideTableRoomPos(targetSeat);
-                    TurnToward(faceTarget, dt * 1.15f);
+                    TurnToward(SeatSideTableRoomPos(targetSeat), dt * 1.4f);
                     float progress = 1f - Mathf.Clamp01(stateTimer / ServeDuration);
                     serveBlend = Mathf.Sin(progress * Mathf.PI);
                     AnimateServe(dt);
-                    if (!teaDelivered && progress >= 0.48f)
+                    if (!teaDelivered && progress >= 0.46f)
                     {
                         teaDelivered = true;
                         SetTeaVisible(false);
                         if (sfx && serveClink) sfx.PlayOneShot(serveClink, .75f);
+
+                        int remarkIdx = -1;
+                        float now = Application.isPlaying ? Time.unscaledTime : lastRemarkAt + 25f;
+                        if (now - lastRemarkAt >= 18f)
+                        {
+                            lastRemarkAt = now;
+                            remarkIdx = nextRemarkCursor % Emotes.CemalLines.Length;
+                            nextRemarkCursor++;
+                        }
+                        onTeaServed?.Invoke(targetSeat, remarkIdx);
                     }
                     if (stateTimer <= 0f)
                     {
                         serveBlend = 0f;
-                        BuildReturnPath(targetSeat);
+                        BuildPerimeterPath(root.localPosition, ShadowHome, returningHome: true);
                         State = CemalState.ReturningToShadows;
                     }
                     break;
@@ -174,7 +196,7 @@ namespace Okey.Game
                     if (AdvancePath(dt))
                     {
                         State = CemalState.WaitingInShadows;
-                        stateTimer = UnityEngine.Random.Range(24f, 36f);
+                        stateTimer = UnityEngine.Random.Range(20f, 32f);
                         targetSeat = -1;
                         SetTeaVisible(false);
                     }
@@ -187,7 +209,7 @@ namespace Okey.Game
             if (v?.chairs != null)
             {
                 int best = -1;
-                int maxSip = 35;
+                int maxSip = 20;
                 for (int i = 0; i < 4; i++)
                 {
                     if (v.chairs[i].sip > maxSip)
@@ -207,68 +229,55 @@ namespace Okey.Game
         {
             targetSeat = seat;
             SetTeaVisible(true);
-            BuildApproachPath(seat);
+            BuildPerimeterPath(root.localPosition, SeatServeStandingPos(seat), returningHome: false);
             State = CemalState.WalkingToSeat;
         }
 
-        void BuildApproachPath(int seat)
+        void BuildPerimeterPath(Vector3 from, Vector3 destination, bool returningHome)
         {
             path.Clear();
             waypointIndex = 0;
-            Vector3 servePos = SeatServeStandingPos(seat);
-            Vector3 northEntry = new(1.65f, 0f, CorridorRadius);
-            path.Add(northEntry);
 
-            // Walk cleanly around the obstacle-free perimeter ring based on which side of the table the seat sits.
-            switch (seat)
+            int startNode = NearestRingNode(from);
+            int endNode = returningHome ? 0 : NearestRingNode(destination); // Node 0 (NE) leads cleanly to ShadowHome (2.25, 4.25)
+
+            path.Add(PerimeterRing[startNode]);
+
+            int cwSteps = (endNode - startNode + PerimeterRing.Length) % PerimeterRing.Length;
+            int ccwSteps = (startNode - endNode + PerimeterRing.Length) % PerimeterRing.Length;
+            int dir = cwSteps <= ccwSteps ? 1 : -1;
+            int steps = Math.Min(cwSteps, ccwSteps);
+
+            int cur = startNode;
+            for (int i = 0; i < steps; i++)
             {
-                case 0: // South seat (-Z): go down East corridor then south-west to left side table
-                    path.Add(new Vector3(CorridorRadius, 0f, CorridorRadius));
-                    path.Add(new Vector3(CorridorRadius, 0f, -CorridorRadius));
-                    path.Add(new Vector3(-1.15f, 0f, -CorridorRadius));
-                    break;
-                case 1: // West seat (-X): go across North corridor to West side
-                    path.Add(new Vector3(-CorridorRadius, 0f, CorridorRadius));
-                    break;
-                case 2: // North seat (+Z): right beside the north entry!
-                    break;
-                case 3: // East seat (+X): step down East corridor
-                    path.Add(new Vector3(CorridorRadius, 0f, CorridorRadius));
-                    break;
+                cur = (cur + dir + PerimeterRing.Length) % PerimeterRing.Length;
+                path.Add(PerimeterRing[cur]);
             }
-            path.Add(servePos);
+
+            path.Add(destination);
         }
 
-        void BuildReturnPath(int seat)
+        static int NearestRingNode(Vector3 p)
         {
-            path.Clear();
-            waypointIndex = 0;
-            switch (seat)
+            int best = 0;
+            float bestDist = float.MaxValue;
+            for (int i = 0; i < PerimeterRing.Length; i++)
             {
-                case 0:
-                    path.Add(new Vector3(-1.15f, 0f, -CorridorRadius));
-                    path.Add(new Vector3(CorridorRadius, 0f, -CorridorRadius));
-                    path.Add(new Vector3(CorridorRadius, 0f, CorridorRadius));
-                    break;
-                case 1:
-                    path.Add(new Vector3(-CorridorRadius, 0f, CorridorRadius));
-                    break;
-                case 2:
-                    break;
-                case 3:
-                    path.Add(new Vector3(CorridorRadius, 0f, CorridorRadius));
-                    break;
+                float d = (PerimeterRing[i] - p).sqrMagnitude;
+                if (d < bestDist)
+                {
+                    bestDist = d;
+                    best = i;
+                }
             }
-            path.Add(new Vector3(1.65f, 0f, CorridorRadius));
-            path.Add(ShadowHome);
+            return best;
         }
 
-        // Seat i local rotation is Quaternion.Euler(0, -90 * i, 0).
-        // Each player's left side table is around local (-0.77, 0, -1.66); Cemal stands respectfully outside it.
         public static Vector3 SeatServeStandingPos(int seat)
         {
             var rot = Quaternion.Euler(0, -90f * seat, 0);
-            return rot * new Vector3(-1.18f, 0f, -2.14f);
+            return rot * new Vector3(-1.35f, 0f, -2.22f);
         }
 
         public static Vector3 SeatSideTableRoomPos(int seat)
@@ -293,10 +302,22 @@ namespace Okey.Game
                 return waypointIndex >= path.Count;
             }
 
-            float step = Mathf.Min(dist, WalkSpeed * dt);
-            root.localPosition = current + (delta / dist) * step;
-            TurnToward(target, dt);
-            AnimateWalk(dt);
+            Vector3 moveDir = delta / dist;
+            TurnTowardDir(moveDir, dt);
+            Vector3 flatFwd = root.forward;
+            flatFwd.y = 0f;
+            float align = flatFwd.sqrMagnitude > 0.001f ? Vector3.Dot(flatFwd.normalized, moveDir) : 1f;
+            if (align < 0.45f)
+            {
+                // Pivot smoothly on his feet when turning around after serving tea instead of sliding backwards!
+                AnimateWalk(dt * 0.45f);
+                return false;
+            }
+
+            float speedScale = Mathf.Clamp01((align - 0.30f) / 0.55f);
+            float step = Mathf.Min(dist, WalkSpeed * speedScale * dt);
+            root.localPosition = current + moveDir * step;
+            AnimateWalk(dt * Mathf.Max(0.5f, speedScale));
             return false;
         }
 
@@ -304,7 +325,14 @@ namespace Okey.Game
         {
             Vector3 dir = roomTarget - root.localPosition;
             dir.y = 0f;
-            if (dir.sqrMagnitude < 0.0004f) return;
+            if (dir.sqrMagnitude < 0.0001f) return;
+            TurnTowardDir(dir.normalized, dt);
+        }
+
+        void TurnTowardDir(Vector3 dir, float dt)
+        {
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 0.0001f) return;
             Quaternion goal = Quaternion.LookRotation(dir.normalized, Vector3.up);
             root.localRotation = Quaternion.Slerp(root.localRotation, goal, 1f - Mathf.Exp(-TurnSpeed * dt));
         }
@@ -321,9 +349,9 @@ namespace Okey.Game
                 bodyPivot.localRotation = Quaternion.Euler(2.5f, 0f, s * 1.8f);
             }
             if (upperBody) upperBody.localRotation = Quaternion.Euler(0f, -s * 3.5f, 0f);
-            if (headPivot) headPivot.localRotation = Quaternion.Euler(3f, s * 2.5f, 0f);
+            if (headPivot) headPivot.localRotation = Quaternion.Euler(2f, s * 2.5f, 0f);
             if (leftArmPivot) leftArmPivot.localRotation = Quaternion.Euler(s * 18f, 0f, 0f);
-            if (rightArmPivot) rightArmPivot.localRotation = Quaternion.Euler(-4f + c * 2.5f, 0f, 0f);
+            if (rightArmPivot) rightArmPivot.localRotation = Quaternion.Euler(-3f + c * 2.5f, 0f, 0f);
             if (leftFoot) leftFoot.localPosition = new Vector3(leftFoot.localPosition.x, Mathf.Max(0f, s) * 0.045f, s * 0.07f);
             if (rightFoot) rightFoot.localPosition = new Vector3(rightFoot.localPosition.x, Mathf.Max(0f, -s) * 0.045f, -s * 0.07f);
         }
@@ -334,12 +362,12 @@ namespace Okey.Game
             if (bodyPivot)
             {
                 bodyPivot.localPosition = Vector3.Lerp(bodyPivot.localPosition, Vector3.zero, dt * 8f);
-                bodyPivot.localRotation = Quaternion.Slerp(bodyPivot.localRotation, Quaternion.Euler(blend * 10f, 0f, 0f), dt * 8f);
+                bodyPivot.localRotation = Quaternion.Slerp(bodyPivot.localRotation, Quaternion.Euler(blend * 9f, 0f, 0f), dt * 8f);
             }
-            if (upperBody) upperBody.localRotation = Quaternion.Slerp(upperBody.localRotation, Quaternion.Euler(blend * 8f, -blend * 6f, 0f), dt * 8f);
-            if (headPivot) headPivot.localRotation = Quaternion.Slerp(headPivot.localRotation, Quaternion.Euler(blend * 14f, 0f, 0f), dt * 8f);
-            if (rightArmPivot) rightArmPivot.localRotation = Quaternion.Slerp(rightArmPivot.localRotation, Quaternion.Euler(blend * 26f, -blend * 8f, 0f), dt * 8f);
-            if (leftArmPivot) leftArmPivot.localRotation = Quaternion.Slerp(leftArmPivot.localRotation, Quaternion.Euler(-blend * 10f, 0f, 0f), dt * 8f);
+            if (upperBody) upperBody.localRotation = Quaternion.Slerp(upperBody.localRotation, Quaternion.Euler(blend * 7f, -blend * 5f, 0f), dt * 8f);
+            if (headPivot) headPivot.localRotation = Quaternion.Slerp(headPivot.localRotation, Quaternion.Euler(blend * 12f, 0f, 0f), dt * 8f);
+            if (rightArmPivot) rightArmPivot.localRotation = Quaternion.Slerp(rightArmPivot.localRotation, Quaternion.Euler(-blend * 14f, -blend * 6f, 0f), dt * 8f);
+            if (leftArmPivot) leftArmPivot.localRotation = Quaternion.Slerp(leftArmPivot.localRotation, Quaternion.Euler(-blend * 8f, 0f, 0f), dt * 8f);
         }
 
         void AnimateIdle(float dt)

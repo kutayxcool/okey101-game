@@ -124,36 +124,19 @@ def main():
 
     simplify_materials()
 
-    # Rotate 180 deg around Z so Cemal faces +Y in Blender -> +Z forward in Unity after FBX conversion.
+    # In cemal_dayi.blend, Cemal already faces -Y (tea glass at Y = -0.35, mustache at Y = -0.10).
+    # Exporting with axis_forward='-Z', axis_up='Y' maps Blender -Y directly to Unity +Z forward!
     root = make_empty("CemalRoot", (0.0, 0.0, 0.0))
-    for obj in mesh_objs:
-        reparent_keep_world(obj, root)
-    root.rotation_euler = (0.0, 0.0, math.pi)
-    bpy.context.view_layer.update()
 
-    # Apply root rotation onto meshes so all pivots use clean +Y forward coordinates.
-    for obj in mesh_objs:
-        mw = obj.matrix_world.copy()
-        obj.parent = None
-        obj.matrix_world = mw
-    root.rotation_euler = (0.0, 0.0, 0.0)
-    bpy.context.view_layer.update()
-
-    for obj in mesh_objs:
-        bpy.context.view_layer.objects.active = obj
-        obj.select_set(True)
-        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-        obj.select_set(False)
-
-    # Build clean procedural animation pivot hierarchy (post-180 deg rotation: +Y is front, +X is Cemal's right).
+    # Build clean procedural animation pivot hierarchy (Blender -Y is front -> Unity +Z, -X is Cemal's right).
     body_pivot = make_empty("BodyPivot", (0.0, 0.0, 0.0), root)
     upper_pivot = make_empty("UpperBody", (0.0, 0.0, 0.99), body_pivot)
-    head_pivot = make_empty("HeadPivot", (0.0, 0.01, 1.42), upper_pivot)
-    right_arm_pivot = make_empty("RightArmPivot", (0.21, 0.02, 1.33), upper_pivot)
-    tea_prop_pivot = make_empty("TeaProp", (0.16, 0.32, 1.18), right_arm_pivot)
-    left_arm_pivot = make_empty("LeftArmPivot", (-0.21, 0.02, 1.33), upper_pivot)
-    left_foot_pivot = make_empty("LeftFoot", (-0.09, 0.05, 0.06), body_pivot)
-    right_foot_pivot = make_empty("RightFoot", (0.10, 0.13, 0.06), body_pivot)
+    head_pivot = make_empty("HeadPivot", (0.0, -0.01, 1.42), upper_pivot)
+    right_arm_pivot = make_empty("RightArmPivot", (-0.21, -0.02, 1.33), upper_pivot)
+    tea_prop_pivot = make_empty("TeaProp", (-0.16, -0.32, 1.18), right_arm_pivot)
+    left_arm_pivot = make_empty("LeftArmPivot", (0.21, -0.02, 1.33), upper_pivot)
+    left_foot_pivot = make_empty("LeftFoot", (0.09, -0.05, 0.06), body_pivot)
+    right_foot_pivot = make_empty("RightFoot", (-0.10, -0.13, 0.06), body_pivot)
 
     for obj in mesh_objs:
         name = obj.name
