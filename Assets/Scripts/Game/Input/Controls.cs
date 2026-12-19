@@ -18,6 +18,10 @@ namespace Okey.Game
         float sendAt, pendingAt, holdStart, radioSyncAt;
         Action pendingGrab, holdReleaseAction;
         int holdTileId = -1;
+        // Sürükle-bırak: ıstakadaki taşa basılı tutup imleci/bakışı başka hedefe götürünce taş alınır, bırakınca oraya konur.
+        int dragCandidate = -1, pressIndex = -1;
+        Spot pressSpot;
+        bool dragging;
         bool usingProp, holdTriggered;
         float sipUntil, nextSip;
         int movingMeld = -1;
@@ -305,6 +309,12 @@ namespace Okey.Game
                 }
             }
 
+            if (v.IsPisti && v.pisti != null)
+            {
+                PistiInput(v, net, hit, prop, m);
+                return;
+            }
+
             var selected = Enumerable.Range(0, 30).Where(j => (chair.selected & (1 << j)) != 0)
                 .Select(j => v.rack[j]).ToList();
             int placeCount = movingMeld >= 0 ? v.table[movingMeld].ids.Length
@@ -375,6 +385,15 @@ namespace Okey.Game
             // Track 2-second Left Click hold to flip a tile (e.g. Okey face-down/face-up).
             if (holdTileId >= 0)
             {
+                if (m.leftButton.isPressed && !holdTriggered && dragCandidate == holdTileId &&
+                    (!hit || hit.spot != pressSpot || hit.index != pressIndex))
+                {
+                    // Taş yerinden çıktı: çevirme sayacını iptal et, taşı ele al.
+                    holdTriggered = true;
+                    holdReleaseAction = null;
+                    dragging = true;
+                    if (v.held != holdTileId) net.Send(Intent.Pick, holdTileId);
+                }
                 if (m.leftButton.isPressed)
                 {
                     if (!holdTriggered && Time.time - holdStart >= FlipHoldSeconds)
@@ -388,10 +407,11 @@ namespace Okey.Game
                 }
                 else
                 {
-                    if (!holdTriggered) holdReleaseAction?.Invoke();
-                    holdTileId = -1;
+                    if (dragging) DropDragged(holdTileId, hit, v, net, onFelt, placePoint);
+                    else if (!holdTriggered) holdReleaseAction?.Invoke();
+                    holdTileId = dragCandidate = -1;
                     holdReleaseAction = null;
-                    holdTriggered = false;
+                    holdTriggered = dragging = false;
                 }
             }
 
@@ -492,6 +512,9 @@ namespace Okey.Game
             {
                 int id = v.rack[x];
                 BeginHold(id, () => net.Send(Intent.Pick, id));
+                dragCandidate = id;
+                pressSpot = hit.spot;
+                pressIndex = x;
             }
             else if (hit.spot == Spot.Stack)
                 QueueGrab(hit.transform.position, () => net.Send(Intent.DrawStack));
@@ -518,11 +541,57 @@ namespace Okey.Game
             }
         }
 
+        // Sürüklenen taşı bırakıldığı hedefe koyar: ıstaka yuvası, atık yığını, per veya (kuş bakışında) çuha.
+        void DropDragged(int id, Hit hit, Snapshot v, Session net, bool onFelt, Vector3 point)
+        {
+            var ids = new[] { id };
+            int leftSeat = (v.me + 3) % 4;
+            bool free = v.mode == RuleMode.Free;
+            if (!hit)
+            {
+                if (TopDown && onFelt) PlaceAt(ids, v, point);
+                else net.Send(Intent.Drop);
+                return;
+            }
+            int x = hit.index;
+            if (hit.spot == Spot.Slot)
+            {
+                if (v.rack[x] == id) net.Send(Intent.Drop);
+                else net.Send(Intent.MoveRack, x, ids);
+            }
+            else if (hit.spot == Spot.Pile && (free || x == v.me || (x == leftSeat && id == v.taken)))
+                net.Send(Intent.Discard, ids: ids, seat: x);
+            else if (hit.spot == Spot.Meld)
+                net.Send((Keyboard.current?.altKey.isPressed ?? false) ? Intent.Swap : Intent.Meld, x, ids, sub: PreferLeft(hit, v));
+            else if ((hit.spot is Spot.Center or Spot.Stack) && (free || TopDown))
+                PlaceAt(ids, v, point);
+            else net.Send(Intent.Drop); // geçersiz yere bırakılırsa taş yerine döner
+        }
+
+        // Pişti: elindeki karta bak (ya da kuş bakışında üstüne gel) ve sol tıkla ortaya at.
+        void PistiInput(Snapshot v, Session net, Hit hit, PropState? prop, Mouse m)
+        {
+            app.board.HidePreview();
+            var cards = app.board.Cards;
+            int id = hit && hit.spot == Spot.Card && cards != null && cards.InHand(hit.index) ? hit.index : -1;
+            cards?.Hover(id);
+            bool myTurn = v.turn == v.me && v.pisti.stage == 0;
+            string name = id >= 0 ? new Okey.Core.Pisti.Card(id).ToString() : null;
+            HoverPrompt = prop.HasValue || v.chairs[v.me].prop != PropState.Rest ? BuildHoverPrompt(v, v.chairs[v.me], null, prop, 0)
+                : id >= 0 ? (myTurn ? $"[Sol Tık] {name} At" : $"{name}  •  Sıranı bekle")
+                : myTurn ? "Sıra sende: elindeki bir karta bakıp sol tıkla" : null;
+            if (!m.leftButton.wasPressedThisFrame || id < 0) return;
+            if (TopDown && app.OverHelpers(m.position.ReadValue())) return;
+            if (!myTurn) { app.Toast("Sıra sende değil."); return; }
+            cards.Hover(-1);
+            net.Send(Intent.PlayCard, id);
+        }
+
         void CancelPlacement()
         {
             pendingGrab = holdReleaseAction = null;
-            movingMeld = holdTileId = -1;
-            holdTriggered = false;
+            movingMeld = holdTileId = dragCandidate = -1;
+            holdTriggered = dragging = false;
             placeRotation = 0;
             app.board.HidePreview();
         }

@@ -96,3 +96,22 @@
 - Aksesuarlar kemiklere takılan basit şekillerdir. Kolye, takıldığı anda giysinin yüzeyi ölçülerek (`Cosmetics.SurfaceRadii`) yakanın dışına oturtulur; oturan pozda göğüs çok bükülürse biraz kayabilir.
 - Sesler tamamen kodla üretilir (taş tıkırtısı, karıştırma/dağıtma, kahvehane uğultusu, çay kaşığı, çakmak, nefes çekme/üfleme, tespih); gerçek kayıtlı ses dosyası kullanılmaz.
 - Koltuk geri alma yalnızca oyuncu adına dayanır; yalnızca güvenilen yerel ağda oynayın.
+
+## Pişti
+
+Masa kurulurken önce oyun seçilir (`Interface.GameChoice`): **Okey 101** ya da **Pişti** (`RoomRules.Game`). Pişti 2 kişi (karşılıklı 0 ve 2 numaralı koltuklar; yan koltuklar boş kalır) ya da 4 kişi eşli (koltuk % 2 taraf) oynanır; hedef 51, 101 veya 151 sayıdır (`RoomRules.PistiTarget`), bahis yoktur.
+
+- Kurallar `Core/Pisti/PistiGame.cs`: 52'lik deste, yere 4 kart (3'ü kapalı, açık kart Vale olamaz), herkese 4'er kart; eller bitince deste bitene kadar yeniden 4'er kart. Üst kartla aynı sayıyı atan ya da Vale atan yığını alır. Yerde tek kart varken aynısını atmak pişti (10), tek Vale üstüne Vale 20 puandır. As ve Vale 1, Sinek 2'li 2, Karo 10'lu 3 puan; çok kart alan taraf +3 (eşitlikte kimse). Deste bitince yerde kalanlar son alana gider. Bir taraf hedefi geçip öndeyse maç biter.
+- Bot `PistiBot`: pişti ve eşleşmeyi kaçırmaz, Valeyi değerli yığına saklar, atarken en çok görülmüş sayıyı seçer.
+- Sunucu `Match` içinde `PistiGame` çalıştırır (`Intent.PlayCard`, `NewHand`, `NewMatch`); çay/sigara/tespih/radyo/söz niyetleri okeydeki gibidir. İstemciye `Snapshot.pisti` (`PistiInfo`) gider; rakip elinden yalnızca kart sayısı. Olaylar `EventKind.CardDeal/CardPlayed/CardCaptured/CardPisti`.
+- Masa `Table/CardTable.cs`: kendi elin sana dönük (büyütülmüş), rakiplerinki ters, ortada yığın, dağıtanın yanında deste, herkesin önünde aldığı kartlar; kartlar `CardMotion` ile kayar. Kartın yüzü TextMesh ile basılır, sırtı kodla üretilen dokudur. Elindeki karta bakıp (kuş bakışında fareyle) sol tıkla atılır.
+- Test bayrakları: `-okeyPisti 2|4` masayı kaydetmeden pişti kurar; `-okeySmokeTurns N` duman testinin hamle sayısı; `-okeyEndShot <dosya>` ilk el sonu tablosunu kaydeder.
+
+## Okeyde sürükle-bırak
+
+Istakadaki taşa sol tıkla basılı tutup imleci/bakışı başka hedefe götürünce taş alınır; bırakılan yer ıstaka yuvası, atık yığını, per ya da (kuş bakışında) çuha olabilir. Geçersiz yere bırakılan taş yerine döner. Yerinden oynatmadan 2 sn basılı tutmak taşı ters çevirmeye devam eder.
+
+## Oyun içi HUD
+
+Göstergeler köşede ince, yarı saydam cam paneller (`HudGlass`, `HudRim`, `HudText`, `HudAccent`) ve 12–13 punto yazıyla çizilir; ipucu çubuğu, bildirim, konuşma balonları, puan tablosu, söz paneli ve oyun menüsü aynı sade stili kullanır.
+

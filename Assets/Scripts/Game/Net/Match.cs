@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Okey.Core;
 using Okey.Core.Bot;
+using Okey.Core.Pisti;
 
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Okey.Tests.Game")]
 
@@ -44,6 +45,12 @@ namespace Okey.Game
         readonly HashSet<int> botFlipped = new();
         readonly IMatchOutput session;
         GameState game;
+        PistiGame pisti;
+        readonly bool easyBots;
+        bool Started => game != null || pisti != null;
+        bool IsPisti => rules.Game == RoomRules.Pisti;
+        // 2 kişilik piştide oyuncular karşılıklı 0 ve 2 numaralı koltuklara oturur.
+        bool SeatInPlay(int s) => !IsPisti || rules.PistiFour || s % 2 == 0;
         int turns, radioChannel = -1, radioSeekSeq;
         float radioVolume = .45f, radioTime = -1f;
         BotAction pending;
@@ -60,12 +67,14 @@ namespace Okey.Game
             {
                 Rounds = rules.Rounds, Stake = rules.Stake, Teams = rules.Teams, Assisted = rules.Assisted,
                 Doubling = rules.Doubling, Penalties = rules.Penalties, Map = rules.Map,
+                Game = rules.Game, PistiTarget = rules.PistiTarget, PistiFour = rules.PistiFour,
                 PartnerDoubling = rules.Teams && rules.Doubling && rules.PartnerDoubling
             };
             this.session = session;
             this.mode = mode;
             this.random = random;
             bot = new BotPlayer(difficulty);
+            easyBots = difficulty == Difficulty.Easy;
         }
 
         public int Seat(ulong id) => Array.IndexOf(clients, (ulong?)id);
@@ -78,7 +87,7 @@ namespace Okey.Game
             if (string.IsNullOrWhiteSpace(name) || name.Length > 18 || name.StartsWith("Bot · ", StringComparison.OrdinalIgnoreCase) ||
                 name.Any(c => char.IsControl(c) || c == '<' || c == '>')) return false;
             int s = Array.FindIndex(seats, p => string.Equals(p.name, name, StringComparison.OrdinalIgnoreCase));
-            if (s < 0 && game == null) s = Array.IndexOf(clients, null);
+            if (s < 0 && !Started) s = Enumerable.Range(0, 4).Where(i => !clients[i].HasValue && SeatInPlay(i)).DefaultIfEmpty(-1).First();
             if (s < 0 || clients[s].HasValue) return false;
             clients[s] = id;
             seats[s].bot = false;
@@ -102,7 +111,7 @@ namespace Okey.Game
             int s = Seat(id);
             if (s < 0) return;
             clients[s] = null;
-            if (game == null) seats[s] = new Chair();
+            if (!Started) seats[s] = new Chair();
             else
             {
                 seats[s].bot = true;
@@ -114,17 +123,33 @@ namespace Okey.Game
             Publish();
         }
 
+        void SeatBots()
+        {
+            for (int s = 0; s < 4; s++)
+            {
+                if (clients[s].HasValue) continue;
+                if (!SeatInPlay(s)) { seats[s] = new Chair { discards = new int[0] }; continue; }
+                int avatar = Enumerable.Range(0, Avatars.Count).First(a => !seats.Any(c => c.name != null && c.avatar == a));
+                seats[s] = new Chair { name = "Bot · " + Avatars.BotNames[avatar],
+                    bot = true, avatar = avatar, look = Cosmetics.Random(new Random(avatar * 7919 + s)) }; // Ayrı kaynak: dağıtımın rastgele akışını değiştirmez.
+            }
+        }
+
         void Deal(bool newMatch = false)
         {
-            if (game == null)
+            if (IsPisti)
             {
-                for (int s = 0; s < 4; s++)
+                if (pisti == null)
                 {
-                    if (clients[s].HasValue) continue;
-                    int avatar = Enumerable.Range(0, Avatars.Count).First(a => !seats.Any(c => c.name != null && c.avatar == a));
-                    seats[s] = new Chair { name = "Bot · " + Avatars.BotNames[avatar],
-                        bot = true, avatar = avatar, look = Cosmetics.Random(new Random(avatar * 7919 + s)) }; // Ayrı kaynak: dağıtımın rastgele akışını değiştirmez.
+                    SeatBots();
+                    pisti = new PistiGame(random, rules.PistiFour, rules.PistiTarget);
                 }
+                else if (newMatch) pisti.NewMatch();
+                else pisti.NewHand();
+            }
+            else if (game == null)
+            {
+                SeatBots();
                 game = new GameState(random, rules, mode);
             }
             else if (newMatch) game.NewMatch();
@@ -148,20 +173,40 @@ namespace Okey.Game
             pending = null;
             drinking = -1;
             teaAt = session.Now + 12;
-            next = session.Now + Delay;
+            next = session.Now + Delay + (IsPisti ? 1.2f : 0f);
             Publish();
         }
 
         public void Handle(int s, Command cmd)
         {
             if (s < 0 || cmd == null) return;
-            if (game == null)
+            if (!Started)
             {
                 if (s == 0 && cmd.kind == Intent.Start) Deal();
                 return;
             }
-            var v = game.View(s);
-            int held = v.Held?.Id ?? -1;
+            if (pisti != null)
+            {
+                switch (cmd.kind)
+                {
+                    case Intent.PlayCard:
+                        pisti.Play(s, cmd.value);
+                        Publish();
+                        return;
+                    case Intent.NewHand:
+                        if (s == 0 && pisti.Stage == PistiStage.HandEnd) Deal();
+                        return;
+                    case Intent.NewMatch:
+                        if (s == 0 && pisti.Stage == PistiStage.MatchOver) Deal(true);
+                        return;
+                    case Intent.ServeTea: case Intent.Prop: case Intent.SmokeRing: case Intent.CemalReply: case Intent.Emote:
+                    case Intent.Reach: case Intent.Radio: case Intent.StubCigarette: case Intent.FlickCigarette:
+                        break; // çay, sigara, tespih, radyo ve sözler piştide de aynı
+                    default: return;
+                }
+            }
+            var v = game?.View(s);
+            int held = v?.Held?.Id ?? -1;
             int x = cmd.value;
             var c = seats[s];
             switch (cmd.kind)
@@ -588,7 +633,7 @@ namespace Okey.Game
 
         public void Tick(bool autoStart)
         {
-            if (game == null)
+            if (!Started)
             {
                 if (autoStart && clients.Count(x => x.HasValue) >= 2) Deal();
                 return;
@@ -596,6 +641,11 @@ namespace Okey.Game
             bool propChanged = false;
             for (int i = 0; i < 4; i++) propChanged |= UpdateProps(i);
             if (propChanged) Publish();
+            if (pisti != null)
+            {
+                TickPisti();
+                return;
+            }
             if (game.Finalized)
             {
                 if (!game.MatchOver && session.Now >= restart) Deal();
@@ -610,24 +660,7 @@ namespace Okey.Game
                 return;
             }
 
-            if (session.Now >= teaAt)
-            {
-                if (drinking < 0)
-                {
-                    drinking = Array.FindIndex(seats, c => c.bot && c != seats[game.Turn]);
-                    if (drinking >= 0) SetProp(drinking, PropState.TeaHand);
-                }
-                else if (seats[drinking].prop == PropState.TeaHand) SetProp(drinking, PropState.TeaMouth);
-                else
-                {
-                    SetProp(drinking, PropState.Rest);
-                    drinking = -1;
-                }
-                teaAt = session.Now + (drinking < 0 ? random.Next(15, 32) : Delay);
-                if (drinking >= 0 && seats[drinking].prop == PropState.TeaMouth)
-                    teaAt = Math.Max(teaAt, sipUntil[drinking]);
-                if (seats.Any(c => c.bot)) Publish();
-            }
+            BotTea(game.Turn);
             int s = game.Turn;
             if (!seats[s].bot || session.Now < next) return;
             next = session.Now + Delay;
@@ -667,8 +700,84 @@ namespace Okey.Game
             Publish();
         }
 
+        // Sırası olmayan bir bot ara ara çayından yudum alır.
+        void BotTea(int turn)
+        {
+            if (session.Now < teaAt) return;
+            if (drinking < 0)
+            {
+                drinking = Array.FindIndex(seats, c => c.bot && c != seats[turn]);
+                if (drinking >= 0) SetProp(drinking, PropState.TeaHand);
+            }
+            else if (seats[drinking].prop == PropState.TeaHand) SetProp(drinking, PropState.TeaMouth);
+            else
+            {
+                SetProp(drinking, PropState.Rest);
+                drinking = -1;
+            }
+            teaAt = session.Now + (drinking < 0 ? random.Next(15, 32) : Delay);
+            if (drinking >= 0 && seats[drinking].prop == PropState.TeaMouth)
+                teaAt = Math.Max(teaAt, sipUntil[drinking]);
+            if (seats.Any(c => c.bot)) Publish();
+        }
+
+        void TickPisti()
+        {
+            if (pisti.Stage == PistiStage.HandEnd)
+            {
+                if (session.Now >= restart) Deal();
+                return;
+            }
+            if (pisti.Stage == PistiStage.MatchOver) return;
+            BotTea(pisti.Turn);
+            int s = pisti.Turn;
+            if (!seats[s].bot || session.Now < next) return;
+            next = session.Now + Delay;
+            pisti.Play(s, PistiBot.Choose(pisti, s, random, easyBots));
+            Publish();
+        }
+
+        void PublishPisti()
+        {
+            while (pisti.TryDequeue(out var e))
+            {
+                switch (e.Kind)
+                {
+                    case PistiEventKind.Error:
+                        if (e.Seat >= 0 && clients[e.Seat].HasValue) session.Notify(clients[e.Seat].Value, e.Message);
+                        break;
+                    case PistiEventKind.Played:
+                        turns++;
+                        next = session.Now + Delay;
+                        session.Animate(new GameEvent(EventKind.CardPlayed, e.Seat, null, e.CardId));
+                        break;
+                    case PistiEventKind.Captured:
+                        next += .6f;
+                        session.Animate(new GameEvent(EventKind.CardCaptured, e.Seat, null, e.Count));
+                        break;
+                    case PistiEventKind.Pisti:
+                        next += 1.2f;
+                        session.Animate(new GameEvent(EventKind.CardPisti, e.Seat, null, e.Points));
+                        break;
+                    case PistiEventKind.Dealt:
+                        next = Math.Max(next, session.Now + 1.6f);
+                        session.Animate(new GameEvent(EventKind.CardDeal, e.Seat, null, e.Count));
+                        break;
+                    case PistiEventKind.HandEnd:
+                        restart = session.Now + 12;
+                        break;
+                }
+            }
+            for (int s = 0; s < 4; s++)
+            {
+                UpdateSip(s);
+                UpdateProps(s);
+            }
+        }
+
         void Publish()
         {
+            if (pisti != null) PublishPisti();
             if (game != null)
             {
                 while (game.TryDequeue(out var e))
@@ -713,8 +822,9 @@ namespace Okey.Game
             for (int s = 0; s < 4; s++)
             {
                 if (!clients[s].HasValue) continue;
-                var state = game == null ? new Snapshot { chairs = seats, me = s, mode = mode } : Snapshot.From(game.View(s), seats, turns);
-                if (game == null) state.SetRules(rules);
+                var state = pisti != null ? Snapshot.FromPisti(pisti, s, seats, turns, rules)
+                    : game == null ? new Snapshot { chairs = seats, me = s, mode = mode } : Snapshot.From(game.View(s), seats, turns);
+                if (!Started) state.SetRules(rules);
                 state.radioChannel = radioChannel;
                 state.radioVolume = radioVolume;
                 state.radioTime = radioTime;
