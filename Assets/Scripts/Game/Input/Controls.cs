@@ -19,6 +19,7 @@ namespace Okey.Game
         Action pendingGrab, holdReleaseAction;
         int holdTileId = -1;
         bool usingProp, holdTriggered;
+        float sipUntil, nextSip;
         int movingMeld = -1;
         int placeRotation;
         Spot? activeRadioKnob, hoveredRadioKnob;
@@ -265,8 +266,30 @@ namespace Okey.Game
                 {
                     app.Toast("Önce sehpadaki çakmağa bakıp E ile sigarayı yak!");
                 }
-                else if (chair.prop is PropState.TeaHand or PropState.TeaMouth or PropState.CigaretteHand
-                    or PropState.CigaretteMouth or PropState.RosaryHand or PropState.RosaryPull
+                else if (chair.prop is PropState.TeaHand or PropState.TeaMouth)
+                {
+                    if (!usingProp && chair.prop == PropState.TeaHand && chair.sip < Chair.Empty &&
+                        k.bKey.wasPressedThisFrame && Time.unscaledTime >= nextSip)
+                        Use(chair.prop, true);
+                    if (usingProp && !k.bKey.isPressed) Use(chair.prop, false);
+                }
+                else if (chair.prop is PropState.CigaretteHand or PropState.CigaretteMouth)
+                {
+                    // Her çekiş en az 1 sn sürer; halka ve dönüş sırasında yeni çekiş başlamaz.
+                    bool ready = Time.unscaledTime >= nextSip;
+                    if (!usingProp && chair.prop == PropState.CigaretteHand && chair.cigLit && ready && k.bKey.wasPressedThisFrame)
+                        Use(chair.prop, true);
+                    else if (usingProp && !k.bKey.isPressed) Use(chair.prop, false);
+                    else if (!usingProp && chair.prop == PropState.CigaretteHand && chair.cigLit && k.oKey.wasReleasedThisFrame)
+                    {
+                        if (ready)
+                        {
+                            nextSip = Time.unscaledTime + Match.RingLock;
+                            net.Send(Intent.SmokeRing);
+                        }
+                    }
+                }
+                else if (chair.prop is PropState.RosaryHand or PropState.RosaryPull
                     && usingProp != k.bKey.isPressed)
                 {
                     Use(chair.prop, k.bKey.isPressed);
@@ -295,6 +318,19 @@ namespace Okey.Game
                 app.board.ShowPreview(placePoint, placeCount, snapped, movingMeld >= 0 ? v.table[movingMeld].owner : v.me, placeRotation);
             else
                 app.board.HidePreview();
+
+            if (m.rightButton.wasPressedThisFrame)
+            {
+                CancelPlacement();
+                if (v.held >= 0) net.Send(Intent.Drop);
+                if (selected.Count > 0) net.Send(Intent.Select, ids: Array.Empty<int>());
+                return;
+            }
+            if (v.assisted && (k.gKey.wasPressedThisFrame || k.hKey.wasPressedThisFrame))
+            {
+                Arrange(k.hKey.wasPressedThisFrame ? 1 : 0);
+                return;
+            }
 
             // Dedicated F key: place moving meld, open selected tiles, or lay off onto hovered meld.
             if (k.fKey.wasPressedThisFrame)
@@ -333,7 +369,9 @@ namespace Okey.Game
                 {
                     if (!holdTriggered && Time.time - holdStart >= FlipHoldSeconds)
                     {
-                        net.Send(Intent.FlipTile, holdTileId);
+                        if (v.mode == RuleMode.Strict && !new Tile(holdTileId).IsJoker(v.Wild))
+                            app.Toast(Snapshot.FlipWarning);
+                        else net.Send(Intent.FlipTile, holdTileId);
                         holdTriggered = true;
                         holdReleaseAction = null;
                     }
@@ -347,9 +385,8 @@ namespace Okey.Game
                 }
             }
 
-            bool leftClick = m.leftButton.wasPressedThisFrame;
-            bool rightClick = m.rightButton.wasPressedThisFrame;
-            if (!leftClick && !rightClick) return;
+            if (!m.leftButton.wasPressedThisFrame || pendingGrab != null) return;
+            if (TopDown && app.OverHelpers(m.position.ReadValue())) return;
 
             // Dropping a meld currently being moved in Top-Down view.
             if (TopDown && movingMeld >= 0)
@@ -372,13 +409,7 @@ namespace Okey.Game
 
             if (!hit) return;
             int x = hit.index;
-            if (TopDown)
-            {
-                HandleTopDownClick(v, hit, x, selected, placePoint, leftClick, rightClick, k);
-                return;
-            }
-
-            if (leftClick)
+            if (!TopDown)
             {
                 if (hit.spot is Spot.RadioVolume or Spot.RadioTune or Spot.RadioSkip)
                 {
@@ -409,162 +440,91 @@ namespace Okey.Game
                     }
                     return;
                 }
-                if (hit.spot == Spot.Stack)
-                {
-                    if (v.held >= 0) { app.Toast("Elinde taş varken başka taş alamazsın; önce elindeki taşı bırak."); return; }
-                    QueueGrab(hit.transform.position, () => net.Send(Intent.DrawStack));
-                }
-                else if (hit.spot == Spot.Pile && (x == (v.me + 3) % 4 || v.mode == RuleMode.Free || zooming))
-                {
-                    if (v.held >= 0) { app.Toast("Elinde taş varken başka taş alamazsın; önce elindeki taşı bırak."); return; }
-                    int targetSeat = x, targetSub = hit.subIndex;
-                    QueueGrab(hit.transform.position, () => net.Send(Intent.TakeDiscard, seat: targetSeat, sub: targetSub));
-                }
-                else if (hit.spot == Spot.Meld && v.held < 0 && selected.Count == 0)
-                {
-                    int targetMeld = x, targetSub = hit.subIndex;
-                    if ((uint)targetMeld < v.table.Length && (uint)targetSub < v.table[targetMeld].ids.Length)
-                    {
-                        int tid = v.table[targetMeld].ids[targetSub];
-                        var pos = hit.transform.position;
-                        BeginHold(tid, v.mode == RuleMode.Free
-                            ? () => QueueGrab(pos, () => net.Send(Intent.TakeFromMeld, targetMeld, sub: targetSub))
-                            : null);
-                    }
-                }
-                else if (hit.spot == Spot.Slot && v.rack[x] >= 0)
-                {
-                    int id = v.rack[x];
-                    if (k.ctrlKey.isPressed)
-                    {
-                        if (!selected.Remove(id)) selected.Add(id);
-                        net.Send(Intent.Select, ids: selected.ToArray());
-                    }
-                    else if (v.held >= 0 && v.held != id)
-                    {
-                        app.Toast("Elinde taş varken başka taş alamazsın; önce elindeki taşı bırak.");
-                    }
-                    else
-                    {
-                        int heldNow = v.held;
-                        BeginHold(id, () => net.Send(heldNow == id ? Intent.Drop : Intent.Pick, id));
-                    }
-                }
             }
-            if (!rightClick) return;
-            if (hit.spot == Spot.Slot)
-            {
-                if (selected.Count == 0 && v.held >= 0) selected.Add(v.held);
-                if (selected.Count > 0) net.Send(Intent.MoveRack, x, selected.ToArray());
-            }
-            else if (hit.spot == Spot.Pile && (x == v.me || v.mode == RuleMode.Free))
-            {
-                net.Send(Intent.Discard, ids: v.held < 0 && selected.Count == 1 ? selected.ToArray() : null, seat: x);
-            }
-            else if (hit.spot == Spot.Meld && (v.held >= 0 || selected.Count == 1))
-            {
-                net.Send(k.altKey.isPressed ? Intent.Swap : Intent.Meld, x,
-                    ids: v.held >= 0 ? null : selected.ToArray(), sub: PreferLeft(hit, v));
-            }
-            else if (selected.Count > 0 && (hit.spot == Spot.Center || hit.spot == Spot.Stack || hit.spot == Spot.Meld))
-            {
-                PlaceAt(selected.ToArray(), v, placePoint);
-            }
-            else if (v.mode == RuleMode.Free && v.held >= 0 && hit.spot == Spot.Center)
-            {
-                PlaceAt(new[] { v.held }, v, placePoint);
-            }
-        }
 
-        void HandleTopDownClick(Snapshot v, Hit hit, int x, List<int> selected,
-            Vector3 tablePoint, bool leftClick, bool rightClick, Keyboard k)
-        {
-            var net = app.link;
-            if (hit.spot == Spot.Slot)
+            int leftSeat = (v.me + 3) % 4;
+            int sub = hit.subIndex;
+            bool free = v.mode == RuleMode.Free;
+            if (hit.spot == Spot.Pile && x == leftSeat && v.mustDrawStack)
             {
-                if (leftClick && v.rack[x] >= 0)
-                {
-                    int id = v.rack[x];
-                    if (k.ctrlKey.isPressed)
-                    {
-                        if (!selected.Remove(id)) selected.Add(id);
-                        net.Send(Intent.Select, ids: selected.ToArray());
-                    }
-                    else if (v.held >= 0 && v.held != id)
-                    {
-                        app.Toast("Elinde taş varken başka taş alamazsın; önce elindeki taşı bırak.");
-                    }
-                    else
-                    {
-                        int heldNow = v.held;
-                        BeginHold(id, () => net.Send(heldNow == id ? Intent.Drop : Intent.Pick, id));
-                    }
-                }
-                else if (rightClick)
-                {
-                    if (selected.Count == 0 && v.held >= 0) selected.Add(v.held);
-                    if (selected.Count > 0) net.Send(Intent.MoveRack, x, selected.ToArray());
-                }
+                app.Toast("Geri koyduğun taşı tekrar alamazsın; ortadan çek.");
                 return;
             }
-            if (hit.spot == Spot.Meld)
+            if (hit.spot == Spot.Slot && k.ctrlKey.isPressed && v.rack[x] >= 0)
             {
-                if (v.held >= 0 || selected.Count == 1)
+                int id = v.rack[x];
+                if (!selected.Remove(id)) selected.Add(id);
+                net.Send(Intent.Select, ids: selected.ToArray());
+                return;
+            }
+
+            if (v.held >= 0 || selected.Count > 0)
+            {
+                var ids = v.held >= 0 ? new[] { v.held } : selected.ToArray();
+                if (hit.spot == Spot.Slot)
                 {
-                    net.Send(k.altKey.isPressed ? Intent.Swap : Intent.Meld, x,
-                        ids: v.held >= 0 ? null : selected.ToArray(), sub: PreferLeft(hit, v));
+                    if (v.held >= 0 && v.rack[x] == v.held) net.Send(Intent.Drop);
+                    else net.Send(Intent.MoveRack, x, ids);
                 }
-                else if (selected.Count > 1)
+                else if (hit.spot == Spot.Pile && ids.Length == 1)
                 {
-                    PlaceAt(selected.ToArray(), v, tablePoint);
+                    if (free || x == v.me || (x == leftSeat && ids[0] == v.taken))
+                        net.Send(Intent.Discard, ids: ids, seat: x);
                 }
-                else if (rightClick || (leftClick && v.mode == RuleMode.Strict))
+                else if (hit.spot == Spot.Meld && ids.Length == 1)
                 {
-                    // Pick up meld to relocate it anywhere on the felt!
-                    if (v.mode == RuleMode.Free || v.table[x].owner == v.me)
+                    bool swap = k.altKey.isPressed || k.shiftKey.isPressed;
+                    net.Send(swap ? Intent.Swap : Intent.Meld, x, ids, sub: PreferLeft(hit, v));
+                }
+                else if ((hit.spot is Spot.Center or Spot.Stack or Spot.Meld) &&
+                    (selected.Count > 0 || free || TopDown))
+                    PlaceAt(ids, v, placePoint);
+                return;
+            }
+
+            if (hit.spot == Spot.Slot && v.rack[x] >= 0)
+            {
+                int id = v.rack[x];
+                BeginHold(id, () => net.Send(Intent.Pick, id));
+            }
+            else if (hit.spot == Spot.Stack)
+                QueueGrab(hit.transform.position, () => net.Send(Intent.DrawStack));
+            else if (hit.spot == Spot.Pile && (free || x == leftSeat))
+                QueueGrab(hit.transform.position, () => net.Send(Intent.TakeDiscard, seat: x, sub: free ? sub : -1));
+            else if (hit.spot == Spot.Meld && (uint)x < v.table.Length)
+            {
+                if (TopDown && (!free || k.ctrlKey.isPressed))
+                {
+                    if (free || v.table[x].owner == v.me)
                     {
                         movingMeld = x;
                         placeRotation = v.table[x].rotation & 3;
                     }
-                    else
-                        app.Toast("Klasik modda yalnızca kendi perini taşıyabilirsin.");
+                    else app.Toast("Klasik modda yalnızca kendi perini taşıyabilirsin.");
                 }
-                else if (leftClick && v.mode == RuleMode.Free)
+                else if ((uint)sub < v.table[x].ids.Length)
                 {
-                    int targetMeld = x, targetSub = hit.subIndex;
-                    QueueGrab(hit.transform.position, () => net.Send(Intent.TakeFromMeld, targetMeld, sub: targetSub));
-                }
-                return;
-            }
-            if (hit.spot == Spot.Center)
-            {
-                var toPlace = selected.Count > 0 ? selected.ToArray() : (v.held >= 0 ? new[] { v.held } : null);
-                if (toPlace != null) PlaceAt(toPlace, v, tablePoint);
-                return;
-            }
-            if (hit.spot == Spot.Stack)
-            {
-                if (leftClick && selected.Count == 0 && v.held < 0)
-                    QueueGrab(hit.transform.position, () => net.Send(Intent.DrawStack));
-                else if (v.mode == RuleMode.Free || selected.Count > 0)
-                {
-                    var toPlace = selected.Count > 0 ? selected.ToArray() : (v.held >= 0 ? new[] { v.held } : null);
-                    if (toPlace != null) PlaceAt(toPlace, v, tablePoint);
-                    else if (leftClick) QueueGrab(hit.transform.position, () => net.Send(Intent.DrawStack));
-                }
-                return;
-            }
-            if (hit.spot == Spot.Pile)
-            {
-                if (rightClick && (x == v.me || v.mode == RuleMode.Free))
-                    net.Send(Intent.Discard, ids: v.held < 0 && selected.Count == 1 ? selected.ToArray() : null, seat: x);
-                else if (leftClick && (x == (v.me + 3) % 4 || v.mode == RuleMode.Free || k.shiftKey.isPressed))
-                {
-                    if (v.held >= 0) { app.Toast("Elinde taş varken başka taş alamazsın; önce elindeki taşı bırak."); return; }
-                    int targetSeat = x, targetSub = hit.subIndex;
-                    QueueGrab(hit.transform.position, () => net.Send(Intent.TakeDiscard, seat: targetSeat, sub: targetSub));
+                    var pos = hit.transform.position;
+                    BeginHold(v.table[x].ids[sub], free
+                        ? () => QueueGrab(pos, () => net.Send(Intent.TakeFromMeld, x, sub: sub))
+                        : null);
                 }
             }
+        }
+
+        void CancelPlacement()
+        {
+            pendingGrab = holdReleaseAction = null;
+            movingMeld = holdTileId = -1;
+            holdTriggered = false;
+            placeRotation = 0;
+            app.board.HidePreview();
+        }
+
+        internal void Arrange(int layout)
+        {
+            CancelPlacement();
+            app.link.Send(Intent.AutoArrange, layout);
         }
 
         void SyncRadio(Session net, bool seek = false)
@@ -606,6 +566,11 @@ namespace Okey.Game
 
         void Use(PropState prop, bool pressed)
         {
+            if (prop is PropState.TeaHand or PropState.TeaMouth or PropState.CigaretteHand or PropState.CigaretteMouth)
+            {
+                if (pressed) sipUntil = Time.unscaledTime + Match.MinimumSip;
+                else nextSip = Mathf.Max(sipUntil, Time.unscaledTime) + Match.TeaReturn;
+            }
             usingProp = pressed;
             var pose = prop switch
             {

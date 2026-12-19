@@ -168,6 +168,9 @@ namespace Okey.Game
             controls?.CloseEmote();
         }
 
+        internal void Arrange(int layout) => controls?.Arrange(layout);
+        internal bool OverHelpers(Vector2 cursor) => ui != null && ui.OverHelpers(cursor);
+
         public void SetRadioOpen(bool open) => controls?.SetRadioOpen(open);
 
         public void Receive(Snapshot v)

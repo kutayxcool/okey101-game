@@ -39,9 +39,15 @@ namespace Okey.Tests
         [Test]
         public void RunsAndWrap()
         {
-            var wrap = Check(Red(12), Red(13), Red(1));
-            Assert.AreEqual(26, wrap.Points);
-            Assert.IsNull(wrap.Extend(Red(2), Wild));
+            var wrap = new[] { Red(12), Red(13), Red(1) };
+            Assert.Null(Check(wrap));
+            Assert.Null(Check(Red(12), Joker, Red(1)));
+            Assert.Null(Check(Red(12), Red(13), Red(1), Joker));
+            var high = Check(Red(11), Red(12), Red(13));
+            Assert.AreEqual(36, high.Points);
+            Assert.Null(high.Extend(Red(1), Wild));
+            Assert.IsEmpty(HandPlanner.PlanHand(wrap, Wild).Groups);
+            Assert.AreEqual(36, HandPlanner.PlanHand(wrap.Append(Joker), Wild).Points);
             Assert.IsNull(Check(Red(13), Red(1), Red(2)));
             Assert.IsNull(Check(Red(1), Red(2), Red(4)));
             Assert.IsNull(Check(Red(1), Red(2), new Tile(30)));

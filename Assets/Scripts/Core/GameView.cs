@@ -10,7 +10,7 @@ namespace Okey.Core
     {
         Deal, Draw, TakeDiscard, Pick, Drop, MoveRack, Open, AddToMeld, Swap,
         Discard, Penalty, Warning, HandEnd, Confirm, Finalized, Error, TakeFromMeld,
-        MoveMeld, Emote, Reach, FlickCigarette
+        MoveMeld, Emote, Reach, FlickCigarette, Exhale, SmokeRing
     }
 
     public readonly struct Result
@@ -53,6 +53,7 @@ namespace Okey.Core
         public Opening Opening { get; internal set; }
         public int Penalties { get; internal set; }
         public bool Confirmed { get; internal set; }
+        public int TeamTotal { get; internal set; }
         public int Total { get; internal set; }
         public int? HandScore { get; internal set; }
     }
@@ -60,6 +61,11 @@ namespace Okey.Core
     public sealed class GameView
     {
         public int Seat { get; internal set; }
+        public RoomRules Rules { get; internal set; }
+        public int HandNumber { get; internal set; }
+        public bool MatchOver { get; internal set; }
+        public int OpenThreshold { get; internal set; }
+        public bool MustDrawStack { get; internal set; }
         public int Dealer { get; internal set; }
         public int Turn { get; internal set; }
         public int Next => (Seat + 1) % 4;

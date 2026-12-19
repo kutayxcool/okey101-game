@@ -42,6 +42,9 @@ namespace Okey.Core.Bot
         private readonly Difficulty difficulty;
         public BotPlayer(Difficulty difficulty = Difficulty.Normal) => this.difficulty = difficulty;
 
+        public static int[] TilesToFlip(GameView v) =>
+            v.Hand.Where(t => t.IsJoker(v.Okey)).Select(t => t.Id).ToArray();
+
         public BotAction DecideAction(GameView view)
         {
             int seat = view.Seat;
@@ -62,7 +65,7 @@ namespace Okey.Core.Bot
         public bool ShouldTakeDiscard(GameView view)
         {
             var pile = view.Seats[view.Previous].Discards;
-            if (pile.Length == 0) return false;
+            if (view.MustDrawStack || pile.Length == 0) return false;
             var top = pile[pile.Length - 1];
             return Play(view, view.Hand.Append(top).ToArray(), top) != null;
         }
@@ -75,7 +78,7 @@ namespace Okey.Core.Bot
             if (opening != Opening.Pairs && hand.Length >= 4)
             {
                 var plan = HandPlanner.PlanHand(hand, v.Okey, required?.Id, true);
-                int threshold = difficulty == Difficulty.Easy ? 115 : 101;
+                int threshold = v.OpenThreshold + (difficulty == Difficulty.Easy ? 14 : 0);
                 if (plan.Points >= (first ? threshold : 1) && SafeRemainder(hand, plan.Groups, v.Okey))
                     return new BotAction(ActionKind.Open, v.Seat, groups: plan.Groups);
             }
@@ -135,11 +138,11 @@ namespace Okey.Core.Bot
 
         private static bool Related(Face a, Face b) =>
             a.Number == b.Number || (a.Color == b.Color &&
-                (Math.Abs(a.Number - b.Number) <= 2 || Math.Abs(a.Number - b.Number) >= 11));
+                Math.Abs(a.Number - b.Number) <= 2);
 
         private static bool StrongRelated(Face a, Face b) =>
             (a.Number == b.Number && a.Color != b.Color) ||
-            (a.Color == b.Color && (Math.Abs(a.Number - b.Number) == 1 || Math.Abs(a.Number - b.Number) == 12));
+            (a.Color == b.Color && Math.Abs(a.Number - b.Number) == 1);
 
         public Tile ChooseDiscard(GameView v)
         {

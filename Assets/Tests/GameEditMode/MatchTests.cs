@@ -17,9 +17,19 @@ namespace Okey.Tests
             public readonly List<EventKind> events = new();
             public readonly List<ulong> errors = new();
             public void Deliver(ulong id, Snapshot state) => views[id] = state;
-            public void Notify(ulong id, string message) => errors.Add(id);
+            public string notice;
+            public void Notify(ulong id, string message)
+            {
+                notice = message;
+                errors.Add(id);
+            }
             public void Log(string message) { }
-            public void Animate(GameEvent action) => events.Add(action.Kind);
+            public readonly List<GameEvent> all = new();
+            public void Animate(GameEvent action)
+            {
+                events.Add(action.Kind);
+                all.Add(action);
+            }
         }
 
         Output output;
@@ -85,9 +95,129 @@ namespace Okey.Tests
             Send(PropState.CigaretteMouth);
             Send((PropState)99, false);
             Send(PropState.TeaHand, false);
+            output.Now = 1.1f;
             Send(PropState.CigaretteHand);
             match.Leave(1);
             Assert.AreEqual(PropState.Rest, output.views[0].chairs[1].prop);
+        }
+
+        void Cig(PropState state) => match.Handle(0, new Command { kind = Intent.Prop, value = (int)state });
+        GameEvent[] Exhales => output.all.Where(e => e.Kind == EventKind.Exhale && e.Seat == 0).ToArray();
+
+        float Puff(float start, float seconds)
+        {
+            output.Now = start;
+            Cig(PropState.CigaretteMouth);
+            Assert.AreEqual(PropState.CigaretteMouth, output.views[1].chairs[0].prop);
+            output.Now = start + seconds;
+            Cig(PropState.CigaretteHand);
+            match.Tick(false);
+            Assert.AreEqual(PropState.CigaretteHand, output.views[1].chairs[0].prop);
+            return start + seconds + Match.TeaReturn + .01f;
+        }
+
+        [Test]
+        public void CigarettePuffLastsOneSecondAndExhaleGrowsWithDuration()
+        {
+            Cig(PropState.CigaretteHand);
+            Cig(PropState.CigaretteMouth);
+            output.Now = .1f;
+            Cig(PropState.CigaretteHand);
+            match.Tick(false);
+            Assert.AreEqual(PropState.CigaretteMouth, output.views[1].chairs[0].prop, "erken bırakma 1 sn'ye uzar");
+            Assert.IsEmpty(Exhales);
+            output.Now = 1.01f;
+            match.Tick(false);
+            Assert.AreEqual(PropState.CigaretteHand, output.views[1].chairs[0].prop);
+            Assert.AreEqual(1, Exhales.Length);
+            output.Now = 1.1f;
+            Cig(PropState.CigaretteMouth);
+            Assert.AreEqual(PropState.CigaretteHand, output.views[1].chairs[0].prop, "dönüş sırasında yeni çekiş yok");
+
+            float t = Puff(20f, 3.5f);
+            var e = Exhales;
+            Assert.Greater(e[1].MeldIndex.Value, e[0].MeldIndex.Value);
+            Assert.AreEqual("", e[1].Message);
+            Puff(t + 60f, 4.2f);
+            Assert.AreEqual("dizzy", Exhales.Last().Message);
+        }
+
+        [Test]
+        public void RepeatedPuffsAddUpToDizziness()
+        {
+            Cig(PropState.CigaretteHand);
+            float t = 0;
+            for (int i = 0; i < 2; i++) t = Puff(t, 3f);
+            Assert.IsFalse(Exhales.Any(e => e.Message == "dizzy"));
+            Puff(t, 3f);
+            Assert.AreEqual("dizzy", Exhales.Last().Message);
+        }
+
+        [Test]
+        public void SmokeRingNeedsLitCigaretteAndRespectsLock()
+        {
+            int Rings() => output.all.Count(e => e.Kind == EventKind.SmokeRing && e.Seat == 0);
+            void Ring() => match.Handle(0, new Command { kind = Intent.SmokeRing });
+            Ring();
+            Assert.AreEqual(0, Rings());
+            Cig(PropState.CigaretteHand);
+            Ring();
+            Assert.AreEqual(1, Rings());
+            output.Now = .5f;
+            Ring();
+            Cig(PropState.CigaretteMouth);
+            Assert.AreEqual(1, Rings());
+            Assert.AreEqual(PropState.CigaretteHand, output.views[1].chairs[0].prop, "halka kilidi çekişi de engeller");
+            output.Now = 1.1f;
+            Cig(PropState.CigaretteMouth);
+            Ring();
+            Assert.AreEqual(1, Rings(), "ağızdayken halka yok");
+            output.Now = 2.2f;
+            Cig(PropState.CigaretteHand);
+            output.Now = 2.6f;
+            Ring();
+            Assert.AreEqual(2, Rings());
+        }
+
+        [TestCase(1f)]
+        [TestCase(1.25f)]
+        public void EarlyReleaseConsumesOneSecondAndBlocksRestart(float tick)
+        {
+            void Send(PropState state) => match.Handle(0, new Command { kind = Intent.Prop, value = (int)state });
+            Send(PropState.TeaHand);
+            Send(PropState.TeaMouth);
+            output.Now = .1f;
+            Send(PropState.TeaHand);
+            output.Now = .99f;
+            Send(PropState.TeaMouth);
+            match.Tick(false);
+            Assert.AreEqual(PropState.TeaMouth, output.views[1].chairs[0].prop);
+            output.Now = tick;
+            match.Tick(false);
+            Assert.AreEqual(PropState.TeaHand, output.views[1].chairs[0].prop);
+            Assert.AreEqual(10, output.views[1].chairs[0].sip);
+            output.Now += .2f;
+            Send(PropState.TeaMouth);
+            Assert.AreEqual(PropState.TeaHand, output.views[1].chairs[0].prop);
+            output.Now += .2f;
+            Send(PropState.TeaMouth);
+            Assert.AreEqual(PropState.TeaMouth, output.views[1].chairs[0].prop);
+        }
+
+        [Test]
+        public void BotFinishesTeaSip()
+        {
+            output.Now = 12;
+            match.Tick(false);
+            int seat = Array.FindIndex(output.views[0].chairs, c => c.bot && c.prop == PropState.TeaHand);
+            Assert.GreaterOrEqual(seat, 0);
+            output.Now = 15;
+            match.Tick(false);
+            Assert.AreEqual(PropState.TeaMouth, output.views[0].chairs[seat].prop);
+            output.Now = 18;
+            match.Tick(false);
+            Assert.AreEqual(PropState.Rest, output.views[0].chairs[seat].prop);
+            Assert.GreaterOrEqual(output.views[0].chairs[seat].sip, 10);
         }
 
         [Test]
@@ -132,10 +262,127 @@ namespace Okey.Tests
             CollectionAssert.AreEqual(rack, output.views[3].rack);
         }
 
-        [Test]
-        public void TwoHumansTwoBotsFinishAndRestart()
+        Snapshot CreateRoom(RoomRules rules, int seed = 1234, RuleMode mode = RuleMode.Strict, int humans = 2)
         {
-            var dealer = output.views[0].dealer;
+            output = new Output();
+            match = new Match(output, mode, Difficulty.Normal, new Random(seed), rules);
+            for (int i = 0; i < humans; i++) Assert.True(match.Join((ulong)i, "Player " + i, i));
+            var lobby = output.views[1];
+            match.Handle(0, new Command { kind = Intent.Start });
+            return lobby;
+        }
+
+        static Snapshot WireCopy(Snapshot state) =>
+            UnityEngine.JsonUtility.FromJson<Snapshot>(UnityEngine.JsonUtility.ToJson(state));
+
+        [TestCase(0)]
+        [TestCase(1)]
+        public void RoomRulesAndAssistedLayoutsReachPlayers(int layout)
+        {
+            var rules = new RoomRules { Rounds = 7, Teams = true, Assisted = true,
+                Doubling = true, PartnerDoubling = true, Penalties = false };
+            var lobby = CreateRoom(rules);
+            foreach (var state in new[] { lobby, output.views[0], output.views[1] }.Select(WireCopy))
+            {
+                Assert.AreEqual(7, state.rounds);
+                Assert.True(state.teams && state.assisted && state.doubling && state.partnerDoubling);
+                Assert.False(state.penalties);
+            }
+            var view = new GameState(1234, rules).View(1);
+            var expected = layout == 0 ? RackLayout.BestMelds(view) : RackLayout.Pairs(view);
+            int tile = output.views[1].rack[0];
+            if (layout == 0) match.Handle(1, new Command { kind = Intent.Pick, value = tile });
+            else match.Handle(1, new Command { kind = Intent.Select, ids = new[] { tile } });
+            match.Handle(1, new Command { kind = Intent.AutoArrange, value = layout });
+            var result = WireCopy(output.views[1]);
+            CollectionAssert.AreEqual(expected, result.rack);
+            Assert.Zero(result.chairs[1].selected);
+            Assert.AreEqual(-1, result.held);
+            Assert.AreEqual(view.OpenThreshold, result.openThreshold);
+        }
+
+        [Test]
+        public void UnassistedRoomRejectsArrangement()
+        {
+            var rack = output.views[0].rack;
+            match.Handle(0, new Command { kind = Intent.AutoArrange });
+            Assert.AreEqual("Bu odada yardım kapalı.", output.notice);
+            CollectionAssert.AreEqual(rack, output.views[0].rack);
+        }
+
+        [Test]
+        public void StrictFlipRequiresRealJokerAndBotsFlipTheirJokers()
+        {
+            int seed = Enumerable.Range(0, 1000).First(i =>
+            {
+                var game = new GameState(i);
+                return BotPlayer.TilesToFlip(game.View(0)).Any() && BotPlayer.TilesToFlip(game.View(2)).Any();
+            });
+            CreateRoom(new RoomRules(), seed);
+            var v = output.views[0];
+            int plain = v.rack.First(id => id >= 0 && !new Tile(id).IsJoker(v.Wild));
+            match.Handle(0, new Command { kind = Intent.FlipTile, value = plain });
+            Assert.AreEqual(Snapshot.FlipWarning, output.notice);
+            Assert.Zero(output.views[1].chairs[0].flippedMask);
+            int slot = Array.FindIndex(v.rack, id => id >= 0 && new Tile(id).IsJoker(v.Wild));
+            match.Handle(0, new Command { kind = Intent.FlipTile, value = v.rack[slot] });
+            Assert.AreEqual(1 << slot, output.views[1].chairs[0].flippedMask);
+            var bot = new GameState(seed).View(2);
+            int mask = 0;
+            for (int j = 0; j < 30; j++)
+                if (bot.Rack[j]?.IsJoker(bot.Okey) == true) mask |= 1 << j;
+            Assert.AreNotEqual(0, mask);
+            Assert.AreEqual(mask, output.views[1].chairs[2].flippedMask);
+        }
+
+        [Test]
+        public void ReturnToLeftRequiresStackDrawOnlyForCurrentPlayer()
+        {
+            CreateRoom(new RoomRules(), humans: 4);
+            int left = output.views[0].turn, s = (left + 1) % 4;
+            int tile = output.views[(ulong)left].rack[0];
+            match.Handle(left, new Command { kind = Intent.Discard, ids = new[] { tile } });
+            match.Handle(s, new Command { kind = Intent.TakeDiscard, seat = left });
+            Assert.AreEqual(tile, output.views[(ulong)s].taken);
+            match.Handle(s, new Command { kind = Intent.Discard, seat = left });
+            var v = WireCopy(output.views[(ulong)s]);
+            Assert.AreEqual(tile, v.chairs[left].discards.Last());
+            Assert.AreEqual(s, v.turn);
+            Assert.True(v.mustDrawStack);
+            Assert.False(output.views[(ulong)left].mustDrawStack);
+            match.Handle(s, new Command { kind = Intent.TakeDiscard, seat = left });
+            Assert.AreEqual("Geri koyduğun taşı tekrar alamazsın; ortadan çek.", output.notice);
+            match.Handle(s, new Command { kind = Intent.DrawStack });
+            Assert.AreEqual(v.count - 1, output.views[(ulong)s].count);
+            Assert.AreEqual(Phase.MustDiscard, output.views[(ulong)s].phase);
+            match.Handle(s, new Command { kind = Intent.Discard });
+            Assert.AreEqual((s + 1) % 4, output.views[(ulong)s].turn);
+            Assert.False(output.views[(ulong)s].mustDrawStack);
+        }
+
+        [Test]
+        public void FinalHandWaitsForHostToStartFreshMatch()
+        {
+            CreateRoom(new RoomRules { Rounds = 1, Teams = true });
+            FinishHand();
+            output.Now += 30;
+            match.Tick(false);
+            match.Handle(0, new Command { kind = Intent.NewHand });
+            match.Handle(1, new Command { kind = Intent.NewMatch });
+            var result = WireCopy(output.views[0]);
+            Assert.AreEqual(1, result.handNumber);
+            Assert.True(result.matchOver);
+            Assert.True(result.chairs.Any(c => c.total != 0));
+            Assert.AreEqual(result.chairs[0].total + result.chairs[2].total, result.chairs[2].teamTotal);
+            match.Handle(0, new Command { kind = Intent.NewMatch });
+            var next = output.views[1];
+            Assert.False(next.matchOver || next.finalized);
+            Assert.AreEqual(1, next.handNumber);
+            Assert.True(next.chairs.All(c => c.total == 0 && c.teamTotal == 0));
+        }
+
+        void FinishHand()
+        {
             for (int step = 0; step < 300 && output.views[0].phase != Phase.HandEnd; step++)
             {
                 int s = output.views[0].turn;
@@ -161,12 +408,20 @@ namespace Okey.Tests
             Assert.False(output.views[1].finalized);
             match.Handle(1, new Command { kind = Intent.ConfirmEnd });
             Assert.True(output.views[0].finalized);
+        }
+
+        [Test]
+        public void TwoHumansTwoBotsFinishAndRestart()
+        {
+            var dealer = output.views[0].dealer;
+            FinishHand();
             output.Now += 9;
             match.Tick(false);
             Assert.AreEqual(Phase.HandEnd, output.views[0].phase);
             output.Now += 1;
             match.Tick(false);
             Assert.AreEqual((dealer + 1) % 4, output.views[0].dealer);
+            Assert.AreEqual(2, output.views[0].handNumber);
             Assert.AreEqual(0, output.views[1].turns);
         }
 
@@ -184,6 +439,7 @@ namespace Okey.Tests
             Assert.True(output.views[1].chairs[0].cigLit);
 
             // Inhale remaining length (15s total) -> burns out and automatically stubs out to Rest.
+            output.Now = 3.4f; // dönüş kilidi (0,35 sn) bitsin
             Send(PropState.CigaretteMouth);
             output.Now = 16f;
             match.Tick(false);
@@ -241,7 +497,12 @@ namespace Okey.Tests
             match.Handle(0, new Command { kind = Intent.Reach, x = .6f, z = .7f });
             CollectionAssert.Contains(output.events, EventKind.Emote);
             CollectionAssert.Contains(output.events, EventKind.Reach);
+        }
 
+        [Test]
+        public void FreeModeCanFlipAnyTile()
+        {
+            CreateRoom(new RoomRules(), mode: RuleMode.Free);
             // Flip a tile face-down on rack (mask synced without leaking tile ID), then flip back face-up.
             int tile = output.views[0].rack[0];
             match.Handle(0, new Command { kind = Intent.FlipTile, value = tile });

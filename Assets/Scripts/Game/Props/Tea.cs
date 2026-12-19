@@ -12,7 +12,9 @@ namespace Okey.Game
         public readonly Transform Spoon;
         readonly MeshFilter liquid;
         readonly AudioSource sfx;
-        static AudioClip clinkClip, pourClip;
+        readonly AudioSource sipSource;
+        bool wasSipping;
+        static AudioClip clinkClip, pourClip, sipClip;
         static Mesh shell, saucer;
         // Shared levels, one per millimetre. Never shrink the waist with the liquid.
         const int Depth = 78;
@@ -62,6 +64,12 @@ namespace Okey.Game
             if (!pourClip) pourClip = MakePourClip();
 
             Glass = Root(seat, "Çay", Rest);
+            sipSource = Glass.gameObject.AddComponent<AudioSource>();
+            sipSource.spatialBlend = 1f;
+            sipSource.minDistance = .65f;
+            sipSource.maxDistance = 5f;
+            sipSource.dopplerLevel = 0f;
+            if (!sipClip) sipClip = MakeSipClip();
             if (!shell)
             {
                 var profile = new List<Vector2> { new(0, -50), new(22, -50), new(24, -48), new(22, -44) };
@@ -75,6 +83,27 @@ namespace Okey.Game
             Vessel(Glass, "İnce belli", shell, Bootstrap.Current.glass);
             liquid = Vessel(Glass, "Dem", null, Paint(0x8b2e09));
             Tick(false);
+        }
+
+        static AudioClip MakeSipClip()
+        {
+            const int rate = 44100;
+            var samples = new float[rate * 3 / 5];
+            var random = new System.Random(101);
+            float air = 0, phase = 0;
+            for (int i = 0; i < samples.Length; i++)
+            {
+                float t = i / (float)rate;
+                float u = Mathf.Clamp01(t / .46f);
+                air += Mathf.Lerp(.52f, .07f, u) * ((float)random.NextDouble() * 2 - 1 - air);
+                float gulp = Mathf.Clamp01((t - .38f) / .21f);
+                phase += 2 * Mathf.PI * Mathf.Lerp(390, 145, gulp) / rate;
+                samples[i] = .58f * air * Mathf.Sin(Mathf.PI * u)
+                    + .14f * Mathf.Sin(phase) * Mathf.Sin(Mathf.PI * gulp);
+            }
+            var clip = AudioClip.Create("ÇayYudumu", samples.Length, 1, rate, false);
+            clip.SetData(samples, 0);
+            return clip;
         }
 
         static AudioClip MakeClinkClip()
@@ -127,6 +156,8 @@ namespace Okey.Game
 
         public void Tick(bool sipping, bool clinking = false)
         {
+            if (sipping && !wasSipping) sipSource.PlayOneShot(sipClip);
+            wasSipping = sipping;
             if (clinking)
             {
                 // Stir spoon energetically inside/around the glass rim ("tıngır tıngır").

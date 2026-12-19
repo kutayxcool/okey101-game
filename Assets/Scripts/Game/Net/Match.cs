@@ -21,16 +21,27 @@ namespace Okey.Game
     internal sealed class Match
     {
         readonly RuleMode mode;
+        readonly RoomRules rules;
         readonly Random random;
         readonly BotPlayer bot;
         readonly Chair[] seats = Enumerable.Range(0, 4).Select(_ => new Chair()).ToArray();
         readonly ulong?[] clients = new ulong?[4];
         readonly float[] sipStart = new float[4];
+        internal const float MinimumSip = 1f, TeaReturn = .35f;
+        // Tek çekiş DizzyPuff saniyeyi geçerse ya da yakın çekişler DizzyLoad'a ulaşırsa baş döner.
+        internal const float RingLock = 1f, DizzyPuff = 4f, DizzyLoad = 7f, LoadDecay = .25f;
+        readonly float[] sipUntil = new float[4], nextSip = new float[4];
+        readonly PropState?[] pendingTea = new PropState?[4];
+        // Sigara: her çekiş en az MinimumSip sürer; halka ve dönüş sırasında yeni çekiş başlamaz.
+        readonly float[] puffUntil = new float[4], nextPuff = new float[4], puffBegan = new float[4];
+        readonly float[] smokeLoad = new float[4], loadAt = new float[4];
+        readonly PropState?[] pendingCig = new PropState?[4];
         readonly float[] puffStart = new float[4];
         readonly float[] lightEnd = new float[4];
         readonly float[] clinkEnd = new float[4];
         readonly float[] lastEmote = new float[4];
         readonly HashSet<int> flippedTiles = new();
+        readonly HashSet<int> botFlipped = new();
         readonly IMatchOutput session;
         GameState game;
         int turns, radioChannel = -1, radioSeekSeq;
@@ -41,7 +52,16 @@ namespace Okey.Game
         float Delay => .8f + (float)random.NextDouble() * 1.2f;
 
         public Match(IMatchOutput session, RuleMode mode, Difficulty difficulty, Random random)
+            : this(session, mode, difficulty, random, new RoomRules()) { }
+
+        public Match(IMatchOutput session, RuleMode mode, Difficulty difficulty, Random random, RoomRules rules)
         {
+            this.rules = new RoomRules
+            {
+                Rounds = rules.Rounds, Teams = rules.Teams, Assisted = rules.Assisted,
+                Doubling = rules.Doubling, Penalties = rules.Penalties,
+                PartnerDoubling = rules.Teams && rules.Doubling && rules.PartnerDoubling
+            };
             this.session = session;
             this.mode = mode;
             this.random = random;
@@ -89,7 +109,7 @@ namespace Okey.Game
             Publish();
         }
 
-        void Deal()
+        void Deal(bool newMatch = false)
         {
             if (game == null)
             {
@@ -100,19 +120,24 @@ namespace Okey.Game
                     seats[s] = new Chair { name = "Bot · " + new[] { "Hasan", "Nihat", "Can", "Ali" }[avatar],
                         bot = true, avatar = avatar };
                 }
-                game = new GameState(random, mode);
+                game = new GameState(random, rules, mode);
             }
+            else if (newMatch) game.NewMatch();
             else game.NewHand();
             for (int s = 0; s < seats.Length; s++)
             {
                 seats[s].selected = 0;
                 seats[s].flippedMask = 0;
-                seats[s].sip = 0;
                 seats[s].cig = 0;
                 seats[s].cigLit = true;
                 SetProp(s, PropState.Rest);
+                seats[s].sip = 0;
+                nextSip[s] = 0;
+                nextPuff[s] = smokeLoad[s] = 0;
+                pendingCig[s] = null;
             }
             flippedTiles.Clear();
+            botFlipped.Clear();
             turns = 0;
             pending = null;
             drinking = -1;
@@ -136,10 +161,45 @@ namespace Okey.Game
             switch (cmd.kind)
             {
                 case Intent.NewHand:
-                    if (s == 0 && game.Finalized) Deal();
+                    if (s == 0 && game.Finalized && !game.MatchOver) Deal();
                     return;
+                case Intent.NewMatch:
+                    if (s == 0 && game.MatchOver) Deal(true);
+                    return;
+                case Intent.AutoArrange:
+                    if (!rules.Assisted)
+                    {
+                        if (clients[s].HasValue) session.Notify(clients[s].Value, "Bu odada yardım kapalı.");
+                        return;
+                    }
+                    if (v.Phase == Phase.HandEnd || (uint)x > 1) return;
+                    if (v.Held.HasValue) game.Drop(s);
+                    c.selected = 0;
+                    var view = game.View(s);
+                    game.ArrangeRack(s, x == 0 ? RackLayout.BestMelds(view) : RackLayout.Pairs(view));
+                    break;
                 case Intent.Prop:
+                    if (c.prop == PropState.TeaMouth && session.Now < sipUntil[s] &&
+                        (PropState)x is PropState.TeaHand or PropState.Rest)
+                    {
+                        if (pendingTea[s] != PropState.Rest) pendingTea[s] = (PropState)x;
+                        return;
+                    }
+                    if (c.prop == PropState.CigaretteMouth && session.Now < puffUntil[s] &&
+                        (PropState)x is PropState.CigaretteHand or PropState.Rest)
+                    {
+                        if (pendingCig[s] != PropState.Rest) pendingCig[s] = (PropState)x;
+                        return;
+                    }
                     if (!SetProp(s, (PropState)x)) return;
+                    break;
+                case Intent.SmokeRing:
+                    UpdateProps(s);
+                    if (c.prop != PropState.CigaretteHand || !c.cigLit || c.cig >= Chair.CigEmpty ||
+                        session.Now < nextPuff[s]) return;
+                    nextPuff[s] = session.Now + RingLock;
+                    c.cig = (byte)Math.Min(Chair.CigEmpty, c.cig + 3);
+                    session.Animate(new GameEvent(EventKind.SmokeRing, s));
                     break;
                 case Intent.ConfirmEnd: game.ConfirmEnd(s); break;
                 case Intent.Pick:
@@ -158,7 +218,12 @@ namespace Okey.Game
                 {
                     int tileId = held >= 0 ? held : (cmd.ids != null && cmd.ids.Length == 1 ? cmd.ids[0] : -1);
                     int targetSeat = cmd.seat >= 0 ? cmd.seat : s;
-                    if (game.Discard(s, tileId, targetSeat).Ok) c.selected = 0;
+                    if (game.Discard(s, tileId, targetSeat).Ok)
+                    {
+                        c.selected = 0;
+                        if (mode == RuleMode.Strict && targetSeat != s && clients[s].HasValue)
+                            session.Notify(clients[s].Value, "Taş sola geri kondu; şimdi ortadan çek.");
+                    }
                     break;
                 }
                 case Intent.Meld:
@@ -250,6 +315,11 @@ namespace Okey.Game
                         }
                     }
                     if (!allowed) return;
+                    if (mode == RuleMode.Strict && !new Tile(x).IsJoker(v.Okey))
+                    {
+                        if (clients[s].HasValue) session.Notify(clients[s].Value, Snapshot.FlipWarning);
+                        return;
+                    }
                     bool nowFlipped = flippedTiles.Add(x);
                     if (!nowFlipped) flippedTiles.Remove(x);
                     session.Animate(new GameEvent(EventKind.MoveRack, s));
@@ -308,18 +378,43 @@ namespace Okey.Game
         void UpdateSip(int s)
         {
             if (seats[s].prop == PropState.TeaMouth)
-                seats[s].sip = (byte)Math.Min(Chair.Empty, Math.Round((session.Now - sipStart[s]) * 10));
+            {
+                float end = pendingTea[s].HasValue ? Math.Min(session.Now, sipUntil[s]) : session.Now;
+                seats[s].sip = (byte)Math.Min(Chair.Empty, Math.Round((end - sipStart[s]) * 10));
+            }
         }
 
         bool UpdateProps(int s)
         {
             var c = seats[s];
             bool changed = false;
+            if (pendingTea[s] is PropState target && session.Now >= sipUntil[s])
+            {
+                UpdateSip(s);
+                c.prop = target;
+                pendingTea[s] = null;
+                nextSip[s] = session.Now + TeaReturn;
+                changed = true;
+            }
+            if (pendingCig[s] is PropState cigTarget && session.Now >= puffUntil[s])
+            {
+                if (c.cigLit && c.prop == PropState.CigaretteMouth)
+                    c.cig = (byte)Math.Min(Chair.CigEmpty, Math.Round((puffUntil[s] - puffStart[s]) * 10));
+                pendingCig[s] = null;
+                if (c.prop == PropState.CigaretteMouth)
+                {
+                    EndPuff(s, puffUntil[s]);
+                    c.prop = cigTarget;
+                    changed = true;
+                }
+            }
             if (c.prop == PropState.CigaretteMouth && c.cigLit)
             {
                 c.cig = (byte)Math.Min(Chair.CigEmpty, Math.Round((session.Now - puffStart[s]) * 10));
                 if (c.cig >= Chair.CigEmpty)
                 {
+                    pendingCig[s] = null;
+                    EndPuff(s, session.Now);
                     c.cigLit = false;
                     c.prop = PropState.Rest;
                     if (clients[s].HasValue)
@@ -349,16 +444,18 @@ namespace Okey.Game
         {
             var c = seats[s];
             UpdateSip(s);
+            bool hadPendingSip = pendingTea[s].HasValue || pendingCig[s].HasValue;
             UpdateProps(s);
             bool valid = state switch
             {
                 PropState.Rest => c.prop != PropState.Rest,
                 PropState.TeaHand => (c.prop == PropState.Rest && c.sip < Chair.Empty) || c.prop == PropState.TeaMouth,
-                PropState.TeaMouth => c.prop == PropState.TeaHand && c.sip < Chair.Empty,
+                PropState.TeaMouth => c.prop == PropState.TeaHand && c.sip < Chair.Empty && session.Now >= nextSip[s],
                 PropState.TeaClink => c.prop == PropState.Rest,
                 PropState.CigaretteHand => (c.prop == PropState.Rest && c.cigLit && c.cig < Chair.CigEmpty) ||
                     c.prop is PropState.CigaretteMouth or PropState.CigaretteLighting,
-                PropState.CigaretteMouth => c.prop == PropState.CigaretteHand && c.cigLit && c.cig < Chair.CigEmpty,
+                PropState.CigaretteMouth => c.prop == PropState.CigaretteHand && c.cigLit && c.cig < Chair.CigEmpty &&
+                    session.Now >= nextPuff[s],
                 PropState.CigaretteUnlit => c.prop == PropState.Rest,
                 PropState.CigaretteLighting => c.prop == PropState.CigaretteUnlit,
                 PropState.RosaryHand => c.prop is PropState.Rest or PropState.RosaryPull,
@@ -367,6 +464,7 @@ namespace Okey.Game
             };
             if (!valid)
             {
+                if (hadPendingSip && !pendingTea[s].HasValue && !pendingCig[s].HasValue) Publish();
                 if (state == PropState.TeaHand && c.prop == PropState.Rest && c.sip >= Chair.Empty)
                 {
                     if (clients[s].HasValue)
@@ -389,13 +487,45 @@ namespace Okey.Game
             {
                 if (c.prop is PropState.CigaretteUnlit or PropState.CigaretteLighting) c.cigLit = false;
             }
-            if (state == PropState.TeaMouth) sipStart[s] = session.Now - c.sip * .1f;
+            if (c.prop == PropState.TeaMouth)
+            {
+                pendingTea[s] = null;
+                nextSip[s] = session.Now + TeaReturn;
+            }
+            if (state == PropState.TeaMouth)
+            {
+                sipStart[s] = session.Now - c.sip * .1f;
+                sipUntil[s] = session.Now + MinimumSip;
+            }
             if (state == PropState.TeaClink) clinkEnd[s] = session.Now + 1.9f;
-            if (state == PropState.CigaretteMouth) puffStart[s] = session.Now - c.cig * .1f;
+            if (c.prop == PropState.CigaretteMouth && state != PropState.CigaretteMouth)
+            {
+                pendingCig[s] = null;
+                EndPuff(s, session.Now);
+            }
+            if (state == PropState.CigaretteMouth)
+            {
+                puffStart[s] = session.Now - c.cig * .1f;
+                puffBegan[s] = session.Now;
+                puffUntil[s] = session.Now + MinimumSip;
+            }
             if (state == PropState.CigaretteUnlit) { c.cig = 0; c.cigLit = false; }
             if (state == PropState.CigaretteLighting) lightEnd[s] = session.Now + 1.35f;
             c.prop = state;
             return true;
+        }
+
+        // Nefes verme: duman miktarı çekiş süresiyle artar. Uzun ya da üst üste çekişte baş döner.
+        void EndPuff(int s, float end)
+        {
+            float duration = Math.Max(0f, end - puffBegan[s]);
+            float intensity = Math.Max(0f, Math.Min(1f, (duration - .3f) / 3.7f));
+            smokeLoad[s] = Math.Max(0f, smokeLoad[s] - (session.Now - loadAt[s]) * LoadDecay) + duration;
+            loadAt[s] = session.Now;
+            bool dizzy = duration >= DizzyPuff || smokeLoad[s] >= DizzyLoad;
+            if (dizzy) smokeLoad[s] = 0;
+            nextPuff[s] = Math.Max(nextPuff[s], session.Now + TeaReturn);
+            session.Animate(new GameEvent(EventKind.Exhale, s, null, (int)Math.Round(intensity * 100), dizzy ? "dizzy" : ""));
         }
 
         void Draw(int s, bool pile, int fromSeat = -1, int tileIndex = -1)
@@ -418,9 +548,12 @@ namespace Okey.Game
                 if (autoStart && clients.Count(x => x.HasValue) >= 2) Deal();
                 return;
             }
+            bool propChanged = false;
+            for (int i = 0; i < 4; i++) propChanged |= UpdateProps(i);
+            if (propChanged) Publish();
             if (game.Finalized)
             {
-                if (session.Now >= restart) Deal();
+                if (!game.MatchOver && session.Now >= restart) Deal();
                 return;
             }
             if (game.Phase == Phase.HandEnd)
@@ -431,10 +564,6 @@ namespace Okey.Game
                 if (changed) Publish();
                 return;
             }
-
-            bool propChanged = false;
-            for (int i = 0; i < 4; i++) propChanged |= UpdateProps(i);
-            if (propChanged) Publish();
 
             if (session.Now >= teaAt)
             {
@@ -450,6 +579,8 @@ namespace Okey.Game
                     drinking = -1;
                 }
                 teaAt = session.Now + (drinking < 0 ? random.Next(15, 32) : Delay);
+                if (drinking >= 0 && seats[drinking].prop == PropState.TeaMouth)
+                    teaAt = Math.Max(teaAt, sipUntil[drinking]);
                 if (seats.Any(c => c.bot)) Publish();
             }
             int s = game.Turn;
@@ -511,11 +642,22 @@ namespace Okey.Game
                     }
                     session.Animate(e);
                 }
+                botFlipped.RemoveWhere(id =>
+                {
+                    bool inRack = Enumerable.Range(0, 4).Any(i => game.View(i).Rack.Any(t => t?.Id == id));
+                    if (!inRack) flippedTiles.Remove(id);
+                    return !inRack;
+                });
                 for (int s = 0; s < 4; s++)
                 {
                     UpdateSip(s);
                     UpdateProps(s);
                     var v = game.View(s);
+                    if (seats[s].bot)
+                    {
+                        foreach (int id in BotPlayer.TilesToFlip(v))
+                            if (flippedTiles.Add(id)) botFlipped.Add(id);
+                    }
                     seats[s].heldSlot = v.Held.HasValue ? Array.FindIndex(v.Rack, t => t?.Id == v.Held.Value.Id) : -1;
                     int fmask = 0;
                     for (int j = 0; j < 30; j++)
@@ -527,6 +669,7 @@ namespace Okey.Game
             {
                 if (!clients[s].HasValue) continue;
                 var state = game == null ? new Snapshot { chairs = seats, me = s, mode = mode } : Snapshot.From(game.View(s), seats, turns);
+                if (game == null) state.SetRules(rules);
                 state.radioChannel = radioChannel;
                 state.radioVolume = radioVolume;
                 state.radioTime = radioTime;

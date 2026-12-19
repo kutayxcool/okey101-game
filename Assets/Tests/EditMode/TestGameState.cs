@@ -62,6 +62,216 @@ namespace Okey.Tests
             Ok(game.Discard(s, v.Hand.First(t => !t.IsJoker(v.Okey)).Id));
         }
 
+        // İlk üç oyuncunun elini ayır, kalan yerleri kullanılmayan taşlarla doldur.
+        private static GameState Room(RoomRules rules, int[] first, int[] second, int[] third = null)
+        {
+            third ??= Array.Empty<int>();
+            var fill = Enumerable.Range(0, 106).Except(first.Concat(second).Concat(third).Append(102));
+            var tail = second.Concat(fill.Take(21 - second.Length)).Concat(third).ToArray();
+            return new GameState(new DealRandom(first, tail), rules);
+        }
+
+        [TestCase(false, false, true, 136)]
+        [TestCase(true, false, true, 111)]
+        [TestCase(true, true, true, 136)]
+        [TestCase(false, false, false, 101)]
+        public void OpeningThreshold(bool teams, bool partner, bool doubling, int expected)
+        {
+            var rules = new RoomRules { Teams = teams, PartnerDoubling = partner, Doubling = doubling };
+            var first = Runs(20, 44, 84).Append(new[] { 60, 62, 64, 66 }).ToArray();
+            var second = Runs(21, 47, 71, 94);
+            var game = Room(rules, new[] { 100 }, Flatten(first), Flatten(second));
+            Ok(game.Discard(0, 100));
+            Ok(game.DrawFromStack(1));
+            Ok(game.OpenMelds(1, first));
+            Assert.AreEqual(doubling ? 111 : 101, game.OpenThreshold(0));
+            Assert.AreEqual(101, game.OpenThreshold(1));
+            NextTurn(game);
+            Ok(game.DrawFromStack(2));
+            if (doubling)
+                Assert.AreEqual("Açılış için en az 111 puan gerekli.", game.OpenMelds(2, second.Take(3)).Message);
+            Ok(game.OpenMelds(2, second));
+            Assert.AreEqual(expected, game.View(0).OpenThreshold);
+        }
+
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        public void BotChecksThresholdBeforeTaking(bool doubling, bool shouldTake)
+        {
+            var runs = Runs(21, 47, 73);
+            int[] hand = Flatten(Runs(20, 46, 72)).Skip(1).Concat(new[] {
+                0, 1, 6, 7, 12, 13, 28, 34, 40, 56, 62, 80, 86 }).ToArray();
+            var game = Room(new RoomRules { Doubling = doubling }, new[] { 100 },
+                Flatten(runs).Append(20).ToArray(), hand);
+            Ok(game.Discard(0, 100));
+            Ok(game.DrawFromStack(1));
+            Ok(game.OpenMelds(1, runs));
+            Ok(game.Discard(1, 20));
+            Assert.AreEqual(shouldTake, new BotPlayer().ShouldTakeDiscard(game.View(2)));
+        }
+
+        [Test]
+        public void CannotReturnAfterLayoffEvenWithoutPenalties()
+        {
+            var runs = Runs(20, 46, 72);
+            var game = Room(new RoomRules { Penalties = false }, new[] { 100, 18 },
+                Flatten(runs).Append(44).ToArray());
+            Ok(game.Discard(0, 100));
+            Ok(game.DrawFromStack(1));
+            Ok(game.OpenMelds(1, runs));
+            Ok(game.Discard(1, game.View(1).Hand.First(t => t.Id != 44).Id));
+            NextTurn(game);
+            NextTurn(game);
+            Ok(game.DrawFromStack(0));
+            Ok(game.Discard(0, 18));
+            Assert.AreEqual(0, game.View(0).Seats[0].Penalties);
+            Ok(game.TakeDiscard(1));
+            Ok(game.AddToMeld(1, 1, 44));
+            Reject(game.Discard(1, 18, 0));
+            Ok(game.AddToMeld(1, 0, 18));
+            Assert.AreEqual(0, game.View(0).Seats[0].Penalties);
+        }
+
+        [Test]
+        public void ReturnLeftAndDraw()
+        {
+            var game = Deal(new[] { 20 }, 78);
+            Ok(game.TakeDiscard(1));
+            Reject(game.Discard(1, 20, 0));
+            Reject(game.Discard(1, 78, 2));
+            Ok(game.Discard(1, 78, 0));
+            var v = game.View(1);
+            Assert.Null(v.Taken);
+            Assert.AreEqual(78, v.Seats[0].Discards.Last().Id);
+            Assert.AreEqual(0, v.Seats[1].Penalties);
+            Assert.AreEqual(1, v.Turn);
+            Assert.AreEqual(Phase.MustDraw, v.Phase);
+            Assert.AreEqual("Geri koyduğun taşı tekrar alamazsın; ortadan çek.", game.TakeDiscard(1).Message);
+            Ok(game.DrawFromStack(1));
+            Assert.AreEqual(Phase.MustDiscard, game.Phase);
+        }
+
+        [TestCase(true, 100)]
+        [TestCase(false, 0)]
+        public void TakenOpeningPenalty(bool penalties, int expected)
+        {
+            var pairs = Enumerable.Range(0, 5).Select(i => new[] { 2*i, 2*i+1 }).ToArray();
+            var game = Room(new RoomRules { Penalties = penalties, Doubling = true },
+                new[] { 0 }, Flatten(pairs).Skip(1).ToArray());
+            Ok(game.Discard(0, 0));
+            Ok(game.TakeDiscard(1));
+            Ok(game.OpenMelds(1, pairs));
+            Assert.AreEqual(101, game.OpenThreshold(2));
+            Assert.AreEqual(expected, game.View(1).Seats[0].Penalties);
+            int events = 0;
+            while (game.TryDequeue(out var e))
+                if (e.Kind == EventKind.Penalty) { Assert.AreEqual(0, e.Seat); events++; }
+            Assert.AreEqual(penalties ? 1 : 0, events);
+        }
+
+        [Test]
+        public void NoPenaltiesStillWarns()
+        {
+            var game = Room(new RoomRules { Penalties = false }, new[] { 78 }, new[] { 79, 104 });
+            Ok(game.Discard(0, 78));
+            Ok(game.TakeDiscard(1));
+            CollectionAssert.AreEquivalent(new[] { 78, 79 }, BotPlayer.TilesToFlip(game.View(1)));
+            Reject(game.Discard(1, 78));
+            Ok(game.Discard(1, 78));
+            Assert.True(game.View(1).Seats.All(s => s.Penalties == 0));
+            while (game.TryDequeue(out var e)) Assert.AreNotEqual(EventKind.Penalty, e.Kind);
+        }
+
+        [TestCase(false, true, 101)]
+        [TestCase(true, true, 0)]
+        [TestCase(false, false, 0)]
+        public void SwapChargesOwner(bool teams, bool penalties, int expected)
+        {
+            var owned = Runs(20, 46, 72);
+            owned[0][1] = 78;
+            var other = Runs(21, 47, 73);
+            var game = Room(new RoomRules { Teams = teams, Penalties = penalties },
+                Flatten(other).Concat(new[] { 100, 22 }).ToArray(), Array.Empty<int>(), Flatten(owned));
+            Ok(game.Discard(0, 100));
+            NextTurn(game);
+            Ok(game.DrawFromStack(2));
+            Ok(game.OpenMelds(2, owned));
+            NextTurn(game);
+            NextTurn(game);
+            Ok(game.DrawFromStack(0));
+            Ok(game.OpenMelds(0, other));
+            Ok(game.AddToMeld(0, 0, 22, swap: true));
+            Assert.AreEqual(expected, game.View(0).Seats[2].Penalties);
+            Assert.AreEqual(0, game.View(0).Seats[0].Penalties);
+        }
+
+        [TestCase(true, 404)]
+        [TestCase(false, 202)]
+        public void MatchLifecycle(bool teams, int total)
+        {
+            Assert.AreEqual(5, new RoomRules().Rounds);
+            Assert.AreEqual(1, new RoomRules { Rounds = 0 }.Rounds);
+            Assert.AreEqual(20, new RoomRules { Rounds = 21 }.Rounds);
+            var game = new GameState(77, new RoomRules { Teams = teams, Rounds = 2, Penalties = false });
+            Reject(game.NewMatch());
+            for (int hand = 1; hand <= 2; hand++)
+            {
+                Assert.AreEqual(hand, game.View(0).HandNumber);
+                for (int i = 0; i < 21; i++) NextTurn(game);
+                Reject(game.ArrangeRack(0, RackLayout.Pairs(game.View(0))));
+                for (int i = 0; i < 3; i++) Ok(game.ConfirmEnd(i));
+                Assert.False(game.MatchOver);
+                Ok(game.ConfirmEnd(3));
+                Assert.AreEqual(hand * total, game.TeamTotal(0));
+                Assert.AreEqual(hand * total, game.View(1).Seats[0].TeamTotal);
+                if (hand == 1) Ok(game.NewHand());
+            }
+            Assert.True(game.View(0).MatchOver);
+            Reject(game.NewHand());
+            Ok(game.NewMatch());
+            Assert.False(game.MatchOver);
+            Assert.AreEqual(1, game.HandNumber);
+            Assert.True(game.View(0).Seats.All(s => s.Total == 0));
+        }
+
+        [TestCase(1)]
+        [TestCase(17)]
+        [TestCase(245)]
+        public void RackLayouts(int seed)
+        {
+            var game = new GameState(seed);
+            for (int s = 0; s < 4; s++)
+            {
+                var v = game.View(s);
+                var layout = RackLayout.BestMelds(v);
+                Assert.AreEqual(HandPlanner.PlanHand(v.Hand, v.Okey).Points,
+                    Scoring.RackMeldPoints(layout, v.Okey, out _));
+                foreach (var slots in new[] { layout, RackLayout.Pairs(v) })
+                {
+                    CollectionAssert.AreEquivalent(v.Hand.Select(t => t.Id), slots.Where(id => id >= 0));
+                    Ok(game.ArrangeRack(s, slots));
+                    CollectionAssert.AreEqual(slots, game.View(s).Rack.Select(t => t?.Id ?? -1));
+                }
+                Reject(game.ArrangeRack(s, new int[29]));
+                layout[Array.IndexOf(layout, -1)] = layout.First(id => id >= 0);
+                Reject(game.ArrangeRack(s, layout));
+            }
+        }
+
+        [Test]
+        public void CrowdedRackKeepsPairsTogether()
+        {
+            var groups = Enumerable.Range(0, 11).Select(i => new[] { 2*i, 2*i+1 }).ToArray();
+            var layout = RackLayout.Arrange(groups, Array.Empty<int>());
+            CollectionAssert.AreEquivalent(Flatten(groups), layout.Where(id => id >= 0));
+            foreach (var pair in groups)
+            {
+                int start = Array.IndexOf(layout, pair[0]);
+                Assert.AreNotEqual(14, start % 15);
+                Assert.AreEqual(pair[1], layout[start + 1]);
+            }
+        }
+
         [Test]
         public void SeededDealAndTurnOrder()
         {
