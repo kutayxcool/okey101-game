@@ -13,7 +13,7 @@ namespace Okey.Game
     {
         static readonly Dictionary<int, Sprite> fillSprites = new();
         static readonly Dictionary<int, Sprite> rimSprites = new();
-        static Sprite shadowSprite;
+        static Sprite shadowSprite, yazBozSprite;
 
         public static Sprite RoundedFill(int radius, float verticalGradient = 0.16f)
         {
@@ -129,6 +129,116 @@ namespace Okey.Game
                 SpriteMeshType.FullRect, new Vector4(border, border, border, border));
             shadowSprite.hideFlags = HideFlags.HideAndDontSave;
             return shadowSprite;
+        }
+
+        /// <summary>
+        /// Procedurally generates a traditional Turkish coffeehouse ruled "Yaz-Boz" tally notebook sheet
+        /// (warm cream paper fiber grain, horizontal blue notebook lines, red margin line, and aged edges).
+        /// </summary>
+        public static Sprite YazBozPaperSprite()
+        {
+            if (yazBozSprite) return yazBozSprite;
+
+            const int w = 512, h = 512;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp,
+                hideFlags = HideFlags.HideAndDontSave
+            };
+
+            var pixels = new Color32[w * h];
+            var rng = new System.Random(10199);
+
+            for (int y = 0; y < h; y++)
+            {
+                float ny = (float)y / (h - 1);
+                // Distance from top (top is y = h - 1 in Unity texture coordinates).
+                int fromTop = (h - 1) - y;
+                bool isHeaderDoubleLine = fromTop == 74 || fromTop == 78;
+                bool isRuledLine = fromTop > 88 && ((fromTop - 88) % 28 == 0);
+
+                for (int x = 0; x < w; x++)
+                {
+                    float nx = (float)x / (w - 1);
+                    float edgeX = Mathf.Min(nx, 1f - nx);
+                    float edgeY = Mathf.Min(ny, 1f - ny);
+                    float vignette = 1f - Mathf.Clamp01(1f - Mathf.Min(edgeX, edgeY) * 14f) * 0.085f;
+                    float grain = (float)(rng.NextDouble() - 0.5) * 0.022f;
+
+                    // Warm vintage cream paper base.
+                    float r = (0.960f + grain) * vignette;
+                    float g = (0.922f + grain) * vignette;
+                    float b = (0.835f + grain) * vignette;
+
+                    // Subtle spiral notebook punch holes along the very top edge.
+                    if (fromTop >= 6 && fromTop <= 18)
+                    {
+                        int localX = (x + 16) % 32 - 16;
+                        int localY = fromTop - 12;
+                        if (localX * localX + localY * localY <= 25)
+                        {
+                            r *= 0.34f; g *= 0.28f; b *= 0.22f;
+                        }
+                    }
+
+                    // Horizontal light-blue ruled notebook lines.
+                    if (isRuledLine && x > 14 && x < w - 14)
+                    {
+                        r = Mathf.Lerp(r, 0.44f, 0.34f);
+                        g = Mathf.Lerp(g, 0.62f, 0.34f);
+                        b = Mathf.Lerp(b, 0.78f, 0.34f);
+                    }
+
+                    // Double red-brown header rule under notebook title.
+                    if (isHeaderDoubleLine && x > 14 && x < w - 14)
+                    {
+                        r = Mathf.Lerp(r, 0.64f, 0.55f);
+                        g = Mathf.Lerp(g, 0.22f, 0.55f);
+                        b = Mathf.Lerp(b, 0.18f, 0.55f);
+                    }
+
+                    // Classic vertical red margin line on the left.
+                    if ((x == 68 || x == 69) && fromTop > 26 && fromTop < h - 14)
+                    {
+                        r = Mathf.Lerp(r, 0.78f, 0.46f);
+                        g = Mathf.Lerp(g, 0.26f, 0.46f);
+                        b = Mathf.Lerp(b, 0.22f, 0.46f);
+                    }
+
+                    // Soft vertical column separators for the 4 players.
+                    if (fromTop > 78 && fromTop < h - 18)
+                    {
+                        int colW = (w - 84) / 4;
+                        for (int c = 1; c < 4; c++)
+                        {
+                            int cx = 70 + c * colW;
+                            if (x == cx)
+                            {
+                                r = Mathf.Lerp(r, 0.42f, 0.28f);
+                                g = Mathf.Lerp(g, 0.50f, 0.28f);
+                                b = Mathf.Lerp(b, 0.60f, 0.28f);
+                            }
+                        }
+                    }
+
+                    // Soft rounded outer corners.
+                    float sdf = RoundedBoxSdf(x + 0.5f - w * 0.5f, y + 0.5f - h * 0.5f, w * 0.5f - 1f, h * 0.5f - 1f, 10f);
+                    float alpha = Mathf.Clamp01(0.5f - sdf);
+
+                    pixels[y * w + x] = new Color32(
+                        (byte)Mathf.Clamp(Mathf.RoundToInt(r * 255f), 0, 255),
+                        (byte)Mathf.Clamp(Mathf.RoundToInt(g * 255f), 0, 255),
+                        (byte)Mathf.Clamp(Mathf.RoundToInt(b * 255f), 0, 255),
+                        (byte)Mathf.Clamp(Mathf.RoundToInt(alpha * 255f), 0, 255));
+                }
+            }
+
+            tex.SetPixels32(pixels);
+            tex.Apply(false, true);
+            yazBozSprite = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+            yazBozSprite.hideFlags = HideFlags.HideAndDontSave;
+            return yazBozSprite;
         }
 
         static float RoundedBoxSdf(float px, float py, float bx, float by, float r)

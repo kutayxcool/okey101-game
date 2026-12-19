@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using Okey.Core;
@@ -7,24 +8,79 @@ using static Okey.Game.Shapes;
 namespace Okey.Game
 {
     // The printed front and the rounded rim share a mesh and a draw call.
+    // Supports object pooling and frame-staggered texture prewarming to avoid match-start hitches.
     internal static class Tiles
     {
         public const float ThicknessRatio = .24f;
-        const int TexW = 256, TexH = 352;
+        const int TexW = 192, TexH = 256;
         static Mesh body;
         static Material ivory, ghost, ghostSnapped;
-        static MaterialPropertyBlock selection;
+        static MaterialPropertyBlock selection, clearBlock;
         static readonly Material[] faces = new Material[53];
+        static readonly Stack<Transform> pool = new(128);
+        static Transform poolHolder;
+        static bool prewarming;
+
+        public static int PooledCount => pool.Count;
+
+        public static IEnumerator PrewarmAllFaces(int perFrame = 2)
+        {
+            if (prewarming) yield break;
+            prewarming = true;
+            try
+            {
+                if (!body) body = Bevel();
+                EnsureMaterials();
+                int baked = 0;
+                for (int key = 0; key < faces.Length; key++)
+                {
+                    if (faces[key]) continue;
+                    faces[key] = Draw(new Tile(key * 2));
+                    baked++;
+                    if (baked >= perFrame)
+                    {
+                        baked = 0;
+                        yield return null;
+                    }
+                }
+            }
+            finally
+            {
+                prewarming = false;
+            }
+        }
 
         public static Transform Make(Transform parent, Vector3 pos, int id, float width, bool flat = false, bool selected = false)
         {
-            var t = Root(parent, "Taş", pos);
-            t.localScale = new Vector3(width, width * 1.34f, width * ThicknessRatio);
-            if (flat) t.localRotation = Quaternion.Euler(90, 0, 0);
             if (!body) body = Bevel();
-            t.gameObject.AddComponent<MeshFilter>().sharedMesh = body;
             EnsureMaterials();
-            var renderer = t.gameObject.AddComponent<MeshRenderer>();
+
+            Transform t = null;
+            MeshRenderer renderer = null;
+            while (pool.Count > 0 && !t)
+            {
+                var cand = pool.Pop();
+                if (!cand) continue;
+                t = cand;
+                renderer = t.GetComponent<MeshRenderer>();
+            }
+
+            if (!t)
+            {
+                t = Root(parent, "Taş", pos);
+                t.gameObject.AddComponent<MeshFilter>().sharedMesh = body;
+                renderer = t.gameObject.AddComponent<MeshRenderer>();
+            }
+            else
+            {
+                t.SetParent(parent, false);
+                t.localPosition = pos;
+                t.gameObject.SetActive(true);
+            }
+
+            t.localScale = new Vector3(width, width * 1.34f, width * ThicknessRatio);
+            t.localRotation = flat ? Quaternion.Euler(90, 0, 0) : Quaternion.identity;
+
             renderer.sharedMaterial = ivory;
             if (id >= 0)
             {
@@ -32,8 +88,30 @@ namespace Okey.Game
                 if (!faces[key]) faces[key] = Draw(new Tile(id));
                 renderer.sharedMaterial = faces[key];
             }
-            if (selected) renderer.SetPropertyBlock(selection);
+            renderer.SetPropertyBlock(selected ? selection : clearBlock);
             return t;
+        }
+
+        public static void Release(Transform tile)
+        {
+            if (!tile) return;
+            if (!poolHolder)
+            {
+                var holderObj = new GameObject("TasHavuzu");
+                UnityEngine.Object.DontDestroyOnLoad(holderObj);
+                holderObj.SetActive(false);
+                poolHolder = holderObj.transform;
+            }
+            tile.gameObject.SetActive(false);
+            tile.SetParent(poolHolder, false);
+            pool.Push(tile);
+        }
+
+        public static void ReleaseList(List<Transform> list)
+        {
+            if (list == null) return;
+            for (int i = 0; i < list.Count; i++) Release(list[i]);
+            list.Clear();
         }
 
         public static Transform MakeGhost(Transform parent, Vector3 pos, float width, bool flat = true)
@@ -64,6 +142,7 @@ namespace Okey.Game
             ivory.SetFloat("_Smoothness", .58f);
             selection = new MaterialPropertyBlock();
             selection.SetColor("_BaseColor", new Color32(255, 198, 96, 255));
+            clearBlock = new MaterialPropertyBlock();
             ghost = new Material(Bootstrap.Current.glass);
             ghost.SetColor("_BaseColor", new Color(.98f, .86f, .38f, .46f));
             ghostSnapped = new Material(Bootstrap.Current.glass);

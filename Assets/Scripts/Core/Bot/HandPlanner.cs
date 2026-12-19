@@ -28,13 +28,22 @@ namespace Okey.Core.Bot
                 if (same.Length == 2) pairs.Add(new[] { same[0].Id, same[1].Id });
                 else single.Add(same[0]);
             }
-            foreach (var t in single)
+            // Pair any Okey (joker) tile with the highest-value unpaired tile (or requiredId first when forced).
+            var orderedSingles = single
+                .OrderByDescending(t => requiredId.HasValue && t.Id == requiredId.Value)
+                .ThenByDescending(t => t.Resolve(okey).Number)
+                .ThenBy(t => (int)t.Resolve(okey).Color)
+                .ThenBy(t => t.Id);
+            foreach (var t in orderedSingles)
             {
                 if (wild.Count == 0) break;
                 pairs.Add(new[] { t.Id, wild.Dequeue().Id });
             }
             if (wild.Count == 2) pairs.Add(new[] { wild.Dequeue().Id, wild.Dequeue().Id });
-            return pairs.OrderByDescending(p => requiredId.HasValue && p.Contains(requiredId.Value)).ToArray();
+            return pairs
+                .OrderByDescending(p => requiredId.HasValue && p.Contains(requiredId.Value))
+                .ThenByDescending(p => new Tile(p[0]).IsJoker(okey) ? 13 : new Tile(p[0]).Resolve(okey).Number)
+                .ToArray();
         }
 
         // A bit identifies a physical tile, so two copies never compete for the same bit.

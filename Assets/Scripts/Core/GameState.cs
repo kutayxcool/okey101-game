@@ -24,6 +24,15 @@ namespace Okey.Core
         private readonly Random random;
         private readonly Player[] players = new Player[4];
         private readonly int[] totals = new int[4];
+        private readonly int[] wallets =
+        {
+            StakeLedger.DefaultStartingWallet,
+            StakeLedger.DefaultStartingWallet,
+            StakeLedger.DefaultStartingWallet,
+            StakeLedger.DefaultStartingWallet
+        };
+        private readonly List<int[]> handHistory = new();
+        private MatchSettlement lastSettlement;
         private readonly Stack<Tile> stack = new();
         private readonly List<Meld> table = new();
         private readonly Queue<GameEvent> events = new();
@@ -73,7 +82,16 @@ namespace Okey.Core
             this.random = random ?? throw new ArgumentNullException(nameof(random));
             Mode = mode;
             Dealer = random.Next(4);
+            DeductEntryStakes();
             Deal();
+        }
+
+        private void DeductEntryStakes()
+        {
+            handHistory.Clear();
+            lastSettlement = null;
+            if (rules.Stake <= 0) return;
+            for (int i = 0; i < 4; i++) wallets[i] -= rules.Stake;
         }
 
         private void Deal()
@@ -111,6 +129,7 @@ namespace Okey.Core
             Array.Clear(totals, 0, totals.Length);
             HandNumber = 1;
             Dealer = random.Next(4);
+            DeductEntryStakes();
             Deal();
             return Success;
         }
@@ -135,13 +154,18 @@ namespace Okey.Core
                 Seat = seat, Turn = Turn, Dealer = Dealer, Phase = Phase, Mode = Mode,
                 StackCount = stack.Count, Indicator = Indicator, Table = table.ToArray(),
                 Finisher = Finisher, Finalized = Finalized, DiscardHistory = history.ToArray(),
+                HandHistory = handHistory.Select(row => (int[])row.Clone()).ToArray(),
                 Rack = players[seat].Rack.ToArray(), Held = players[seat].Held,
                 Taken = seat == Turn ? taken : null,
                 Seats = players.Select((p, i) => new SeatView
                 {
                     Occupied = p.Rack.Select(t => t.HasValue).ToArray(), Holding = p.Held.HasValue,
                     Discards = p.Discards.ToArray(), Opening = p.Opening, Penalties = p.Penalties,
-                    Confirmed = p.Confirmed, Total = totals[i], TeamTotal = TeamTotal(i), HandScore = p.Score
+                    Confirmed = p.Confirmed, Total = totals[i], TeamTotal = TeamTotal(i), HandScore = p.Score,
+                    Wallet = wallets[i],
+                    MatchRank = lastSettlement != null ? lastSettlement.Ranks[i] : 0,
+                    MatchPayout = lastSettlement != null ? lastSettlement.Payouts[i] : 0,
+                    MatchNet = lastSettlement != null ? lastSettlement.NetChanges[i] : 0
                 }).ToArray()
             };
         }
@@ -518,8 +542,20 @@ namespace Okey.Core
             Emit(EventKind.Confirm, seat);
             if (players.All(p => p.Confirmed))
             {
-                for (int s = 0; s < 4; s++) totals[s] += players[s].Score.Value;
+                var handRow = new int[4];
+                for (int s = 0; s < 4; s++)
+                {
+                    handRow[s] = players[s].Score.Value;
+                    totals[s] += handRow[s];
+                }
+                handHistory.Add(handRow);
                 Finalized = true;
+                if (MatchOver)
+                {
+                    lastSettlement = StakeLedger.Settle(rules.Stake, totals, rules.Teams,
+                        new[] { TeamTotal(0), TeamTotal(1), TeamTotal(2), TeamTotal(3) });
+                    for (int s = 0; s < 4; s++) wallets[s] += lastSettlement.Payouts[s];
+                }
                 Emit(EventKind.Finalized, -1);
             }
             return Success;

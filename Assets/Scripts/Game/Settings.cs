@@ -19,6 +19,7 @@ namespace Okey.Game
         public readonly RoomRules rules = new()
         {
             Rounds = PlayerPrefs.GetInt("rounds", 5),
+            Stake = PlayerPrefs.GetInt("stake", 1000),
             Teams = PlayerPrefs.GetInt("teams") != 0,
             Assisted = PlayerPrefs.GetInt("assisted") != 0,
             Doubling = PlayerPrefs.GetInt("doubling") != 0,
@@ -54,6 +55,7 @@ namespace Okey.Game
             PlayerPrefs.SetInt("bot", (int)difficulty);
             PlayerPrefs.SetInt("rules", (int)mode);
             PlayerPrefs.SetInt("rounds", rules.Rounds);
+            PlayerPrefs.SetInt("stake", rules.Stake);
             PlayerPrefs.SetInt("teams", rules.Teams ? 1 : 0);
             PlayerPrefs.SetInt("assisted", rules.Assisted ? 1 : 0);
             PlayerPrefs.SetInt("doubling", rules.Doubling ? 1 : 0);

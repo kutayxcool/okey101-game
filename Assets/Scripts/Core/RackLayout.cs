@@ -17,8 +17,18 @@ namespace Okey.Core
 
         public static int[] Pairs(GameView v) => Layout(v, HandPlanner.BestPairs(v.Hand, v.Okey));
 
-        private static int[] Layout(GameView v, int[][] groups) =>
-            Arrange(groups, v.Hand.Select(t => t.Id).Except(groups.SelectMany(g => g)));
+        private static int[] Layout(GameView v, int[][] groups)
+        {
+            var used = new HashSet<int>(groups.SelectMany(g => g));
+            var sortedSingles = v.Hand
+                .Where(t => !used.Contains(t.Id))
+                .OrderBy(t => t.IsJoker(v.Okey) ? 1 : 0)
+                .ThenBy(t => t.IsJoker(v.Okey) ? 99 : t.Resolve(v.Okey).Number)
+                .ThenBy(t => t.IsJoker(v.Okey) ? 99 : (int)t.Resolve(v.Okey).Color)
+                .ThenBy(t => t.Id)
+                .Select(t => t.Id);
+            return Arrange(groups, sortedSingles);
+        }
 
         public static int[] Arrange(IReadOnlyList<int[]> groups, IEnumerable<int> rest)
         {
@@ -41,12 +51,8 @@ namespace Okey.Core
                         var rack = Enumerable.Repeat(-1, 30).ToArray();
                         for (int i = 0; i < groups.Count; i++)
                             groups[i].CopyTo(rack, slots[i]);
-                        int spare = 30 - start - loose.Length;
                         foreach (int id in loose)
-                        {
                             rack[start++] = id;
-                            if (start % 15 != 0 && spare > 0) { start++; spare--; }
-                        }
                         return rack;
                     }
                 }

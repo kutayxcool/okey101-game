@@ -9,8 +9,13 @@ namespace Okey.Game
         const int Walnut = 0x633521, Oak = 0xb77944, Brass = 0xcb9950;
         public static void Build(Transform root)
         {
+            // Moody dim Turkish coffeehouse ambient & smoky exponential fog fading distant walls into darkness.
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(.49f, .435f, .385f);
+            RenderSettings.ambientLight = new Color(.058f, .045f, .036f);
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            RenderSettings.fogColor = new Color(.032f, .023f, .019f);
+            RenderSettings.fogDensity = .135f;
             if (Current && Current.floor)
                 Block(root, new(0, -.05f, 0), new(12, .1f, 12), Current.floor, Oak);
             else
@@ -44,9 +49,9 @@ namespace Okey.Game
                 Lamp(table, false);
                 Place(wall, "fancy_picture_frame_01", new(2.92f, 1.86f, 5.9f));
                 if (i % 2 == 0) Place(wall, "potted_plant_02", new(4.99f, 0, 5.02f), i * 39);
-                // Framed blue evening window, vertical mullions and brass sill.
+                // Framed deep night window, vertical mullions and brass sill.
                 Box(wall, new(-2.55f, 2.31f, 5.85f), new(2.52f, 2, .12f), Walnut);
-                Box(wall, new(-2.55f, 2.31f, 5.76f), new(2.3f, 1.8f, .06f), 0x385465, true);
+                Box(wall, new(-2.55f, 2.31f, 5.76f), new(2.3f, 1.8f, .06f), 0x101c26, true);
                 for (int j = -1; j <= 1; j++)
                     Box(wall, new(-2.55f + j * .58f, 2.31f, 5.68f), new(.05f, 1.84f, .09f), Walnut);
                 Box(wall, new(-2.55f, 2.58f, 5.68f), new(2.36f, .05f, .09f), Walnut);
@@ -83,11 +88,11 @@ namespace Okey.Game
             float z = cabinet ? 4.43f : 5.1f;
             Block(root, new(.3f, .53f, z), new(2.52f, 1.06f, .75f), Current?.panels, Walnut);
             Block(root, new(.3f, 1.09f, z), new(2.64f, .08f, .84f), Current?.walnut, Oak);
-            var light = Root(root, "Çay ocağı", new(.2f, 2.45f, 3.71f)).gameObject.AddComponent<Light>();
+            var light = Root(root, "Çay ocağı", new(.2f, 2.35f, 3.85f)).gameObject.AddComponent<Light>();
             light.type = LightType.Point;
-            light.color = new Color(1, .78f, .53f);
-            light.range = 3.4f;
-            light.intensity = 5;
+            light.color = new Color(1, .70f, .40f);
+            light.range = 3.0f;
+            light.intensity = 1.35f;
             for (int i = 0; i < 2; i++)
             {
                 float x = -.23f + .83f * i;
@@ -135,17 +140,25 @@ namespace Okey.Game
             }
             var light = Root(lamp, "Işık", new(0, -.16f, 0)).gameObject.AddComponent<Light>();
             light.type = main ? LightType.Spot : LightType.Point;
-            light.color = main ? new Color(1, .92f, .8f) : new Color(1, .83f, .66f);
-            light.intensity = main ? 8 : 5;
-            light.range = main ? 5 : 4.7f;
+            light.color = main ? new Color(1, .90f, .73f) : new Color(1, .72f, .45f);
+            light.intensity = main ? 17.5f : .42f;
+            light.range = main ? 5.6f : 2.1f;
             if (!main) return;
             light.transform.localRotation = Quaternion.Euler(90, 0, 0);
-            light.spotAngle = 136;
-            light.innerSpotAngle = 98;
+            light.spotAngle = 86;
+            light.innerSpotAngle = 48;
             light.shadows = LightShadows.Soft;
-            light.shadowStrength = .7f;
+            light.shadowStrength = .86f;
             light.shadowBias = .025f;
             light.shadowNormalBias = .18f;
+
+            // Warm table-bounce fill so the 4 players' faces and tiles glow softly while the room stays in shadow.
+            var bounce = Root(p, "MasaYansımaIşığı", new(0, 1.06f, 0)).gameObject.AddComponent<Light>();
+            bounce.type = LightType.Point;
+            bounce.color = new Color(1f, .86f, .64f);
+            bounce.intensity = 1.65f;
+            bounce.range = 2.65f;
+            bounce.shadows = LightShadows.None;
         }
 
         static void Chair(Transform p, float z)

@@ -56,6 +56,10 @@ namespace Okey.Core
         public int TeamTotal { get; internal set; }
         public int Total { get; internal set; }
         public int? HandScore { get; internal set; }
+        public int Wallet { get; internal set; }
+        public int MatchRank { get; internal set; }
+        public int MatchPayout { get; internal set; }
+        public int MatchNet { get; internal set; }
     }
 
     public sealed class GameView
@@ -84,5 +88,6 @@ namespace Okey.Core
         public GameEvent[] DiscardHistory { get; internal set; }
         public int? Finisher { get; internal set; }
         public bool Finalized { get; internal set; }
+        public int[][] HandHistory { get; internal set; }
     }
 }

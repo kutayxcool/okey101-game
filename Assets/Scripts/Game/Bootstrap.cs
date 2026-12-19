@@ -103,6 +103,11 @@ namespace Okey.Game
             smoke = args.Contains("-okeySmoke");
             if (Application.isBatchMode) Application.targetFrameRate = 35;
             if (!Application.isBatchMode || args.Contains("-okeySceneTest")) ui = new Interface(this);
+            if (!Application.isBatchMode)
+            {
+                Ambience.PrewarmClips();
+                StartCoroutine(Tiles.PrewarmAllFaces(2));
+            }
             if (args.Contains("-okeyHost") || args.Contains("-okeyJoin"))
                 Connect(args.Contains("-okeyHost"), settings.address, Arg("-okeyPort", "7777"));
         }

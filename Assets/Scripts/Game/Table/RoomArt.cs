@@ -9,6 +9,7 @@ namespace Okey.Game
         public GameObject[] models;
         // Fixed avatar indices in the same order as Settings and the network snapshot.
         public GameObject[] characters;
+        public GameObject cemalDayi;
 
         public static RoomArt Current => Bootstrap.Current && Bootstrap.Current.art ? Bootstrap.Current.art : null;
 

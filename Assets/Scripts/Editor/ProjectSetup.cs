@@ -58,7 +58,7 @@ namespace Okey.EditorTools
             }
             QualitySettings.SetQualityLevel(current, false);
             PlayerSettings.companyName = PlayerSettings.productName = "Okey 101 Kahvehane";
-            PlayerSettings.bundleVersion = "1.3.0";
+            PlayerSettings.bundleVersion = "1.4.0";
             PlayerSettings.runInBackground = true;
             var settings = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0]);
             settings.FindProperty("activeInputHandler").intValue = 1;
@@ -166,10 +166,10 @@ namespace Okey.EditorTools
             bloom.intensity.Override(.18f);
             bloom.scatter.Override(.54f);
             var color = Effect<ColorAdjustments>();
-            color.postExposure.Override(.25f);
-            color.colorFilter.Override(new Color(1, .98f, .94f));
-            color.contrast.Override(4);
-            Effect<Vignette>().intensity.Override(.19f);
+            color.postExposure.Override(.12f);
+            color.colorFilter.Override(new Color(1, .97f, .92f));
+            color.contrast.Override(8);
+            Effect<Vignette>().intensity.Override(.28f);
             EditorUtility.SetDirty(profile);
             return profile;
         }

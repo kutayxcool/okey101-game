@@ -24,6 +24,97 @@ namespace Okey.EditorTools
             return Styles.Select(name => GenerateOne(name, lit)).ToArray();
         }
 
+        internal static GameObject GenerateNpc(string name, Shader lit)
+        {
+            foreach (var dir in new[] { Materials, Prefabs })
+                if (!AssetDatabase.IsValidFolder(dir))
+                    AssetDatabase.CreateFolder(dir.Substring(0, dir.LastIndexOf('/')), "Characters");
+
+            string prefix = $"{Source}/{name}/{name}";
+            string file = prefix + ".fbx";
+            if (!(AssetImporter.GetAtPath(file) is ModelImporter importer))
+            {
+                Debug.LogWarning($"NPC karakter bulunamadı: {file}");
+                return null;
+            }
+            importer.optimizeGameObjects = false;
+            importer.addCollider = false;
+            importer.importCameras = importer.importLights = false;
+            importer.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
+            importer.materialLocation = ModelImporterMaterialLocation.InPrefab;
+            importer.animationType = ModelImporterAnimationType.None;
+            if (AssetDatabase.WriteImportSettingsIfDirty(file))
+                AssetDatabase.ImportAsset(file, ImportAssetOptions.ForceSynchronousImport);
+
+            var source = AssetDatabase.LoadAssetAtPath<GameObject>(file);
+            if (!source) throw new IOException($"NPC açılamadı: {file}");
+            var wrapper = new GameObject(name);
+            try
+            {
+                var model = (GameObject)PrefabUtility.InstantiatePrefab(source, wrapper.transform);
+                foreach (var r in model.GetComponentsInChildren<MeshRenderer>(true))
+                    r.sharedMaterials = r.sharedMaterials.Select(m => NpcSurface(m, lit)).ToArray();
+                var saved = PrefabUtility.SaveAsPrefabAsset(wrapper, $"{Prefabs}/{name}.prefab");
+                if (!saved) throw new IOException($"NPC kaydedilemedi: {name}");
+                return saved;
+            }
+            finally { Object.DestroyImmediate(wrapper); }
+        }
+
+        static Material NpcSurface(Material source, Shader lit)
+        {
+            string key = source ? source.name : "Cemal_Default";
+            string path = $"{Materials}/{key}.mat";
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (!material)
+            {
+                material = new Material(lit);
+                AssetDatabase.CreateAsset(material, path);
+            }
+            material.shader = lit;
+
+            Color tint = source && source.HasProperty("_BaseColor") ? source.GetColor("_BaseColor") :
+                source && source.HasProperty("_Color") ? source.GetColor("_Color") : Color.white;
+            float metallic = source && source.HasProperty("_Metallic") ? source.GetFloat("_Metallic") : 0f;
+            float smoothness = source && source.HasProperty("_Smoothness") ? source.GetFloat("_Smoothness") : .32f;
+
+            bool transparent = key == "Mat_Tea_Glass" || key == "Mat_Tea_Liquid" || key == "Mat_Eye_Cornea";
+            if (key == "Mat_Tea_Glass") { tint = new Color(.90f, .96f, 1f, .24f); smoothness = .94f; }
+            else if (key == "Mat_Tea_Liquid") { tint = new Color(.48f, .07f, .012f, .88f); smoothness = .92f; }
+            else if (key == "Mat_Eye_Cornea") { tint = new Color(1f, 1f, 1f, .10f); smoothness = .96f; }
+            else if (key == "Mat_Brass_Antique") { metallic = .88f; smoothness = .66f; }
+            else if (key == "Mat_Silver_Spoon") { metallic = .92f; smoothness = .76f; }
+            else if (key == "Mat_Porcelain_Saucer") { smoothness = .84f; }
+            else if (key == "Mat_Skin_Cemal") { smoothness = .36f; }
+
+            material.SetColor("_BaseColor", tint);
+            material.SetFloat("_Metallic", metallic);
+            material.SetFloat("_Smoothness", smoothness);
+            if (transparent)
+            {
+                material.SetFloat("_Surface", 1);
+                material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                material.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+                material.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+                material.SetFloat("_ZWrite", key == "Mat_Tea_Liquid" ? 1 : 0);
+                material.SetOverrideTag("RenderType", "Transparent");
+                material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                material.SetShaderPassEnabled("ShadowCaster", false);
+                material.renderQueue = (int)RenderQueue.Transparent;
+            }
+            else
+            {
+                material.SetFloat("_Surface", 0);
+                material.SetFloat("_ZWrite", 1);
+                material.SetOverrideTag("RenderType", "Opaque");
+                material.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                material.SetShaderPassEnabled("ShadowCaster", true);
+                material.renderQueue = (int)RenderQueue.Geometry;
+            }
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
         static GameObject GenerateOne(string name, Shader lit)
         {
             string prefix = $"{Source}/{name}/{name}";
