@@ -26,6 +26,9 @@ namespace Okey.Game
         public GameUpdateService Updater { get; private set; }
         public IMenuMusicController MenuMusic { get; private set; }
         public Snapshot View { get; private set; }
+        public string TableCode { get; private set; }
+        public bool Online { get; private set; }
+        int connectAttempt;
         public bool Host => manager.IsHost;
         public bool TopDown => controls != null && controls.TopDown;
         public bool EmoteOpen => controls != null && controls.EmoteOpen;
@@ -125,6 +128,8 @@ namespace Okey.Game
             }
             settings.port = number;
             settings.address = ip.ToString();
+            Online = false;
+            TableCode = null;
             var transport = GetComponent<UnityTransport>();
             transport.SetConnectionData(host ? "127.0.0.1" : settings.address, number, host ? "0.0.0.0" : null);
             waiting = true;
@@ -134,11 +139,50 @@ namespace Okey.Game
             if (host) Instantiate(sessionPrefab).GetComponent<NetworkObject>().Spawn();
         }
 
-        void Failed() => Leave("Bağlantı kurulamadı.");
+        /// <summary>Online (Masa Kodu) via Unity Relay. Reuses the same NGO host/client + Session flow as LAN.</summary>
+        public async void ConnectOnline(bool host, string code = null)
+        {
+            if (manager.IsListening || manager.ShutdownInProgress || waiting) return;
+            code = RelayConnector.NormalizeCode(code);
+            if (!host && !RelayConnector.LooksLikeCode(code)) { Toast("Geçersiz masa kodu"); return; }
+            int attempt = ++connectAttempt;
+            Online = true;
+            TableCode = host ? null : code;
+            waiting = true;
+            deadline = Time.time + 30;
+            ui?.Connecting("Sunucuya bağlanılıyor...");
+            var transport = GetComponent<UnityTransport>();
+            try
+            {
+                if (host) TableCode = await RelayConnector.HostAsync(transport);
+                else await RelayConnector.JoinAsync(transport, code);
+            }
+            catch (Exception e)
+            {
+                if (attempt != connectAttempt) return;
+                Debug.LogWarning("OKEY relay " + e);
+                waiting = false;
+                Online = false;
+                TableCode = null;
+                ui?.OnlineMenu();
+                Toast(RelayConnector.Describe(e));
+                return;
+            }
+            if (attempt != connectAttempt || !waiting) return; // cancelled while awaiting
+            deadline = Time.time + 18;
+            Debug.Log($"OKEY relay {(host ? "host" : "join")} code={TableCode}");
+            if (!(host ? manager.StartHost() : manager.StartClient())) { Failed(); return; }
+            if (host) Instantiate(sessionPrefab).GetComponent<NetworkObject>().Spawn();
+        }
+
+        void Failed() => Leave(Online ? "Masa dolu veya bağlantı kurulamadı." : "Bağlantı kurulamadı.");
         void Disconnected(ulong id)
         {
             if (leaving || (manager.IsServer && id != manager.LocalClientId)) return;
-            Leave(string.IsNullOrEmpty(manager.DisconnectReason) ? "Bağlantı kesildi." : manager.DisconnectReason);
+            string reason = manager.DisconnectReason;
+            if (string.IsNullOrEmpty(reason))
+                reason = !manager.IsServer && View != null ? "Kurucu (Host) masadan ayrıldı" : "Bağlantı koptu";
+            Leave(reason);
         }
 
         public void Leave(string reason = "")
@@ -146,6 +190,10 @@ namespace Okey.Game
             if (leaving) return;
             leaving = true;
             waiting = false;
+            connectAttempt++;
+            bool wasOnline = Online;
+            Online = false;
+            TableCode = null;
             if (!manager.ShutdownInProgress && manager.IsListening) manager.Shutdown();
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
@@ -153,7 +201,7 @@ namespace Okey.Game
             board = null;
             controls = null;
             View = null;
-            ui?.Menu();
+            if (wasOnline) ui?.OnlineMenu(); else ui?.Menu();
             if (!string.IsNullOrEmpty(reason)) Toast(reason);
         }
 

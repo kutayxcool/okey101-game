@@ -553,45 +553,91 @@ namespace Okey.Game
             Label(card, "❖", 0, 134, 13, 28, Gold, 20);
 
             // Cohesive walnut & baize inlaid interactive plaques
-            TablePlaqueAction(card, "◆", "Oyun Kur", "Masa bahsini ve kuralları belirle, 4 kişilik masa aç", 82,
-                () => Connection(true), bgHex: "103D2DE8", accentHex: Gold, h: 62, w: 448);
+            TablePlaqueAction(card, "◆", "Oyun Kur (LAN)", "Yerel ağda masa aç, kuralları ve bahsi belirle", 100,
+                () => Connection(true), bgHex: "103D2DE8", accentHex: Gold, h: 54, w: 448);
 
-            TablePlaqueAction(card, "◈", "Oyuna Bağlan", "Arkadaşının kurduğu yerel ağ masasına IP ile otur", 10,
-                () => Connection(false), bgHex: "162C33E8", accentHex: "9ADAE0", h: 62, w: 448);
+            TablePlaqueAction(card, "◈", "Oyuna Bağlan (LAN)", "Aynı ağdaki arkadaşının masasına IP ile otur", 40,
+                () => Connection(false), bgHex: "162C33E8", accentHex: "9ADAE0", h: 54, w: 448);
 
-            TablePlaqueAction(card, "★", "Güncellemeleri Kontrol Et", "GitHub Releases üzerinden yeni sürümü denetle", -58,
-                UpdateScreen, bgHex: "2C1B10E8", accentHex: Gold, badgeText: CurrentVersionTag, h: 56, w: 448);
+            TablePlaqueAction(card, "❂", "Online (Masa Kodu)", "İnternetten masa kodu ile arkadaşlarınla oyna", -20,
+                OnlineMenu, bgHex: "3A2A10E8", accentHex: "FFD166", badgeText: "YENİ", h: 54, w: 448);
 
-            Action(card, "⚙  Ayarlar", -124, Options, x: -115, w: 218, bg: "1F140DEB", h: 48, accentHex: SoftGold, fontSize: 17);
-            Action(card, "✕  Çıkış", -124, () => Application.Quit(), x: 115, w: 218, bg: "3D1814EB", h: 48, accentHex: "E68578", fontSize: 17);
+            TablePlaqueAction(card, "★", "Güncellemeleri Kontrol Et", "GitHub Releases üzerinden yeni sürümü denetle", -78,
+                UpdateScreen, bgHex: "2C1B10E8", accentHex: Gold, badgeText: CurrentVersionTag, h: 50, w: 448);
+
+            Action(card, "⚙  Ayarlar", -136, Options, x: -115, w: 218, bg: "1F140DEB", h: 44, accentHex: SoftGold, fontSize: 17);
+            Action(card, "✕  Çıkış", -136, () => Application.Quit(), x: 115, w: 218, bg: "3D1814EB", h: 44, accentHex: "E68578", fontSize: 17);
 
             // Compact 1-click Main Menu music toggle pill
             Button musicToggle = null;
             string MusicText() => prefs.menuMusic ? "♪  Menü Müziği: Açık" : "♪  Menü Müziği: Kapalı";
-            musicToggle = Action(card, MusicText(), -182, () =>
+            musicToggle = Action(card, MusicText(), -188, () =>
             {
                 prefs.menuMusic = !prefs.menuMusic;
                 prefs.Apply(true);
                 app.MenuMusic?.SetEnabled(prefs.menuMusic);
                 musicToggle.GetComponentInChildren<Text>().text = MusicText();
                 SetButtonStyle(musicToggle, prefs.menuMusic ? "12382AE6" : "1E1510DC", prefs.menuMusic ? Gold : SoftGold);
-            }, w: 264, bg: prefs.menuMusic ? "12382AE6" : "1E1510DC", h: 34, accentHex: prefs.menuMusic ? Gold : SoftGold, fontSize: 14);
+            }, w: 264, bg: prefs.menuMusic ? "12382AE6" : "1E1510DC", h: 30, accentHex: prefs.menuMusic ? Gold : SoftGold, fontSize: 13);
 
             Box(card, 0, -218, 448, 1, "E8B96A3D");
-            var foot1 = Label(card, $"YEREL AĞ (LAN)   •   4 KİŞİLİK MASA   •   {CurrentVersionTag}", 0, -248, 12, 460, Gold, 22, FontStyle.Bold);
+            var foot1 = Label(card, $"LAN  •  ONLINE (MASA KODU)  •  4 KİŞİLİK MASA   •   {CurrentVersionTag}", 0, -248, 12, 460, Gold, 22, FontStyle.Bold);
             foot1.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.80f);
             var foot2 = Label(card, "github.com/kutayxcool/okey101-game", 0, -274, 12, 440, MutedCream, 20);
             foot2.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.72f);
         }
 
-        void Connection(bool host)
+        public void OnlineMenu()
         {
             EnsureMenuPreview();
-            Panel(host ? "Oyun Kur" : "Oyuna Bağlan");
-            Label(card, host ? "UDP Port" : "Sunucu IPv4 adresi      /      Port", host ? -112 : 0, 128, 18, host ? 190 : 428, MutedCream);
+            app.MenuMusic?.SetMenuActive(true);
+            Panel("Online Masa", "M A S A   K O D U   •   U N I T Y   R E L A Y");
+            Label(card, "İnternet üzerinden port açmadan, VPN olmadan arkadaşlarınla oyna.", 0, 136, 14, 440, MutedCream, 24);
+            Label(card, "Oyuncu adı", -142, 92, 17, 144, MutedCream);
+            var name = Field(prefs.name, 92, 272, 78, height: 42);
+
+            bool SaveName()
+            {
+                string n = name.text.Trim();
+                if (n.Length == 0 || n.Any(c => c == '<' || c == '>' || char.IsControl(c)) ||
+                    n.StartsWith("Bot · ", StringComparison.OrdinalIgnoreCase))
+                { Toast("Geçerli bir ad yazın."); return false; }
+                prefs.name = n;
+                prefs.Apply(true);
+                return true;
+            }
+
+            Action(card, "◆  Masa Kur (Kuralları Seç)", 34, () => { if (SaveName()) Connection(true, online: true); },
+                w: 428, bg: Pine, h: 50, accentHex: Gold, fontSize: 19);
+
+            Box(card, -118, -12, 186, 1.5f, "8C633C66");
+            Box(card, 118, -12, 186, 1.5f, "8C633C66");
+            Label(card, "veya", 0, -12, 13, 60, Gold, 20, FontStyle.Bold);
+
+            Label(card, "Masa Kodu", 0, -44, 15, 428, MutedCream, 22);
+            var code = Field("", -86, 428, 0, charLimit: 12, height: 50, placeholderText: "Örn. K7M2P9");
+            code.textComponent.fontSize = 26;
+            code.onValueChanged.AddListener(t =>
+            {
+                string n = RelayConnector.NormalizeCode(t);
+                if (n != t) code.SetTextWithoutNotify(n);
+            });
+            Action(card, "❂  Masaya Katıl", -150, () => { if (SaveName()) app.ConnectOnline(false, code.text); },
+                w: 428, bg: Teal, h: 50, accentHex: "9ADAE0", fontSize: 19);
+            Action(card, "Ana Menüye Dön", -236, Menu, w: 428, bg: Walnut, h: 44, accentHex: SoftGold, fontSize: 18);
+        }
+
+        void Connection(bool host, bool online = false)
+        {
+            EnsureMenuPreview();
+            Panel(online ? "Online Masa Kur" : host ? "Oyun Kur" : "Oyuna Bağlan");
+            if (online)
+                Label(card, "Masa kodu kurulumdan sonra bekleme odasında görünür.", 0, 128, 15, 428, MutedCream);
+            else
+                Label(card, host ? "UDP Port" : "Sunucu IPv4 adresi      /      Port", host ? -112 : 0, 128, 18, host ? 190 : 428, MutedCream);
             var ip = host ? null : Field(prefs.address, 74, 272, -78, height: 46);
-            var port = Field(prefs.port.ToString(), host ? 128 : 74, host ? 208 : 140, host ? 110 : 144, height: 42);
-            port.contentType = InputField.ContentType.IntegerNumber;
+            var port = online ? null : Field(prefs.port.ToString(), host ? 128 : 74, host ? 208 : 140, host ? 110 : 144, height: 42);
+            if (port) port.contentType = InputField.ContentType.IntegerNumber;
             if (host)
             {
                 var rules = prefs.rules;
@@ -697,12 +743,13 @@ namespace Okey.Game
 
                 RefreshPartner();
             }
-            Action(card, host ? "Masayı Kur" : "Masaya Bağlan", host ? -188 : -46, () =>
+            Action(card, online ? "Masayı Kur ve Kodu Al" : host ? "Masayı Kur" : "Masaya Bağlan", host ? -188 : -46, () =>
             {
                 if (host) prefs.Apply(true);
-                app.Connect(host, ip ? ip.text : "127.0.0.1", port.text);
+                if (online) app.ConnectOnline(true);
+                else app.Connect(host, ip ? ip.text : "127.0.0.1", port.text);
             }, w: 428, bg: Pine, h: 50, fontSize: 20);
-            Action(card, "Ana Menüye Dön", -250, Menu, w: 428, bg: Walnut, h: 44, accentHex: SoftGold, fontSize: 18);
+            Action(card, online ? "Geri Dön" : "Ana Menüye Dön", -250, online ? OnlineMenu : Menu, w: 428, bg: Walnut, h: 44, accentHex: SoftGold, fontSize: 18);
         }
 
         void Options()
@@ -1006,10 +1053,10 @@ namespace Okey.Game
             RunCheck();
         }
 
-        public void Connecting()
+        public void Connecting(string message = "Masaya bağlantı kuruluyor, lütfen bekleyin…")
         {
             Panel("Bağlanıyor…");
-            Label(card, "Masaya bağlantı kuruluyor, lütfen bekleyin…", 0, 42, 18, 420, MutedCream);
+            Label(card, message, 0, 42, 18, 420, MutedCream);
             Action(card, "İptal", -246, () => app.Leave(), w: 428, bg: Crimson, h: 48);
         }
 
@@ -1027,8 +1074,26 @@ namespace Okey.Game
                 }
                 catch (SocketException) { addresses = "127.0.0.1"; }
             }
-            var ipPill = Surface(card, 0, 134, 428, 36, "2B1C14EB", radius: 9, rimHex: "F5C47830", gradient: 0.08f);
-            Label(ipPill, $"{addresses}    /    Port {prefs.port}", 0, 0, 16, 412, Gold, 32, FontStyle.Bold);
+            if (app.Online && !string.IsNullOrEmpty(app.TableCode))
+            {
+                var codePill = Surface(card, -64, 134, 300, 44, "2B1C14EB", radius: 10, rimHex: "F5C47880", gradient: 0.10f);
+                Label(codePill, "MASA KODU", -98, 0, 11, 90, MutedCream, 20, FontStyle.Bold);
+                Label(codePill, app.TableCode, 40, 0, 26, 200, Gold, 40, FontStyle.Bold);
+                Button copyBtn = null;
+                copyBtn = Action(card, "Kodu Kopyala", 134, () =>
+                {
+                    GUIUtility.systemCopyBuffer = app.TableCode;
+                    var lbl = copyBtn.GetComponentInChildren<Text>();
+                    lbl.text = "Kopyalandı!";
+                    SetButtonStyle(copyBtn, Pine, Gold);
+                    app.StartCoroutine(ResetCopyLabel(lbl));
+                }, x: 160, w: 128, bg: Teal, h: 44, accentHex: "9ADAE0", fontSize: 15);
+            }
+            else
+            {
+                var ipPill = Surface(card, 0, 134, 428, 36, "2B1C14EB", radius: 9, rimHex: "F5C47830", gradient: 0.08f);
+                Label(ipPill, $"{addresses}    /    Port {prefs.port}", 0, 0, 16, 412, Gold, 32, FontStyle.Bold);
+            }
             string partner = v.teams && v.doubling ? "  •  Eşe katlama: " + (v.partnerDoubling ? "Açık" : "Kapalı") : "";
             string stakeInfo = v.stake > 0 ? $"  •  Bahis: {FormatMoney(v.stake)} (Kasa: {FormatMoney(v.stake * 4)})" : "  •  Bahissiz";
             Label(card, $"{(v.mode == RuleMode.Free ? "Serbest" : "Klasik")}  •  {v.rounds} tur  •  " +
@@ -1040,13 +1105,19 @@ namespace Okey.Game
                 bool occupied = !string.IsNullOrEmpty(v.chairs[i].name);
                 var row = Surface(card, 0, 38 - 46 * i, 428, 38, occupied ? "2A1E16E8" : InsetBg,
                     radius: 8, rimHex: i == v.me ? "F5C47866" : "F5C4781C", gradient: 0.06f);
-                string seatText = $"{i + 1}. Koltuk   ·   {(occupied ? v.chairs[i].name : "Boş (Bot oturacak)")}" +
-                    (i == v.me ? "   (Sen)" : "");
+                string seatText = $"{i + 1}. Koltuk   ·   {(occupied ? v.chairs[i].name : "[Bot]  Boş koltuk (botla dolacak)")}" +
+                    (i == 0 && occupied ? "   ★ Kurucu" : "") + (i == v.me ? "   (Sen)" : "");
                 Label(row, seatText, 0, 0, 17, 404, occupied ? Cream : "9D866E", 34, i == v.me ? FontStyle.Bold : FontStyle.Normal);
             }
             if (app.Host) Action(card, "Oyunu Başlat", -178, () => app.link.Send(Intent.Start), w: 428, bg: Pine, h: 52, fontSize: 20);
             else Label(card, "Kurucunun oyunu başlatması bekleniyor…", 0, -178, 17, 428, Gold);
             Action(card, "Masadan Ayrıl", -246, () => app.Leave(), w: 428, bg: Crimson, h: 46);
+        }
+
+        static System.Collections.IEnumerator ResetCopyLabel(Text lbl)
+        {
+            yield return new WaitForSecondsRealtime(1.6f);
+            if (lbl) lbl.text = "Kodu Kopyala";
         }
 
         public void Play()

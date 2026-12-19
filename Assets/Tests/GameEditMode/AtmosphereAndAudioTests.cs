@@ -9,6 +9,16 @@ namespace Okey.Tests
     public class AtmosphereAndAudioTests
     {
         [Test]
+        public void RelayTableCodeIsNormalizedAndValidated()
+        {
+            Assert.AreEqual("K7M2P9", RelayConnector.NormalizeCode("  k7m 2p9 \n"));
+            Assert.True(RelayConnector.LooksLikeCode("K7M2P9"));
+            Assert.False(RelayConnector.LooksLikeCode("K7-2"));
+            Assert.False(RelayConnector.LooksLikeCode(""));
+            Assert.AreEqual(3, RelayConnector.MaxRemotePlayers);
+        }
+
+        [Test]
         public void AudioVoiceLimiterPreventsOverlappingChaos()
         {
             var limiter = new AudioVoiceLimiter(minIntervalSeconds: 0.055f, windowSeconds: 0.35f, maxVoicesInWindow: 3);
