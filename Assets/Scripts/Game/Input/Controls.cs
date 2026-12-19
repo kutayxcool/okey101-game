@@ -30,6 +30,7 @@ namespace Okey.Game
         public bool MovingMeld => movingMeld >= 0;
         public Spot? ActiveRadioKnob => activeRadioKnob;
         public Spot? HoveredRadioKnob => hoveredRadioKnob;
+        public string HoverPrompt { get; private set; }
         public float FlipProgress => holdTileId >= 0 && !holdTriggered
             ? Mathf.Clamp01((Time.time - holdStart - .22f) / (FlipHoldSeconds - .22f))
             : 0f;
@@ -119,6 +120,7 @@ namespace Okey.Game
                 movingMeld = -1;
                 placeRotation = 0;
                 activeRadioKnob = hoveredRadioKnob = null;
+                HoverPrompt = null;
                 if (EmoteOpen) CloseEmote();
                 if (RadioOpen) SetRadioOpen(false);
                 if (TopDown) SetTopDown(false);
@@ -126,20 +128,19 @@ namespace Okey.Game
                 return;
             }
 
-            // Radio quick hotkeys (Seat 0 sits next to the radio): Y opens panel, M switches channel, -/+ adjusts volume.
+            // Radio quick hotkeys: Y opens panel, M switches channel, N/-> skips +1 min, -/+ adjusts volume.
             if (k.yKey.wasPressedThisFrame)
             {
-                if (v.me != 0) app.Toast("Radyo 1. oyuncunun yanında; şarkıyı o değiştirir.");
-                else SetRadioOpen(!RadioOpen);
+                SetRadioOpen(!RadioOpen);
                 return;
             }
-            if (v.me == 0 && k.mKey.wasPressedThisFrame && app.board?.Radio != null)
+            if (k.mKey.wasPressedThisFrame && app.board?.Radio != null)
             {
                 app.board.Radio.NextChannel();
                 SyncRadio(net);
                 app.Toast($"Radyo: {app.board.Radio.CurrentName} ({app.board.Radio.CurrentFreq})");
             }
-            if (v.me == 0 && (k.nKey.wasPressedThisFrame || k.rightArrowKey.wasPressedThisFrame) && app.board?.Radio != null)
+            if ((k.nKey.wasPressedThisFrame || k.rightArrowKey.wasPressedThisFrame) && app.board?.Radio != null)
             {
                 if (app.board.Radio.SeekForward(60f))
                 {
@@ -151,19 +152,23 @@ namespace Okey.Game
                     app.Toast("Önce radyodan bir kanal aç!");
                 }
             }
-            if (v.me == 0 && (k.minusKey.wasPressedThisFrame || k.numpadMinusKey.wasPressedThisFrame || k.leftBracketKey.wasPressedThisFrame) && app.board?.Radio != null)
+            if ((k.minusKey.wasPressedThisFrame || k.numpadMinusKey.wasPressedThisFrame || k.leftBracketKey.wasPressedThisFrame) && app.board?.Radio != null)
             {
                 app.board.Radio.ChangeVolume(-.1f);
                 SyncRadio(net);
                 app.Toast($"Radyo Sesi: %{Mathf.RoundToInt(app.board.Radio.Volume * 100)}");
             }
-            if (v.me == 0 && (k.equalsKey.wasPressedThisFrame || k.numpadPlusKey.wasPressedThisFrame || k.rightBracketKey.wasPressedThisFrame) && app.board?.Radio != null)
+            if ((k.equalsKey.wasPressedThisFrame || k.numpadPlusKey.wasPressedThisFrame || k.rightBracketKey.wasPressedThisFrame) && app.board?.Radio != null)
             {
                 app.board.Radio.ChangeVolume(.1f);
                 SyncRadio(net);
                 app.Toast($"Radyo Sesi: %{Mathf.RoundToInt(app.board.Radio.Volume * 100)}");
             }
-            if (RadioOpen) return;
+            if (RadioOpen)
+            {
+                HoverPrompt = null;
+                return;
+            }
 
             // Active physical 3D radio knob turning (hold Left Click on knob and drag mouse left/right!).
             if (activeRadioKnob.HasValue)
@@ -319,16 +324,17 @@ namespace Okey.Game
             else
                 app.board.HidePreview();
 
-            if (m.rightButton.wasPressedThisFrame)
-            {
-                CancelPlacement();
-                if (v.held >= 0) net.Send(Intent.Drop);
-                if (selected.Count > 0) net.Send(Intent.Select, ids: Array.Empty<int>());
-                return;
-            }
+            // Right-Click actions intentionally disabled during gameplay: Left-Click only picks up and places tiles.
+            HoverPrompt = BuildHoverPrompt(v, chair, hit, prop, selected.Count);
+
             if (v.assisted && (k.gKey.wasPressedThisFrame || k.hKey.wasPressedThisFrame))
             {
                 Arrange(k.hKey.wasPressedThisFrame ? 1 : 0);
+                return;
+            }
+            if (k.vKey.wasPressedThisFrame)
+            {
+                AutoOpen();
                 return;
             }
 
@@ -413,11 +419,7 @@ namespace Okey.Game
             {
                 if (hit.spot is Spot.RadioVolume or Spot.RadioTune or Spot.RadioSkip)
                 {
-                    if (v.me != 0)
-                    {
-                        app.Toast("Radyo 1. oyuncunun sağ arkasında; düğmeleri o çevirebilir.");
-                    }
-                    else if (hit.spot == Spot.RadioSkip)
+                    if (hit.spot == Spot.RadioSkip)
                     {
                         var rp = app.board.RoomRoot.InverseTransformPoint(hit.transform.position);
                         net.Send(Intent.Reach, x: rp.x, z: rp.z);
@@ -525,6 +527,122 @@ namespace Okey.Game
         {
             CancelPlacement();
             app.link.Send(Intent.AutoArrange, layout);
+        }
+
+        internal void AutoOpen()
+        {
+            CancelPlacement();
+            app.link.Send(Intent.AutoOpen);
+        }
+
+        string BuildHoverPrompt(Snapshot v, Chair chair, Hit hit, PropState? prop, int selectedCount)
+        {
+            if (v == null || app.board == null) return null;
+            bool hasTiles = v.held >= 0 || selectedCount > 0;
+            bool singleTile = (v.held >= 0 && selectedCount == 0) || (v.held < 0 && selectedCount == 1);
+            bool free = v.mode == RuleMode.Free;
+            int leftSeat = (v.me + 3) % 4;
+
+            // 1. Side-table & held props in first-person view
+            if (!TopDown)
+            {
+                if (chair.prop is PropState.CigaretteHand or PropState.CigaretteMouth && app.board.LookingAtAshtray())
+                    return "[Q] Küllükte Söndür   •   [E] Sehpaya Bırak";
+
+                if (prop.HasValue && chair.prop == PropState.Rest)
+                {
+                    return prop.Value switch
+                    {
+                        PropState.TeaHand => "[E] Çayı Al   •   [R] Taze Çay İste",
+                        PropState.TeaClink => "[E / R] Kaşık Tıngırdat (Taze Çay İste)",
+                        PropState.CigaretteHand => "[E] Sigarayı Al",
+                        PropState.CigaretteUnlit => "[E] Paketten Yeni Sigara Al",
+                        PropState.CigaretteLighting => "Önce Paketten [E] ile Sigara Al",
+                        PropState.RosaryHand => "[E] Tespihi Al",
+                        _ => null
+                    };
+                }
+
+                if (chair.prop == PropState.CigaretteUnlit && prop == PropState.CigaretteLighting)
+                    return "[E] Çakmakla Sigarayı Yak";
+            }
+
+            // 2. Scene raycast targets (tiles, rack slots, draw stacks, discard piles, melds, radio)
+            if (hit)
+            {
+                int x = hit.index;
+                switch (hit.spot)
+                {
+                    case Spot.RadioVolume:
+                        return $"[Sol Tık + Sürükle] Radyo Sesi (%{Mathf.RoundToInt((app.board.Radio?.Volume ?? 0f) * 100)})   •   [Y] Radyo Menüsü";
+                    case Spot.RadioTune:
+                        return $"[Sol Tık + Sürükle] Kanal ({app.board.Radio?.CurrentName ?? "Kapalı"})   •   [Y] Radyo Menüsü";
+                    case Spot.RadioSkip:
+                        return "[Sol Tık] +1 Dk İleri Sar   •   [Y] Radyo Menüsü";
+
+                    case Spot.Stack:
+                        return hasTiles
+                            ? (selectedCount >= 3 || free || TopDown ? "[Sol Tık] Masaya Koy" : "Önce elindeki taşı ıstakaya veya atığa bırak")
+                            : "[Sol Tık] Ortadan Taş Çek";
+
+                    case Spot.Slot:
+                        if (hasTiles)
+                            return v.held >= 0 && v.rack[x] == v.held
+                                ? "[Sol Tık] Taşı Yuvasına Bırak"
+                                : "[Sol Tık] Bu Yuvaya Yerleştir";
+                        if ((uint)x < 30 && v.rack[x] >= 0)
+                            return "[Sol Tık] Taşı Al   •   [Ctrl + Sol Tık] Çoklu Seç   •   [Basılı Tut] Ters Çevir";
+                        return null;
+
+                    case Spot.Pile:
+                        if (singleTile)
+                        {
+                            int tileId = v.held >= 0 ? v.held : -1;
+                            if (x == leftSeat && tileId >= 0 && tileId == v.taken)
+                                return "[Sol Tık] Aldığın Taşı Sola İade Et";
+                            if (free || x == v.me)
+                                return "[Sol Tık] Taşı Atık Yığınına At";
+                        }
+                        if (!hasTiles && (uint)x < 4 && v.chairs[x].discards != null && v.chairs[x].discards.Length > 0)
+                        {
+                            if (free || x == leftSeat)
+                                return "[Sol Tık] Yandan Taş Al   •   [Shift] Atıkları Aç";
+                            return "[Shift] Atık Yığınını İncele";
+                        }
+                        return null;
+
+                    case Spot.Meld:
+                        if (singleTile)
+                            return "[Sol Tık] Pere İşle   •   [Alt + Sol Tık] Okey Değiştir";
+                        if (selectedCount >= 2)
+                            return "[Sol Tık] Masaya Aç";
+                        if (TopDown || free)
+                            return "[Ctrl + Sol Tık] Peri Taşı";
+                        return "[Space] Kuş Görünümü ile Masayı Düzenle";
+
+                    case Spot.Center:
+                        if (selectedCount >= 2 || (hasTiles && (TopDown || free)))
+                            return "[Sol Tık] Masaya Aç / Koy   •   [R] 90° Çevir   •   [V] Otomatik Yere Ser";
+                        return null;
+                }
+            }
+
+            // 3. Held prop usage hints when not aiming at a table tile
+            if (!TopDown && chair.prop != PropState.Rest)
+            {
+                return chair.prop switch
+                {
+                    PropState.TeaHand => chair.sip < Chair.Empty
+                        ? "[B] Çaydan Yudum Al   •   [E] Sehpaya Bırak"
+                        : "[E] Boş Bardağı Sehpaya Bırak",
+                    PropState.CigaretteHand => "[B] Nefes Çek   •   [O] Duman Halkası   •   [Q] Söndür / Fırlat   •   [E] Bırak",
+                    PropState.CigaretteUnlit => "Sehpadaki Çakmağa Bakıp [E] ile Sigarayı Yak",
+                    PropState.RosaryHand => "[B] Tespih Çek   •   [E] Sehpaya Bırak",
+                    _ => null
+                };
+            }
+
+            return null;
         }
 
         void SyncRadio(Session net, bool seek = false)

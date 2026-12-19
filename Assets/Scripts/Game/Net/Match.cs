@@ -178,6 +178,42 @@ namespace Okey.Game
                     var view = game.View(s);
                     game.ArrangeRack(s, x == 0 ? RackLayout.BestMelds(view) : RackLayout.Pairs(view));
                     break;
+                case Intent.AutoOpen:
+                {
+                    if (v.Held.HasValue) game.Drop(s);
+                    var openView = game.View(s);
+                    var autoGroups = RackLayout.SelectAutoOpenGroups(openView, out string autoErr);
+                    if (autoGroups == null)
+                    {
+                        if (clients[s].HasValue && !string.IsNullOrEmpty(autoErr))
+                            session.Notify(clients[s].Value, autoErr);
+                        Publish();
+                        return;
+                    }
+                    if (game.OpenMelds(s, autoGroups).Ok)
+                    {
+                        c.selected = 0;
+                        // If player just opened with 5 pairs and still holds a 6th pair + discard tile, lay down extra pair too.
+                        var afterView = game.View(s);
+                        if (afterView.Seats[s].Opening == Opening.Pairs)
+                        {
+                            var extra = RackLayout.SelectAutoOpenGroups(afterView, out _);
+                            if (extra != null && extra.Length > 0) game.OpenMelds(s, extra);
+                        }
+                    }
+                    break;
+                }
+                case Intent.ServeTea:
+                {
+                    if (s != 0 || (uint)cmd.seat >= 4) return;
+                    int ts = cmd.seat;
+                    seats[ts].sip = 0;
+                    if (seats[ts].prop == PropState.TeaClink) seats[ts].prop = PropState.Rest;
+                    else if (seats[ts].prop == PropState.TeaMouth) sipStart[ts] = session.Now;
+                    int lineIdx = cmd.value >= 0 && cmd.value < Emotes.CemalLines.Length ? cmd.value : -1;
+                    session.Animate(new GameEvent(EventKind.TeaServed, ts, null, lineIdx));
+                    break;
+                }
                 case Intent.Prop:
                     if (c.prop == PropState.TeaMouth && session.Now < sipUntil[s] &&
                         (PropState)x is PropState.TeaHand or PropState.Rest)
@@ -328,9 +364,8 @@ namespace Okey.Game
                     break;
                 }
                 case Intent.Radio:
-                    // Only Seat 0 (the player sitting next to the radio) controls it.
-                    if (s != 0) return;
-                    radioChannel = Math.Max(-1, Math.Min(32, x));
+                    if ((uint)s >= 4) return;
+                    radioChannel = Math.Max(-1, Math.Min(64, x));
                     radioVolume = Math.Max(0f, Math.Min(1f, cmd.x));
                     if (cmd.sub == 1 && cmd.z >= 0f)
                     {

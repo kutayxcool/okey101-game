@@ -85,6 +85,11 @@ namespace Okey.Game
                 app.ShowEmote(seat, meld);
                 return;
             }
+            if (kind == EventKind.TeaServed)
+            {
+                app.ShowCemalRemark(meld);
+                return;
+            }
             if (kind == EventKind.Reach)
             {
                 if (!string.IsNullOrEmpty(message))
