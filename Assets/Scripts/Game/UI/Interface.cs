@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
@@ -517,6 +518,7 @@ namespace Okey.Game
         public void Menu()
         {
             CloseShowcase();
+            app.Friends?.BeginIfIdle(prefs.name);
             EnsureMenuPreview();
             app.MenuMusic?.SetMenuActive(true);
             Clear();
@@ -566,26 +568,29 @@ namespace Okey.Game
             Label(card, "❖", 0, 134, 13, 28, Gold, 20);
 
             // Cohesive walnut & baize inlaid interactive plaques
-            TablePlaqueAction(card, "◆", "Oyun Kur (LAN)", "Yerel ağda masa aç, kuralları ve bahsi belirle", 100,
-                () => Connection(true), bgHex: "103D2DE8", accentHex: Gold, h: 54, w: 448);
+            TablePlaqueAction(card, "◆", "Yerel Ağ (LAN)", "Aynı ağdakilerle masa kur veya IP ile masaya katıl", 106,
+                LanMenu, bgHex: "103D2DE8", accentHex: Gold, h: 50, w: 448);
 
-            TablePlaqueAction(card, "◈", "Oyuna Bağlan (LAN)", "Aynı ağdaki arkadaşının masasına IP ile otur", 40,
-                () => Connection(false), bgHex: "162C33E8", accentHex: "9ADAE0", h: 54, w: 448);
+            TablePlaqueAction(card, "❂", "Online (Masa Kodu)", "İnternetten masa kodu ile arkadaşlarınla oyna", 50,
+                OnlineMenu, bgHex: "3A2A10E8", accentHex: "FFD166", h: 50, w: 448);
 
-            TablePlaqueAction(card, "❂", "Online (Masa Kodu)", "İnternetten masa kodu ile arkadaşlarınla oyna", -20,
-                OnlineMenu, bgHex: "3A2A10E8", accentHex: "FFD166", badgeText: "YENİ", h: 54, w: 448);
+            int requests = app.Friends != null ? app.Friends.Incoming().Count : 0;
+            int online = app.Friends != null ? app.Friends.Friends().Count(f => f.online) : 0;
+            TablePlaqueAction(card, "♥", "Arkadaşlar", "Kodla arkadaş ekle, kim çevrimiçi ve son görülme", -6,
+                FriendsPage, bgHex: "2A1830E8", accentHex: "E8A0C8",
+                badgeText: requests > 0 ? $"{requests} İSTEK" : online > 0 ? $"{online} ÇEVRİMİÇİ" : null, h: 50, w: 448);
 
-            TablePlaqueAction(card, "★", "Güncellemeleri Kontrol Et", "GitHub Releases üzerinden yeni sürümü denetle", -78,
+            TablePlaqueAction(card, "★", "Güncellemeleri Kontrol Et", "GitHub Releases üzerinden yeni sürümü denetle", -62,
                 UpdateScreen, bgHex: "2C1B10E8", accentHex: Gold, badgeText: CurrentVersionTag, h: 50, w: 448);
 
-            Action(card, "☺  Karakterim", -136, CharacterPage, x: -152, w: 144, bg: "123A2CEB", h: 44, accentHex: Gold, fontSize: 16);
-            Action(card, "⚙  Ayarlar", -136, Options, x: 0, w: 144, bg: "1F140DEB", h: 44, accentHex: SoftGold, fontSize: 16);
-            Action(card, "✕  Çıkış", -136, () => Application.Quit(), x: 152, w: 144, bg: "3D1814EB", h: 44, accentHex: "E68578", fontSize: 16);
+            Action(card, "☺  Karakterim", -118, CharacterPage, x: -152, w: 144, bg: "123A2CEB", h: 44, accentHex: Gold, fontSize: 16);
+            Action(card, "⚙  Ayarlar", -118, Options, x: 0, w: 144, bg: "1F140DEB", h: 44, accentHex: SoftGold, fontSize: 16);
+            Action(card, "✕  Çıkış", -118, () => Application.Quit(), x: 152, w: 144, bg: "3D1814EB", h: 44, accentHex: "E68578", fontSize: 16);
 
             // Compact 1-click Main Menu music toggle pill
             Button musicToggle = null;
             string MusicText() => prefs.menuMusic ? "♪  Menü Müziği: Açık" : "♪  Menü Müziği: Kapalı";
-            musicToggle = Action(card, MusicText(), -188, () =>
+            musicToggle = Action(card, MusicText(), -166, () =>
             {
                 prefs.menuMusic = !prefs.menuMusic;
                 prefs.Apply(true);
@@ -599,6 +604,138 @@ namespace Okey.Game
             foot1.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.80f);
             var foot2 = Label(card, "github.com/kutayxcool/okey101-game", 0, -274, 12, 440, MutedCream, 20);
             foot2.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.72f);
+        }
+
+        // Arkadaşlar: kendi kodun, kodla ekleme, gelen/giden istekler, çevrimiçi durumu ve son görülme.
+        void FriendsPage()
+        {
+            EnsureMenuPreview();
+            app.MenuMusic?.SetMenuActive(true);
+            Panel("Arkadaşlar", "K O D L A   A R K A D A Ş   E K L E");
+            var hub = app.Friends;
+            if (hub != null && hub.Status != FriendsHub.State.Starting && hub.Status != FriendsHub.State.Ready) hub.Begin(prefs.name);
+
+            Label(card, "Senin kodun", -150, 134, 14, 120, MutedCream, 26, FontStyle.Bold);
+            var myCode = Label(card, "", 10, 134, 18, 220, Gold, 28, FontStyle.Bold);
+            Action(card, "Kopyala", 134, () =>
+            {
+                if (string.IsNullOrEmpty(hub?.MyCode)) return;
+                GUIUtility.systemCopyBuffer = hub.MyCode;
+                Toast("Kodun kopyalandı. Arkadaşına gönder.");
+            }, x: 176, w: 96, bg: Walnut, h: 32, accentHex: SoftGold, fontSize: 13);
+
+            var input = Field("", 90, 290, -66, charLimit: 60, height: 40, placeholderText: "Arkadaşının kodu (Ad#1234)");
+            Action(card, "İstek Gönder", 90, async () =>
+            {
+                if (hub == null) return;
+                string error = await hub.Add(input.text);
+                if (error != null) { Toast(error); return; }
+                input.text = "";
+                Toast("Arkadaşlık isteği gönderildi.");
+            }, x: 160, w: 128, bg: Pine, h: 40, accentHex: Gold, fontSize: 14);
+
+            var info = Label(card, "", 0, 54, 13, 440, MutedCream, 22);
+            Transform list = null;
+            int pageIndex = 0;
+            Button prev = null, next = null;
+            const int perPage = 6;
+
+            void Render()
+            {
+                if (!card) return;
+                myCode.text = hub?.MyCode ?? (hub?.Status == FriendsHub.State.Failed ? "—" : "alınıyor...");
+                if (list) { list.gameObject.SetActive(false); UnityEngine.Object.Destroy(list.gameObject); }
+                list = Rect(card, 0, -84, 440, 250);
+                if (hub == null || hub.Status != FriendsHub.State.Ready)
+                {
+                    info.text = hub?.Status == FriendsHub.State.Failed ? hub.Error : "Arkadaş servisine bağlanılıyor...";
+                    prev.gameObject.SetActive(false);
+                    next.gameObject.SetActive(false);
+                    return;
+                }
+                var rows = new List<(FriendView v, int kind)>();
+                rows.AddRange(hub.Incoming().Select(v => (v, 0)));
+                var friends = hub.Friends();
+                rows.AddRange(friends.Select(v => (v, 1)));
+                rows.AddRange(hub.Outgoing().Select(v => (v, 2)));
+                info.text = rows.Count == 0 ? "Henüz arkadaşın yok. Kodunu paylaş ya da arkadaşının kodunu yaz."
+                    : $"Arkadaş: {friends.Count}   •   Çevrimiçi: {friends.Count(f => f.online)}";
+                int pages = Mathf.Max(1, (rows.Count + perPage - 1) / perPage);
+                pageIndex = Mathf.Clamp(pageIndex, 0, pages - 1);
+                prev.gameObject.SetActive(pages > 1);
+                next.gameObject.SetActive(pages > 1);
+                var shown = rows.Skip(pageIndex * perPage).Take(perPage).ToList();
+                for (int i = 0; i < shown.Count; i++)
+                    FriendRow(list, 104 - i * 41, shown[i].v, shown[i].kind, hub);
+            }
+
+            prev = Action(card, "<", -196, () => { pageIndex--; Render(); }, x: -196, w: 36, bg: Walnut, h: 30, accentHex: null, fontSize: 15);
+            next = Action(card, ">", -196, () => { pageIndex++; Render(); }, x: 196, w: 36, bg: Walnut, h: 30, accentHex: null, fontSize: 15);
+            Action(card, "Ana Menüye Dön", -240, Menu, x: -70, w: 290, bg: Walnut, h: 44, accentHex: SoftGold, fontSize: 17);
+            Action(card, "Yenile", -240, async () =>
+            {
+                if (hub == null) return;
+                if (hub.Status != FriendsHub.State.Ready) { hub.Begin(prefs.name); return; }
+                string error = await hub.Refresh();
+                if (error != null) Toast(error);
+            }, x: 150, w: 128, bg: Teal, h: 44, accentHex: Gold, fontSize: 16);
+
+            Render();
+            var updater = card.gameObject.AddComponent<FriendsPageUpdater>();
+            updater.Init(hub, Render);
+        }
+
+        void FriendRow(Transform parent, float y, FriendView v, int kind, FriendsHub hub)
+        {
+            var row = Surface(parent, 0, y, 430, 36, kind == 0 ? "3A2A10C8" : "0D241BC8", radius: 8, rimHex: "E8B96A30", gradient: .06f);
+            string dotColor = kind == 0 ? "FFD166" : kind == 2 ? "93775C" : v.online ? "5BE38A" : "7A6A5A";
+            Label(row, "●", -198, 0, 14, 20, dotColor, 30);
+            var name = Label(row, v.name, -70, 7, 14, 240, Cream, 20, FontStyle.Bold);
+            name.alignment = TextAnchor.MiddleLeft;
+            string sub = kind == 0 ? "sana arkadaşlık isteği gönderdi" : kind == 2 ? "istek gönderildi, bekleniyor"
+                : v.online ? "çevrimiçi • " + v.status + (string.IsNullOrEmpty(v.code) ? "" : " • " + v.code) : v.lastSeen;
+            var status = Label(row, sub, -70, -8, 11, 240, v.online ? "9BE3B0" : MutedCream, 18);
+            status.alignment = TextAnchor.MiddleLeft;
+
+            async void Do(Func<System.Threading.Tasks.Task<string>> action, string done)
+            {
+                string error = await action();
+                Toast(error ?? done);
+            }
+            if (kind == 0)
+            {
+                Action(row, "Kabul", 0, () => Do(() => hub.Accept(v.id), "Artık arkadaşsınız."), x: 116, w: 72, bg: Pine, h: 26, accentHex: null, fontSize: 12);
+                Action(row, "Reddet", 0, () => Do(() => hub.Decline(v.id), "İstek reddedildi."), x: 180, w: 56, bg: "3D1814EB", h: 26, accentHex: null, fontSize: 11);
+            }
+            else if (kind == 2)
+                Action(row, "İptal", 0, () => Do(() => hub.Cancel(v.id), "İstek geri çekildi."), x: 180, w: 56, bg: Walnut, h: 26, accentHex: null, fontSize: 12);
+            else
+            {
+                if (v.online && !string.IsNullOrEmpty(v.code))
+                    Action(row, "Katıl", 0, () => app.ConnectOnline(false, v.code), x: 116, w: 72, bg: Teal, h: 26, accentHex: null, fontSize: 12);
+                Button remove = null;
+                bool armed = false;
+                remove = Action(row, "Sil", 0, () =>
+                {
+                    if (!armed) { armed = true; remove.GetComponentInChildren<Text>().text = "Emin?"; return; }
+                    Do(() => hub.Remove(v.id), "Arkadaşlıktan çıkarıldı.");
+                }, x: 180, w: 56, bg: "3D1814EB", h: 26, accentHex: null, fontSize: 11);
+            }
+        }
+
+        // Yerel ağ: masa kurma ve IP ile katılma tek menüde.
+        void LanMenu()
+        {
+            EnsureMenuPreview();
+            app.MenuMusic?.SetMenuActive(true);
+            Panel("Yerel Ağ (LAN)", "A Y N I   A Ğ D A   O Y N A");
+            Label(card, "Aynı Wi-Fi veya kablolu ağdaki arkadaşlarınla oyna.", 0, 136, 14, 440, MutedCream, 24);
+            TablePlaqueAction(card, "◆", "Masa Kur", "Kuralları, haritayı ve bahsi belirleyip masayı aç", 64,
+                () => Connection(true), bgHex: "103D2DE8", accentHex: Gold, h: 62, w: 428);
+            TablePlaqueAction(card, "◈", "Masaya Katıl", "Kuran arkadaşının IP adresini yazarak otur", -12,
+                () => Connection(false), bgHex: "162C33E8", accentHex: "9ADAE0", h: 62, w: 428);
+            Label(card, "IP adresini masayı kuran kişinin bekleme odasında görebilirsin.", 0, -84, 12, 428, "93775C", 20);
+            Action(card, "Ana Menüye Dön", -236, Menu, w: 428, bg: Walnut, h: 44, accentHex: SoftGold, fontSize: 18);
         }
 
         public void OnlineMenu()
@@ -876,6 +1013,8 @@ namespace Okey.Game
         Showcase showcase;
 
         public void OpenCharacterPage() => CharacterPage();
+        public void OpenLanMenu() => LanMenu();
+        public void OpenFriendsPage() => FriendsPage();
 
         void CloseShowcase()
         {
