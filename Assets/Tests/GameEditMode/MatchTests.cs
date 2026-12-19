@@ -469,6 +469,25 @@ namespace Okey.Tests
         }
 
         [Test]
+        public void FriendNamesAndLastSeenTextAreReadable()
+        {
+            Assert.AreEqual("Kutay_Kaya", FriendText.SanitizeName("  Kutay  Kaya "));
+            Assert.AreEqual("Oyuncu", FriendText.SanitizeName("<>#"));
+            Assert.AreEqual(20, FriendText.SanitizeName(new string('a', 40)).Length);
+            Assert.AreEqual("Sukru_Cagri", FriendText.Ascii("Şükrü_Çağrı"));
+            var now = new DateTime(2026, 12, 20, 12, 0, 0, DateTimeKind.Utc);
+            Assert.True(FriendText.IsOnline(true, now.AddMinutes(-2), now));
+            Assert.False(FriendText.IsOnline(true, now.AddMinutes(-4), now), "Kalp atışı gelmeyen oyuncu çevrimdışı sayılır.");
+            Assert.False(FriendText.IsOnline(false, now, now));
+            Assert.AreEqual("son görülme az önce", FriendText.LastSeen(now.AddSeconds(-20), now));
+            Assert.AreEqual("son görülme 5 dk önce", FriendText.LastSeen(now.AddMinutes(-5), now));
+            Assert.AreEqual("son görülme 2 saat önce", FriendText.LastSeen(now.AddHours(-2), now));
+            Assert.AreEqual("son görülme dün", FriendText.LastSeen(now.AddHours(-30), now));
+            Assert.AreEqual("son görülme 3 gün önce", FriendText.LastSeen(now.AddDays(-3), now));
+            Assert.AreEqual("henüz görülmedi", FriendText.LastSeen(default, now));
+        }
+
+        [Test]
         public void CemalReplyOnlyAfterHeSpeaks()
         {
             output.Now = 5;

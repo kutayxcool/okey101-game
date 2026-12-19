@@ -24,6 +24,7 @@ namespace Okey.Game
         [NonSerialized] public Board board;
         [NonSerialized] public bool autoStart;
         public GameUpdateService Updater { get; private set; }
+        public FriendsHub Friends { get; private set; }
         public IMenuMusicController MenuMusic { get; private set; }
         public Snapshot View { get; private set; }
         public string TableCode { get; private set; }
@@ -89,6 +90,7 @@ namespace Okey.Game
             settings.Apply();
             Radio.EnsureMusicFolder();
             Updater = GameUpdateService.CreateDefault(this);
+            Friends = FriendsHub.Attach(this);
             var musicObj = new GameObject("MenuMuzigi");
             musicObj.transform.SetParent(transform, false);
             var musicPlayer = musicObj.AddComponent<MenuMusicPlayer>();
@@ -329,8 +331,19 @@ namespace Okey.Game
         System.Collections.IEnumerator TakeLookShots(string folder)
         {
             System.IO.Directory.CreateDirectory(folder);
+            yield return new WaitForSeconds(2f);
+            yield return new WaitForEndOfFrame();
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, "menu.png"));
+            ui.OpenLanMenu();
+            yield return new WaitForSeconds(.8f);
+            yield return new WaitForEndOfFrame();
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, "lan.png"));
             yield return null;
-            var rng = new System.Random(11);
+            ui.OpenFriendsPage();
+            yield return new WaitForSeconds(9f);
+            yield return new WaitForEndOfFrame();
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, "arkadaslar.png"));
+            yield return null;
             for (int i = 0; i < 6; i++)
             {
                 settings.avatar = i == 0 ? 0 : (i * 3) % Avatars.Count;
