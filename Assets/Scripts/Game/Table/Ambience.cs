@@ -8,7 +8,9 @@ namespace Okey.Game
     {
         readonly AudioSource roomLoop, fxSource, distantSource;
         static AudioClip murmurClip, shuffleClip, distantClinkClip, dealClip, popClip;
-        float nextDistant;
+        float nextDistant, lastDealAt = -10f;
+
+        public static void PrewarmClips() => EnsureClips();
 
         public Ambience(Transform root)
         {
@@ -159,10 +161,13 @@ namespace Okey.Game
 
         public void PlayDeal()
         {
+            if (Time.unscaledTime - lastDealAt < 1.2f) return;
+            lastDealAt = Time.unscaledTime;
             if (fxSource && dealClip)
             {
-                fxSource.pitch = Random.Range(.95f, 1.05f);
-                fxSource.PlayOneShot(dealClip, .75f);
+                fxSource.Stop();
+                fxSource.pitch = Random.Range(.97f, 1.03f);
+                fxSource.PlayOneShot(dealClip, .55f);
             }
         }
 

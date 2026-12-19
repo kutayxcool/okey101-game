@@ -58,7 +58,7 @@ namespace Okey.Game
         {
             this.rules = new RoomRules
             {
-                Rounds = rules.Rounds, Teams = rules.Teams, Assisted = rules.Assisted,
+                Rounds = rules.Rounds, Stake = rules.Stake, Teams = rules.Teams, Assisted = rules.Assisted,
                 Doubling = rules.Doubling, Penalties = rules.Penalties,
                 PartnerDoubling = rules.Teams && rules.Doubling && rules.PartnerDoubling
             };

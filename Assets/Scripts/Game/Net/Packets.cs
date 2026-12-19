@@ -69,6 +69,7 @@ namespace Okey.Game
         public bool bot, confirmed;
         public int[] discards;
         public int score, total, teamTotal, penalty;
+        public int wallet, matchRank, matchPayout, matchNet;
         public Opening opening;
     }
 
@@ -80,7 +81,8 @@ namespace Okey.Game
         public int me, dealer, turn, count, indicator, held, taken, winner, turns;
         public int[] rack;
         public bool playing, finalized, matchOver, mustDrawStack;
-        public int rounds, handNumber, openThreshold;
+        public int rounds, handNumber, openThreshold, stake;
+        public int[] handScoresFlat;
         public bool teams, assisted, doubling, partnerDoubling, penalties;
 
         public Phase phase;
@@ -95,6 +97,7 @@ namespace Okey.Game
         internal void SetRules(RoomRules rules)
         {
             rounds = rules.Rounds;
+            stake = rules.Stake;
             teams = rules.Teams;
             assisted = rules.Assisted;
             doubling = rules.Doubling;
@@ -116,13 +119,23 @@ namespace Okey.Game
                 c.total = p.Total;
                 c.teamTotal = p.TeamTotal;
                 c.penalty = p.Penalties;
+                c.wallet = p.Wallet;
+                c.matchRank = p.MatchRank;
+                c.matchPayout = p.MatchPayout;
+                c.matchNet = p.MatchNet;
                 c.confirmed = p.Confirmed;
                 c.opening = p.Opening;
             }
+            int completedHands = v.HandHistory?.Length ?? 0;
+            var flatHistory = new int[completedHands * 4];
+            for (int h = 0; h < completedHands; h++)
+                for (int s = 0; s < 4; s++)
+                    flatHistory[h * 4 + s] = v.HandHistory[h][s];
             var state = new Snapshot
             {
                 handNumber = v.HandNumber, matchOver = v.MatchOver,
                 openThreshold = v.OpenThreshold, mustDrawStack = v.MustDrawStack,
+                handScoresFlat = flatHistory,
                 chairs = chairs, playing = true, me = v.Seat, turn = v.Turn, turns = turns,
                 dealer = v.Dealer, phase = v.Phase, mode = v.Mode, count = v.StackCount,
                 indicator = v.Indicator.Id, held = v.Held?.Id ?? -1, taken = v.Taken?.Id ?? -1,

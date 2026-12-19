@@ -25,10 +25,16 @@ namespace Okey.Game
         readonly RectTransform[] bubbles = new RectTransform[4];
         readonly Text[] bubbleTexts = new Text[4];
         readonly float[] bubbleUntil = new float[4];
+        readonly System.Collections.Generic.List<Transform> previewTiles = new(64);
         int lockedAt;
         Text top, handScoreLabel, pauseModeLabel, radioTitle, radioVolLabel, scoreboard, hint;
+        Transform yazBoz;
+        Text yazBozTitle, yazBozSub, yazBozRowLabels, yazBozSummaryLabels, yazBozFooter;
+        readonly Text[] yazBozNameCols = new Text[4];
+        readonly Text[] yazBozScoreCols = new Text[4];
+        readonly Text[] yazBozSummaryCols = new Text[4];
         Button[] radioChannelBtns = Array.Empty<Button>();
-        Button next;
+        Button next, yazBozNext;
         RectTransform helpers;
         float hide;
         string rackKey;
@@ -232,11 +238,31 @@ namespace Okey.Game
         {
             if (!b) return;
             var c = ColorOf(hex);
-            var img = b.GetComponent<Image>();
-            if (img) img.color = c;
             var motion = b.GetComponent<ModernButtonMotion>();
             if (motion) motion.SetBaseColor(c);
+            else
+            {
+                var img = b.GetComponent<Image>();
+                if (img) img.color = c;
+            }
         }
+
+        static void SetButtonStyle(Button b, string bgHex, string accentHex)
+        {
+            if (!b) return;
+            var bg = ColorOf(bgHex);
+            var acc = ColorOf(accentHex);
+            var motion = b.GetComponent<ModernButtonMotion>();
+            if (motion) motion.SetBaseColor(bg, accentOverride: acc);
+            else
+            {
+                var img = b.GetComponent<Image>();
+                if (img) img.color = bg;
+            }
+        }
+
+        static string FormatMoney(int amount) =>
+            "$" + amount.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"));
 
         InputField Field(string value, int y, int width = 364, int x = 0, int charLimit = 18,
             int height = 44, bool password = false, string placeholderText = "")
@@ -288,58 +314,138 @@ namespace Okey.Game
         string CurrentVersionTag =>
             app.Updater != null ? app.Updater.CurrentVersion.ToTagString() : "v" + Application.version;
 
-        public void Menu()
+        void EnsureMenuPreview()
         {
             if (!preview)
             {
                 preview = Shapes.Root(null, "Kahvehane");
                 Room.Build(preview);
-                Camera.transform.SetPositionAndRotation(new Vector3(-1, 1.84f, -2.65f), Quaternion.Euler(20, 21, 0));
-                Camera.fieldOfView = 50;
+
+                // Hide the hanging center lamp shade so the top-down bird's-eye camera has a 100% clear view of the felt,
+                // while keeping the overhead spotlight Light active to illuminate the green table dramatically.
+                var lamp = preview.Find("Sarkıt");
+                if (lamp)
+                {
+                    foreach (var r in lamp.GetComponentsInChildren<Renderer>(true))
+                        r.enabled = false;
+                }
+
+                // Dress the green Okey table with 4 wooden racks, decorative tiles, 7-tile stacks, and an indicator tile.
+                DecorateMenuTable(preview);
             }
+            Camera.transform.SetPositionAndRotation(new Vector3(0f, 2.74f, 0f), Quaternion.Euler(90f, 0f, 0f));
+            Camera.fieldOfView = 56f;
+        }
+
+        void DecorateMenuTable(Transform root)
+        {
+            Tiles.ReleaseList(previewTiles);
+            var decor = Shapes.Root(root, "MenuMasaSusu");
+
+            // 4 decorative beech racks framing the 4 inner sides of the green table.
+            int[] sampleFaces = { 0, 2, 4, 28, 30, 32, 54, 56, 58, 80, 82, 84 };
+            for (int side = 0; side < 4; side++)
+            {
+                var holder = Shapes.Root(decor, "MenuIstaka");
+                holder.localRotation = Quaternion.Euler(0, side * 90f, 0);
+                Shapes.Box(holder, new(0, .775f, -1.07f), new(1.24f, .036f, .062f), 0xc49462);
+                Shapes.Box(holder, new(-.625f, .780f, -1.07f), new(.024f, .042f, .066f), 0xf0ebe1);
+                Shapes.Box(holder, new(.625f, .780f, -1.07f), new(.024f, .042f, .066f), 0xf0ebe1);
+                for (int k = 0; k < 9; k++)
+                {
+                    float x = (k - 4) * .092f;
+                    int tileId = side == 0 ? sampleFaces[k % sampleFaces.Length] : -1;
+                    var t = Tiles.Make(holder, new(x, .802f, -1.07f), tileId, .070f, flat: true);
+                    t.localRotation = Quaternion.Euler(90, 0, 0);
+                    previewTiles.Add(t);
+                }
+            }
+
+            // 3 authentic 7-tile center stacks tucked into the upper-left corner of the green felt + face-up indicator.
+            const float tileW = .078f;
+            float thick = tileW * Tiles.ThicknessRatio;
+            float stepY = thick + .0008f;
+            for (int st = 0; st < 3; st++)
+            {
+                float sx = -.88f + st * .098f;
+                float sz = .72f;
+                for (int k = 0; k < 7; k++)
+                {
+                    var t = Tiles.Make(decor, new(sx, .761f + thick * .5f + k * stepY, sz), -1, tileW, true);
+                    t.localRotation = Quaternion.Euler(90, ((st * 5 + k * 7) % 5 - 2) * 1.1f, 0);
+                    previewTiles.Add(t);
+                }
+            }
+            var ind = Tiles.Make(decor, new(-.78f, .761f + thick * .5f, .56f), 12, .084f, true);
+            previewTiles.Add(ind);
+        }
+
+        public void Menu()
+        {
+            EnsureMenuPreview();
             app.MenuMusic?.SetMenuActive(true);
-            Panel("OKEY 101", "K A H V E H A N E   S İ M Ü L A T Ö R Ü");
+            Clear();
 
-            // Player profile summary pill right below title
+            // Seamless table-integrated frame laid directly over the live top-down green felt surface (no opaque wall).
+            card = Surface(page, 0, 0, 560, 646, "0A1F1752", radius: 22, rimHex: "F5C47862", shadow: false, gradient: 0.08f);
+
+            var topAccent = Surface(card, 0, 308, 164, 4, Gold, radius: 2, rimHex: null, gradient: 0f);
+            topAccent.GetComponent<Image>().raycastTarget = false;
+
+            var subLbl = Label(card, "K A H V E H A N E   S İ M Ü L A T Ö R Ü", 0, 276, 14, 480, Gold, 24, FontStyle.Bold);
+            subLbl.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.72f);
+
+            var titleLbl = Label(card, "OKEY 101", 0, 226, 48, 480, Cream, 58, FontStyle.Bold);
+            var titleSh = titleLbl.gameObject.AddComponent<Shadow>();
+            titleSh.effectColor = new Color(0, 0, 0, 0.78f);
+            titleSh.effectDistance = new Vector2(0, -3);
+
+            // Sleek profile & stake pill floating cleanly over the green felt
             string avatar = AvatarNames[Mathf.Clamp(prefs.avatar, 0, AvatarNames.Length - 1)];
-            string modeName = prefs.mode == RuleMode.Free ? "Serbest Mod" : "Klasik 101";
-            var profilePill = Surface(card, 0, 194, 428, 30, "2B1C14E8", radius: 10, rimHex: "F5C47828", gradient: 0.08f);
-            Label(profilePill, $"●  {prefs.name}   ·   {avatar}   ·   {modeName}", 0, 0, 14, 412, MutedCream, 28);
+            string modeName = prefs.mode == RuleMode.Free ? "Serbest" : "Klasik 101";
+            string stakeLabel = prefs.rules.Stake > 0 ? $"Bahis {FormatMoney(prefs.rules.Stake)}" : "Bahissiz";
+            var profilePill = Surface(card, 0, 178, 444, 32, "102B21CC", radius: 11, rimHex: "F5C47848", gradient: 0.10f);
+            Label(profilePill, $"●  {prefs.name}   ·   {avatar}   ·   {modeName}   ·   {stakeLabel}", 0, 0, 13, 428, Cream, 28, FontStyle.Bold);
 
-            // Modern Hero Action Buttons
-            HeroAction(card, "Oyun Kur", "Yerel ağda yeni 4 kişilik masa başlat", 104,
-                () => Connection(true), bg: Pine, accentHex: Gold, h: 64);
+            // Ornamental brass felt divider
+            Box(card, -118, 148, 186, 1.5f, "F5C47866");
+            Box(card, 118, 148, 186, 1.5f, "F5C47866");
+            Label(card, "◆", 0, 148, 13, 28, Gold, 20);
 
-            HeroAction(card, "Oyuna Bağlan", "Arkadaşının kurduğu masaya IP ile katıl", 28,
-                () => Connection(false), bg: Teal, accentHex: "8BE0E8", h: 64);
+            // Modern table-integrated interactive buttons
+            HeroAction(card, "Oyun Kur", "Masa bahsi ve kuralları seç, 4 kişilik masa başlat", 92,
+                () => Connection(true), bg: "145C46EC", accentHex: Gold, h: 64, w: 444);
 
-            HeroAction(card, "Güncellemeleri Kontrol Et", "GitHub Releases üzerinden yeni sürümü denetle", -46,
-                UpdateScreen, bg: Amber, accentHex: Gold, badgeText: CurrentVersionTag, h: 58);
+            HeroAction(card, "Oyuna Bağlan", "Arkadaşının kurduğu masaya IP ile katıl", 16,
+                () => Connection(false), bg: "174352EC", accentHex: "8BE0E8", h: 64, w: 444);
 
-            // Clean two-column secondary actions row (Ayarlar | Çıkış)
-            Action(card, "Ayarlar", -118, Options, x: -110, w: 208, bg: Walnut, h: 48, accentHex: SoftGold, fontSize: 18);
-            Action(card, "Çıkış", -118, () => Application.Quit(), x: 110, w: 208, bg: Crimson, h: 48, accentHex: "D97B6C", fontSize: 18);
+            HeroAction(card, "Güncellemeleri Kontrol Et", "GitHub Releases üzerinden yeni sürümü denetle", -56,
+                UpdateScreen, bg: "56351CEC", accentHex: Gold, badgeText: CurrentVersionTag, h: 56, w: 444);
+
+            Action(card, "Ayarlar", -124, Options, x: -114, w: 216, bg: "2D1D15EB", h: 48, accentHex: SoftGold, fontSize: 18);
+            Action(card, "Çıkış", -124, () => Application.Quit(), x: 114, w: 216, bg: "54221DEB", h: 48, accentHex: "E88376", fontSize: 18);
 
             // Compact 1-click Main Menu music toggle pill
             Button musicToggle = null;
             string MusicText() => prefs.menuMusic ? "♪  Menü Müziği: Açık" : "♪  Menü Müziği: Kapalı";
-            musicToggle = Action(card, MusicText(), -178, () =>
+            musicToggle = Action(card, MusicText(), -182, () =>
             {
                 prefs.menuMusic = !prefs.menuMusic;
                 prefs.Apply(true);
                 app.MenuMusic?.SetEnabled(prefs.menuMusic);
                 musicToggle.GetComponentInChildren<Text>().text = MusicText();
-                SetButtonTint(musicToggle, prefs.menuMusic ? "2D2118" : InsetBg);
-            }, w: 244, bg: prefs.menuMusic ? "2D2118" : InsetBg, h: 34, accentHex: prefs.menuMusic ? Gold : SoftGold, fontSize: 14);
+                SetButtonStyle(musicToggle, prefs.menuMusic ? "194A39E8" : "221814D8", prefs.menuMusic ? Gold : SoftGold);
+            }, w: 256, bg: prefs.menuMusic ? "194A39E8" : "221814D8", h: 34, accentHex: prefs.menuMusic ? Gold : SoftGold, fontSize: 14);
 
-            // Bottom subtle divider and clean metadata footer
-            Box(card, 0, -214, 428, 1, "8C633C44");
-            Label(card, $"YEREL AĞ (LAN)   •   4 KİŞİLİK MASA   •   {CurrentVersionTag}", 0, -248, 13, 448, Gold, 24, FontStyle.Bold);
-            Label(card, "github.com/kutayxcool/okey101-game", 0, -278, 12, 440, "93775C", 20);
+            Box(card, 0, -220, 444, 1, "F5C47848");
+            var foot1 = Label(card, $"YEREL AĞ (LAN)   •   4 KİŞİLİK MASA   •   {CurrentVersionTag}", 0, -252, 13, 460, Gold, 24, FontStyle.Bold);
+            foot1.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.72f);
+            Label(card, "github.com/kutayxcool/okey101-game", 0, -280, 12, 440, MutedCream, 20);
         }
 
         void Connection(bool host)
         {
+            EnsureMenuPreview();
             Panel(host ? "Oyun Kur" : "Oyuna Bağlan");
             Label(card, host ? "UDP Port" : "Sunucu IPv4 adresi      /      Port", host ? -112 : 0, 126, 18, host ? 190 : 428, MutedCream);
             var ip = host ? null : Field(prefs.address, 74, 272, -78, height: 46);
@@ -350,27 +456,87 @@ namespace Okey.Game
                 var rules = prefs.rules;
                 Button partner = null;
                 void RefreshPartner() => partner.gameObject.SetActive(rules.Teams && rules.Doubling);
-                Button Toggle(float x, float y, Func<string> title, Action change)
+
+                Button StyledToggle(float x, float y, Func<string> title, Func<bool> active,
+                    string onBg, string onAccent, string offBg, string offAccent, Action change)
                 {
-                    var button = Action(card, title(), y, change, x, 208, Teal, 42, fontSize: 16);
+                    bool initOn = active();
+                    var button = Action(card, title(), y, change, x, 208, initOn ? onBg : offBg, 42,
+                        accentHex: initOn ? onAccent : offAccent, fontSize: 15);
                     button.onClick.AddListener(() =>
                     {
+                        bool on = active();
                         button.GetComponentInChildren<Text>().text = title();
+                        SetButtonStyle(button, on ? onBg : offBg, on ? onAccent : offAccent);
                         RefreshPartner();
                     });
                     return button;
                 }
 
-                Toggle(-110, 68, () => prefs.mode == RuleMode.Free ? "Serbest" : "Klasik",
+                // Klasik (emerald) vs Serbest (deep slate blue)
+                StyledToggle(-110, 68,
+                    () => prefs.mode == RuleMode.Free ? "◈ Serbest Mod" : "◆ Klasik 101",
+                    () => prefs.mode == RuleMode.Strict,
+                    "196B56", Gold, "225275", "8BE0E8",
                     () => prefs.mode = prefs.mode == RuleMode.Free ? RuleMode.Strict : RuleMode.Free);
-                Toggle(110, 68, () => $"Tur sayısı: {rules.Rounds}  ›",
-                    () => rules.Rounds = rules.Rounds % 20 + 1);
-                Toggle(-110, 14, () => rules.Teams ? "Eşli" : "Tekli", () => rules.Teams = !rules.Teams);
-                Toggle(110, 14, () => rules.Assisted ? "Yardımlı" : "Yardımsız", () => rules.Assisted = !rules.Assisted);
-                Toggle(-110, -40, () => rules.Doubling ? "Katlamalı" : "Katlamasız", () => rules.Doubling = !rules.Doubling);
-                Toggle(110, -40, () => rules.Penalties ? "Cezalı" : "Cezasız", () => rules.Penalties = !rules.Penalties);
-                partner = Toggle(-110, -94, () => "Eşe katlama: " + (rules.PartnerDoubling ? "Açık" : "Kapalı"),
+
+                // Tur sayısı
+                var roundsBtn = Action(card, $"Tur Sayısı: {rules.Rounds}  ›", 68, () =>
+                {
+                    rules.Rounds = rules.Rounds % 20 + 1;
+                }, 110, 208, "33455C", 42, accentHex: Gold, fontSize: 15);
+                roundsBtn.onClick.AddListener(() => roundsBtn.GetComponentInChildren<Text>().text = $"Tur Sayısı: {rules.Rounds}  ›");
+
+                // Eşli vs Tekli
+                StyledToggle(-110, 16,
+                    () => rules.Teams ? "◆ Eşli (2v2)" : "○ Tekli",
+                    () => rules.Teams,
+                    "1C6A73", "7CEAF5", "463227", SoftGold,
+                    () => rules.Teams = !rules.Teams);
+
+                // Yardımlı (Green) vs Yardımsız (Red)
+                StyledToggle(110, 16,
+                    () => rules.Assisted ? "✓ Yardımlı" : "✕ Yardımsız",
+                    () => rules.Assisted,
+                    "1C7C54", "6EF2B5", "8E2A24", "FF8B80",
+                    () => rules.Assisted = !rules.Assisted);
+
+                // Katlamalı (Gold-Amber) vs Katlamasız (Cool Slate)
+                StyledToggle(-110, -36,
+                    () => rules.Doubling ? "● Katlamalı" : "○ Katlamasız",
+                    () => rules.Doubling,
+                    "9E6316", "FFD166", "363D47", "9EA8B8",
+                    () => rules.Doubling = !rules.Doubling);
+
+                // Cezalı (Copper-Red) vs Cezasız (Sage-Green)
+                StyledToggle(110, -36,
+                    () => rules.Penalties ? "● Cezalı" : "○ Cezasız",
+                    () => rules.Penalties,
+                    "873524", "F59A78", "1E6B59", "7CE6C2",
+                    () => rules.Penalties = !rules.Penalties);
+
+                // Eşe Katlama (only when Teams && Doubling)
+                partner = StyledToggle(-110, -88,
+                    () => "Eşe Katlama: " + (rules.PartnerDoubling ? "Açık" : "Kapalı"),
+                    () => rules.PartnerDoubling,
+                    "25734A", "6EF2B5", "363D47", "9EA8B8",
                     () => rules.PartnerDoubling = !rules.PartnerDoubling);
+
+                // Masa Bahsi (Configurable Table Stake)
+                string StakeText() => rules.Stake > 0 ? $"Masa Bahsi: {FormatMoney(rules.Stake)} ›" : "Masa Bahsi: Yok ›";
+                var stakeBtn = Action(card, StakeText(), -88, () =>
+                {
+                    var presets = RoomRules.StakePresets;
+                    int idx = Array.IndexOf(presets, rules.Stake);
+                    rules.Stake = presets[(idx + 1) % presets.Length];
+                }, 110, 208, rules.Stake > 0 ? "1E6B47" : "363D47", 42,
+                    accentHex: rules.Stake > 0 ? "FFD166" : "9EA8B8", fontSize: 15);
+                stakeBtn.onClick.AddListener(() =>
+                {
+                    stakeBtn.GetComponentInChildren<Text>().text = StakeText();
+                    SetButtonStyle(stakeBtn, rules.Stake > 0 ? "1E6B47" : "363D47", rules.Stake > 0 ? "FFD166" : "9EA8B8");
+                });
+
                 RefreshPartner();
             }
             Action(card, host ? "Masayı Kur" : "Masaya Bağlan", host ? -174 : -46, () =>
@@ -684,10 +850,11 @@ namespace Okey.Game
             var ipPill = Surface(card, 0, 134, 428, 36, "2B1C14EB", radius: 9, rimHex: "F5C47830", gradient: 0.08f);
             Label(ipPill, $"{addresses}    /    Port {prefs.port}", 0, 0, 16, 412, Gold, 32, FontStyle.Bold);
             string partner = v.teams && v.doubling ? "  •  Eşe katlama: " + (v.partnerDoubling ? "Açık" : "Kapalı") : "";
+            string stakeInfo = v.stake > 0 ? $"  •  Bahis: {FormatMoney(v.stake)} (Kasa: {FormatMoney(v.stake * 4)})" : "  •  Bahissiz";
             Label(card, $"{(v.mode == RuleMode.Free ? "Serbest" : "Klasik")}  •  {v.rounds} tur  •  " +
                 $"{(v.teams ? "Eşli" : "Tekli")}  •  {(v.assisted ? "Yardımlı" : "Yardımsız")}\n" +
-                $"{(v.doubling ? "Katlamalı" : "Katlamasız")}{partner}  •  {(v.penalties ? "Cezalı" : "Cezasız")}",
-                0, 89, 15, 440, MutedCream, 46);
+                $"{(v.doubling ? "Katlamalı" : "Katlamasız")}{partner}  •  {(v.penalties ? "Cezalı" : "Cezasız")}{stakeInfo}",
+                0, 89, 14, 448, MutedCream, 46);
             for (int i = 0; i < 4; i++)
             {
                 bool occupied = !string.IsNullOrEmpty(v.chairs[i].name);
@@ -705,6 +872,7 @@ namespace Okey.Game
         public void Play()
         {
             app.MenuMusic?.SetMenuActive(false);
+            Tiles.ReleaseList(previewTiles);
             if (preview)
             {
                 preview.gameObject.SetActive(false);
@@ -799,6 +967,8 @@ namespace Okey.Game
             next = Action(scores, "Yeni El", -184,
                 () => app.link.Send(app.View.matchOver ? Intent.NewMatch : Intent.NewHand), w: 280, bg: Pine);
             scores.gameObject.SetActive(false);
+
+            BuildYazBozNotebook();
 
             // Speech bubbles (1 per seat, projected above character heads).
             for (int i = 0; i < 4; i++)
@@ -962,7 +1132,8 @@ namespace Okey.Game
                 points = Scoring.RackMeldPoints(v.rack, v.Wild, out rackPairs, heldSlot);
             }
             string modeTag = v.mode == RuleMode.Free ? "Serbest" : "Klasik";
-            top.text = $"El {v.handNumber}/{v.rounds}   •   Sıra: {v.chairs[v.turn].name}   •   Deste: {v.count}   •   {modeTag}\n" +
+            string walletTag = v.stake > 0 ? $"   •   Kasa: {FormatMoney(v.chairs[v.me].wallet)}" : "";
+            top.text = $"El {v.handNumber}/{v.rounds}   •   Sıra: {v.chairs[v.turn].name}   •   Deste: {v.count}   •   {modeTag}{walletTag}\n" +
                 $"Gösterge: {FaceName(new Tile(v.indicator).Printed.Value)}    •    Okey: {FaceName(v.Wild)}";
             int selMask = v.chairs[v.me].selected;
             var selTiles = new System.Collections.Generic.List<Tile>();
@@ -998,9 +1169,169 @@ namespace Okey.Game
             scoreboard.text = title + "\n\n" +
                 string.Join("\n", v.chairs.Select(c => $"{c.name}     " +
                     (end ? $"El {c.score}" : $"Ceza {c.penalty}") + $"     Toplam {c.total}" +
+                    (v.stake > 0 ? $"     {FormatMoney(c.wallet)}" : "") +
                     (c.confirmed ? "    Onayladı" : ""))) + teams + (footer.Length > 0 ? "\n\n" + footer : "");
             next.GetComponentInChildren<Text>(true).text = v.matchOver ? "Yeni Maç" : "Yeni El";
             next.gameObject.SetActive(app.Host && v.finalized);
+            UpdateYazBoz(v);
+        }
+
+        void BuildYazBozNotebook()
+        {
+            // Dark walnut clipboard backing holding the traditional ruled Turkish "Yaz-Boz Defteri" sheet.
+            var boardBack = Surface(page, 0, 0, 740, 566, "2B1910FA", radius: 18, rimHex: "C8985566", shadow: true, gradient: 0.14f);
+            boardBack.GetComponent<Image>().raycastTarget = true;
+
+            // Brass clipboard clip at the top center.
+            Surface(boardBack, 0, 272, 136, 22, "B8893EFF", radius: 6, rimHex: "FFE2A888", gradient: 0.25f);
+
+            // Ruled tally paper sheet.
+            var paper = Rect(boardBack, 0, -4, 704, 526);
+            var paperImg = paper.gameObject.AddComponent<Image>();
+            paperImg.sprite = MenuVisuals.YazBozPaperSprite();
+            paperImg.color = Color.white;
+            paperImg.raycastTarget = false;
+
+            const string PenDark = "1B2438", PenBlue = "1E3A68", PenRed = "962920";
+            yazBozTitle = Label(paper, "KAHVEHANE YAZ-BOZ DEFTERİ", 24, 222, 24, 620, PenDark, 34, FontStyle.Bold);
+            yazBozSub = Label(paper, "", 24, 194, 14, 620, PenRed, 24, FontStyle.Bold);
+
+            // Left margin column for hand rows ("1. El", "2. El", ...) aligned directly with yazBozScoreCols
+            yazBozRowLabels = Label(paper, "", -306, 26, 15, 74, PenRed, 212, FontStyle.Bold);
+            yazBozRowLabels.alignment = TextAnchor.UpperRight;
+            yazBozRowLabels.lineSpacing = 1.24f;
+            yazBozRowLabels.resizeTextForBestFit = true;
+            yazBozRowLabels.resizeTextMinSize = 11;
+            yazBozRowLabels.resizeTextMaxSize = 15;
+
+            // Left margin column for summary rows ("TOPLAM", "SIRA", "ÖDEME", "KASA") aligned directly with yazBozSummaryCols
+            yazBozSummaryLabels = Label(paper, "", -306, -124, 14, 74, PenRed, 96, FontStyle.Bold);
+            yazBozSummaryLabels.alignment = TextAnchor.UpperRight;
+            yazBozSummaryLabels.lineSpacing = 1.22f;
+            yazBozSummaryLabels.resizeTextForBestFit = true;
+            yazBozSummaryLabels.resizeTextMinSize = 10;
+            yazBozSummaryLabels.resizeTextMaxSize = 14;
+
+            // 4 dedicated aligned player score columns right of the red margin line.
+            float colW = 148f;
+            float firstColX = -184f;
+            for (int i = 0; i < 4; i++)
+            {
+                float cx = firstColX + i * colW;
+                yazBozNameCols[i] = Label(paper, "", cx, 152, 16, colW - 8, PenDark, 30, FontStyle.Bold);
+                yazBozNameCols[i].resizeTextForBestFit = true;
+                yazBozNameCols[i].resizeTextMinSize = 11;
+                yazBozNameCols[i].resizeTextMaxSize = 16;
+
+                yazBozScoreCols[i] = Label(paper, "", cx, 26, 15, colW - 10, PenBlue, 212, FontStyle.Italic);
+                yazBozScoreCols[i].alignment = TextAnchor.UpperCenter;
+                yazBozScoreCols[i].lineSpacing = 1.24f;
+                yazBozScoreCols[i].resizeTextForBestFit = true;
+                yazBozScoreCols[i].resizeTextMinSize = 11;
+                yazBozScoreCols[i].resizeTextMaxSize = 15;
+
+                yazBozSummaryCols[i] = Label(paper, "", cx, -124, 14, colW - 6, PenDark, 96, FontStyle.Bold);
+                yazBozSummaryCols[i].alignment = TextAnchor.UpperCenter;
+                yazBozSummaryCols[i].lineSpacing = 1.22f;
+                yazBozSummaryCols[i].resizeTextForBestFit = true;
+                yazBozSummaryCols[i].resizeTextMinSize = 10;
+                yazBozSummaryCols[i].resizeTextMaxSize = 14;
+            }
+
+            // Ink divider line above totals & payouts
+            Box(paper, 44, -74, 594, 2f, "1B2438AA");
+
+            yazBozFooter = Label(paper, "", 24, -186, 15, 636, PenDark, 36, FontStyle.Bold);
+            yazBozFooter.resizeTextForBestFit = true;
+            yazBozFooter.resizeTextMinSize = 12;
+            yazBozFooter.resizeTextMaxSize = 15;
+
+            yazBozNext = Action(paper, "Yeni Maç Başlat", -230,
+                () => app.link.Send(Intent.NewMatch), x: 24, w: 264, bg: Pine, h: 42, accentHex: Gold, fontSize: 17);
+
+            boardBack.gameObject.SetActive(false);
+            yazBoz = boardBack;
+        }
+
+        void UpdateYazBoz(Snapshot v)
+        {
+            if (!yazBoz || v == null || !v.matchOver) return;
+
+            string stakeNote = v.stake > 0
+                ? $"Masa Bahsi: {FormatMoney(v.stake)}   •   Toplam Pot: {FormatMoney(v.stake * 4)}"
+                : "Bahissiz Dostluk Maçı";
+            yazBozSub.text = $"{v.rounds} EL TAMAMLANDI   •   {stakeNote}";
+
+            int completedHands = v.handScoresFlat != null ? v.handScoresFlat.Length / 4 : 0;
+            int shownHands = Math.Min(completedHands, 8);
+            int startHand = completedHands - shownHands;
+
+            var rowSb = new System.Text.StringBuilder();
+            for (int h = startHand; h < completedHands; h++)
+                rowSb.AppendLine($"{h + 1}. El");
+            if (completedHands == 0) rowSb.AppendLine("1. El");
+            yazBozRowLabels.text = rowSb.ToString().TrimEnd();
+
+            var sumLabelSb = new System.Text.StringBuilder();
+            sumLabelSb.AppendLine("TOPLAM");
+            sumLabelSb.AppendLine("SIRA");
+            if (v.stake > 0)
+            {
+                sumLabelSb.AppendLine("ÖDEME");
+                sumLabelSb.AppendLine("KASA");
+            }
+            if (yazBozSummaryLabels) yazBozSummaryLabels.text = sumLabelSb.ToString().TrimEnd();
+
+            for (int s = 0; s < 4; s++)
+            {
+                var c = v.chairs[s];
+                string crown = c.matchRank == 1 ? "★ " : "";
+                yazBozNameCols[s].text = crown + c.name;
+                yazBozNameCols[s].color = ColorOf(c.matchRank == 1 ? "962920" : "1B2438");
+
+                var colSb = new System.Text.StringBuilder();
+                if (completedHands > 0)
+                {
+                    for (int h = startHand; h < completedHands; h++)
+                        colSb.AppendLine(v.handScoresFlat[h * 4 + s].ToString());
+                }
+                else
+                {
+                    colSb.AppendLine(c.score.ToString());
+                }
+                yazBozScoreCols[s].text = colSb.ToString().TrimEnd();
+
+                string rankLabel = c.matchRank switch
+                {
+                    1 => "1. (Kazanan)",
+                    2 => v.stake > 0 && c.matchPayout == v.stake ? "2. (İade)" : "2.",
+                    3 => "3.",
+                    4 => "4.",
+                    _ => "-"
+                };
+
+                var sumSb = new System.Text.StringBuilder();
+                sumSb.AppendLine(v.teams ? $"{c.total} (T:{c.teamTotal})" : c.total.ToString());
+                sumSb.AppendLine(rankLabel);
+                if (v.stake > 0)
+                {
+                    string netStr = c.matchNet > 0
+                        ? $"+{FormatMoney(c.matchNet)}"
+                        : c.matchNet == 0
+                            ? $"İade ({FormatMoney(c.matchPayout)})"
+                            : $"-{FormatMoney(-c.matchNet)}";
+                    sumSb.AppendLine(netStr);
+                    sumSb.AppendLine(FormatMoney(c.wallet));
+                }
+                yazBozSummaryCols[s].text = sumSb.ToString().TrimEnd();
+                yazBozSummaryCols[s].color = ColorOf(c.matchRank == 1 ? "146636" : c.matchNet < 0 ? "962920" : "1B2438");
+            }
+
+            var winners = v.chairs.Where(c => c.matchRank == 1).Select(c => c.name).ToArray();
+            string winLine = winners.Length > 0 ? "Şampiyon: " + string.Join(" & ", winners) : "Maç Tamamlandı";
+            if (!app.Host) winLine += "   •   Kurucunun yeni maç başlatması bekleniyor";
+            yazBozFooter.text = winLine;
+            if (yazBozNext) yazBozNext.gameObject.SetActive(app.Host && v.finalized);
         }
 
         void UpdateHint(Snapshot v)
@@ -1078,7 +1409,9 @@ namespace Okey.Game
         public bool Tick(Snapshot v)
         {
             bool showScores = v.phase == Phase.HandEnd || Keyboard.current?.tabKey.isPressed == true;
-            scores.gameObject.SetActive(showScores);
+            bool showYazBoz = showScores && v.matchOver && yazBoz;
+            scores.gameObject.SetActive(showScores && !showYazBoz);
+            if (yazBoz) yazBoz.gameObject.SetActive(showYazBoz);
             if (pauseCard) pauseCard.SetActive(!showScores);
             if (emoteWheel) emoteWheel.gameObject.SetActive(!resume.activeSelf && !showScores && app.EmoteOpen);
             if (radioPanel)
