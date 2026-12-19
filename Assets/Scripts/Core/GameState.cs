@@ -12,6 +12,7 @@ namespace Okey.Core
             public readonly List<Tile> Discards = new();
             public Tile? Held;
             public Opening Opening;
+            public int OpeningPoints;
             public int Penalties;
             public bool Confirmed;
             public int? Score;
@@ -28,7 +29,25 @@ namespace Okey.Core
         private readonly Queue<GameEvent> events = new();
         private readonly List<GameEvent> history = new();
         private Tile? taken;
-        private bool misuseCharged;
+        private bool misuseWarned;
+        private bool playedMeld;
+        private bool returned;
+        private readonly RoomRules rules;
+        public RoomRules Rules => rules.Copy();
+        public int HandNumber { get; private set; } = 1;
+        public bool MatchOver => Finalized && HandNumber == rules.Rounds;
+
+        public int TeamTotal(int seat) => totals[seat] + (rules.Teams ? totals[RoomRules.Partner(seat)] : 0);
+
+        public int OpenThreshold(int seat)
+        {
+            int threshold = 101;
+            if (!rules.Doubling) return threshold;
+            for (int i = 0; i < 4; i++)
+                if (i != seat && (rules.PartnerDoubling || !rules.SameTeam(i, seat)))
+                    threshold = Math.Max(threshold, players[i].OpeningPoints + 1);
+            return threshold;
+        }
         private bool fromHand;
         private bool initialDiscard;
 
@@ -43,8 +62,14 @@ namespace Okey.Core
 
         public GameState(int seed, RuleMode mode = RuleMode.Strict) : this(new Random(seed), mode) { }
 
-        public GameState(Random random, RuleMode mode = RuleMode.Strict)
+        public GameState(Random random, RuleMode mode = RuleMode.Strict) : this(random, new RoomRules(), mode) { }
+
+        public GameState(int seed, RoomRules rules, RuleMode mode = RuleMode.Strict)
+            : this(new Random(seed), rules, mode) { }
+
+        public GameState(Random random, RoomRules rules, RuleMode mode = RuleMode.Strict)
         {
+            this.rules = rules?.Copy() ?? throw new ArgumentNullException(nameof(rules));
             this.random = random ?? throw new ArgumentNullException(nameof(random));
             Mode = mode;
             Dealer = random.Next(4);
@@ -58,7 +83,7 @@ namespace Okey.Core
             history.Clear();
             taken = null;
             Finisher = null;
-            Finalized = fromHand = misuseCharged = false;
+            Finalized = fromHand = misuseWarned = playedMeld = returned = false;
             Turn = (Dealer + 1) % 4;
             initialDiscard = true;
             Phase = Phase.MustDiscard;
@@ -80,9 +105,21 @@ namespace Okey.Core
             Emit(EventKind.Deal, Dealer, Indicator.Id);
         }
 
+        public Result NewMatch()
+        {
+            if (!MatchOver) return Error(-1, "Maç henüz bitmedi.");
+            Array.Clear(totals, 0, totals.Length);
+            HandNumber = 1;
+            Dealer = random.Next(4);
+            Deal();
+            return Success;
+        }
+
         public Result NewHand()
         {
             if (!Finalized) return Error(-1, "Önce herkes el sonunu onaylamalı.");
+            if (MatchOver) return Error(-1, "Maç bitti. Yeni maç başlatın.");
+            HandNumber++;
             Dealer = (Dealer + 1) % 4;
             Deal();
             return Success;
@@ -93,6 +130,8 @@ namespace Okey.Core
             if ((uint)seat >= 4) throw new ArgumentOutOfRangeException(nameof(seat));
             return new GameView
             {
+                Rules = Rules, HandNumber = HandNumber, MatchOver = MatchOver,
+                OpenThreshold = OpenThreshold(seat), MustDrawStack = seat == Turn && returned,
                 Seat = seat, Turn = Turn, Dealer = Dealer, Phase = Phase, Mode = Mode,
                 StackCount = stack.Count, Indicator = Indicator, Table = table.ToArray(),
                 Finisher = Finisher, Finalized = Finalized, DiscardHistory = history.ToArray(),
@@ -102,7 +141,7 @@ namespace Okey.Core
                 {
                     Occupied = p.Rack.Select(t => t.HasValue).ToArray(), Holding = p.Held.HasValue,
                     Discards = p.Discards.ToArray(), Opening = p.Opening, Penalties = p.Penalties,
-                    Confirmed = p.Confirmed, Total = totals[i], HandScore = p.Score
+                    Confirmed = p.Confirmed, Total = totals[i], TeamTotal = TeamTotal(i), HandScore = p.Score
                 }).ToArray()
             };
         }
@@ -166,6 +205,21 @@ namespace Okey.Core
             return Success;
         }
 
+        public Result ArrangeRack(int seat, int[] layout)
+        {
+            if ((uint)seat >= 4 || Phase == Phase.HandEnd || layout == null || layout.Length != 30)
+                return Error(seat, "Istaka düzenlenemez.");
+            var p = players[seat];
+            var ids = new HashSet<int>(p.Rack.Where(t => t.HasValue).Select(t => t.Value.Id));
+            if (layout.Any(id => id != -1 && !ids.Remove(id)) || ids.Count != 0)
+                return Error(seat, "Düzen ıstakadaki taşlarla eşleşmiyor.");
+            for (int i = 0; i < layout.Length; i++)
+                p.Rack[i] = layout[i] == -1 ? (Tile?)null : new Tile(layout[i]);
+            p.Held = null;
+            Emit(EventKind.MoveRack, seat);
+            return Success;
+        }
+
         private bool Free => Mode == RuleMode.Free;
 
         public Result DrawFromStack(int seat)
@@ -193,6 +247,7 @@ namespace Okey.Core
             if (!Free)
             {
                 if (seat != Turn || Phase != Phase.MustDraw) return Error(seat, "Taş alma sırası sizde değil.");
+                if (returned) return Error(seat, "Geri koyduğun taşı tekrar alamazsın; ortadan çek.");
                 if (fromSeat != (seat + 3) % 4) return Error(seat, "Klasik modda yalnızca soldaki atık alınabilir.");
             }
             var pile = players[fromSeat].Discards;
@@ -258,16 +313,25 @@ namespace Okey.Core
             }).ToArray();
             bool pairs = sets.All(g => g.Length == 2);
             bool hasPair = sets.Any(g => g.Length == 2);
+            int points = melds.Sum(m => m.Points);
+            int threshold = OpenThreshold(seat);
             string issue = null;
             if (melds.Any(m => m.Kind == MeldKind.Invalid)) issue = "Geçersiz per.";
             else if (first && hasPair && (!pairs || sets.Length != 5)) issue = "Tam beş çiftle açılmalı.";
-            else if (first && !pairs && melds.Sum(m => m.Points) < 101) issue = "Açılış için en az 101 puan gerekli.";
+            else if (first && !pairs && points < threshold) issue = $"Açılış için en az {threshold} puan gerekli.";
             else if (p.Opening == Opening.Pairs && !pairs) issue = "Çift açan yalnızca çift ekleyebilir.";
             else if (!first && hasPair && !players.Any(x => x.Opening == Opening.Pairs))
                 issue = "Henüz çift açan yok.";
             if (issue != null && !Free) return Error(seat, issue);
 
-            if (first) p.Opening = pairs ? Opening.Pairs : Opening.Normal;
+            if (first)
+            {
+                p.Opening = pairs ? Opening.Pairs : Opening.Normal;
+                if (!pairs) p.OpeningPoints = points;
+                if (taken.HasValue && ids.Contains(taken.Value.Id))
+                    Charge((seat + 3) % 4, 100, "Attığınız taşla el açıldı.");
+            }
+            playedMeld = true;
             fromHand = first && ids.Length == p.Count - 1;
             foreach (int id in ids) Remove(p, id);
             foreach (var meld in melds)
@@ -302,7 +366,10 @@ namespace Okey.Core
                 Remove(p, id);
                 p.Put(meld.Tiles[slot]);
                 table[index] = meld.Replace(slot, tile);
+                playedMeld = true;
                 Emit(EventKind.Swap, seat, id, index);
+                if (!rules.SameTeam(seat, meld.Owner))
+                    Charge(meld.Owner, 101, "Perindeki okey alındı.");
                 return Success;
             }
             var next = meld.Extend(tile, Okey, preferLeft);
@@ -313,6 +380,7 @@ namespace Okey.Core
                 if (next == null) return Error(seat, "Bu taş pere eklenemedi.");
             }
             Remove(p, id);
+            playedMeld = true;
             table[index] = next;
             Emit(EventKind.AddToMeld, seat, id, index);
             return Success;
@@ -349,9 +417,10 @@ namespace Okey.Core
             return Success;
         }
 
-        private void Charge(int seat, string reason)
+        private void Charge(int seat, int amount, string reason)
         {
-            players[seat].Penalties += 101;
+            if (Free || !rules.Penalties) return;
+            players[seat].Penalties += amount;
             Emit(EventKind.Penalty, seat, message: reason);
         }
 
@@ -360,39 +429,41 @@ namespace Okey.Core
         public Result Discard(int seat, int id, int targetSeat)
         {
             if ((uint)seat >= 4 || (uint)targetSeat >= 4 || Phase == Phase.HandEnd) return Error(seat, "Şu anda taş atılamaz.");
-            if (!Free && (seat != Turn || Phase != Phase.MustDiscard || targetSeat != seat))
+            if (!Free && (seat != Turn || Phase != Phase.MustDiscard))
                 return Error(seat, "Taş atma sırası sizde değil.");
             var p = players[seat];
             if (p.Find(id) < 0) return Error(seat, "Taş ıstakada yok.");
             var result = Success;
             bool myTurn = seat == Turn;
-            bool returnedLeft = Free && targetSeat != seat;
+            bool returnedLeft = targetSeat != seat;
+            if (!Free && returnedLeft && (targetSeat != (seat + 3) % 4 || taken?.Id != id || playedMeld))
+                return Error(seat, "Yalnızca soldan aldığınız taşı işlem yapmadan geri koyabilirsiniz.");
             if (myTurn && !returnedLeft && taken.HasValue)
             {
                 const string reason = "Soldan alınan taş aynı turda kullanılmalı.";
                 if (!Free)
                 {
-                    // İlk denemede uyar ve cezalandır; oyuncu yine de açamıyorsa ikinci denemede
-                    // atışa izin ver ki oyun kilitlenmesin.
-                    if (!misuseCharged)
+                    // İlk denemede uyar, ikinci denemede oyunun kilitlenmesini önle.
+                    if (!misuseWarned)
                     {
-                        Charge(seat, reason);
-                        misuseCharged = true;
-                        return Error(seat, reason + " (+101 ceza) Kullanamıyorsanız tekrar atın.");
+                        Charge(seat, 101, reason);
+                        misuseWarned = true;
+                        return Error(seat, reason + (rules.Penalties ? " (+101 ceza)" : "") +
+                            " Kullanamıyorsanız tekrar atın.");
                     }
                 }
                 result = Warn(seat, reason);
             }
             int next = (seat + 1) % 4;
             var tile = new Tile(id);
-            if (!Free)
+            if (!Free && !returnedLeft && rules.Penalties)
             {
                 if (tile.IsJoker(Okey))
                 {
-                    if (p.Count > 1) Charge(seat, "Okey atıldı.");
+                    if (p.Count > 1) Charge(seat, 101, "Okey atıldı.");
                 }
                 else if (table.Any(m => m.Owner == next && m.Extend(tile, Okey) != null))
-                    Charge(seat, "İşler taş atıldı.");
+                    Charge(seat, 101, "İşler taş atıldı.");
             }
             bool wasTaken = taken?.Id == id;
             Remove(p, id);
@@ -400,7 +471,7 @@ namespace Okey.Core
             Emit(EventKind.Discard, seat, id, targetSeat);
             if (returnedLeft)
             {
-                // Putting a tile back onto the left (or another) pile in Free mode does not end your turn.
+                if (!Free) returned = true;
                 if (myTurn && wasTaken && targetSeat == (seat + 3) % 4 && Phase == Phase.MustDiscard)
                     Phase = Phase.MustDraw;
                 if (p.Count == 0) End(seat, tile.IsJoker(Okey));
@@ -408,7 +479,7 @@ namespace Okey.Core
             else if (myTurn)
             {
                 taken = null;
-                initialDiscard = misuseCharged = false;
+                initialDiscard = misuseWarned = playedMeld = returned = false;
                 if (p.Count == 0) End(seat, tile.IsJoker(Okey));
                 else
                 {

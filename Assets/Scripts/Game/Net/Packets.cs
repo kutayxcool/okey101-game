@@ -27,7 +27,7 @@ namespace Okey.Game
     {
         Start, Pick, DrawStack, TakeDiscard, Drop, Discard, Meld, Swap, Select, OpenMelds,
         MoveRack, Prop, ConfirmEnd, NewHand, TakeFromMeld, MoveMeld, Emote, Reach, FlipTile, Radio,
-        StubCigarette, FlickCigarette
+        StubCigarette, FlickCigarette, SmokeRing, AutoArrange, NewMatch
     }
 
     [Serializable]
@@ -68,17 +68,21 @@ namespace Okey.Game
         public const byte CigEmpty = 150; // Exact 15 seconds of holding B to finish a cigarette.
         public bool bot, confirmed;
         public int[] discards;
-        public int score, total, penalty;
+        public int score, total, teamTotal, penalty;
         public Opening opening;
     }
 
     [Serializable]
     public class Snapshot
     {
+        public const string FlipWarning = "Bu taş okey değil; yalnızca okey ters çevrilebilir.";
         public Chair[] chairs;
         public int me, dealer, turn, count, indicator, held, taken, winner, turns;
         public int[] rack;
-        public bool playing, finalized;
+        public bool playing, finalized, matchOver, mustDrawStack;
+        public int rounds, handNumber, openThreshold;
+        public bool teams, assisted, doubling, partnerDoubling, penalties;
+
         public Phase phase;
         public RuleMode mode;
         public Group[] table;
@@ -87,6 +91,16 @@ namespace Okey.Game
         public float radioTime = -1f;
         public int radioSeekSeq;
         public Face Wild => new Tile(indicator).IndicatorOkey();
+
+        internal void SetRules(RoomRules rules)
+        {
+            rounds = rules.Rounds;
+            teams = rules.Teams;
+            assisted = rules.Assisted;
+            doubling = rules.Doubling;
+            partnerDoubling = rules.PartnerDoubling;
+            penalties = rules.Penalties;
+        }
 
         public static Snapshot From(GameView v, Chair[] chairs, int turns)
         {
@@ -100,12 +114,15 @@ namespace Okey.Game
                 c.discards = p.Discards.Select(t => t.Id).ToArray();
                 c.score = p.HandScore ?? 0;
                 c.total = p.Total;
+                c.teamTotal = p.TeamTotal;
                 c.penalty = p.Penalties;
                 c.confirmed = p.Confirmed;
                 c.opening = p.Opening;
             }
-            return new Snapshot
+            var state = new Snapshot
             {
+                handNumber = v.HandNumber, matchOver = v.MatchOver,
+                openThreshold = v.OpenThreshold, mustDrawStack = v.MustDrawStack,
                 chairs = chairs, playing = true, me = v.Seat, turn = v.Turn, turns = turns,
                 dealer = v.Dealer, phase = v.Phase, mode = v.Mode, count = v.StackCount,
                 indicator = v.Indicator.Id, held = v.Held?.Id ?? -1, taken = v.Taken?.Id ?? -1,
@@ -116,6 +133,8 @@ namespace Okey.Game
                     hasPos = m.HasPosition, x = m.X, z = m.Z, rotation = m.Rotation
                 }).ToArray()
             };
+            state.SetRules(v.Rules);
+            return state;
         }
     }
 }

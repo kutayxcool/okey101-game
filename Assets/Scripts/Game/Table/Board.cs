@@ -561,12 +561,40 @@ namespace Okey.Game
             p.Until = Time.time + Mathf.Clamp(.48f + dist * .16f, .52f, .92f);
         }
 
+        float dizzyStart, dizzyUntil;
+
+        public void Exhale(int s, float intensity, bool dizzy)
+        {
+            if ((uint)s >= 4 || people[s] == null) return;
+            people[s].Exhale(intensity);
+            if (!dizzy || s != me) return;
+            dizzyStart = Time.time;
+            dizzyUntil = Time.time + 4.5f;
+            app.Toast("Başın döndü! Biraz ara ver.");
+        }
+
+        public void SmokeRing(int s)
+        {
+            if ((uint)s < 4 && people[s] != null) people[s].SmokeRing();
+        }
+
+        // Yalnızca yerel kamerayı sallar; ağdaki bakış yönü değişmez.
+        float Dizziness => Time.time >= dizzyUntil ? 0f :
+            Mathf.Clamp01((Time.time - dizzyStart) / .6f) * Mathf.Clamp01((dizzyUntil - Time.time) / 1.8f);
+
         void SetCamera(Vector2 look)
         {
             lastLook = look;
             var seat = seats[me];
             Vector3 seatedPos = seat.TransformPoint(people[me].Eye + CameraLift);
             Quaternion seatedRot = seat.rotation * Quaternion.Euler(-look.y, look.x, 0);
+            float dizzy = Dizziness;
+            if (dizzy > 0)
+            {
+                float t = Time.time;
+                seatedRot *= Quaternion.Euler(Mathf.Sin(t * 2.2f) * 3.5f * dizzy,
+                    Mathf.Sin(t * 1.6f) * 5f * dizzy, Mathf.Sin(t * 1.3f + 1f) * 8f * dizzy);
+            }
             // Position cleanly below the hanging lamp shade + hide lamp meshes in Top-Down so view is 100% unobstructed.
             Vector3 topPos = seat.TransformPoint(new Vector3(0, 2.22f, -.06f));
             Quaternion topRot = seat.rotation * Quaternion.Euler(90, 0, 0);
@@ -580,6 +608,7 @@ namespace Okey.Game
             float targetFov = TopDown
                 ? (Zooming ? 36f : 65f)
                 : (Zooming ? Mathf.Clamp(fov * .46f, 26f, 38f) : fov);
+            targetFov += Mathf.Sin(Time.time * 2.6f) * 4f * dizzy * (1f - topDownBlend);
             camera.fieldOfView = Mathf.Lerp(camera.fieldOfView, targetFov, 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime));
         }
 

@@ -23,7 +23,7 @@ namespace Okey.Game
         readonly Transform paper, ash, tip, flame, flameInner;
         readonly Renderer ember;
         readonly MaterialPropertyBlock tint = new();
-        readonly ParticleSystem smoke;
+        readonly ParticleSystem smoke, ring;
         readonly AudioSource sfx;
         static Material haze, metal, sparkMat;
         static Mesh dish;
@@ -141,7 +141,7 @@ namespace Okey.Game
             smoke.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = smoke.main;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.maxParticles = 96;
+            main.maxParticles = 220;
             main.startSpeed = 0;
             main.startSize = new ParticleSystem.MinMaxCurve(.032f, .062f);
             main.startLifetime = new ParticleSystem.MinMaxCurve(1.2f, 2.0f);
@@ -181,6 +181,32 @@ namespace Okey.Game
             }
             smoke.GetComponent<ParticleSystemRenderer>().sharedMaterial = haze;
             smoke.Play();
+
+            // Halka için ayrı sistem: rastgele savrulma yok, böylece "O" şekli bozulmadan ilerler.
+            ring = Root(Body, "DumanHalkasi", tip.localPosition).gameObject.AddComponent<ParticleSystem>();
+            ring.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var ringMain = ring.main;
+            ringMain.simulationSpace = ParticleSystemSimulationSpace.World;
+            ringMain.maxParticles = 120;
+            ringMain.startSpeed = 0;
+            var ringEmission = ring.emission;
+            ringEmission.rateOverTime = 0;
+            var ringShape = ring.shape;
+            ringShape.enabled = false;
+            var ringVelocity = ring.velocityOverLifetime;
+            ringVelocity.enabled = true;
+            ringVelocity.space = ParticleSystemSimulationSpace.World;
+            ringVelocity.x = new ParticleSystem.MinMaxCurve(0f);
+            ringVelocity.y = new ParticleSystem.MinMaxCurve(.04f);
+            ringVelocity.z = new ParticleSystem.MinMaxCurve(0f);
+            var ringSize = ring.sizeOverLifetime;
+            ringSize.enabled = true;
+            ringSize.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, .7f), new Keyframe(1, 1.9f)));
+            var ringColor = ring.colorOverLifetime;
+            ringColor.enabled = true;
+            ringColor.color = grad;
+            ring.GetComponent<ParticleSystemRenderer>().sharedMaterial = haze;
+            ring.Play();
         }
 
         public void Sync(byte cig, bool isLit)
@@ -242,18 +268,45 @@ namespace Okey.Game
             }
         }
 
-        public void Puff(Vector3 origin, Vector3 forward)
+        // intensity 0..1: kısa çekiş ince bir tutam, uzun çekiş büyük bir bulut.
+        public void Puff(Vector3 origin, Vector3 forward, float intensity = .5f)
         {
-            if (sfx && exhaleClip) { sfx.pitch = Random.Range(.92f, 1.06f); sfx.PlayOneShot(exhaleClip, .68f); }
-            for (int i = 0; i < 18; i++)
+            float k = Mathf.Clamp01(intensity);
+            if (sfx && exhaleClip) { sfx.pitch = Random.Range(.92f, 1.06f); sfx.PlayOneShot(exhaleClip, Mathf.Lerp(.4f, .85f, k)); }
+            int count = Mathf.RoundToInt(Mathf.Lerp(8, 44, k));
+            for (int i = 0; i < count; i++)
             {
-                float frac = i / 17f;
+                float frac = i / (count - 1f);
                 smoke.Emit(new ParticleSystem.EmitParams
                 {
-                    position = origin + forward * (frac * .06f) + Random.insideUnitSphere * .018f,
-                    velocity = forward * (.22f + frac * .20f) + Vector3.up * (.04f + frac * .05f) + Random.insideUnitSphere * .065f,
-                    startLifetime = 1.25f + frac * .65f,
-                    startSize = .095f + frac * .075f
+                    position = origin + forward * (frac * Mathf.Lerp(.04f, .10f, k)) + Random.insideUnitSphere * Mathf.Lerp(.012f, .03f, k),
+                    velocity = forward * (Mathf.Lerp(.16f, .30f, k) + frac * Mathf.Lerp(.12f, .28f, k)) +
+                        Vector3.up * (.04f + frac * .05f) + Random.insideUnitSphere * Mathf.Lerp(.05f, .09f, k),
+                    startLifetime = Mathf.Lerp(.9f, 1.6f, k) + frac * Mathf.Lerp(.4f, 1f, k),
+                    startSize = Mathf.Lerp(.06f, .13f, k) + frac * Mathf.Lerp(.04f, .11f, k)
+                }, 1);
+            }
+        }
+
+        // Ağızdan ileri giden, yavaşça genişleyip sönen "O" halkası.
+        public void Ring(Vector3 origin, Vector3 forward)
+        {
+            if (sfx && exhaleClip) { sfx.pitch = 1.3f; sfx.PlayOneShot(exhaleClip, .32f); }
+            var f = forward.normalized;
+            var right = Vector3.Cross(Vector3.up, f);
+            right = right.sqrMagnitude < 1e-4f ? Vector3.right : right.normalized;
+            var up = Vector3.Cross(f, right);
+            const int n = 32;
+            for (int i = 0; i < n; i++)
+            {
+                float a = i * Mathf.PI * 2f / n;
+                var radial = right * Mathf.Cos(a) + up * Mathf.Sin(a);
+                ring.Emit(new ParticleSystem.EmitParams
+                {
+                    position = origin + f * .03f + radial * .024f,
+                    velocity = f * .46f + radial * .065f,
+                    startLifetime = 2.6f,
+                    startSize = .042f
                 }, 1);
             }
         }

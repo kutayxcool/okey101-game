@@ -16,7 +16,7 @@ namespace Okey.Game
             app.link = this;
             if (IsServer)
             {
-                match = new Match(this, app.settings.mode, app.settings.difficulty, new System.Random());
+                match = new Match(this, app.settings.mode, app.settings.difficulty, new System.Random(), app.settings.rules);
                 NetworkManager.OnClientDisconnectCallback += Lost;
             }
             HelloRpc(app.settings.name.Trim(), app.settings.avatar);
@@ -95,6 +95,16 @@ namespace Okey.Game
                         float.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float rz))
                         app.board?.ReachTo(seat, rx, rz);
                 }
+                return;
+            }
+            if (kind == EventKind.Exhale)
+            {
+                app.board?.Exhale(seat, Mathf.Clamp01(meld / 100f), message == "dizzy");
+                return;
+            }
+            if (kind == EventKind.SmokeRing)
+            {
+                app.board?.SmokeRing(seat);
                 return;
             }
             if (kind == EventKind.FlickCigarette)

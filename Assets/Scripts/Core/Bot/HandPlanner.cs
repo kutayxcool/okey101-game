@@ -106,12 +106,12 @@ namespace Okey.Core.Bot
             private void Generate()
             {
                 for (int color = 0; color < 4; color++)
-                for (int start = 1; start <= 12; start++)
+                for (int start = 1; start <= 11; start++)
                 {
                     int points = 0;
-                    for (int i = 0; i < 5 && start + i <= 14; i++)
+                    for (int i = 0; i < 5 && start + i <= 13; i++)
                     {
-                        int number = (start + i - 1) % 13 + 1;
+                        int number = start + i;
                         pattern[i] = color * 13 + number - 1;
                         points += number;
                         if (i >= 2) Expand(i + 1, points);

@@ -89,11 +89,11 @@ namespace Okey.Core
             }
             if (fixedFaces.Any(f => f.Color != first.Color) ||
                 fixedFaces.Distinct().Count() != fixedFaces.Length) return best;
-            for (int start = 1; start + n - 1 <= 14; start++)
+            for (int start = 1; start + n - 1 <= 13; start++)
             {
                 var faces = new Face[n];
                 for (int i = 0; i < n; i++)
-                    faces[i] = new Face(first.Color, (start + i - 1) % 13 + 1);
+                    faces[i] = new Face(first.Color, start + i);
                 if (!fixedFaces.All(faces.Contains)) continue;
                 var run = Arrange(faces, MeldKind.Run);
                 if (best == null || run.Points > best.Points) best = run;
@@ -142,8 +142,8 @@ namespace Okey.Core
             if (Kind != MeldKind.Run || Tiles.Count >= 13) return null;
             var first = Faces[0];
             int end = first.Number + Tiles.Count - 1;
-            var right = new Face(first.Color, end % 13 + 1);
-            bool canRight = end < 14 && Fits(right);
+            var right = end < 13 ? new Face(first.Color, end + 1) : default;
+            bool canRight = end < 13 && Fits(right);
             if (first.Number > 1 && (preferLeft || !canRight))
             {
                 var left = new Face(first.Color, first.Number - 1);

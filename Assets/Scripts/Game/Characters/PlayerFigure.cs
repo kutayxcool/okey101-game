@@ -111,9 +111,11 @@ namespace Okey.Game
                 if (previous.prop != c.prop && IsCigState(c.prop))
                     lastCigActiveAt = Time.time;
             }
-            bool exhaled = previous?.prop == PropState.CigaretteMouth &&
-                (c.prop == PropState.CigaretteHand || c.prop == PropState.Rest);
-            if (!exhaled) return;
+        }
+
+        // Duman, sunucudan gelen Exhale/SmokeRing olaylarıyla ağızdan çıkar.
+        void MouthPose(out Vector3 worldOrigin, out Vector3 worldForward)
+        {
             Vector3 origin;
             Quaternion forward;
             if (local)
@@ -131,7 +133,20 @@ namespace Okey.Game
                 origin = head.localPosition + head.localRotation * Lips;
                 forward = head.localRotation;
             }
-            cigarette.Puff(root.TransformPoint(origin), root.TransformDirection(forward * Vector3.forward));
+            worldOrigin = root.TransformPoint(origin);
+            worldForward = root.TransformDirection(forward * Vector3.forward);
+        }
+
+        public void Exhale(float intensity)
+        {
+            MouthPose(out var origin, out var forward);
+            cigarette.Puff(origin, forward, intensity);
+        }
+
+        public void SmokeRing()
+        {
+            MouthPose(out var origin, out var forward);
+            cigarette.Ring(origin, forward);
         }
 
         static bool IsCigState(PropState s) =>

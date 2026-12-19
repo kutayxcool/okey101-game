@@ -16,6 +16,15 @@ namespace Okey.Game
         public bool fxaa = PlayerPrefs.GetInt("fxaa") != 0;
         public Difficulty difficulty = (Difficulty)PlayerPrefs.GetInt("bot", 1);
         public RuleMode mode = (RuleMode)PlayerPrefs.GetInt("rules");
+        public readonly RoomRules rules = new()
+        {
+            Rounds = PlayerPrefs.GetInt("rounds", 5),
+            Teams = PlayerPrefs.GetInt("teams") != 0,
+            Assisted = PlayerPrefs.GetInt("assisted") != 0,
+            Doubling = PlayerPrefs.GetInt("doubling") != 0,
+            PartnerDoubling = PlayerPrefs.GetInt("partnerDoubling") != 0,
+            Penalties = PlayerPrefs.GetInt("penalties", 1) != 0
+        };
         public ushort port = 7777;
         public string address = "127.0.0.1";
 
@@ -44,6 +53,12 @@ namespace Okey.Game
             PlayerPrefs.SetInt("fxaa", fxaa ? 1 : 0);
             PlayerPrefs.SetInt("bot", (int)difficulty);
             PlayerPrefs.SetInt("rules", (int)mode);
+            PlayerPrefs.SetInt("rounds", rules.Rounds);
+            PlayerPrefs.SetInt("teams", rules.Teams ? 1 : 0);
+            PlayerPrefs.SetInt("assisted", rules.Assisted ? 1 : 0);
+            PlayerPrefs.SetInt("doubling", rules.Doubling ? 1 : 0);
+            PlayerPrefs.SetInt("partnerDoubling", rules.PartnerDoubling ? 1 : 0);
+            PlayerPrefs.SetInt("penalties", rules.Penalties ? 1 : 0);
             PlayerPrefs.Save();
         }
     }
