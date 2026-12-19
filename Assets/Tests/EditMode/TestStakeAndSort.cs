@@ -148,5 +148,104 @@ namespace Okey.Tests
             Assert.AreEqual(StakeLedger.DefaultStartingWallet * 4, endView.Seats.Sum(s => s.Wallet));
             Assert.True(endView.Seats.Any(s => s.MatchRank == 1));
         }
+
+        private static GameState ScriptSeat1Turn(int[] seat1Exact21Tiles, int seat0InitialDiscard = 100)
+        {
+            Assert.AreEqual(21, seat1Exact21Tiles.Length);
+            Assert.AreEqual(21, seat1Exact21Tiles.Distinct().Count());
+            Assert.False(seat1Exact21Tiles.Contains(102), "102 is reserved as Black 13 indicator");
+            Assert.False(seat1Exact21Tiles.Contains(seat0InitialDiscard));
+
+            var deck = Enumerable.Range(0, 106).ToArray();
+            var rest = deck.Except(seat1Exact21Tiles.Append(seat0InitialDiscard).Append(102)).ToArray();
+            // Seat 0 gets seat0InitialDiscard + 21 filler tiles; Seat 1 gets exact 21 tiles; then stack gets remaining rest.
+            var target = new[] { 102, seat0InitialDiscard }
+                .Concat(rest.Take(21))
+                .Concat(seat1Exact21Tiles)
+                .Concat(rest.Skip(21))
+                .ToArray();
+
+            var choices = new System.Collections.Generic.Queue<int>();
+            choices.Enqueue(3); // dealer = 3 -> seat 0 makes initial discard, then seat 1 draws & plays
+            for (int i = 105; i > 0; i--)
+            {
+                int j = System.Array.IndexOf(deck, target[i]);
+                choices.Enqueue(j);
+                (deck[i], deck[j]) = (deck[j], deck[i]);
+            }
+            var game = new GameState(new ScriptedRandom(choices));
+
+            // Before initial discard, Strict mode blocks opening on turn 0 with clear message.
+            Assert.IsNull(RackLayout.SelectAutoOpenGroups(game.View(0), out var initErr));
+            Assert.IsNotEmpty(initErr);
+
+            Assert.True(game.Discard(0, seat0InitialDiscard).Ok);
+            Assert.True(game.DrawFromStack(1).Ok);
+            return game;
+        }
+
+        private sealed class ScriptedRandom : System.Random
+        {
+            private readonly System.Collections.Generic.Queue<int> q;
+            public ScriptedRandom(System.Collections.Generic.Queue<int> q) => this.q = q;
+            public override int Next(int maxValue) => q.Dequeue();
+        }
+
+        [Test]
+        public void SelectAutoOpenGroupsOpensSeriesAbove101AndFivePairs()
+        {
+            // 1) Series opening >= 101: Red 11-12-13 (36) + Yellow 11-12-13 (36) + Blue 10-11-12-13 (46) = 118 pts + 11 non-melding singles = 21 tiles (+1 drawn = 22).
+            var meldTiles = new[]
+            {
+                Red(11, 0), Red(12, 0), Red(13, 0),
+                Yellow(11, 0), Yellow(12, 0), Yellow(13, 0),
+                Blue(10, 0), Blue(11, 0), Blue(12, 0), Blue(13, 0),
+                Red(1, 0), Red(3, 0), Red(5, 0), Red(7, 0),
+                Yellow(2, 0), Yellow(4, 0), Yellow(6, 0), Yellow(8, 0),
+                Blue(1, 0), Blue(3, 0), Blue(5, 0)
+            }.Select(t => t.Id).ToArray();
+
+            var g1 = ScriptSeat1Turn(meldTiles);
+            var groups = RackLayout.SelectAutoOpenGroups(g1.View(1), out var err1);
+            Assert.IsNull(err1);
+            Assert.NotNull(groups);
+            Assert.GreaterOrEqual(groups.Length, 3);
+            Assert.True(g1.OpenMelds(1, groups).Ok);
+            Assert.AreEqual(Opening.Normal, g1.View(1).Seats[1].Opening);
+
+            // 2) 5-Pairs opening when melds < 101: 5 valid pairs + 11 non-melding singles = 21 tiles (+1 drawn = 22).
+            var pairTiles = new[]
+            {
+                Red(2, 0), Red(2, 1),
+                Red(5, 0), Red(5, 1),
+                Yellow(7, 0), Yellow(7, 1),
+                Blue(9, 0), Blue(9, 1),
+                Yellow(12, 0), Joker(0),
+                Red(1, 0), Red(4, 0), Red(8, 0), Red(11, 0),
+                Yellow(1, 0), Yellow(3, 0), Yellow(5, 0), Yellow(10, 0),
+                Blue(1, 0), Blue(4, 0), Blue(6, 0)
+            }.Select(t => t.Id).ToArray();
+
+            var g2 = ScriptSeat1Turn(pairTiles);
+            var pairGroups = RackLayout.SelectAutoOpenGroups(g2.View(1), out var err2);
+            Assert.IsNull(err2);
+            Assert.NotNull(pairGroups);
+            Assert.AreEqual(5, pairGroups.Length);
+            Assert.True(g2.OpenMelds(1, pairGroups).Ok);
+            Assert.AreEqual(Opening.Pairs, g2.View(1).Seats[1].Opening);
+
+            // 3) Below threshold (< 101 and < 5 pairs) rejects cleanly with descriptive Turkish reason.
+            // Note: Seat 1 also draws 1 tile from stack (rest[21]), so pick seat0InitialDiscard=98 and keep all singles sparse!
+            var lowTiles = new[]
+            {
+                Red(1, 0), Red(3, 0), Red(5, 0), Red(7, 0), Red(9, 0), Red(11, 0),
+                Yellow(2, 0), Yellow(4, 0), Yellow(6, 0), Yellow(8, 0), Yellow(10, 0), Yellow(12, 0),
+                Blue(1, 0), Blue(3, 0), Blue(5, 0), Blue(7, 0), Blue(9, 0), Blue(11, 0),
+                new Tile(80), new Tile(84), new Tile(88)
+            }.Select(t => t.Id).ToArray();
+            var g3 = ScriptSeat1Turn(lowTiles);
+            Assert.IsNull(RackLayout.SelectAutoOpenGroups(g3.View(1), out var err3));
+            StringAssert.Contains("101", err3);
+        }
     }
 }

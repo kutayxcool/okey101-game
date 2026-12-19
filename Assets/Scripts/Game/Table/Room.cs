@@ -140,24 +140,24 @@ namespace Okey.Game
             }
             var light = Root(lamp, "Işık", new(0, -.16f, 0)).gameObject.AddComponent<Light>();
             light.type = main ? LightType.Spot : LightType.Point;
-            light.color = main ? new Color(1, .90f, .73f) : new Color(1, .72f, .45f);
-            light.intensity = main ? 17.5f : .42f;
-            light.range = main ? 5.6f : 2.1f;
+            light.color = main ? new Color(1, .90f, .74f) : new Color(1, .72f, .45f);
+            light.intensity = main ? 9.2f : .42f;
+            light.range = main ? 5.8f : 2.1f;
             if (!main) return;
             light.transform.localRotation = Quaternion.Euler(90, 0, 0);
-            light.spotAngle = 86;
-            light.innerSpotAngle = 48;
+            light.spotAngle = 88;
+            light.innerSpotAngle = 46;
             light.shadows = LightShadows.Soft;
             light.shadowStrength = .86f;
             light.shadowBias = .025f;
             light.shadowNormalBias = .18f;
 
-            // Warm table-bounce fill so the 4 players' faces and tiles glow softly while the room stays in shadow.
-            var bounce = Root(p, "MasaYansımaIşığı", new(0, 1.06f, 0)).gameObject.AddComponent<Light>();
+            // Gentle elevated face-level fill (1m above the felt so it softly warms players' faces without overexposing center tiles).
+            var bounce = Root(p, "MasaYansımaIşığı", new(0, 1.72f, 0)).gameObject.AddComponent<Light>();
             bounce.type = LightType.Point;
-            bounce.color = new Color(1f, .86f, .64f);
-            bounce.intensity = 1.65f;
-            bounce.range = 2.65f;
+            bounce.color = new Color(1f, .86f, .65f);
+            bounce.intensity = .85f;
+            bounce.range = 2.9f;
             bounce.shadows = LightShadows.None;
         }
 

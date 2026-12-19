@@ -17,6 +17,106 @@ namespace Okey.Core
 
         public static int[] Pairs(GameView v) => Layout(v, HandPlanner.BestPairs(v.Hand, v.Okey));
 
+        /// <summary>
+        /// Determines the valid melds or pairs from the player's rack that can be automatically laid down ("Otomatik Yere Ser").
+        /// Returns null with a Turkish explanation if the opening threshold or turn rules are not met.
+        /// </summary>
+        public static int[][] SelectAutoOpenGroups(GameView v, out string error)
+        {
+            error = null;
+            if (v == null || v.Phase == Phase.HandEnd)
+            {
+                error = "El sona erdi.";
+                return null;
+            }
+
+            bool free = v.Mode == RuleMode.Free;
+            if (!free)
+            {
+                if (v.Seat != v.Turn)
+                {
+                    error = "Per açma sırası sizde değil.";
+                    return null;
+                }
+                if (v.Phase == Phase.MustDraw)
+                {
+                    error = "Önce taş çekin.";
+                    return null;
+                }
+                if (v.DiscardHistory != null && v.DiscardHistory.Length == 0)
+                {
+                    error = "İlk turda önce elinizden bir taş atmalısınız.";
+                    return null;
+                }
+            }
+
+            var hand = v.Hand.ToArray();
+            if (hand.Length <= (free ? 0 : 1))
+            {
+                error = "Atmak için en az bir taş kalmalı.";
+                return null;
+            }
+
+            var opening = v.Seats[v.Seat].Opening;
+            bool first = opening == Opening.None;
+            int? requiredId = (!free && first && v.Taken.HasValue) ? v.Taken.Value.Id : (int?)null;
+            bool reserveDiscard = !free;
+
+            var plan = HandPlanner.PlanHand(hand, v.Okey, requiredId, reserveDiscard);
+            int[][] orderedMelds = plan.Groups
+                .Select(g => Meld.Validate(g.Select(id => new Tile(id)).ToArray(), v.Okey)?.Tiles.Select(t => t.Id).ToArray())
+                .Where(g => g != null && g.Length >= 3)
+                .ToArray();
+
+            var rawPairs = HandPlanner.BestPairs(hand, v.Okey, requiredId);
+            int maxPairs = reserveDiscard ? Math.Max(0, (hand.Length - 1) / 2) : rawPairs.Length;
+            int[][] validPairs = rawPairs.Take(maxPairs).ToArray();
+            bool pairsIncludeRequired = !requiredId.HasValue || validPairs.SelectMany(p => p).Contains(requiredId.Value);
+
+            if (first)
+            {
+                if (orderedMelds.Length > 0 && (free || plan.Points >= v.OpenThreshold))
+                    return orderedMelds;
+
+                if (validPairs.Length >= 5 && pairsIncludeRequired)
+                    return validPairs.Take(5).ToArray();
+
+                if (free && validPairs.Length > 0)
+                    return validPairs;
+
+                if (requiredId.HasValue)
+                {
+                    var withoutReq = HandPlanner.PlanHand(hand, v.Okey, null, reserveDiscard);
+                    var pairsWithoutReq = HandPlanner.BestPairs(hand, v.Okey);
+                    if (withoutReq.Points >= v.OpenThreshold || pairsWithoutReq.Length >= 5)
+                    {
+                        error = "Yandan aldığınız taşı açılışta kullanmalısınız.";
+                        return null;
+                    }
+                }
+
+                int shownPts = HandPlanner.PlanHand(hand, v.Okey, null, reserveDiscard).Points;
+                int shownPairs = Math.Min(maxPairs, HandPlanner.BestPairs(hand, v.Okey).Length);
+                error = $"El açmak için en az {v.OpenThreshold} puan (şu an {shownPts}) veya 5 çift (şu an {shownPairs}) gerekli.";
+                return null;
+            }
+
+            if (opening == Opening.Pairs)
+            {
+                if (validPairs.Length > 0) return validPairs;
+                error = "Istakada yere serilecek yeni çift bulunamadı.";
+                return null;
+            }
+
+            // Opening.Normal
+            if (orderedMelds.Length > 0) return orderedMelds;
+            if ((free || v.Seats.Any(s => s.Opening == Opening.Pairs)) && validPairs.Length > 0)
+                return validPairs;
+
+            error = "Istakada yere serilecek geçerli yeni per bulunamadı.";
+            return null;
+        }
+
         private static int[] Layout(GameView v, int[][] groups)
         {
             var used = new HashSet<int>(groups.SelectMany(g => g));

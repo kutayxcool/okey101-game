@@ -4,11 +4,12 @@ namespace Okey.Core
 {
     public sealed class RoomRules
     {
+        public const int MaxRounds = 7;
         public static readonly int[] StakePresets = { 0, 500, 1000, 2500, 5000, 10000 };
 
         private int rounds = 5;
         private int stake = 1000;
-        public int Rounds { get => rounds; set => rounds = Math.Max(1, Math.Min(20, value)); }
+        public int Rounds { get => rounds; set => rounds = Math.Max(1, Math.Min(MaxRounds, value)); }
         public int Stake { get => stake; set => stake = Math.Max(0, Math.Min(100000, value)); }
         public bool Teams { get; set; }
         public bool Assisted { get; set; }
