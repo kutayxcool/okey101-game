@@ -279,12 +279,13 @@ namespace Okey.Tests
         [TestCase(1)]
         public void RoomRulesAndAssistedLayoutsReachPlayers(int layout)
         {
-            var rules = new RoomRules { Rounds = 7, Teams = true, Assisted = true,
+            var rules = new RoomRules { Rounds = 7, Teams = true, Assisted = true, Map = 1,
                 Doubling = true, PartnerDoubling = true, Penalties = false };
             var lobby = CreateRoom(rules);
             foreach (var state in new[] { lobby, output.views[0], output.views[1] }.Select(WireCopy))
             {
                 Assert.AreEqual(7, state.rounds);
+                Assert.AreEqual(1, state.map);
                 Assert.True(state.teams && state.assisted && state.doubling && state.partnerDoubling);
                 Assert.False(state.penalties);
             }
@@ -411,6 +412,90 @@ namespace Okey.Tests
         }
 
         [Test]
+        public void EmoteVoiceScriptMatchesPhrases()
+        {
+            var path = System.IO.Path.Combine(UnityEngine.Application.dataPath, "Resources/Voices/lines.txt");
+            var lines = System.IO.File.ReadAllLines(path, System.Text.Encoding.UTF8).Where(l => l.Length > 0).ToArray();
+            CollectionAssert.AreEqual(Emotes.Lines, lines);
+            Assert.GreaterOrEqual(Emotes.Lines.Length, 16);
+        }
+
+        [Test]
+        public void EmoteIndexIsValidatedAndRateLimited()
+        {
+            int before = output.events.Count(e => e == EventKind.Emote);
+            match.Handle(0, new Command { kind = Intent.Emote, value = Emotes.Lines.Length });
+            match.Handle(0, new Command { kind = Intent.Emote, value = -1 });
+            Assert.AreEqual(before, output.events.Count(e => e == EventKind.Emote));
+            output.Now += 2;
+            match.Handle(0, new Command { kind = Intent.Emote, value = Emotes.Lines.Length - 1 });
+            match.Handle(0, new Command { kind = Intent.Emote, value = 0 });
+            Assert.AreEqual(before + 1, output.events.Count(e => e == EventKind.Emote));
+        }
+
+        [Test]
+        public void FinishMoveChoiceReachesEveryPlayer()
+        {
+            output = new Output();
+            match = new Match(output, RuleMode.Strict, Difficulty.Normal, new Random(7), new RoomRules());
+            Assert.True(match.Join(0, "A", 0, 2));
+            Assert.True(match.Join(1, "B", 1, 9));
+            match.Handle(0, new Command { kind = Intent.Start });
+            var view = WireCopy(output.views[1]);
+            Assert.AreEqual(2, view.chairs[0].finishMove);
+            Assert.AreEqual(2, view.chairs[1].finishMove);
+            Assert.True(view.chairs.Where(c => c.bot).All(c => c.finishMove >= 0 && c.finishMove <= 2));
+        }
+
+        [Test]
+        public void CosmeticsReachEveryPlayerAndAreSanitized()
+        {
+            output = new Output();
+            match = new Match(output, RuleMode.Strict, Difficulty.Normal, new Random(7), new RoomRules());
+            int look = Cosmetics.Set(Cosmetics.Set(0, Cosmetics.Slot.Watch, 3), Cosmetics.Slot.Smoke, 4);
+            Assert.True(match.Join(0, "A", 7, 0, look));
+            Assert.True(match.Join(1, "B", 99, 0, Cosmetics.Set(0, Cosmetics.Slot.Rosary, 7)));
+            match.Handle(0, new Command { kind = Intent.Start });
+            var view = WireCopy(output.views[1]);
+            Assert.AreEqual(look, view.chairs[0].look);
+            Assert.AreEqual(7, view.chairs[0].avatar);
+            Assert.AreEqual(0, view.chairs[1].avatar, "Geçersiz karakter numarası ilk karaktere düşer.");
+            Assert.AreEqual(0, Cosmetics.Get(view.chairs[1].look, Cosmetics.Slot.Rosary), "Olmayan çeşit sıfırlanır.");
+            foreach (var bot in view.chairs.Where(c => c.bot))
+                Assert.AreEqual(Cosmetics.Sanitize(bot.look), bot.look);
+            Assert.AreEqual(4, view.chairs.Select(c => c.avatar).Distinct().Count(), "Masadaki karakterler farklı.");
+            Assert.True(Cosmetics.Options.All(o => o.Length >= 5 && o.Length <= 8));
+            Assert.AreEqual(Avatars.Names.Length, Avatars.BotNames.Length);
+        }
+
+        [Test]
+        public void CemalReplyOnlyAfterHeSpeaks()
+        {
+            output.Now = 5;
+            int Replies() => output.all.Count(e => e.Kind == EventKind.Emote && e.Message == Match.CemalReplyTag);
+            match.Handle(1, new Command { kind = Intent.CemalReply, value = 0 });
+            Assert.AreEqual(0, Replies());
+            match.Handle(0, new Command { kind = Intent.ServeTea, seat = 1, value = 0 });
+            match.Handle(1, new Command { kind = Intent.CemalReply, value = Emotes.CemalReplies.Length });
+            Assert.AreEqual(0, Replies());
+            match.Handle(1, new Command { kind = Intent.CemalReply, value = 2 });
+            Assert.AreEqual(1, Replies());
+            output.Now += 10;
+            match.Handle(1, new Command { kind = Intent.CemalReply, value = 1 });
+            Assert.AreEqual(1, Replies());
+        }
+
+        [Test]
+        public void HandHistoryReachesPlayersAfterEachHand()
+        {
+            FinishHand();
+            var view = WireCopy(output.views[1]);
+            Assert.NotNull(view.handScoresFlat);
+            Assert.AreEqual(4, view.handScoresFlat.Length);
+            CollectionAssert.AreEqual(view.chairs.Select(c => c.score), view.handScoresFlat);
+        }
+
+        [Test]
         public void TwoHumansTwoBotsFinishAndRestart()
         {
             var dealer = output.views[0].dealer;
@@ -454,6 +539,7 @@ namespace Okey.Tests
 
             // Take fresh unlit cigarette from pack, then light with lighter on side table.
             Send(PropState.CigaretteUnlit);
+            Assert.AreEqual(1, output.views[1].chairs[0].butts, "İçilen sigara küllüğe bırakılmalı.");
             Assert.AreEqual(PropState.CigaretteUnlit, output.views[1].chairs[0].prop);
             Assert.False(output.views[1].chairs[0].cigLit);
             Assert.Zero(output.views[1].chairs[0].cig);

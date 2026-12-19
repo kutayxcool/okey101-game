@@ -56,6 +56,14 @@ namespace Okey.Game
             return clip;
         }
 
+        // Karakterim tesbih çeşidi: imame, ara boncuk ve dizi rengi.
+        public void SetColors(int variant)
+        {
+            var c = Cosmetics.RosaryColors[Mathf.Clamp(variant, 0, Cosmetics.RosaryColors.Length - 1)];
+            for (int i = 0; i < beads.Length; i++)
+                if (beads[i]) beads[i].GetComponent<Renderer>().sharedMaterial = Paint(i == 0 ? c[0] : i % 7 == 0 ? c[1] : c[2]);
+        }
+
         void LayoutLoop(float offset, bool hanging)
         {
             int n = beads.Length;

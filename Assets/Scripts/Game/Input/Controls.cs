@@ -207,14 +207,18 @@ namespace Okey.Game
                 EmoteOpen = !EmoteOpen;
                 SyncCursor();
             }
+            if (!EmoteOpen && app.CemalReplyOpen)
+            {
+                int reply = k.digit1Key.wasPressedThisFrame ? 0 : k.digit2Key.wasPressedThisFrame ? 1 :
+                    k.digit3Key.wasPressedThisFrame ? 2 : -1;
+                if (reply >= 0) { app.SendCemalReply(reply); return; }
+            }
             if (EmoteOpen)
             {
-                int quick = k.digit1Key.wasPressedThisFrame ? 0 :
-                    k.digit2Key.wasPressedThisFrame ? 1 :
-                    k.digit3Key.wasPressedThisFrame ? 2 :
-                    k.digit4Key.wasPressedThisFrame ? 3 :
-                    k.digit5Key.wasPressedThisFrame ? 4 :
-                    k.digit6Key.wasPressedThisFrame ? 5 : -1;
+                // 1-9 ve 0 ilk on sözü söyletir; kalanlar fareyle seçilir.
+                var digits = new[] { k.digit1Key, k.digit2Key, k.digit3Key, k.digit4Key, k.digit5Key,
+                    k.digit6Key, k.digit7Key, k.digit8Key, k.digit9Key, k.digit0Key };
+                int quick = Array.FindIndex(digits, d => d.wasPressedThisFrame);
                 if (quick >= 0) app.SendEmote(quick);
                 return;
             }

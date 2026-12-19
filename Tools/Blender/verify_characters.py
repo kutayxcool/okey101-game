@@ -6,7 +6,7 @@ import bpy
 
 repo = Path(sys.argv[sys.argv.index('--')+1]).resolve()
 out = repo / 'Tools/Blender/out'
-for name in ('Amca','Emekli','Genc','Abi'):
+for name in ('Amca','Emekli','Genc','Abi','Hoca','Bakkal','Muhtar','Delikanli'):
     for obj in list(bpy.data.objects):
         bpy.data.objects.remove(obj,do_unlink=True)
     bpy.data.orphans_purge(do_recursive=True)

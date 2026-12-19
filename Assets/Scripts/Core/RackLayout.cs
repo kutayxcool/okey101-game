@@ -117,6 +117,77 @@ namespace Okey.Core
             return null;
         }
 
+        // "Yere Ser": oyuncunun ıstakada dizdiği perleri olduğu gibi açar (en iyi perleri aramaz).
+        // Her sıradaki boşluksuz taş dizileri, kapsadığı taş sayısı en çok olacak şekilde ardışık
+        // geçerli perlere (çift modunda ikili çiftlere) bölünür; perin dışında kalan taşlar elde kalır.
+        public static int[][] ArrangedGroups(GameView v, out string error)
+        {
+            error = null;
+            if (v == null || v.Phase == Phase.HandEnd) { error = "El sona erdi."; return null; }
+            bool free = v.Mode == RuleMode.Free;
+            if (!free && v.Seat != v.Turn) { error = "Per açma sırası sizde değil."; return null; }
+            if (!free && v.Phase == Phase.MustDraw) { error = "Önce taş çekin."; return null; }
+            var opening = v.Seats[v.Seat].Opening;
+            var melds = Segments(v, false);
+            var pairs = Segments(v, true);
+            int meldPoints = melds.Sum(g => Meld.Validate(g.Select(id => new Tile(id)), v.Okey)?.Points ?? 0);
+            bool usePairs = opening == Opening.Pairs ||
+                (opening == Opening.None && pairs.Count >= 5 && (melds.Count == 0 || (!free && meldPoints < v.OpenThreshold))) ||
+                (opening == Opening.Normal && melds.Count == 0 && pairs.Count > 0 && v.Seats.Any(s => s.Opening == Opening.Pairs));
+            var groups = usePairs ? pairs : melds;
+            if (usePairs && opening == Opening.None) groups = groups.Take(5).ToList();
+            if (!free && groups.Sum(g => g.Length) >= v.Hand.Count() && groups.Count > 0)
+                groups.RemoveAt(groups.Count - 1); // Atılacak bir taş kalmalı.
+            if (groups.Count == 0)
+            {
+                error = "Istakada yan yana dizili geçerli per yok. Perleri aralarında boşluk bırakarak dizin.";
+                return null;
+            }
+            return groups.ToArray();
+        }
+
+        static List<int[]> Segments(GameView v, bool pairs)
+        {
+            var result = new List<int[]>();
+            var rack = v.Rack;
+            for (int row = 0; row * 15 < rack.Length; row++)
+            {
+                var run = new List<Tile>();
+                for (int col = 0; col <= 15; col++)
+                {
+                    int i = row * 15 + col;
+                    if (col < 15 && i < rack.Length && rack[i].HasValue) { run.Add(rack[i].Value); continue; }
+                    if (run.Count >= 2) result.AddRange(Partition(run, v.Okey, pairs));
+                    run.Clear();
+                }
+            }
+            return result;
+        }
+
+        static IEnumerable<int[]> Partition(List<Tile> run, Face okey, bool pairs)
+        {
+            int n = run.Count;
+            var best = new int[n + 1];
+            var take = new int[n + 1];
+            for (int i = n - 1; i >= 0; i--)
+            {
+                best[i] = best[i + 1];
+                take[i] = 0;
+                for (int len = pairs ? 2 : 3; len <= (pairs ? 2 : n - i) && i + len <= n; len++)
+                {
+                    var meld = Meld.Validate(run.GetRange(i, len), okey);
+                    if (meld == null || (pairs != (meld.Kind == MeldKind.Pair))) continue;
+                    if (len + best[i + len] > best[i]) { best[i] = len + best[i + len]; take[i] = len; }
+                }
+            }
+            for (int i = 0; i < n;)
+            {
+                if (take[i] == 0) { i++; continue; }
+                yield return run.GetRange(i, take[i]).Select(t => t.Id).ToArray();
+                i += take[i];
+            }
+        }
+
         private static int[] Layout(GameView v, int[][] groups)
         {
             var used = new HashSet<int>(groups.SelectMany(g => g));

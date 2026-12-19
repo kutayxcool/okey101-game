@@ -35,6 +35,7 @@ namespace Okey.Game
         RectTransform cemalBubble;
         Text cemalBubbleText;
         float cemalBubbleUntil;
+        RectTransform cemalReplies;
         Transform yazBoz;
         Text yazBozTitle, yazBozSub, yazBozRowLabels, yazBozSummaryLabels, yazBozFooter;
         readonly Text[] yazBozNameCols = new Text[4];
@@ -50,7 +51,7 @@ namespace Okey.Game
         const string Cream = "FFF2DC", MutedCream = "D7C3A5", Gold = "F5C478", SoftGold = "C89F62";
         const string Ink = "221710", CardBg = "1D130EF6", InsetBg = "140D09EB";
         const string Pine = "196B56", Teal = "1F505E", Amber = "633D22", Walnut = "3D271C", Crimson = "542621";
-        static readonly string[] AvatarNames = { "Kasketli", "Emekli", "Genç", "Tespihli" };
+        static string[] AvatarNames => Avatars.Names;
 
         public Camera Camera { get; }
 
@@ -179,7 +180,7 @@ namespace Okey.Game
             b.transition = Selectable.Transition.None;
             b.onClick.AddListener(() => click());
 
-            var lbl = Label(r, title, 0, 0, fontSize, w - 28, Cream, h - 4, FontStyle.Bold);
+            var lbl = Label(r, title, 0, 0, fontSize, w < 80 ? w - 4 : w - 28, Cream, h - 4, FontStyle.Bold);
             var shadow = lbl.gameObject.AddComponent<Shadow>();
             shadow.effectColor = new Color(0f, 0f, 0f, 0.42f);
             shadow.effectDistance = new Vector2(0f, -1f);
@@ -451,7 +452,7 @@ namespace Okey.Game
             if (!preview)
             {
                 preview = Shapes.Root(null, "Kahvehane");
-                Room.Build(preview);
+                Room.Build(preview, prefs.rules.Map);
 
                 // Hide the hanging center lamp shade so the top-down bird's-eye camera has a 100% clear view of the felt,
                 // while keeping the overhead spotlight Light active to illuminate the green table dramatically.
@@ -467,6 +468,17 @@ namespace Okey.Game
             }
             Camera.transform.SetPositionAndRotation(new Vector3(0f, 2.74f, 0f), Quaternion.Euler(90f, 0f, 0f));
             Camera.fieldOfView = 56f;
+        }
+
+        void RebuildMenuPreview()
+        {
+            if (preview)
+            {
+                preview.gameObject.SetActive(false);
+                UnityEngine.Object.Destroy(preview.gameObject);
+                preview = null;
+            }
+            EnsureMenuPreview();
         }
 
         void DecorateMenuTable(Transform root)
@@ -504,6 +516,7 @@ namespace Okey.Game
 
         public void Menu()
         {
+            CloseShowcase();
             EnsureMenuPreview();
             app.MenuMusic?.SetMenuActive(true);
             Clear();
@@ -565,8 +578,9 @@ namespace Okey.Game
             TablePlaqueAction(card, "★", "Güncellemeleri Kontrol Et", "GitHub Releases üzerinden yeni sürümü denetle", -78,
                 UpdateScreen, bgHex: "2C1B10E8", accentHex: Gold, badgeText: CurrentVersionTag, h: 50, w: 448);
 
-            Action(card, "⚙  Ayarlar", -136, Options, x: -115, w: 218, bg: "1F140DEB", h: 44, accentHex: SoftGold, fontSize: 17);
-            Action(card, "✕  Çıkış", -136, () => Application.Quit(), x: 115, w: 218, bg: "3D1814EB", h: 44, accentHex: "E68578", fontSize: 17);
+            Action(card, "☺  Karakterim", -136, CharacterPage, x: -152, w: 144, bg: "123A2CEB", h: 44, accentHex: Gold, fontSize: 16);
+            Action(card, "⚙  Ayarlar", -136, Options, x: 0, w: 144, bg: "1F140DEB", h: 44, accentHex: SoftGold, fontSize: 16);
+            Action(card, "✕  Çıkış", -136, () => Application.Quit(), x: 152, w: 144, bg: "3D1814EB", h: 44, accentHex: "E68578", fontSize: 16);
 
             // Compact 1-click Main Menu music toggle pill
             Button musicToggle = null;
@@ -735,7 +749,18 @@ namespace Okey.Game
                     fillHex: "1E6B47", bgHex: "221813EB");
 
                 // Eşe Katlama (only when Teams && Doubling)
-                partner = StyledToggle(0, -134, 428,
+                // Kahvehane (harita) seçimi; menü arkasındaki önizleme de seçilen haritaya geçer.
+                var mapBtn = Action(card, "", -134, () => { }, -110, 208, Walnut, 40, accentHex: SoftGold, fontSize: 13);
+                void MapLabel() => mapBtn.GetComponentInChildren<Text>().text = "⌂ " + RoomRules.MapNames[rules.Map];
+                mapBtn.onClick.AddListener(() =>
+                {
+                    rules.Map = (rules.Map + 1) % RoomRules.MapNames.Length;
+                    MapLabel();
+                    RebuildMenuPreview();
+                });
+                MapLabel();
+
+                partner = StyledToggle(110, -134, 208,
                     () => "Eşe Katlama: " + (rules.PartnerDoubling ? "Açık" : "Kapalı"),
                     () => rules.PartnerDoubling,
                     "25734A", "6EF2B5", "363D47", "9EA8B8",
@@ -759,7 +784,7 @@ namespace Okey.Game
             var name = Field(prefs.name, 132, 272, 78, height: 40);
 
             var avatarBtn = Action(card, "Karakter: " + (prefs.avatar + 1) + " · " + AvatarNames[prefs.avatar], 86,
-                () => prefs.avatar = (prefs.avatar + 1) % 4,
+                () => prefs.avatar = (prefs.avatar + 1) % Avatars.Count,
                 x: -91, w: 246, bg: Walnut, h: 38, accentHex: SoftGold, fontSize: 15);
             avatarBtn.onClick.AddListener(() =>
                 avatarBtn.GetComponentInChildren<Text>().text = "Karakter: " + (prefs.avatar + 1) + " · " + AvatarNames[prefs.avatar]);
@@ -815,12 +840,19 @@ namespace Okey.Game
             modeBtn.onClick.AddListener(() =>
                 modeBtn.GetComponentInChildren<Text>().text = "Mod: " + (prefs.mode == RuleMode.Strict ? "Klasik 101" : "Serbest"));
 
-            Action(card, "♪  Radyo Müzik Klasörünü Aç (RadioMusic)", -176, () =>
+            Action(card, "♪  Radyo Klasörü", -176, () =>
             {
                 Radio.OpenMusicFolder();
                 app.board?.Radio?.RefreshChannels();
                 Toast("RadioMusic klasörü açıldı (.mp3 / .wav / .ogg ekleyebilirsiniz).");
-            }, w: 428, bg: Teal, h: 40, accentHex: Gold, fontSize: 15);
+            }, x: -110, w: 208, bg: Teal, h: 40, accentHex: Gold, fontSize: 15);
+
+            // El bitirince yapılacak hareket: sağdaki, soldaki ya da iki ıstakaya birden vurmak.
+            var finishBtn = Action(card, "Bitiş: " + Settings.FinishMoves[prefs.finishMove], -176,
+                () => prefs.finishMove = (prefs.finishMove + 1) % 3,
+                x: 110, w: 208, bg: Walnut, h: 40, accentHex: SoftGold, fontSize: 15);
+            finishBtn.onClick.AddListener(() =>
+                finishBtn.GetComponentInChildren<Text>().text = "Bitiş: " + Settings.FinishMoves[prefs.finishMove]);
 
             bool TrySavePrefs()
             {
@@ -839,6 +871,73 @@ namespace Okey.Game
             Action(card, "Kaydet ve Dön", -232, () => { if (TrySavePrefs()) Menu(); },
                 x: 106, w: 216, bg: Pine, h: 46, accentHex: Gold, fontSize: 18);
             Label(card, $"Sürüm {CurrentVersionTag}   •   kutayxcool/okey101-game", 0, -286, 12, 428, "93775C", 20);
+        }
+
+        Showcase showcase;
+
+        public void OpenCharacterPage() => CharacterPage();
+
+        void CloseShowcase()
+        {
+            if (showcase) showcase.Close();
+            showcase = null;
+        }
+
+        // Karakterim: karakter ve 7 aksesuar yuvası seçilir; sağda tam boy vitrin önizlemesi.
+        void CharacterPage()
+        {
+            Panel("Karakterim", "K A R A K T E R   V E   A K S E S U A R");
+            ((RectTransform)card).anchoredPosition = new Vector2(-352, 0);
+            if (!showcase) showcase = Showcase.Open();
+            Camera.transform.SetPositionAndRotation(Showcase.CameraPosition, Showcase.CameraRotation);
+            Camera.fieldOfView = 50f;
+            int avatar = Avatars.Clamp(prefs.avatar), look = Cosmetics.Sanitize(prefs.look);
+
+            Text Row(float y, string label, Action<int> step)
+            {
+                Label(card, label, -150, y, 15, 120, MutedCream, 30, FontStyle.Bold);
+                var value = Label(card, "", 60, y, 16, 196, Cream, 30, FontStyle.Bold);
+                Action(card, "<", y, () => step(-1), x: -52, w: 36, bg: Walnut, h: 32, accentHex: null, fontSize: 15);
+                Action(card, ">", y, () => step(1), x: 176, w: 36, bg: Walnut, h: 32, accentHex: null, fontSize: 15);
+                return value;
+            }
+
+            var labels = new Text[Cosmetics.Count + 1];
+            void Refresh()
+            {
+                labels[0].text = Avatars.Names[avatar];
+                for (int i = 0; i < Cosmetics.Count; i++)
+                    labels[i + 1].text = Cosmetics.Options[i][Cosmetics.Get(look, (Cosmetics.Slot)i)];
+                showcase.Show(avatar, look);
+            }
+            labels[0] = Row(130, "Karakter", d => { avatar = (avatar + d + Avatars.Count) % Avatars.Count; Refresh(); });
+            for (int i = 0; i < Cosmetics.Count; i++)
+            {
+                var slot = (Cosmetics.Slot)i;
+                int count = Cosmetics.Options[i].Length;
+                labels[i + 1] = Row(84 - i * 42, Cosmetics.SlotNames[i], d =>
+                {
+                    look = Cosmetics.Set(look, slot, (Cosmetics.Get(look, slot) + d + count) % count);
+                    Refresh();
+                });
+            }
+            Refresh();
+
+            Action(card, "Rastgele", -232, () =>
+            {
+                avatar = UnityEngine.Random.Range(0, Avatars.Count);
+                look = Cosmetics.Random(new System.Random(UnityEngine.Random.Range(0, int.MaxValue)));
+                Refresh();
+            }, x: -114, w: 200, bg: Amber, h: 46, accentHex: Gold, fontSize: 17);
+            Action(card, "Kaydet ve Dön", -232, () =>
+            {
+                prefs.avatar = avatar;
+                prefs.look = look;
+                prefs.Apply(true);
+                Toast("Karakterin kaydedildi. Bir sonraki masada böyle oturacaksın.");
+                Menu();
+            }, x: 106, w: 216, bg: Pine, h: 46, accentHex: Gold, fontSize: 18);
+            Label(card, "Seçimlerin masadaki herkes tarafından görülür.", 0, -286, 12, 428, "93775C", 20);
         }
 
         void UpdateScreen()
@@ -1096,7 +1195,8 @@ namespace Okey.Game
             }
             string partner = v.teams && v.doubling ? "  •  Eşe katlama: " + (v.partnerDoubling ? "Açık" : "Kapalı") : "";
             string stakeInfo = v.stake > 0 ? $"  •  Bahis: {FormatMoney(v.stake)} (Kasa: {FormatMoney(v.stake * 4)})" : "  •  Bahissiz";
-            Label(card, $"{(v.mode == RuleMode.Free ? "Serbest" : "Klasik")}  •  {v.rounds} tur  •  " +
+            Label(card, $"⌂ {RoomRules.MapNames[Mathf.Clamp(v.map, 0, RoomRules.MapNames.Length - 1)]}  •  " +
+                $"{(v.mode == RuleMode.Free ? "Serbest" : "Klasik")}  •  {v.rounds} tur  •  " +
                 $"{(v.teams ? "Eşli" : "Tekli")}  •  {(v.assisted ? "Yardımlı" : "Yardımsız")}\n" +
                 $"{(v.doubling ? "Katlamalı" : "Katlamasız")}{partner}  •  {(v.penalties ? "Cezalı" : "Cezasız")}{stakeInfo}",
                 0, 89, 14, 448, MutedCream, 46);
@@ -1194,7 +1294,7 @@ namespace Okey.Game
             Box(menuCard, 0, 162, 580, 1.5f, "81593666");
             var controlsText = Label(menuCard,
                 "Sol tık  ·  Al / bırak / at / işle     |     2 sn basılı tut  ·  Ters çevir (Klasikte yalnız okey)\n" +
-                "V  ·  Otomatik Yere Ser (≥101 veya 5 çift)     |     Alt veya Shift + sol tık  ·  Okey değiştir\n" +
+                "V  ·  Yere Ser (ıstakada dizdiğin perler)     |     Alt veya Shift + sol tık  ·  Okey değiştir\n" +
                 "Ctrl + Sol Tık  ·  Çoklu taş seç        |        F  ·  Seçili taşları indir / işle\n" +
                 "Space  ·  Kuş görünümü     |     R  ·  90° çevir     |     Ctrl + sol tık  ·  Per taşı\n" +
                 "Shift  ·  Yakınlaş / atıkları göster     |     Yardımlı odada G / H  ·  Perleri / çiftleri diz\n" +
@@ -1247,18 +1347,24 @@ namespace Okey.Game
             cemalBubbleText.resizeTextMaxSize = 15;
             cemalBubble.gameObject.SetActive(false);
             cemalBubbleUntil = 0f;
+            // Cemal Dayı konuşunca altta çıkan cevap seçenekleri (1/2/3).
+            cemalReplies = Surface(page, 0, -150, 620, 40, "22150DE6", radius: 10, rimHex: "F5C47866", shadow: true);
+            Label(cemalReplies, "Cemal Dayı'ya cevap:   " + string.Join("     ",
+                    Emotes.CemalReplies.Select((r, i) => $"[{i + 1}] {Emotes.Lines[r]}")), 0, 0, 15, 600, Gold, 34, FontStyle.Bold);
+            cemalReplies.gameObject.SetActive(false);
 
-            // Radial Kahvehane Quick-Phrase Wheel (T key).
-            var wheel = Rect(page, 0, 0, 560, 420);
-            Surface(wheel, 0, 0, 184, 48, "241912F0", radius: 10, rimHex: "F5C47844");
-            Label(wheel, "SÖZLER (T / 1-6)", 0, 0, 15, 174, Gold, 40, FontStyle.Bold);
+            // Kahvehane söz paneli (T): 4 sütunlu ızgara. 1-9 ve 0 ilk on sözü, fare hepsini seçer.
+            var wheel = Rect(page, 0, 0, 880, 330);
+            Surface(wheel, 0, 0, 880, 330, "1A120DE8", radius: 14, rimHex: "F5C47844");
+            Label(wheel, "SÖZLER   (T kapat  •  1-9, 0 veya tıkla)", 0, 138, 16, 820, Gold, 36, FontStyle.Bold);
             for (int i = 0; i < Emotes.Lines.Length; i++)
             {
-                float ang = (90f - i * (360f / Emotes.Lines.Length)) * Mathf.Deg2Rad;
-                float bx = Mathf.Cos(ang) * 198f;
-                float by = Mathf.Sin(ang) * 136f;
+                int col = i % 4, row = i / 4;
+                float bx = -318f + col * 212f;
+                float by = 84f - row * 60f;
                 int idx = i;
-                Action(wheel, $"{i + 1} · {Emotes.Lines[i]}", by, () => app.SendEmote(idx), bx, 188, "2B1D15F2", h: 44, fontSize: 16);
+                string key = i < 9 ? (i + 1).ToString() : i == 9 ? "0" : "•";
+                Action(wheel, $"{key} · {Emotes.Lines[i]}", by, () => app.SendEmote(idx), bx, 200, "2B1D15F2", h: 48, fontSize: 16);
             }
             wheel.gameObject.SetActive(false);
             emoteWheel = wheel;
@@ -1540,7 +1646,7 @@ namespace Okey.Game
             yazBozRowLabels.alignment = TextAnchor.UpperRight;
             yazBozRowLabels.lineSpacing = 1.24f;
             yazBozRowLabels.resizeTextForBestFit = true;
-            yazBozRowLabels.resizeTextMinSize = 11;
+            yazBozRowLabels.resizeTextMinSize = 7;
             yazBozRowLabels.resizeTextMaxSize = 15;
 
             // Left margin column for summary rows ("TOPLAM", "SIRA", "ÖDEME", "KASA") aligned directly with yazBozSummaryCols
@@ -1566,7 +1672,7 @@ namespace Okey.Game
                 yazBozScoreCols[i].alignment = TextAnchor.UpperCenter;
                 yazBozScoreCols[i].lineSpacing = 1.24f;
                 yazBozScoreCols[i].resizeTextForBestFit = true;
-                yazBozScoreCols[i].resizeTextMinSize = 11;
+                yazBozScoreCols[i].resizeTextMinSize = 7;
                 yazBozScoreCols[i].resizeTextMaxSize = 15;
 
                 yazBozSummaryCols[i] = Label(paper, "", cx, -124, 14, colW - 6, PenDark, 96, FontStyle.Bold);
@@ -1586,7 +1692,8 @@ namespace Okey.Game
             yazBozFooter.resizeTextMaxSize = 15;
 
             yazBozNext = Action(paper, "Yeni Maç Başlat", -230,
-                () => app.link.Send(Intent.NewMatch), x: 24, w: 264, bg: Pine, h: 42, accentHex: Gold, fontSize: 17);
+                () => app.link.Send(app.View != null && app.View.matchOver ? Intent.NewMatch : Intent.NewHand),
+                x: 24, w: 264, bg: Pine, h: 42, accentHex: Gold, fontSize: 17);
 
             boardBack.gameObject.SetActive(false);
             yazBoz = boardBack;
@@ -1594,27 +1701,35 @@ namespace Okey.Game
 
         void UpdateYazBoz(Snapshot v)
         {
-            if (!yazBoz || v == null || !v.matchOver) return;
+            if (!yazBoz || v == null) return;
+            // Defter her el sonunda açılır. Maç bitmeden sıra/ödeme satırları gösterilmez;
+            // henüz K ile onaylanmamış el "geçici" satır olarak eklenir.
+            bool over = v.matchOver;
 
             string stakeNote = v.stake > 0
                 ? $"Masa Bahsi: {FormatMoney(v.stake)}   •   Toplam Pot: {FormatMoney(v.stake * 4)}"
                 : "Bahissiz Dostluk Maçı";
-            yazBozSub.text = $"{v.rounds} EL TAMAMLANDI   •   {stakeNote}";
-
             int completedHands = v.handScoresFlat != null ? v.handScoresFlat.Length / 4 : 0;
-            int shownHands = Math.Min(completedHands, 8);
+            bool pending = !v.finalized && v.phase == Phase.HandEnd;
+            int handNo = completedHands + (pending ? 1 : 0);
+            int left = Math.Max(0, v.rounds - handNo);
+            yazBozSub.text = over
+                ? $"{v.rounds} EL TAMAMLANDI   •   {stakeNote}"
+                : $"{handNo}. EL TAMAMLANDI   •   {(left > 0 ? left + " el kaldı" : "Son el")}   •   {stakeNote}";
+
+            int shownHands = Math.Min(completedHands, 20);
             int startHand = completedHands - shownHands;
 
             var rowSb = new System.Text.StringBuilder();
             for (int h = startHand; h < completedHands; h++)
                 rowSb.AppendLine($"{h + 1}. El");
-            if (completedHands == 0) rowSb.AppendLine("1. El");
+            if (pending || completedHands == 0) rowSb.AppendLine($"{completedHands + 1}. El" + (pending ? "*" : ""));
             yazBozRowLabels.text = rowSb.ToString().TrimEnd();
 
             var sumLabelSb = new System.Text.StringBuilder();
             sumLabelSb.AppendLine("TOPLAM");
-            sumLabelSb.AppendLine("SIRA");
-            if (v.stake > 0)
+            if (over) sumLabelSb.AppendLine("SIRA");
+            if (over && v.stake > 0)
             {
                 sumLabelSb.AppendLine("ÖDEME");
                 sumLabelSb.AppendLine("KASA");
@@ -1624,20 +1739,14 @@ namespace Okey.Game
             for (int s = 0; s < 4; s++)
             {
                 var c = v.chairs[s];
-                string crown = c.matchRank == 1 ? "★ " : "";
-                yazBozNameCols[s].text = crown + c.name;
-                yazBozNameCols[s].color = ColorOf(c.matchRank == 1 ? "962920" : "1B2438");
+                string crown = over && c.matchRank == 1 ? "★ " : "";
+                yazBozNameCols[s].text = crown + c.name + (!over && v.finalized == false && c.confirmed ? " (onay)" : "");
+                yazBozNameCols[s].color = ColorOf(over && c.matchRank == 1 ? "962920" : "1B2438");
 
                 var colSb = new System.Text.StringBuilder();
-                if (completedHands > 0)
-                {
-                    for (int h = startHand; h < completedHands; h++)
-                        colSb.AppendLine(v.handScoresFlat[h * 4 + s].ToString());
-                }
-                else
-                {
-                    colSb.AppendLine(c.score.ToString());
-                }
+                for (int h = startHand; h < completedHands; h++)
+                    colSb.AppendLine(v.handScoresFlat[h * 4 + s].ToString());
+                if (pending || completedHands == 0) colSb.AppendLine(c.score.ToString());
                 yazBozScoreCols[s].text = colSb.ToString().TrimEnd();
 
                 string rankLabel = c.matchRank switch
@@ -1651,8 +1760,8 @@ namespace Okey.Game
 
                 var sumSb = new System.Text.StringBuilder();
                 sumSb.AppendLine(v.teams ? $"{c.total} (T:{c.teamTotal})" : c.total.ToString());
-                sumSb.AppendLine(rankLabel);
-                if (v.stake > 0)
+                if (over) sumSb.AppendLine(rankLabel);
+                if (over && v.stake > 0)
                 {
                     string netStr = c.matchNet > 0
                         ? $"+{FormatMoney(c.matchNet)}"
@@ -1663,14 +1772,28 @@ namespace Okey.Game
                     sumSb.AppendLine(FormatMoney(c.wallet));
                 }
                 yazBozSummaryCols[s].text = sumSb.ToString().TrimEnd();
-                yazBozSummaryCols[s].color = ColorOf(c.matchRank == 1 ? "146636" : c.matchNet < 0 ? "962920" : "1B2438");
+                yazBozSummaryCols[s].color = ColorOf(!over ? "1B2438" : c.matchRank == 1 ? "146636" : c.matchNet < 0 ? "962920" : "1B2438");
             }
 
-            var winners = v.chairs.Where(c => c.matchRank == 1).Select(c => c.name).ToArray();
-            string winLine = winners.Length > 0 ? "Şampiyon: " + string.Join(" & ", winners) : "Maç Tamamlandı";
-            if (!app.Host) winLine += "   •   Kurucunun yeni maç başlatması bekleniyor";
-            yazBozFooter.text = winLine;
-            if (yazBozNext) yazBozNext.gameObject.SetActive(app.Host && v.finalized);
+            if (over)
+            {
+                var winners = v.chairs.Where(c => c.matchRank == 1).Select(c => c.name).ToArray();
+                string winLine = winners.Length > 0 ? "Şampiyon: " + string.Join(" & ", winners) : "Maç Tamamlandı";
+                if (!app.Host) winLine += "   •   Kurucunun yeni maç başlatması bekleniyor";
+                yazBozFooter.text = winLine;
+            }
+            else
+            {
+                string who = v.winner >= 0 ? v.chairs[v.winner].name + " bitirdi" : "Deste bitti";
+                yazBozFooter.text = !v.finalized
+                    ? $"{who}   •   * Geçici puan   •   Onaylamak için K"
+                    : $"{who}   •   " + (app.Host ? "Yeni el 10 saniye içinde başlar" : "Kurucunun yeni eli başlatması bekleniyor");
+            }
+            if (yazBozNext)
+            {
+                yazBozNext.gameObject.SetActive(app.Host && v.finalized);
+                yazBozNext.GetComponentInChildren<Text>(true).text = over ? "Yeni Maç Başlat" : "Yeni El";
+            }
         }
 
         void UpdateHint(Snapshot v)
@@ -1729,6 +1852,8 @@ namespace Okey.Game
                 b.anchoredPosition = new Vector2((vp.x - .5f) * size.x, (vp.y - .5f) * size.y + 24f);
             }
 
+            if (cemalReplies)
+                cemalReplies.gameObject.SetActive(app.CemalReplyOpen && !app.EmoteOpen && !resume.activeSelf && app.View?.phase != Phase.HandEnd);
             if (cemalBubble)
             {
                 if (Time.time >= cemalBubbleUntil)
@@ -1761,7 +1886,7 @@ namespace Okey.Game
         public bool Tick(Snapshot v)
         {
             bool showScores = v.phase == Phase.HandEnd || Keyboard.current?.tabKey.isPressed == true;
-            bool showYazBoz = showScores && v.matchOver && yazBoz;
+            bool showYazBoz = v.phase == Phase.HandEnd && yazBoz;
             scores.gameObject.SetActive(showScores && !showYazBoz);
             if (yazBoz) yazBoz.gameObject.SetActive(showYazBoz);
             if (pauseCard) pauseCard.SetActive(!showScores);

@@ -30,6 +30,9 @@ namespace Okey.Game
         static AudioClip flickClip, inhaleClip, exhaleClip, sparkClip;
 
         float burned, syncedAt;
+        readonly Transform butts;
+        Transform ashBed;
+        int buttCount;
         bool lit = true;
         float currentLen = .072f;
         const float FullPaper = .072f, MinPaper = .012f, FilterLen = .026f, Dia = .0108f;
@@ -47,6 +50,7 @@ namespace Okey.Game
                 metal.SetFloat("_Smoothness", .73f);
             }
             Vessel(seat, "Küllük", dish, metal).transform.localPosition = tray;
+            butts = Root(seat, "İzmaritler", tray);
             Disc(seat, tray + Vector3.up * .009f, .084f, .002f, 0x585451);
 
             // Cigarette body: scaled cleanly for 1.18x character hands so filter, paper, ash & ember stay clearly visible.
@@ -216,6 +220,34 @@ namespace Okey.Game
             syncedAt = Time.time;
         }
 
+        // Küllük izmaritlerle yavaş yavaş dolar; kül tabakası da kalınlaşır.
+        public void SetButts(int count)
+        {
+            count = Mathf.Clamp(count, 0, Chair.ButtMax);
+            if (count == buttCount || !butts) return;
+            for (int i = butts.childCount - 1; i >= 0; i--) Object.Destroy(butts.GetChild(i).gameObject);
+            buttCount = count;
+            if (count == 0) return;
+            float fill = count / (float)Chair.ButtMax;
+            ashBed = Disc(butts, new(0, .010f + fill * .006f, 0), .040f + fill * .036f, .002f + fill * .009f, 0x6a6560);
+            var r = new System.Random(911);
+            for (int i = 0; i < count; i++)
+            {
+                // Halka halka dizilir; üst sıralar biraz yükselir.
+                float ang = (float)(r.NextDouble() * Mathf.PI * 2);
+                float rad = .006f + (float)r.NextDouble() * .02f;
+                float h = .013f + (i / 6) * .0065f + fill * .006f;
+                var butt = Root(butts, "İzmarit", new(Mathf.Cos(ang) * rad, h, Mathf.Sin(ang) * rad));
+                butt.localRotation = Quaternion.Euler((float)r.NextDouble() * 18f - 9f, (float)r.NextDouble() * 360f, 0);
+                Disc(butt, new(0, 0, 0), Dia * 1.02f, FilterLen, 0xd48137).localRotation = Quaternion.Euler(90, 0, 0);
+                float paperLen = .006f + (float)r.NextDouble() * .01f;
+                var p = Disc(butt, new(0, 0, (FilterLen + paperLen) * .5f), Dia * .98f, paperLen, 0xe9e2d4);
+                p.localRotation = Quaternion.Euler(90, 0, 0);
+                var tipAsh = Disc(butt, new(0, 0, FilterLen * .5f + paperLen + .001f), Dia * .9f, .002f, 0x3d3a37);
+                tipAsh.localRotation = Quaternion.Euler(90, 0, 0);
+            }
+        }
+
         public void PlayLighter()
         {
             if (sfx && flickClip) sfx.PlayOneShot(flickClip, .75f);
@@ -289,24 +321,27 @@ namespace Okey.Game
         }
 
         // Ağızdan ileri giden, yavaşça genişleyip sönen "O" halkası.
-        public void Ring(Vector3 origin, Vector3 forward)
+        public int SmokeShape; // Karakterim duman şekli (Cosmetics.SmokeShape).
+
+        public void Ring(Vector3 origin, Vector3 forward, bool sound = true)
         {
-            if (sfx && exhaleClip) { sfx.pitch = 1.3f; sfx.PlayOneShot(exhaleClip, .32f); }
+            if (sound && sfx && exhaleClip) { sfx.pitch = 1.3f; sfx.PlayOneShot(exhaleClip, .32f); }
             var f = forward.normalized;
             var right = Vector3.Cross(Vector3.up, f);
             right = right.sqrMagnitude < 1e-4f ? Vector3.right : right.normalized;
             var up = Vector3.Cross(f, right);
-            const int n = 32;
+            int n = SmokeShape == 0 ? 32 : 44;
+            float size = SmokeShape == 0 ? .024f : .03f;
+            var shape = Cosmetics.SmokeShape(SmokeShape, n);
             for (int i = 0; i < n; i++)
             {
-                float a = i * Mathf.PI * 2f / n;
-                var radial = right * Mathf.Cos(a) + up * Mathf.Sin(a);
+                var radial = right * shape[i].x + up * shape[i].y;
                 ring.Emit(new ParticleSystem.EmitParams
                 {
-                    position = origin + f * .03f + radial * .024f,
+                    position = origin + f * .03f + radial * size,
                     velocity = f * .46f + radial * .065f,
                     startLifetime = 2.6f,
-                    startSize = .042f
+                    startSize = SmokeShape == 0 ? .042f : .034f
                 }, 1);
             }
         }

@@ -192,6 +192,37 @@ namespace Okey.Tests
         }
 
         [Test]
+        public void ArrangedGroupsLayDownOnlyWhatIsArrangedOnTheRack()
+        {
+            var red = new[] { Red(11, 0), Red(12, 0), Red(13, 0) }.Select(t => t.Id).ToArray();
+            var blue = new[] { Blue(10, 0), Blue(11, 0), Blue(12, 0), Blue(13, 0) }.Select(t => t.Id).ToArray();
+            var mixed = new[] { Yellow(11, 0), Red(1, 0), Yellow(12, 0), Yellow(13, 0) }.Select(t => t.Id).ToArray();
+            var singles = new[] { Red(3, 0), Red(5, 0), Red(7, 0), Yellow(2, 0), Yellow(4, 0), Yellow(6, 0),
+                Yellow(8, 0), Blue(1, 0), Blue(3, 0), Blue(5, 0) }.Select(t => t.Id).ToArray();
+            var g = ScriptSeat1Turn(red.Concat(blue).Concat(mixed).Concat(singles).ToArray());
+            var hand = g.View(1).Hand.Select(t => t.Id).ToList();
+            int drawn = hand.Except(red.Concat(blue).Concat(mixed).Concat(singles)).Single();
+
+            var layout = Enumerable.Repeat(-1, 30).ToArray();
+            int k = 0;
+            foreach (var part in new[] { red, blue, mixed, singles })
+            {
+                foreach (int id in part) layout[k++] = id;
+                k++;
+            }
+            layout[k + 1] = drawn;
+            Assert.True(g.ArrangeRack(1, layout).Ok);
+
+            var groups = RackLayout.ArrangedGroups(g.View(1), out var err);
+            Assert.IsNull(err);
+            Assert.AreEqual(2, groups.Length);
+            CollectionAssert.AreEqual(red, groups[0]);
+            CollectionAssert.AreEqual(blue, groups[1]);
+            // En iyi per araması sarı 11-12-13'ü de bulurdu; dizilişe göre sermede bulunmaz.
+            Assert.True(RackLayout.SelectAutoOpenGroups(g.View(1), out _).Any(x => x.Contains(Yellow(11, 0).Id)));
+        }
+
+        [Test]
         public void SelectAutoOpenGroupsOpensSeriesAbove101AndFivePairs()
         {
             // 1) Series opening >= 101: Red 11-12-13 (36) + Yellow 11-12-13 (36) + Blue 10-11-12-13 (46) = 118 pts + 11 non-melding singles = 21 tiles (+1 drawn = 22).

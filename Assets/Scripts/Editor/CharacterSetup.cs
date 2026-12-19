@@ -13,7 +13,8 @@ namespace Okey.EditorTools
         const string Source = "Assets/ThirdParty/Characters";
         const string Materials = "Assets/Art/Materials/Characters";
         const string Prefabs = "Assets/Art/Prefabs/Characters";
-        static readonly string[] Styles = { "Amca", "Emekli", "Genc", "Abi" };
+        // Sıra oyuncunun avatar numarasıdır (Avatars.Names ile aynı sıra); sona ekleyin, araya sokmayın.
+        static readonly string[] Styles = { "Amca", "Emekli", "Genc", "Abi", "Hoca", "Bakkal", "Muhtar", "Delikanli" };
 
         internal static GameObject[] Generate(Shader lit)
         {

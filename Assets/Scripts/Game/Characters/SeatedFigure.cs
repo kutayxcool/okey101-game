@@ -15,6 +15,8 @@ namespace Okey.Game
         readonly HandFingers leftFingers, rightFingers;
         readonly float scale, phase;
         internal const float BodyScale = 1.18f;
+        // Kalçanın seat orijinine göre derinliği (masanın içinden sandalyeye).
+        internal const float HipDepth = 1.845f;
         Quaternion gaze = Quaternion.identity;
         float leanPitch, leanYaw;
         public Transform Grip => right.Socket;
@@ -56,8 +58,16 @@ namespace Okey.Game
             return new SeatedFigure(seat, model.transform, bones);
         }
 
+        readonly Transform body;
+        readonly Dictionary<string, Transform> boneMap;
+
+        // Karakterim aksesuarlarını kemiklere takar ve kıyafet rengini uygular.
+        public void Dress(int look) => Cosmetics.Apply(body, boneMap, look);
+
         SeatedFigure(Transform seat, Transform model, Dictionary<string, Transform> bones)
         {
+            body = model;
+            boneMap = bones;
             this.seat = seat;
             spine = bones["Spine"];
             head = bones["Head"];
@@ -72,7 +82,7 @@ namespace Okey.Game
             phase = seat.eulerAngles.y * Mathf.Deg2Rad;
             float ankleHeight = seat.InverseTransformPoint(bones["LeftFoot"].position).y;
             // Painted chair seat at 47 cm. Leave room for the back of the thigh above it.
-            model.position += seat.TransformPoint(new Vector3(0, .47f + .089f * scale, -1.845f)) - hips.position;
+            model.position += seat.TransformPoint(new Vector3(0, .47f + .089f * scale, -HipDepth)) - hips.position;
             Sit(bones, "Left", -1, ankleHeight);
             Sit(bones, "Right", 1, ankleHeight);
             spineRest = Quaternion.Inverse(seat.rotation) * spine.rotation;
