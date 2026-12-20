@@ -18,9 +18,11 @@ namespace Okey.Game.Audio
         bool isEnabled = true;
         bool isMenuActive;
         float currentVolume;
+        float volumeScale = 1f;
 
         public bool IsEnabled => isEnabled;
         public bool IsMenuActive => isMenuActive;
+        public float VolumeScale => volumeScale;
 
         public void Initialize(IMenuMusicGenerator musicGenerator, bool enabled)
         {
@@ -49,6 +51,11 @@ namespace Okey.Game.Audio
             EnsurePlaybackState();
         }
 
+        public void SetVolumeScale(float scale)
+        {
+            volumeScale = Mathf.Clamp01(scale);
+        }
+
         void EnsurePlaybackState()
         {
             if (Application.isBatchMode || !source || generator == null) return;
@@ -64,7 +71,7 @@ namespace Okey.Game.Audio
             if (Application.isBatchMode || !source) return;
 
             bool shouldPlay = isMenuActive && isEnabled;
-            float target = shouldPlay ? MaxMusicVolume : 0f;
+            float target = shouldPlay ? MaxMusicVolume * volumeScale : 0f;
             float speed = shouldPlay ? FadeInSpeed : FadeOutSpeed;
             currentVolume = Mathf.MoveTowards(currentVolume, target, Time.unscaledDeltaTime * speed);
             source.volume = currentVolume;

@@ -102,6 +102,7 @@ namespace Okey.Game
             musicObj.transform.SetParent(transform, false);
             var musicPlayer = musicObj.AddComponent<MenuMusicPlayer>();
             musicPlayer.Initialize(new KahvehaneMenuMusicGenerator(), settings.menuMusic);
+            musicPlayer.SetVolumeScale(settings.musicVolume);
             MenuMusic = musicPlayer;
             manager = GetComponent<NetworkManager>();
         }

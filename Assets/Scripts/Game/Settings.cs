@@ -1,7 +1,10 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
 using Okey.Core;
 using Okey.Core.Bot;
+using Random = UnityEngine.Random;
 
 namespace Okey.Game
 {
@@ -12,11 +15,21 @@ namespace Okey.Game
         public int finishMove = Mathf.Clamp(PlayerPrefs.GetInt("finishMove"), 0, 2);
         public int look = Cosmetics.Sanitize(PlayerPrefs.GetInt("cosmetics"));
         public static readonly string[] FinishMoves = { "Sağa vur", "Sola vur", "İkisi birden" };
+        public static readonly int[] FpsCaps = { 0, 60, 120, 144 };
         public float sensitivity = PlayerPrefs.GetFloat("look", .15f);
         public float volume = PlayerPrefs.GetFloat("volume", .7f);
+        public float musicVolume = PlayerPrefs.GetFloat("musicVolume", .75f);
+        public float sfxVolume = PlayerPrefs.GetFloat("sfxVolume", 1f);
         public bool menuMusic = PlayerPrefs.GetInt("menuMusic", 1) != 0;
+        public bool ambientAudio = PlayerPrefs.GetInt("ambientAudio", 1) != 0;
+        public bool randomAmbientSfx = PlayerPrefs.GetInt("randomAmbientSfx", 1) != 0;
         public int quality = Mathf.Clamp(PlayerPrefs.GetInt("quality", 2), 0, 2);
         public bool fxaa = PlayerPrefs.GetInt("fxaa") != 0;
+        public bool fullscreen = PlayerPrefs.GetInt("fullscreen", 1) != 0;
+        public int resWidth = PlayerPrefs.GetInt("resWidth", 0);
+        public int resHeight = PlayerPrefs.GetInt("resHeight", 0);
+        public bool vsync = PlayerPrefs.GetInt("vsync", 1) != 0;
+        public int fpsCap = PlayerPrefs.GetInt("fpsCap", 0);
         public Difficulty difficulty = (Difficulty)PlayerPrefs.GetInt("bot", 1);
         public RuleMode mode = (RuleMode)PlayerPrefs.GetInt("rules");
         public readonly RoomRules rules = new()
@@ -37,11 +50,32 @@ namespace Okey.Game
         public ushort port = 7777;
         public string address = "127.0.0.1";
 
+        public static Vector2Int[] AvailableResolutions()
+        {
+            var seen = new HashSet<long>();
+            var list = new List<Vector2Int>();
+            foreach (var r in Screen.resolutions)
+            {
+                if (r.width < 1024 || r.height < 576) continue;
+                long key = ((long)r.width << 32) | (uint)r.height;
+                if (seen.Add(key)) list.Add(new Vector2Int(r.width, r.height));
+            }
+            if (list.Count == 0)
+            {
+                list.Add(new Vector2Int(1280, 720));
+                list.Add(new Vector2Int(1600, 900));
+                list.Add(new Vector2Int(1920, 1080));
+            }
+            list.Sort((a, b) => a.x != b.x ? a.x.CompareTo(b.x) : a.y.CompareTo(b.y));
+            return list.ToArray();
+        }
+
         public void ApplyGraphics(Camera camera)
         {
+            if (!camera) return;
             var data = camera.GetUniversalAdditionalCameraData();
             // Renderer 1 shares the post resources but does not schedule SSAO.
-            data.SetRenderer(quality == 2 || !Bootstrap.Current.art ? 0 : 1);
+            data.SetRenderer(quality == 2 || !Bootstrap.Current?.art ? 0 : 1);
             data.renderShadows = quality > 0;
             data.renderPostProcessing = quality > 0;
             camera.allowMSAA = quality > 0 && !fxaa;
@@ -49,9 +83,35 @@ namespace Okey.Game
                 ? AntialiasingMode.FastApproximateAntialiasing : AntialiasingMode.None;
         }
 
+        public void ApplyDisplay(bool applyResolution = false)
+        {
+            if (Application.isBatchMode) return;
+            QualitySettings.vSyncCount = vsync ? 1 : 0;
+            Application.targetFrameRate = fpsCap > 0 ? fpsCap : -1;
+            if (applyResolution)
+            {
+                var mode = fullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed;
+                int w = resWidth >= 1024 ? resWidth : Screen.width;
+                int h = resHeight >= 576 ? resHeight : Screen.height;
+                Screen.SetResolution(w, h, mode);
+            }
+        }
+
+        public void ApplyAudio()
+        {
+            AudioListener.volume = Mathf.Clamp01(volume);
+            if (Bootstrap.Current?.MenuMusic != null)
+            {
+                Bootstrap.Current.MenuMusic.SetVolumeScale(Mathf.Clamp01(musicVolume));
+                Bootstrap.Current.MenuMusic.SetEnabled(menuMusic);
+            }
+            Bootstrap.Current?.board?.ApplyAudioSettings();
+        }
+
         public void Apply(bool save = false)
         {
-            AudioListener.volume = volume;
+            ApplyAudio();
+            ApplyDisplay(false);
             if (!save) return;
             PlayerPrefs.SetString("player", name);
             PlayerPrefs.SetInt("avatar", avatar);
@@ -59,9 +119,18 @@ namespace Okey.Game
             PlayerPrefs.SetInt("cosmetics", look);
             PlayerPrefs.SetFloat("look", sensitivity);
             PlayerPrefs.SetFloat("volume", volume);
+            PlayerPrefs.SetFloat("musicVolume", musicVolume);
+            PlayerPrefs.SetFloat("sfxVolume", sfxVolume);
             PlayerPrefs.SetInt("menuMusic", menuMusic ? 1 : 0);
+            PlayerPrefs.SetInt("ambientAudio", ambientAudio ? 1 : 0);
+            PlayerPrefs.SetInt("randomAmbientSfx", randomAmbientSfx ? 1 : 0);
             PlayerPrefs.SetInt("quality", quality);
             PlayerPrefs.SetInt("fxaa", fxaa ? 1 : 0);
+            PlayerPrefs.SetInt("fullscreen", fullscreen ? 1 : 0);
+            PlayerPrefs.SetInt("resWidth", resWidth);
+            PlayerPrefs.SetInt("resHeight", resHeight);
+            PlayerPrefs.SetInt("vsync", vsync ? 1 : 0);
+            PlayerPrefs.SetInt("fpsCap", fpsCap);
             PlayerPrefs.SetInt("bot", (int)difficulty);
             PlayerPrefs.SetInt("rules", (int)mode);
             PlayerPrefs.SetInt("rounds", rules.Rounds);

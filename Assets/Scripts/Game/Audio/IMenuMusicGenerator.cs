@@ -23,5 +23,6 @@ namespace Okey.Game.Audio
         bool IsMenuActive { get; }
         void SetMenuActive(bool active);
         void SetEnabled(bool enabled);
+        void SetVolumeScale(float scale);
     }
 }
