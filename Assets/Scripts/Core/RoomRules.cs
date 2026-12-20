@@ -17,9 +17,14 @@ namespace Okey.Core
         public bool PartnerDoubling { get; set; }
         public bool Penalties { get; set; } = true;
         // Masanın kurulduğu kahvehane (oyun kuralı değil, yalnızca ortam). Adlar MapNames'te.
-        public static readonly string[] MapNames = { "Mahalle Kahvesi", "Cerrahpaşalılar Kahvehanesi" };
+        public static readonly string[] MapNames = { "Mahalle Kahvesi", "Cerrahpaşalılar Kahvehanesi", "Yazlık Çay Bahçesi" };
         private int map;
         public int Map { get => map; set => map = Math.Max(0, Math.Min(MapNames.Length - 1, value)); }
+
+        // İsteğe bağlı sıra süresi (saniye): 0 = kapalı, 30 / 45 / 60 sn.
+        public static readonly int[] TurnTimerPresets = { 0, 30, 45, 60 };
+        private int turnSeconds;
+        public int TurnSeconds { get => turnSeconds; set => turnSeconds = value <= 0 ? 0 : Math.Max(15, Math.Min(120, value)); }
 
         // Masada oynanan oyun: Okey 101 ya da Pişti. Pişti 2 kişi (karşılıklı) veya 4 kişi (eşli) oynanır.
         public const int Okey = 0, Pisti = 1;

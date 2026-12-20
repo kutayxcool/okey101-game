@@ -341,9 +341,72 @@ namespace Okey.Game
                 if (faces.TryGetValue(hand[k], out var m)) m.Set(HandPose(me, k, hand.Length), HandScale);
         }
 
+        public void BurstPisti(bool jack)
+        {
+            if (!root) return;
+            var fx = Root(root, "PistiKutlamaFX", new Vector3(0, Felt + .02f, 0));
+            fx.gameObject.AddComponent<PistiBurstFX>().Init(jack);
+        }
+
         public void Dispose()
         {
             if (root) Object.Destroy(root.gameObject);
+        }
+    }
+
+    // Pişti veya Vale Piştisi yapıldığında masanın ortasında parlayan halka ve yükselen kıvılcımlar.
+    internal sealed class PistiBurstFX : MonoBehaviour
+    {
+        Light glow;
+        Transform ring;
+        readonly List<(Transform t, Vector3 vel)> sparks = new();
+        float elapsed;
+        const float Duration = 1.65f;
+
+        public void Init(bool jack)
+        {
+            int mainCol = jack ? 0xff5a4f : 0xffd166;
+            int altCol = jack ? 0xffd166 : 0xfff0b8;
+            ring = Disc(transform, Vector3.zero, .12f, .006f, mainCol, true);
+            glow = gameObject.AddComponent<Light>();
+            glow.type = LightType.Point;
+            glow.color = jack ? new Color(1f, .42f, .32f) : new Color(1f, .84f, .38f);
+            glow.range = 2.6f;
+            glow.intensity = jack ? 7.5f : 5.5f;
+            glow.shadows = LightShadows.None;
+
+            int count = jack ? 22 : 14;
+            for (int i = 0; i < count; i++)
+            {
+                float a = i * (Mathf.PI * 2f / count) + Random.Range(-.15f, .15f);
+                float spd = Random.Range(.35f, .95f);
+                var sp = Ball(transform, new Vector3(Mathf.Cos(a) * .04f, .02f, Mathf.Sin(a) * .04f),
+                    Vector3.one * Random.Range(.016f, .028f), i % 2 == 0 ? mainCol : altCol, true);
+                sparks.Add((sp, new Vector3(Mathf.Cos(a) * spd, Random.Range(.65f, 1.35f), Mathf.Sin(a) * spd)));
+            }
+        }
+
+        void Update()
+        {
+            float dt = Time.deltaTime;
+            elapsed += dt;
+            float t = Mathf.Clamp01(elapsed / Duration);
+            if (ring)
+            {
+                float s = Mathf.Lerp(1f, 5.2f, 1f - Mathf.Pow(1f - t, 2f));
+                ring.localScale = new Vector3(.12f * s, .003f * (1f - t), .12f * s);
+            }
+            if (glow) glow.intensity = Mathf.Lerp(6.5f, 0f, t);
+            for (int i = 0; i < sparks.Count; i++)
+            {
+                var (tr, vel) = sparks[i];
+                if (!tr) continue;
+                vel.y -= 1.6f * dt;
+                tr.localPosition += vel * dt;
+                tr.localScale = Vector3.one * Mathf.Lerp(.024f, .001f, t);
+                sparks[i] = (tr, vel);
+            }
+            if (elapsed >= Duration) Destroy(gameObject);
         }
     }
 
