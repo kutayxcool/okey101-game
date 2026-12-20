@@ -23,6 +23,9 @@ namespace Okey.Game
             source.maxDistance = 9f;
             source.rolloffMode = AudioRolloffMode.Logarithmic;
             source.volume = .35f;
+            if (!TryGetComponent<AudioLowPassFilter>(out var filter))
+                filter = gameObject.AddComponent<AudioLowPassFilter>();
+            filter.cutoffFrequency = 3500f;
             Schedule();
         }
 
@@ -32,15 +35,21 @@ namespace Okey.Game
         {
             if (rng == null || Time.time < next) return;
             Schedule();
-            int choice = rng.Next(5);
-            if (choice == 4)
+            if (!source) return;
+            source.pitch = .96f + .08f * (float)rng.NextDouble();
+            int voice = rng.Next(Voices.Count);
+            int choice = rng.Next(10);
+            bool laugh = choice == 7 || choice == 8;
+            var line = choice == 9 ? Voices.Emote(voice, Lines[rng.Next(Lines.Length)]) : null;
+            if (!line && laugh) line = Voices.Laugh(voice);
+            if (!line) line = Voices.Chatter(voice);
+            if (!line && !laugh) line = Voices.Laugh(voice);
+            if (line)
             {
-                var line = Voices.Emote(rng.Next(Voices.Count), Lines[rng.Next(Lines.Length)]);
-                if (line) source.PlayOneShot(line, .3f / .35f);
+                source.PlayOneShot(line, choice == 9 ? .3f / .35f : 1f);
                 return;
             }
 
-            bool laugh = choice == 3;
             var clips = laugh ? Laughs : Murmurs;
             int i = rng.Next(clips.Length);
             if (!clips[i]) clips[i] = Synthesize(laugh, i);

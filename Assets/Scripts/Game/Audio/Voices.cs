@@ -13,6 +13,9 @@ namespace Okey.Game
         // Karakter → ses. Yeni karakterler eklendikçe burada eşlenir.
         public static int VoiceFor(int avatar) => ((avatar % Count) + Count) % Count;
 
+        public static AudioClip Chatter(int voice) => SoundBank.Pick($"Voices/v{VoiceFor(voice)}", "sohbet_");
+        public static AudioClip Laugh(int voice) => SoundBank.Pick($"Voices/v{VoiceFor(voice)}", "gulme_00");
+
         public static AudioClip Emote(int voice, int index)
         {
             if ((uint)index >= Emotes.Lines.Length) return null;

@@ -26,6 +26,7 @@ namespace Okey.Game
         GameObject resume, pauseCard, hintBox, dot;
         Button menuUpdateBtn;
         Text menuUpdateText;
+        MenuNotebook notebook;
         bool announcedAutoUpdate;
         RectTransform friendNotice;
         float friendNoticeUntil;
@@ -444,6 +445,7 @@ namespace Okey.Game
             ChatOpen = false;
             menuUpdateBtn = null;
             menuUpdateText = null;
+            if (notebook) { UnityEngine.Object.Destroy(notebook.gameObject); notebook = null; }
             if (page) { page.gameObject.SetActive(false); UnityEngine.Object.Destroy(page.gameObject); }
             page = Rect(canvas, 0, 0, 1280, 720);
             if (friendNotice) friendNotice.SetAsLastSibling();
@@ -573,6 +575,7 @@ namespace Okey.Game
 
         void RefreshMenuUpdateBanner()
         {
+            RefreshNotebookFooter();
             if (!menuUpdateBtn || !menuUpdateText) return;
             var res = app.LastUpdateCheck;
             if (app.AutoUpdateChecking && res == null)
@@ -665,91 +668,78 @@ namespace Okey.Game
             app.MenuMusic?.SetMenuActive(true);
             Clear();
 
-            // Soft frosted emerald-felt glass inlay floating gently over the live 3D Okey table.
-            card = Surface(page, 0, 0, 520, 656, "071711A8", radius: 26, rimHex: "E8C07844", shadow: true, gradient: 0.08f);
-            card.gameObject.AddComponent<MenuPageEntrance>().Play(0.36f, 18f);
+            // Ana menü masanın ortasındaki yaz-boz defteridir (MenuNotebook).
+            int requests = Math.Max(DebugFriendBadge, app.Friends != null ? app.Friends.Incoming().Count : 0);
+            var entries = new List<MenuNotebook.Entry>
+            {
+                new() { Text = "Yerel ağ", Act = LanMenu },
+                new() { Text = "Online", Act = OnlineMenu },
+                new() { Text = "Arkadaşlar", Badge = requests, Act = FriendsPage },
+                new() { Text = "Karakterim", Act = CharacterPage },
+                new() { Text = "Profilim", Act = ProfilePage },
+            };
+            notebook = MenuNotebook.Create(preview, Camera, prefs.name, ProfilePage, entries);
+            RefreshNotebookFooter();
 
-            var innerRim = Rect(card, 0, 0, 502, 638);
-            var rimImg = innerRim.gameObject.AddComponent<Image>();
-            rimImg.sprite = MenuVisuals.RoundedRim(22, 1.1f);
-            rimImg.type = Image.Type.Sliced;
-            rimImg.color = ColorOf("F5C4781A");
-            rimImg.raycastTarget = false;
-            innerRim.gameObject.AddComponent<MenuPulseGlow>().Configure(rimImg, 0.07f, 0.18f, 0.65f);
-
-            // Soft minimal Okey table header crest
-            var crest = Surface(card, 0, 242, 456, 98, "0E1F18D4", radius: 18, rimHex: "E8C07852", shadow: true, gradient: 0.14f);
-            var accentBar = Surface(crest, 0, 44, 118, 3, Gold, radius: 2, rimHex: null, gradient: 0f);
-            accentBar.GetComponent<Image>().raycastTarget = false;
-            AddMiniTileEmblem(crest, -190, -2, 7f, "7", "B02318");
-            AddMiniTileEmblem(crest,  190, -2, -7f, "★", "20242B");
-
-            var subLbl = Label(crest, "K A H V E H A N E   M A S A S I", 0, 24, 11, 320, Gold, 18, FontStyle.Bold);
-            subLbl.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.65f);
-
-            var titleLbl = Label(crest, "O K E Y   1 0 1", 0, -10, 38, 336, Cream, 50, FontStyle.Bold);
-            var titleSh = titleLbl.gameObject.AddComponent<Shadow>();
-            titleSh.effectColor = new Color(0, 0, 0, 0.72f);
-            titleSh.effectDistance = new Vector2(0, -2);
-
-            // Interactive player profile & stats pill (click to open full Profile/Stats page)
-            string avatar = AvatarNames[Mathf.Clamp(prefs.avatar, 0, AvatarNames.Length - 1)];
-            string statsSummary = app.Stats != null ? app.Stats.SummaryLine() : "";
-            var profileBtn = Action(card, $"●  {prefs.name}  ·  {avatar}   |   {statsSummary}   ›", 168, ProfilePage,
-                x: 0, w: 456, bg: "0B231AC8", h: 34, accentHex: "7CE6B8", fontSize: 12);
-            profileBtn.gameObject.AddComponent<MenuStaggerItem>().Play(0.03f);
-
-            // Auto-update live status banner right on the main menu
-            menuUpdateBtn = Action(card, "", 126, UpdateScreen, x: 0, w: 456, bg: "122920D4", h: 32, accentHex: Gold, fontSize: 12);
-            menuUpdateText = menuUpdateBtn.GetComponentInChildren<Text>();
-            menuUpdateBtn.gameObject.AddComponent<MenuStaggerItem>().Play(0.06f);
-            RefreshMenuUpdateBanner();
-
-            // Soft, airy menu plaques with staggered slide-in transitions
-            var lanBtn = TablePlaqueAction(card, "◆", "Yerel Ağ (LAN)", "Aynı ağdakilerle Okey 101 veya Pişti masası kur / katıl", 66,
-                LanMenu, bgHex: "0E3B2CE0", accentHex: Gold, h: 54, w: 456);
-            lanBtn.gameObject.AddComponent<MenuStaggerItem>().Play(0.09f);
-
-            var onlineBtn = TablePlaqueAction(card, "❂", "Online (Masa Kodu)", "İnternetten masa kodu ile port açmadan arkadaşlarınla oyna", 4,
-                OnlineMenu, bgHex: "302310E0", accentHex: "FFD166", h: 54, w: 456);
-            onlineBtn.gameObject.AddComponent<MenuStaggerItem>().Play(0.13f);
-
-            int requests = app.Friends != null ? app.Friends.Incoming().Count : 0;
-            int online = app.Friends != null ? app.Friends.Friends().Count(f => f.online) : 0;
-            var friendsBtn = TablePlaqueAction(card, "♥", "Arkadaşlar", "Kodla arkadaş ekle, kim çevrimiçi gör ve masasına katıl", -58,
-                FriendsPage, bgHex: "25182CE0", accentHex: "E8A0C8",
-                badgeText: requests > 0 ? $"{requests} İSTEK" : online > 0 ? $"{online} ÇEVRİMİÇİ" : null, h: 54, w: 456);
-            friendsBtn.gameObject.AddComponent<MenuStaggerItem>().Play(0.17f);
-
-            var charBtn = Action(card, "☺  Karakterim", -120, CharacterPage, x: -154, w: 146, bg: "103628E6", h: 46, accentHex: Gold, fontSize: 15);
-            charBtn.gameObject.AddComponent<MenuStaggerItem>().Play(0.21f);
-            var optBtn = Action(card, "⚙  Ayarlar", -120, Options, x: 0, w: 146, bg: "1C1612E6", h: 46, accentHex: SoftGold, fontSize: 15);
-            optBtn.gameObject.AddComponent<MenuStaggerItem>().Play(0.24f);
-            var quitBtn = Action(card, "✕  Çıkış", -120, () => Application.Quit(), x: 154, w: 146, bg: "3A1815E6", h: 46, accentHex: "E68578", fontSize: 15);
-            quitBtn.gameObject.AddComponent<MenuStaggerItem>().Play(0.27f);
-
-            // Compact bottom utility row: Profile/Stats + Music toggle
-            var statsBtn = Action(card, "✦  Profil & İstatistik", -174, ProfilePage, x: -116, w: 222, bg: "112B2AE0", h: 34, accentHex: "8BE0E8", fontSize: 13);
-            statsBtn.gameObject.AddComponent<MenuStaggerItem>().Play(0.30f);
-
-            Button musicToggle = null;
-            string MusicText() => prefs.menuMusic ? "♪  Menü Müziği: Açık" : "♪  Menü Müziği: Kapalı";
-            musicToggle = Action(card, MusicText(), -174, () =>
+            // Sağ alt köşede yazısız küçük simgeler: çıkış, ayarlar, müzik.
+            CornerIcon("✕", 0, () => "Çıkış", () => Application.Quit());
+            CornerIcon("⚙", 1, () => "Ayarlar", Options);
+            Text music = null;
+            music = CornerIcon("♪", 2, () => prefs.menuMusic ? "Müzik açık" : "Müzik kapalı", () =>
             {
                 prefs.menuMusic = !prefs.menuMusic;
                 prefs.Apply(true);
                 app.MenuMusic?.SetEnabled(prefs.menuMusic);
-                musicToggle.GetComponentInChildren<Text>().text = MusicText();
-                SetButtonStyle(musicToggle, prefs.menuMusic ? "12382AE0" : "1C1612D8", prefs.menuMusic ? Gold : SoftGold);
-            }, x: 116, w: 222, bg: prefs.menuMusic ? "12382AE0" : "1C1612D8", h: 34, accentHex: prefs.menuMusic ? Gold : SoftGold, fontSize: 13);
-            musicToggle.gameObject.AddComponent<MenuStaggerItem>().Play(0.32f);
+                music.color = ColorOf(prefs.menuMusic ? HudText : "8A857C");
+            });
+            music.color = ColorOf(prefs.menuMusic ? HudText : "8A857C");
+        }
 
-            Box(card, 0, -218, 456, 1, "E8C07830");
-            string mapName = RoomRules.MapNames[Mathf.Clamp(prefs.rules.Map, 0, RoomRules.MapNames.Length - 1)];
-            var foot1 = Label(card, $"OKEY 101  •  PİŞTİ  •  {mapName.ToUpperInvariant()}  •  {CurrentVersionTag}", 0, -248, 11, 468, Gold, 22, FontStyle.Bold);
-            foot1.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.72f);
-            var foot2 = Label(card, "github.com/kutayxcool/okey101-game", 0, -274, 11, 440, MutedCream, 20);
-            foot2.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.65f);
+        void RefreshNotebookFooter()
+        {
+            if (!notebook) return;
+            var res = app.LastUpdateCheck;
+            string tag = CurrentVersionTag;
+            if (res != null && res.Status == UpdateCheckStatus.UpdateAvailable)
+                notebook.SetFooter($"Yeni sürüm var: {(res.LatestRelease != null ? res.LatestRelease.Version.ToTagString() : "")}  →", true, UpdateScreen);
+            else if (app.AutoUpdateChecking && res == null)
+                notebook.SetFooter($"{tag} · bakılıyor…", false, UpdateScreen);
+            else if (res != null && res.Status == UpdateCheckStatus.UpToDate)
+                notebook.SetFooter($"{tag} · güncel", false, UpdateScreen);
+            else
+                notebook.SetFooter(tag, false, UpdateScreen);
+        }
+
+        // Küçük yuvarlak köşe düğmesi; üzerine gelince adı yukarıda belirir. Simge yazısını döndürür.
+        Text CornerIcon(string glyph, int slot, Func<string> tip, Action click)
+        {
+            float x = 640f - 38f - slot * 52f, y = -360f + 38f;
+            var r = Surface(page, x, y, 42, 42, HudGlassSoft, radius: 21, rimHex: HudRim, shadow: false, gradient: 0f);
+            var img = r.GetComponent<Image>();
+            img.raycastTarget = true;
+            var icon = Label(r, glyph, 0, 1, 19, 42, HudText, 42);
+            var button = r.gameObject.AddComponent<Button>();
+            button.targetGraphic = img;
+            var tipLabel = Label(page, "", x, y + 40, 12, 140, HudText, 22);
+            tipLabel.gameObject.SetActive(false);
+            button.onClick.AddListener(() => { click(); if (tipLabel) tipLabel.text = tip(); });
+            var trigger = r.gameObject.AddComponent<EventTrigger>();
+            var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
+            enter.callback.AddListener(_ => { if (!tipLabel) return; tipLabel.text = tip(); tipLabel.gameObject.SetActive(true); });
+            var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
+            exit.callback.AddListener(_ => { if (tipLabel) tipLabel.gameObject.SetActive(false); });
+            trigger.triggers.Add(enter);
+            trigger.triggers.Add(exit);
+            return icon;
+        }
+
+        /// <summary>Geliştirici görüntü testi: arkadaşlık isteği rozetini zorla gösterir.</summary>
+        internal static int DebugFriendBadge;
+
+        /// <summary>Geliştirici görüntü testi: defterde bir satırı seçili gösterir.</summary>
+        internal void DebugMenuHover(int index)
+        {
+            if (notebook) notebook.SetHover(index);
         }
 
         void ProfilePage()

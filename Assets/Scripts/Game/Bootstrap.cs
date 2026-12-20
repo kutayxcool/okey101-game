@@ -118,12 +118,14 @@ namespace Okey.Game
             if (int.TryParse(Arg("-okeySmokeTurns", ""), out int st)) smokeTurns = Mathf.Max(1, st);
             endShot = Arg("-okeyEndShot", "");
             if (Application.isBatchMode) Application.targetFrameRate = 35;
+            if (args.Contains("-okeyMenuShot")) Interface.DebugFriendBadge = 2;
             if (!Application.isBatchMode || args.Contains("-okeySceneTest")) ui = new Interface(this);
             if (!Application.isBatchMode)
             {
                 Ambience.PrewarmClips();
                 StartCoroutine(Tiles.PrewarmAllFaces(2));
                 if (string.IsNullOrEmpty(Arg("-okeyShots", "")) && string.IsNullOrEmpty(Arg("-okeyLookShots", "")) &&
+                    string.IsNullOrEmpty(Arg("-okeyMenuShot", "")) &&
                     !args.Contains("-okeyHost") && !args.Contains("-okeyJoin"))
                     BeginAutoUpdateCheck();
             }
@@ -137,6 +139,8 @@ namespace Okey.Game
             }
             string shots = Arg("-okeyShots", "");
             if (shots.Length > 0) StartCoroutine(TakeShots(shots));
+            string menuShot = Arg("-okeyMenuShot", "");
+            if (menuShot.Length > 0) StartCoroutine(TakeMenuShots(menuShot));
             string looks = Arg("-okeyLookShots", "");
             if (looks.Length > 0) StartCoroutine(TakeLookShots(looks));
             if (args.Contains("-okeyHost") || args.Contains("-okeyJoin"))
@@ -425,6 +429,21 @@ namespace Okey.Game
                 bool won = v.pisti.winner == v.pisti.Side(v.me);
                 Stats.RecordPistiMatch(won, myChair.matchNet);
             }
+        }
+
+        // Geliştirici testi: -okeyMenuShot <klasör> ana menü defterini boşta ve satır seçiliyken kaydeder, çıkar.
+        System.Collections.IEnumerator TakeMenuShots(string folder)
+        {
+            System.IO.Directory.CreateDirectory(folder);
+            yield return new WaitForSecondsRealtime(4f);
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, "menu.png"));
+            yield return new WaitForSecondsRealtime(.6f);
+            ui?.DebugMenuHover(2);
+            yield return new WaitForSecondsRealtime(.9f);
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, "menu_secili.png"));
+            yield return new WaitForSecondsRealtime(.6f);
+            Debug.Log("OKEY menu shots " + folder);
+            Application.Quit();
         }
 
         System.Collections.IEnumerator CaptureLater(string file)
