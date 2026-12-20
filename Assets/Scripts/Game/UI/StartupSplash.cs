@@ -90,8 +90,8 @@ namespace Okey.Game
             fillImg.type = Image.Type.Sliced;
             fillImg.color = new Color32(25, 132, 98, 255);
 
-            percentLabel = MakeLabel(card, "%0", 0, -92, 16, 200, new Color32(245, 196, 120, 255), FontStyle.Bold);
-            statusLabel = MakeLabel(card, "Kahvehane hazırlanıyor…", 0, -120, 14, 460, new Color32(215, 195, 165, 255), FontStyle.Normal);
+            percentLabel = MakeLabel(card, font, "%0", 0, -92, 16, 200, new Color32(245, 196, 120, 255), FontStyle.Bold);
+            statusLabel = MakeLabel(card, font, "Kahvehane hazırlanıyor…", 0, -120, 14, 460, new Color32(215, 195, 165, 255), FontStyle.Normal);
         }
 
         public void SetProgress(float ratio, string status)
