@@ -70,6 +70,10 @@ namespace Okey.Game
         internal static readonly Vector3 Eye = new(0, 1.62f, -1.70f);
         // Birinci şahıs kamerayı gözden biraz yukarı ve geriye al: ıstaka ve masa daha rahat görünür.
         internal static readonly Vector3 CameraLift = new(0, .12f, -.04f);
+        static readonly Vector3 RackSeatedPos = new(0, .787f, -1.055f);
+        static readonly Quaternion RackSeatedRot = Quaternion.Euler(19f, 0, 0);
+        static readonly Vector3 RackTopDownPos = new(0, .92f, -1.06f);
+        static readonly Quaternion RackTopDownRot = Quaternion.Euler(68f, 0, 0);
 
         // Test görüntüsü (-okeyShots) için oda koordinatlarında sabit kamera.
         public (Vector3 pos, Quaternion rot)? ShotPose;
@@ -155,6 +159,7 @@ namespace Okey.Game
                     app.link.Send(Intent.ServeTea, value: remarkIdx, seat: servedSeat);
             });
             StartDealAnimation();
+            ApplyAudioSettings();
             fov = Mathf.Clamp(108 / camera.aspect, 67, 89);
             camera.fieldOfView = fov;
             SetCamera(new Vector2(0, -32));
@@ -672,6 +677,15 @@ namespace Okey.Game
             dealRoutine = null;
         }
 
+        public void ApplyAudioSettings()
+        {
+            var s = app?.settings;
+            float sfx = s != null ? Mathf.Clamp01(s.sfxVolume) : 1f;
+            if (sound) sound.volume = sfx;
+            ambience?.ApplySettings(s);
+            Cards?.SetVolumeScale(sfx);
+        }
+
         public void PlayChatPop() => ambience?.PlayChatPop();
         public void PlayTurnCue() => ambience?.PlayTurnCue();
         public void PlayTimerTick() => ambience?.PlayTimerTick();
@@ -853,9 +867,10 @@ namespace Okey.Game
                 seatedRot *= Quaternion.Euler(Mathf.Sin(t * 2.2f) * 3.5f * dizzy,
                     Mathf.Sin(t * 1.6f) * 5f * dizzy, Mathf.Sin(t * 1.3f + 1f) * 8f * dizzy);
             }
-            // Position cleanly below the hanging lamp shade + hide lamp meshes in Top-Down so view is 100% unobstructed.
-            Vector3 topPos = seat.TransformPoint(new Vector3(0, 2.22f, -.06f));
-            Quaternion topRot = seat.rotation * Quaternion.Euler(90, 0, 0);
+            // Position cleanly below the hanging lamp shade + hide lamp meshes in Top-Down so view is 100% unobstructed,
+            // while framing the player's own rack/hand comfortably at the bottom of the screen.
+            Vector3 topPos = seat.TransformPoint(new Vector3(0, 2.54f, -.52f));
+            Quaternion topRot = seat.rotation * Quaternion.Euler(76f, 0, 0);
             camera.transform.SetPositionAndRotation(
                 Vector3.Lerp(seatedPos, topPos, topDownBlend),
                 Quaternion.Slerp(seatedRot, topRot, topDownBlend));
@@ -867,7 +882,7 @@ namespace Okey.Game
                 if (centerLampMeshes[i] && centerLampMeshes[i].enabled != showLamp)
                     centerLampMeshes[i].enabled = showLamp;
             float targetFov = TopDown
-                ? (Zooming ? 36f : 65f)
+                ? (Zooming ? 36f : 68f)
                 : (Zooming ? Mathf.Clamp(fov * .46f, 26f, 38f) : fov);
             targetFov += Mathf.Sin(Time.time * 2.6f) * 4f * dizzy * (1f - topDownBlend);
             camera.fieldOfView = Mathf.Lerp(camera.fieldOfView, targetFov, 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime));
@@ -1135,9 +1150,24 @@ namespace Okey.Game
             float dt = Time.unscaledDeltaTime;
             ambience?.Tick();
             Radio?.Tick();
-            Cards?.Tick();
-            cemalDayi?.Tick(dt, v);
             topDownBlend = Mathf.Lerp(topDownBlend, TopDown ? 1f : 0f, 1f - Mathf.Exp(-10f * dt));
+            Cards?.Tick(topDownBlend);
+            cemalDayi?.Tick(dt, v);
+
+            // In Top-Down view, tilt our own Okey rack toward the camera so every tile face stays clearly visible & usable.
+            if (!cardMode && dealAnim >= 1f && racks[me])
+            {
+                var rPos = Vector3.Lerp(RackSeatedPos, RackTopDownPos, topDownBlend);
+                var rRot = Quaternion.Slerp(RackSeatedRot, RackTopDownRot, topDownBlend);
+                racks[me].localPosition = rPos;
+                racks[me].localRotation = rRot;
+                var myRow = tiles[me] ? tiles[me].Find("Sıralar") : null;
+                if (myRow)
+                {
+                    myRow.localPosition = rPos;
+                    myRow.localRotation = rRot;
+                }
+            }
 
             // Smooth shuffle & deal slide-out animation at the start of every hand.
             if (dealAnim < 1f)
