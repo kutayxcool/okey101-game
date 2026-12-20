@@ -93,11 +93,45 @@ namespace Okey.Game
         public string Error { get; private set; }
         public string MyCode { get; private set; }
         public event Action Changed;
+        public event Action<FriendView> FriendAlert;
+
+        readonly Dictionary<string, (bool online, string code)> knownFriends = new();
+        bool seededAlerts;
 
         Bootstrap app;
         float nextBeat;
         string lastStatus;
         bool hooked, beating;
+
+        void NotifyChanged()
+        {
+            CheckAlerts();
+            Changed?.Invoke();
+        }
+
+        void CheckAlerts()
+        {
+            if (Status != State.Ready) return;
+            var list = Friends();
+            if (!seededAlerts)
+            {
+                seededAlerts = true;
+                foreach (var f in list)
+                    if (!string.IsNullOrEmpty(f.id)) knownFriends[f.id] = (f.online, f.code);
+                return;
+            }
+            foreach (var f in list)
+            {
+                if (string.IsNullOrEmpty(f.id)) continue;
+                bool had = knownFriends.TryGetValue(f.id, out var prev);
+                knownFriends[f.id] = (f.online, f.code);
+                if (!f.online) continue;
+                bool cameOnline = !had || !prev.online;
+                bool openedTable = !string.IsNullOrEmpty(f.code) && !string.Equals(prev.code, f.code, StringComparison.OrdinalIgnoreCase);
+                if (cameOnline || openedTable)
+                    FriendAlert?.Invoke(f);
+            }
+        }
 
         public static FriendsHub Attach(Bootstrap app)
         {
@@ -125,9 +159,9 @@ namespace Okey.Game
                 {
                     await FriendsService.Instance.InitializeAsync(new Unity.Services.Friends.Options.InitializeOptions()
                         .WithEvents(true).WithMemberPresence(true).WithMemberProfile(true));
-                    FriendsService.Instance.RelationshipAdded += _ => Changed?.Invoke();
-                    FriendsService.Instance.RelationshipDeleted += _ => Changed?.Invoke();
-                    FriendsService.Instance.PresenceUpdated += _ => Changed?.Invoke();
+                    FriendsService.Instance.RelationshipAdded += _ => NotifyChanged();
+                    FriendsService.Instance.RelationshipDeleted += _ => NotifyChanged();
+                    FriendsService.Instance.PresenceUpdated += _ => NotifyChanged();
                     hooked = true;
                 }
                 Status = State.Ready;
@@ -139,7 +173,7 @@ namespace Okey.Game
                 Status = State.Failed;
                 Error = Describe(e);
             }
-            Changed?.Invoke();
+            NotifyChanged();
         }
 
         async Task EnsureName(string displayName)
@@ -288,7 +322,7 @@ namespace Okey.Game
                 await FriendsService.Instance.SetPresenceAsync(availability,
                     new FriendActivity { status = status, code = code, at = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture) });
                 await FriendsService.Instance.ForceRelationshipsRefreshAsync();
-                Changed?.Invoke();
+                NotifyChanged();
             }
             catch (Exception e) { Debug.LogWarning("OKEY arkadaş durumu " + e.Message); }
             finally { beating = false; }

@@ -645,5 +645,126 @@ namespace Okey.Tests
             freeMatch.Handle(0, new Command { kind = Intent.DrawStack });
             Assert.AreEqual(countBefore - 1, freeOut.views[0].count);
         }
+
+        [Test]
+        public void ChatSanitizesRateLimitsAndBroadcasts()
+        {
+            output.all.Clear();
+            output.Now = 10f;
+            match.Handle(0, new Command { kind = Intent.Chat, text = "  <b>Selam gençler!</b>  " });
+            var chats = output.all.Where(e => e.Kind == EventKind.Chat).ToArray();
+            Assert.AreEqual(1, chats.Length);
+            Assert.AreEqual("bSelam gençler!/b", chats[0].Message);
+
+            // 0.6 sn içinde ikinci mesaj hız sınırına takılır
+            output.Now = 10.2f;
+            match.Handle(0, new Command { kind = Intent.Chat, text = "Spam" });
+            Assert.AreEqual(1, output.all.Count(e => e.Kind == EventKind.Chat));
+
+            output.Now = 11.0f;
+            match.Handle(1, new Command { kind = Intent.Chat, text = "Hoş geldin!" });
+            Assert.AreEqual(2, output.all.Count(e => e.Kind == EventKind.Chat));
+        }
+
+        [Test]
+        public void SeedsPropStatesSyncAcrossPlayers()
+        {
+            match.Handle(0, new Command { kind = Intent.Prop, value = (int)PropState.SeedsHand });
+            Assert.AreEqual(PropState.SeedsHand, output.views[1].chairs[0].prop);
+            match.Handle(0, new Command { kind = Intent.Prop, value = (int)PropState.SeedsCrack });
+            Assert.AreEqual(PropState.SeedsCrack, output.views[1].chairs[0].prop);
+            match.Handle(0, new Command { kind = Intent.Prop, value = (int)PropState.Rest });
+            Assert.AreEqual(PropState.Rest, output.views[1].chairs[0].prop);
+        }
+
+        [Test]
+        public void TurnTimerAutoPlaysWhenHumanTimesOut()
+        {
+            var timedOut = new Output();
+            var timedRules = new RoomRules { Game = RoomRules.Pisti, PistiFour = false, PistiTarget = 51, TurnSeconds = 30 };
+            var timedMatch = new Match(timedOut, RuleMode.Strict, Difficulty.Normal, new Random(99), timedRules);
+            Assert.True(timedMatch.Join(0, "A", 0));
+            Assert.True(timedMatch.Join(1, "B", 1));
+            timedMatch.Handle(0, new Command { kind = Intent.Start });
+
+            int firstTurn = timedOut.views[0].turn;
+            int turnsBefore = timedOut.views[0].turns;
+            Assert.AreEqual(30, timedOut.views[0].turnSeconds);
+            Assert.Greater(timedOut.views[0].turnRemaining, 25f);
+
+            // Süre dolunca sunucu otomatik kart oynar ve sırayı geçirir
+            timedOut.Now = 31f;
+            timedMatch.Tick(false);
+            Assert.Greater(timedOut.views[0].turns, turnsBefore);
+            Assert.AreNotEqual(firstTurn, timedOut.views[0].turn);
+            Assert.AreEqual("Süre doldu; otomatik hamle yapıldı.", timedOut.notice);
+        }
+
+        [Test]
+        public void PistiStakeDeductsAndSettlesAtMatchEnd()
+        {
+            var pOut = new Output();
+            var pRules = new RoomRules { Game = RoomRules.Pisti, PistiFour = false, PistiTarget = 1, Stake = 1000 };
+            var pMatch = new Match(pOut, RuleMode.Strict, Difficulty.Normal, new Random(17), pRules);
+            Assert.True(pMatch.Join(0, "A", 0));
+            pMatch.Handle(0, new Command { kind = Intent.Start });
+
+            Assert.AreEqual(StakeLedger.DefaultStartingWallet - 1000, pOut.views[0].chairs[0].wallet);
+            Assert.AreEqual(StakeLedger.DefaultStartingWallet - 1000, pOut.views[0].chairs[2].wallet);
+
+            // Maç bitene kadar (hedef 51 sayı) elleri ilerlet
+            for (int step = 0; step < 600 && !pOut.views[0].matchOver; step++)
+            {
+                var snap = pOut.views[0];
+                if (snap.pisti.stage == 1)
+                {
+                    pOut.Now += 15f;
+                    pMatch.Tick(false);
+                }
+                else if (snap.turn == 0 && snap.pisti.hand.Length > 0)
+                    pMatch.Handle(0, new Command { kind = Intent.PlayCard, value = snap.pisti.hand[0] });
+                else
+                {
+                    pOut.Now += 3f;
+                    pMatch.Tick(false);
+                }
+            }
+            Assert.True(pOut.views[0].matchOver);
+            int w0 = pOut.views[0].chairs[0].wallet;
+            int w2 = pOut.views[0].chairs[2].wallet;
+            Assert.AreEqual(StakeLedger.DefaultStartingWallet * 2, w0 + w2, "Toplam kasa korunmalı");
+            Assert.AreNotEqual(w0, w2, "Kazanan potu almalı");
+        }
+
+        [Test]
+        public void PlayerStatsRecordsAndSerializesCleanly()
+        {
+            var stats = new PlayerStats(new PlayerStatsData());
+            stats.RecordOkeyHand(118);
+            stats.RecordOkeyHand(105);
+            stats.RecordOkeyMatch(true, 2000);
+            stats.RecordPistiCapture(10);
+            stats.RecordPistiCapture(20);
+            stats.RecordPistiMatch(false, -500);
+
+            string json = PlayerStats.Serialize(stats.Data);
+            var restored = new PlayerStats(PlayerStats.Deserialize(json));
+            Assert.AreEqual(2, restored.TotalMatches);
+            Assert.AreEqual(1, restored.TotalWins);
+            Assert.AreEqual(50, restored.WinRatePercent);
+            Assert.AreEqual(118, restored.Data.bestOpenPoints);
+            Assert.AreEqual(1, restored.Data.pistiCount);
+            Assert.AreEqual(1, restored.Data.jackPistiCount);
+            Assert.AreEqual(1500, restored.Data.netEarnings);
+        }
+
+        [Test]
+        public void ThirdMapAndPistiEmotesAreAvailable()
+        {
+            Assert.AreEqual(3, RoomRules.MapNames.Length);
+            Assert.AreEqual("Yazlık Çay Bahçesi", RoomRules.MapNames[2]);
+            Assert.GreaterOrEqual(Emotes.PistiLines.Length, 4);
+            Assert.AreEqual(Emotes.PistiLines[0], Emotes.Text(Emotes.Lines.Length));
+        }
     }
 }

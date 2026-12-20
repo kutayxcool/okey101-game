@@ -41,6 +41,11 @@ namespace Okey.Game
         readonly float[] lightEnd = new float[4];
         readonly float[] clinkEnd = new float[4];
         readonly float[] lastEmote = new float[4];
+        readonly float[] lastChat = new float[4];
+        readonly int[] pistiWallets = { StakeLedger.DefaultStartingWallet, StakeLedger.DefaultStartingWallet, StakeLedger.DefaultStartingWallet, StakeLedger.DefaultStartingWallet };
+        bool pistiSettled;
+        int trackedTurn = -1, trackedHand = -1;
+        float turnDeadline, nextTimerBroadcast;
         readonly HashSet<int> flippedTiles = new();
         readonly HashSet<int> botFlipped = new();
         readonly IMatchOutput session;
@@ -67,6 +72,7 @@ namespace Okey.Game
             {
                 Rounds = rules.Rounds, Stake = rules.Stake, Teams = rules.Teams, Assisted = rules.Assisted,
                 Doubling = rules.Doubling, Penalties = rules.Penalties, Map = rules.Map,
+                TurnSeconds = rules.TurnSeconds,
                 Game = rules.Game, PistiTarget = rules.PistiTarget, PistiFour = rules.PistiFour,
                 PartnerDoubling = rules.Teams && rules.Doubling && rules.PartnerDoubling
             };
@@ -139,6 +145,7 @@ namespace Okey.Game
         {
             if (IsPisti)
             {
+                bool startingMatch = pisti == null || newMatch;
                 if (pisti == null)
                 {
                     SeatBots();
@@ -146,6 +153,19 @@ namespace Okey.Game
                 }
                 else if (newMatch) pisti.NewMatch();
                 else pisti.NewHand();
+
+                if (startingMatch)
+                {
+                    pistiSettled = false;
+                    for (int s = 0; s < 4; s++)
+                    {
+                        seats[s].matchRank = 0;
+                        seats[s].matchPayout = 0;
+                        seats[s].matchNet = 0;
+                        if (SeatInPlay(s) && rules.Stake > 0) pistiWallets[s] -= rules.Stake;
+                        seats[s].wallet = pistiWallets[s];
+                    }
+                }
             }
             else if (game == null)
             {
@@ -174,12 +194,45 @@ namespace Okey.Game
             drinking = -1;
             teaAt = session.Now + 12;
             next = session.Now + Delay + (IsPisti ? 1.2f : 0f);
+            trackedTurn = -1;
+            trackedHand = -1;
+            ResetTurnTimer();
             Publish();
+        }
+
+        void ResetTurnTimer()
+        {
+            if (rules.TurnSeconds <= 0) { turnDeadline = 0f; return; }
+            turnDeadline = session.Now + rules.TurnSeconds;
+            nextTimerBroadcast = session.Now + 1f;
+        }
+
+        public static string SanitizeChat(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return "";
+            var sb = new System.Text.StringBuilder(Math.Min(raw.Length, 140));
+            foreach (char ch in raw.Trim())
+            {
+                if (char.IsControl(ch) || ch == '<' || ch == '>') continue;
+                sb.Append(ch);
+                if (sb.Length >= 140) break;
+            }
+            return sb.ToString().Trim();
+        }
+
+        void HandleChat(int s, string raw)
+        {
+            if (session.Now - lastChat[s] < 0.6f) return;
+            string clean = SanitizeChat(raw);
+            if (clean.Length == 0) return;
+            lastChat[s] = session.Now;
+            session.Animate(new GameEvent(EventKind.Chat, s, null, -1, clean));
         }
 
         public void Handle(int s, Command cmd)
         {
             if (s < 0 || cmd == null) return;
+            if (cmd.kind == Intent.Chat) { HandleChat(s, cmd.text); return; }
             if (!Started)
             {
                 if (s == 0 && cmd.kind == Intent.Start) Deal();
@@ -201,7 +254,7 @@ namespace Okey.Game
                         return;
                     case Intent.ServeTea: case Intent.Prop: case Intent.SmokeRing: case Intent.CemalReply: case Intent.Emote:
                     case Intent.Reach: case Intent.Radio: case Intent.StubCigarette: case Intent.FlickCigarette:
-                        break; // çay, sigara, tespih, radyo ve sözler piştide de aynı
+                        break; // çay, sigara, tespih, çekirdek, radyo ve sözler piştide de aynı
                     default: return;
                 }
             }
@@ -371,7 +424,7 @@ namespace Okey.Game
                     session.Animate(new GameEvent(EventKind.Emote, s, null, x, CemalReplyTag));
                     return;
                 case Intent.Emote:
-                    if ((uint)x >= Emotes.Lines.Length || session.Now - lastEmote[s] < 1.2f) return;
+                    if ((uint)x >= Emotes.TotalCount || session.Now - lastEmote[s] < 1.2f) return;
                     lastEmote[s] = session.Now;
                     session.Animate(new GameEvent(EventKind.Emote, s, null, x, ""));
                     return;
@@ -544,6 +597,8 @@ namespace Okey.Game
                 PropState.CigaretteLighting => c.prop == PropState.CigaretteUnlit,
                 PropState.RosaryHand => c.prop is PropState.Rest or PropState.RosaryPull,
                 PropState.RosaryPull => c.prop == PropState.RosaryHand,
+                PropState.SeedsHand => c.prop is PropState.Rest or PropState.SeedsCrack,
+                PropState.SeedsCrack => c.prop == PropState.SeedsHand,
                 _ => false
             };
             if (!valid)
@@ -662,7 +717,12 @@ namespace Okey.Game
 
             BotTea(game.Turn);
             int s = game.Turn;
-            if (!seats[s].bot || session.Now < next) return;
+            if (!seats[s].bot)
+            {
+                TickTurnTimer(s);
+                return;
+            }
+            if (session.Now < next) return;
             next = session.Now + Delay;
             if (pending != null)
             {
@@ -721,6 +781,51 @@ namespace Okey.Game
             if (seats.Any(c => c.bot)) Publish();
         }
 
+        void TickTurnTimer(int activeSeat)
+        {
+            if (rules.TurnSeconds <= 0) return;
+            if (turnDeadline <= 0f) ResetTurnTimer();
+            if (session.Now >= turnDeadline)
+            {
+                if (pisti != null)
+                {
+                    int card = PistiBot.Choose(pisti, activeSeat, random, easyBots);
+                    pisti.Play(activeSeat, card);
+                }
+                else if (game != null && game.Phase != Phase.HandEnd)
+                {
+                    var v = game.View(activeSeat);
+                    if (v.Held.HasValue) game.Drop(activeSeat);
+                    if (game.Phase == Phase.MustDraw) Draw(activeSeat, false);
+                    v = game.View(activeSeat);
+                    if (game.Phase == Phase.MustDiscard)
+                    {
+                        var hand = v.Hand.ToList();
+                        int discardId = hand.FirstOrDefault(t => !t.IsJoker(v.Okey)).Id;
+                        if (hand.Count > 0 && hand.All(t => t.IsJoker(v.Okey))) discardId = hand[0].Id;
+                        else
+                        {
+                            var decided = bot.DecideAction(v);
+                            if (decided.Kind == ActionKind.Discard) discardId = decided.TileId;
+                        }
+                        if (v.Held.HasValue && v.Held.Value.Id != discardId) game.Drop(activeSeat);
+                        if (!game.Discard(activeSeat, discardId).Ok && hand.Count > 0)
+                            game.Discard(activeSeat, hand[0].Id);
+                    }
+                }
+                if (clients[activeSeat].HasValue)
+                    session.Notify(clients[activeSeat].Value, "Süre doldu; otomatik hamle yapıldı.");
+                ResetTurnTimer();
+                Publish();
+                return;
+            }
+            if (session.Now >= nextTimerBroadcast)
+            {
+                nextTimerBroadcast = session.Now + 1f;
+                Publish();
+            }
+        }
+
         void TickPisti()
         {
             if (pisti.Stage == PistiStage.HandEnd)
@@ -731,7 +836,12 @@ namespace Okey.Game
             if (pisti.Stage == PistiStage.MatchOver) return;
             BotTea(pisti.Turn);
             int s = pisti.Turn;
-            if (!seats[s].bot || session.Now < next) return;
+            if (!seats[s].bot)
+            {
+                TickTurnTimer(s);
+                return;
+            }
+            if (session.Now < next) return;
             next = session.Now + Delay;
             pisti.Play(s, PistiBot.Choose(pisti, s, random, easyBots));
             Publish();
@@ -766,12 +876,36 @@ namespace Okey.Game
                     case PistiEventKind.HandEnd:
                         restart = session.Now + 12;
                         break;
+                    case PistiEventKind.MatchOver:
+                        SettlePistiStake();
+                        break;
                 }
             }
+            if (pisti.Stage == PistiStage.MatchOver && !pistiSettled) SettlePistiStake();
             for (int s = 0; s < 4; s++)
             {
                 UpdateSip(s);
                 UpdateProps(s);
+                seats[s].wallet = pistiWallets[s];
+            }
+        }
+
+        void SettlePistiStake()
+        {
+            if (pistiSettled || pisti == null || pisti.Stage != PistiStage.MatchOver) return;
+            pistiSettled = true;
+            int winSide = pisti.Winner;
+            int stake = rules.Stake;
+            for (int s = 0; s < 4; s++)
+            {
+                if (!SeatInPlay(s)) continue;
+                bool won = pisti.Side(s) == winSide;
+                seats[s].matchRank = won ? 1 : 2;
+                int payout = stake > 0 && won ? stake * 2 : 0;
+                seats[s].matchPayout = payout;
+                seats[s].matchNet = stake > 0 ? payout - stake : 0;
+                if (payout > 0) pistiWallets[s] += payout;
+                seats[s].wallet = pistiWallets[s];
             }
         }
 
@@ -819,12 +953,28 @@ namespace Okey.Game
                     seats[s].flippedMask = fmask;
                 }
             }
+            if (Started)
+            {
+                int curTurn = pisti != null ? pisti.Turn : game.Turn;
+                int curHand = pisti != null ? pisti.HandNumber : game.HandNumber;
+                bool activePlay = pisti != null ? pisti.Stage == PistiStage.Playing : game.Phase != Phase.HandEnd;
+                if (!activePlay) { trackedTurn = -1; turnDeadline = 0f; }
+                else if (curTurn != trackedTurn || curHand != trackedHand)
+                {
+                    trackedTurn = curTurn;
+                    trackedHand = curHand;
+                    ResetTurnTimer();
+                }
+            }
+            float remaining = rules.TurnSeconds > 0 && turnDeadline > 0f && Started
+                ? Math.Max(0f, turnDeadline - session.Now) : -1f;
             for (int s = 0; s < 4; s++)
             {
                 if (!clients[s].HasValue) continue;
                 var state = pisti != null ? Snapshot.FromPisti(pisti, s, seats, turns, rules)
                     : game == null ? new Snapshot { chairs = seats, me = s, mode = mode } : Snapshot.From(game.View(s), seats, turns);
                 if (!Started) state.SetRules(rules);
+                state.turnRemaining = remaining;
                 state.radioChannel = radioChannel;
                 state.radioVolume = radioVolume;
                 state.radioTime = radioTime;

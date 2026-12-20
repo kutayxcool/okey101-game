@@ -47,11 +47,11 @@ namespace Okey.Game
         }
 
         public void Send(Intent kind, int value = 0, int[] ids = null, Group[] groups = null,
-            int seat = -1, int sub = -1, float x = 0, float z = 0)
+            int seat = -1, int sub = -1, float x = 0, float z = 0, string text = null)
         {
             IntentRpc(JsonUtility.ToJson(new Command
             {
-                kind = kind, value = value, seat = seat, sub = sub, x = x, z = z, ids = ids, groups = groups
+                kind = kind, value = value, seat = seat, sub = sub, x = x, z = z, text = text, ids = ids, groups = groups
             }));
         }
 
@@ -80,6 +80,11 @@ namespace Okey.Game
         [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
         internal void AnimateRpc(EventKind kind, int seat, int meld, string message)
         {
+            if (kind == EventKind.Chat)
+            {
+                app.ShowChat(seat, message);
+                return;
+            }
             if (kind == EventKind.Emote)
             {
                 if (message == Match.CemalReplyTag) app.ShowCemalReply(seat, meld);

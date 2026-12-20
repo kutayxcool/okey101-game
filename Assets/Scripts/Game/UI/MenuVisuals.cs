@@ -335,9 +335,9 @@ namespace Okey.Game
         void Update()
         {
             bool interactable = !button || button.interactable;
-            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f) * 16f;
+            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f) * 14f;
 
-            float targetScale = !interactable ? 1f : pressed ? 0.984f : hovered ? 1.018f : 1f;
+            float targetScale = !interactable ? 1f : pressed ? 0.982f : hovered ? 1.022f : 1f;
             transform.localScale = Vector3.Lerp(transform.localScale, Vector3.one * targetScale, dt);
 
             if (fill)
@@ -371,5 +371,206 @@ namespace Okey.Game
         public void OnPointerExit(PointerEventData eventData) { hovered = false; pressed = false; }
         public void OnPointerDown(PointerEventData eventData) => pressed = true;
         public void OnPointerUp(PointerEventData eventData) => pressed = false;
+    }
+
+    /// <summary>
+    /// Soft ease-out fade + gentle rise + micro-scale entrance for menu cards and subpages.
+    /// </summary>
+    internal sealed class MenuPageEntrance : MonoBehaviour
+    {
+        CanvasGroup group;
+        RectTransform rect;
+        Vector2 targetPos;
+        float elapsed, duration, slideOffset;
+        bool initialized;
+
+        public void Play(float durationSeconds = 0.34f, float risePixels = 16f)
+        {
+            rect = transform as RectTransform;
+            group = GetComponent<CanvasGroup>();
+            if (!group) group = gameObject.AddComponent<CanvasGroup>();
+            targetPos = rect ? rect.anchoredPosition : Vector2.zero;
+            duration = Mathf.Max(0.08f, durationSeconds);
+            slideOffset = risePixels;
+            elapsed = 0f;
+            initialized = true;
+            Apply(0f);
+        }
+
+        void Update()
+        {
+            if (!initialized) return;
+            elapsed += Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            float t = Mathf.Clamp01(elapsed / duration);
+            Apply(t);
+            if (t >= 1f) initialized = false;
+        }
+
+        void Apply(float t)
+        {
+            float ease = 1f - Mathf.Pow(1f - t, 3f);
+            if (group) group.alpha = ease;
+            if (rect)
+            {
+                rect.anchoredPosition = targetPos + new Vector2(0f, -slideOffset * (1f - ease));
+                float s = Mathf.Lerp(0.975f, 1f, ease);
+                rect.localScale = new Vector3(s, s, 1f);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Staggered soft entrance for individual menu plaques/buttons so the menu glides in like tiles laid on felt.
+    /// </summary>
+    internal sealed class MenuStaggerItem : MonoBehaviour
+    {
+        CanvasGroup group;
+        RectTransform rect;
+        Vector2 basePos;
+        float delay, elapsed, duration;
+        bool running;
+
+        public void Play(float delaySeconds, float durationSeconds = 0.28f, float offsetY = 12f)
+        {
+            rect = transform as RectTransform;
+            group = GetComponent<CanvasGroup>();
+            if (!group) group = gameObject.AddComponent<CanvasGroup>();
+            basePos = rect ? rect.anchoredPosition : Vector2.zero;
+            delay = Mathf.Max(0f, delaySeconds);
+            duration = Mathf.Max(0.08f, durationSeconds);
+            elapsed = 0f;
+            running = true;
+            group.alpha = 0f;
+            if (rect) rect.anchoredPosition = basePos + new Vector2(0f, -offsetY);
+            this.offsetY = offsetY;
+        }
+
+        float offsetY;
+
+        void Update()
+        {
+            if (!running) return;
+            elapsed += Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            if (elapsed < delay) return;
+            float t = Mathf.Clamp01((elapsed - delay) / duration);
+            float ease = 1f - Mathf.Pow(1f - t, 3f);
+            if (group) group.alpha = ease;
+            if (rect) rect.anchoredPosition = basePos + new Vector2(0f, -offsetY * (1f - ease));
+            if (t >= 1f) running = false;
+        }
+    }
+
+    /// <summary>
+    /// Gentle breathing glow for subtle gold rims, update badges, and crests.
+    /// </summary>
+    internal sealed class MenuPulseGlow : MonoBehaviour
+    {
+        Graphic target;
+        Color baseColor;
+        float minAlpha, maxAlpha, speed;
+
+        public void Configure(Graphic graphic, float minA, float maxA, float hz = 1.6f)
+        {
+            target = graphic;
+            if (target) baseColor = target.color;
+            minAlpha = minA;
+            maxAlpha = maxA;
+            speed = hz;
+        }
+
+        void Update()
+        {
+            if (!target) return;
+            float wave = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * speed * Mathf.PI);
+            var c = baseColor;
+            c.a = Mathf.Lerp(minAlpha, maxAlpha, wave);
+            target.color = c;
+        }
+    }
+
+    /// <summary>
+    /// Soft, cinematic top-down drift & subtle mouse parallax over the live 3D green baize Okey table.
+    /// Automatically pauses when not on a menu preview screen (e.g., Character Showcase or live gameplay).
+    /// </summary>
+    internal sealed class MenuCameraDrift : MonoBehaviour
+    {
+        public bool Active;
+        Camera cam;
+        Vector2 smoothMouse;
+        float phase;
+
+        void Awake() => cam = GetComponent<Camera>();
+
+        void LateUpdate()
+        {
+            if (!Active || !cam) return;
+            phase += Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+
+            // Subtle pointer parallax in normalized screen coordinates (-1..1).
+            Vector2 targetMouse = Vector2.zero;
+            if (UnityEngine.InputSystem.Mouse.current != null && Screen.width > 0 && Screen.height > 0)
+            {
+                var p = UnityEngine.InputSystem.Mouse.current.position.ReadValue();
+                targetMouse = new Vector2(
+                    Mathf.Clamp((p.x / Screen.width) * 2f - 1f, -1f, 1f),
+                    Mathf.Clamp((p.y / Screen.height) * 2f - 1f, -1f, 1f));
+            }
+            smoothMouse = Vector2.Lerp(smoothMouse, targetMouse, 1f - Mathf.Exp(-3.2f * Mathf.Min(Time.unscaledDeltaTime, 0.05f)));
+
+            float driftX = Mathf.Sin(phase * 0.24f) * 0.085f + smoothMouse.x * 0.075f;
+            float driftZ = Mathf.Cos(phase * 0.19f) * 0.065f + smoothMouse.y * 0.055f;
+            float driftY = 2.74f + Mathf.Sin(phase * 0.32f) * 0.032f;
+            float roll = Mathf.Sin(phase * 0.17f) * 1.15f - smoothMouse.x * 0.85f;
+            float tiltX = 90f - smoothMouse.y * 1.1f;
+            float tiltZ = smoothMouse.x * 0.9f;
+
+            cam.transform.SetPositionAndRotation(
+                new Vector3(driftX, driftY, driftZ),
+                Quaternion.Euler(tiltX, roll, tiltZ));
+            cam.fieldOfView = 55.6f + Mathf.Sin(phase * 0.28f) * 0.65f;
+        }
+    }
+
+    /// <summary>
+    /// Gentle warm overhead lamp shimmer and ambient floating dust/steam motes over the main menu felt.
+    /// </summary>
+    internal sealed class MenuTableAtmosphere : MonoBehaviour
+    {
+        Light spot;
+        float baseIntensity;
+        Transform[] tiles;
+        Vector3[] tileBase;
+        float[] tilePhases;
+
+        public void Init(Light overheadSpot, Transform[] decorativeTiles)
+        {
+            spot = overheadSpot;
+            baseIntensity = spot ? spot.intensity : 9.2f;
+            tiles = decorativeTiles ?? System.Array.Empty<Transform>();
+            tileBase = new Vector3[tiles.Length];
+            tilePhases = new float[tiles.Length];
+            for (int i = 0; i < tiles.Length; i++)
+            {
+                if (tiles[i]) tileBase[i] = tiles[i].localPosition;
+                tilePhases[i] = i * 0.73f;
+            }
+        }
+
+        void Update()
+        {
+            float t = Time.unscaledTime;
+            if (spot)
+            {
+                float breath = 1f + 0.035f * Mathf.Sin(t * 0.9f) + 0.015f * Mathf.Sin(t * 2.1f);
+                spot.intensity = baseIntensity * breath;
+            }
+            for (int i = 0; i < tiles.Length; i++)
+            {
+                if (!tiles[i]) continue;
+                // Very subtle breathing micro-elevation on outer decorative tiles for tactile life.
+                float lift = Mathf.Sin(t * 0.65f + tilePhases[i]) * 0.0012f;
+                tiles[i].localPosition = tileBase[i] + new Vector3(0f, lift, 0f);
+            }
+        }
     }
 }

@@ -29,6 +29,7 @@ namespace Okey.Game
             PartnerDoubling = PlayerPrefs.GetInt("partnerDoubling") != 0,
             Penalties = PlayerPrefs.GetInt("penalties", 1) != 0,
             Map = PlayerPrefs.GetInt("map"),
+            TurnSeconds = PlayerPrefs.GetInt("turnSeconds", 0),
             Game = PlayerPrefs.GetInt("game"),
             PistiTarget = PlayerPrefs.GetInt("pistiTarget", 151),
             PistiFour = PlayerPrefs.GetInt("pistiFour", 1) != 0
@@ -71,6 +72,7 @@ namespace Okey.Game
             PlayerPrefs.SetInt("partnerDoubling", rules.PartnerDoubling ? 1 : 0);
             PlayerPrefs.SetInt("penalties", rules.Penalties ? 1 : 0);
             PlayerPrefs.SetInt("map", rules.Map);
+            PlayerPrefs.SetInt("turnSeconds", rules.TurnSeconds);
             PlayerPrefs.SetInt("game", rules.Game);
             PlayerPrefs.SetInt("pistiTarget", rules.PistiTarget);
             PlayerPrefs.SetInt("pistiFour", rules.PistiFour ? 1 : 0);

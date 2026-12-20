@@ -25,7 +25,11 @@ namespace Okey.Game
         [NonSerialized] public bool autoStart;
         public GameUpdateService Updater { get; private set; }
         public FriendsHub Friends { get; private set; }
+        public PlayerStats Stats { get; private set; }
         public IMenuMusicController MenuMusic { get; private set; }
+        public UpdateCheckResult LastUpdateCheck { get; private set; }
+        public bool AutoUpdateChecking { get; private set; }
+        public event Action<UpdateCheckResult> AutoUpdateChecked;
         public Snapshot View { get; private set; }
         public string TableCode { get; private set; }
         public bool Online { get; private set; }
@@ -34,8 +38,9 @@ namespace Okey.Game
         public bool TopDown => controls != null && controls.TopDown;
         public bool EmoteOpen => controls != null && controls.EmoteOpen;
         public bool RadioOpen => controls != null && controls.RadioOpen;
+        public bool ChatOpen => ui != null && ui.ChatOpen;
         public bool MovingMeld => controls != null && controls.MovingMeld;
-        public bool CursorFree => TopDown || EmoteOpen || RadioOpen;
+        public bool CursorFree => TopDown || EmoteOpen || RadioOpen || ChatOpen;
         public float FlipProgress => controls != null ? controls.FlipProgress : 0f;
         public string HoverPrompt => controls?.HoverPrompt;
         public Spot? ActiveRadioKnob => controls?.ActiveRadioKnob;
@@ -89,8 +94,10 @@ namespace Okey.Game
             settings = new Settings();
             settings.Apply();
             Radio.EnsureMusicFolder();
+            Stats = new PlayerStats();
             Updater = GameUpdateService.CreateDefault(this);
             Friends = FriendsHub.Attach(this);
+            Friends.FriendAlert += OnFriendAlert;
             var musicObj = new GameObject("MenuMuzigi");
             musicObj.transform.SetParent(transform, false);
             var musicPlayer = musicObj.AddComponent<MenuMusicPlayer>();
@@ -116,6 +123,9 @@ namespace Okey.Game
             {
                 Ambience.PrewarmClips();
                 StartCoroutine(Tiles.PrewarmAllFaces(2));
+                if (string.IsNullOrEmpty(Arg("-okeyShots", "")) && string.IsNullOrEmpty(Arg("-okeyLookShots", "")) &&
+                    !args.Contains("-okeyHost") && !args.Contains("-okeyJoin"))
+                    BeginAutoUpdateCheck();
             }
             if (int.TryParse(Arg("-okeyMap", ""), out int map)) settings.rules.Map = map;
             // Geliştirici testi: -okeyPisti 2|4 masayı (kaydetmeden) pişti olarak kurar.
@@ -227,19 +237,54 @@ namespace Okey.Game
             ui?.Toast(msg);
         }
 
+        public void BeginAutoUpdateCheck()
+        {
+            if (Updater == null || Updater.IsBusy || AutoUpdateChecking) return;
+            AutoUpdateChecking = true;
+            Updater.CheckForUpdates(result =>
+            {
+                AutoUpdateChecking = false;
+                LastUpdateCheck = result;
+                AutoUpdateChecked?.Invoke(result);
+                ui?.OnAutoUpdateChecked(result);
+            });
+        }
+
+        void OnFriendAlert(FriendView friend)
+        {
+            ui?.ShowFriendNotice(friend);
+        }
+
         public void ShowEmote(int seat, int phraseIndex)
         {
             board?.PlayChatPop();
             ui?.ShowBubble(seat, phraseIndex);
-            if (View != null && (uint)seat < View.chairs.Length)
+            if (View != null && (uint)seat < View.chairs.Length && (uint)phraseIndex < Emotes.Lines.Length)
                 board?.Speak(seat, Voices.Emote(Voices.VoiceFor(View.chairs[seat].avatar), phraseIndex));
         }
 
-        // Pişti yapan oyuncu "Bu el benim!" der; herkese puanıyla duyurulur.
+        public void SendChat(string text)
+        {
+            if (link && !string.IsNullOrWhiteSpace(text))
+                link.Send(Intent.Chat, text: text.Trim());
+        }
+
+        public void ShowChat(int seat, string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return;
+            board?.PlayChatPop();
+            string who = View != null && (uint)seat < View.chairs.Length ? View.chairs[seat].name : "Oyuncu";
+            ui?.AddChatMessage(seat, who, text);
+        }
+
+        // Pişti yapan oyuncu "Bu el benim!" der; herkese puanıyla duyurulur ve kutlanır.
         public void ShowPisti(int seat, int points)
         {
             if (View == null || (uint)seat >= View.chairs.Length) return;
             ShowEmote(seat, 12);
+            if (seat == View.me) Stats?.RecordPistiCapture(points);
+            board?.CelebratePisti(seat, points);
+            ui?.ShowPistiBanner(seat, points);
             string who = seat == View.me ? "Sen" : View.chairs[seat].name;
             Toast($"{(points >= 20 ? "VALE PİŞTİSİ" : "PİŞTİ")}!  {who}  +{points}");
         }
@@ -289,6 +334,8 @@ namespace Okey.Game
 
         int smokeTurns = 4;
         string endShot = "";
+        int recordedHandNo = -1;
+        bool recordedMatchOver;
 
         public void Receive(Snapshot v)
         {
@@ -296,9 +343,17 @@ namespace Okey.Game
             var previous = View;
             View = v;
             if (previous == null) Debug.Log($"OKEY joined name={settings.name} seat={v.me}");
-            if (!v.playing) { ui?.Lobby(v); return; }
+            if (!v.playing)
+            {
+                recordedHandNo = -1;
+                recordedMatchOver = false;
+                ui?.Lobby(v);
+                return;
+            }
             if (previous == null || !previous.playing)
             {
+                recordedHandNo = -1;
+                recordedMatchOver = false;
                 Debug.Log($"OKEY game started humans={v.chairs.Count(c => !c.bot)} bots={v.chairs.Count(c => c.bot)}");
                 if (ui != null)
                 {
@@ -307,6 +362,13 @@ namespace Okey.Game
                     ui.Play();
                 }
             }
+            if (previous != null && previous.playing && !v.matchOver)
+            {
+                bool activeNow = v.IsPisti ? (v.pisti != null && v.pisti.stage == 0) : v.phase != Phase.HandEnd;
+                bool becameMyTurn = activeNow && v.turn == v.me && (previous.turn != v.me || previous.handNumber != v.handNumber);
+                if (becameMyTurn) board?.PlayTurnCue();
+            }
+            TrackStats(v, previous);
             if (previous?.playing != true || v.turns != previous.turns)
             {
                 Debug.Log($"OKEY turns={v.turns} next={v.turn} phase={v.phase} stack={v.count}");
@@ -324,6 +386,44 @@ namespace Okey.Game
                 string file = endShot;
                 endShot = "";
                 StartCoroutine(CaptureLater(file));
+            }
+        }
+
+        void TrackStats(Snapshot v, Snapshot previous)
+        {
+            if (Stats == null || v == null || !v.playing) return;
+            if (previous != null && previous.matchOver && !v.matchOver)
+            {
+                recordedMatchOver = false;
+                recordedHandNo = -1;
+            }
+            if (!v.IsPisti)
+            {
+                if (v.phase == Phase.HandEnd && v.finalized && recordedHandNo != v.handNumber)
+                {
+                    recordedHandNo = v.handNumber;
+                    int openedPts = 0;
+                    if (v.table != null)
+                    {
+                        foreach (var g in v.table)
+                            if (g.owner == v.me && g.ids != null)
+                                openedPts += g.ids.Sum(id => new Tile(id).Printed?.Number ?? 0);
+                    }
+                    Stats.RecordOkeyHand(openedPts);
+                }
+                if (v.matchOver && !recordedMatchOver)
+                {
+                    recordedMatchOver = true;
+                    var myChair = v.chairs[v.me];
+                    Stats.RecordOkeyMatch(myChair.matchRank == 1, myChair.matchNet);
+                }
+            }
+            else if (v.pisti != null && v.matchOver && !recordedMatchOver)
+            {
+                recordedMatchOver = true;
+                var myChair = v.chairs[v.me];
+                bool won = v.pisti.winner == v.pisti.Side(v.me);
+                Stats.RecordPistiMatch(won, myChair.matchNet);
             }
         }
 

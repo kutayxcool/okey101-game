@@ -148,7 +148,7 @@ namespace Okey.Game
             if (cardMode) Cards = new CardTable(room, seats, me);
             sound = room.gameObject.AddComponent<AudioSource>();
             tileAudio = new TileAudio(app);
-            ambience = new Ambience(room);
+            ambience = new Ambience(room, v.map);
             cemalDayi = new CemalDayiNpc(room, (servedSeat, remarkIdx) =>
             {
                 if (app.Host && app.link)
@@ -673,6 +673,14 @@ namespace Okey.Game
         }
 
         public void PlayChatPop() => ambience?.PlayChatPop();
+        public void PlayTurnCue() => ambience?.PlayTurnCue();
+        public void PlayTimerTick() => ambience?.PlayTimerTick();
+        public void CelebratePisti(int seat, int points)
+        {
+            bool jack = points >= 20;
+            ambience?.PlayPistiCelebration(jack);
+            Cards?.BurstPisti(jack);
+        }
 
         readonly AudioSource[] voiceSources = new AudioSource[4];
 
@@ -1051,6 +1059,7 @@ namespace Okey.Game
             if (myChair.prop != PropState.Rest) return null;
             if (Tea.Target.IntersectRay(ray)) return myChair.sip >= Chair.Empty ? PropState.TeaClink : PropState.TeaHand;
             if (Rosary.Target.IntersectRay(ray)) return PropState.RosaryHand;
+            if (Seeds.Target.IntersectRay(ray)) return PropState.SeedsHand;
             if (Cigarette.PackTarget.IntersectRay(ray)) return PropState.CigaretteUnlit;
             if (Cigarette.LighterTarget.IntersectRay(ray)) return PropState.CigaretteLighting;
             if (Cigarette.Target.IntersectRay(ray)) return PropState.CigaretteHand;

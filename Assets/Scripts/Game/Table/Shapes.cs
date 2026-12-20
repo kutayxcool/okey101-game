@@ -44,10 +44,10 @@ namespace Okey.Game
             if (finish) t.GetComponent<Renderer>().sharedMaterial = finish;
             return t;
         }
-        public static Transform Ball(Transform p, Vector3 pos, Vector3 size, int c) =>
-            Part(p, PrimitiveType.Sphere, pos, size, c);
-        public static Transform Disc(Transform p, Vector3 pos, float diameter, float height, int c) =>
-            Part(p, PrimitiveType.Cylinder, pos, new Vector3(diameter, height / 2, diameter), c);
+        public static Transform Ball(Transform p, Vector3 pos, Vector3 size, int c, bool glow = false) =>
+            Part(p, PrimitiveType.Sphere, pos, size, c, glow);
+        public static Transform Disc(Transform p, Vector3 pos, float diameter, float height, int c, bool glow = false) =>
+            Part(p, PrimitiveType.Cylinder, pos, new Vector3(diameter, height / 2, diameter), c, glow);
 
         // Revolve a (radius, height) profile in millimetres around the vertical axis.
         public static Mesh Lathe(params Vector2[] profile)

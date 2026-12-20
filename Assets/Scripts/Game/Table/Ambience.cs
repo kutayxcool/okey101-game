@@ -7,19 +7,20 @@ namespace Okey.Game
     internal sealed class Ambience
     {
         readonly AudioSource roomLoop, fxSource, distantSource;
-        static AudioClip murmurClip, shuffleClip, distantClinkClip, dealClip, popClip;
+        static AudioClip murmurClip, gardenClip, shuffleClip, distantClinkClip, dealClip, popClip,
+            turnCueClip, timerTickClip, pistiClip, jackPistiClip;
         float nextDistant, lastDealAt = -10f;
 
         public static void PrewarmClips() => EnsureClips();
 
-        public Ambience(Transform root)
+        public Ambience(Transform root, int map = 0)
         {
             EnsureClips();
 
             roomLoop = Root(root, "KahveOrtamSesi").gameObject.AddComponent<AudioSource>();
-            roomLoop.clip = murmurClip;
+            roomLoop.clip = map == 2 ? gardenClip : murmurClip;
             roomLoop.loop = true;
-            roomLoop.volume = .16f;
+            roomLoop.volume = map == 2 ? .18f : .16f;
             roomLoop.spatialBlend = 0f;
             roomLoop.Play();
 
@@ -97,6 +98,92 @@ namespace Okey.Game
                 popClip = AudioClip.Create("SözBalonu", s.Length, 1, 44100, false);
                 popClip.SetData(s, 0);
             }
+
+            if (!gardenClip)
+            {
+                // Yazlık Çay Bahçesi: hafif yaz akşamı esintisi + çok nazik cırcır böceği tınısı (4 sn dikişsiz döngü).
+                const int n = 44100 * 4;
+                float[] s = new float[n];
+                var r = new System.Random(2026);
+                float b0 = 0, b1 = 0, prev = 0;
+                for (int i = 0; i < n; i++)
+                {
+                    float t = i / 44100f;
+                    float w = (float)(r.NextDouble() * 2 - 1);
+                    b0 = .982f * b0 + w * .045f;
+                    b1 = .940f * b1 + w * .055f;
+                    float breeze = .65f + .35f * Mathf.Sin(t * Mathf.PI * 1.0f);
+                    prev = prev * .88f + (b0 * .9f + b1 * .4f) * breeze * .12f;
+
+                    // Nazik yaz akşamı cırcır ritmi (4200 Hz yumuşak pulslar)
+                    float chirpCycle = (t * 1.5f) % 1f;
+                    float chirpEnv = chirpCycle < 0.16f ? Mathf.Sin(chirpCycle / 0.16f * Mathf.PI) * (0.5f + 0.5f * Mathf.Sin(t * 2f * Mathf.PI * 36f)) : 0f;
+                    float cricket = Mathf.Sin(2f * Mathf.PI * 4150f * t) * chirpEnv * .045f;
+                    s[i] = Mathf.Clamp(prev * .52f + cricket, -.95f, .95f);
+                }
+                const int fade = 4410;
+                for (int i = 0; i < fade; i++)
+                    s[i] = Mathf.Lerp(s[n - fade + i], s[i], (float)i / fade);
+                gardenClip = AudioClip.Create("CayBahcesiOrtam", n, 1, 44100, false);
+                gardenClip.SetData(s, 0);
+            }
+
+            if (!turnCueClip)
+            {
+                // Yumuşak sıcak çift nota ("sıra sende" uyarısı)
+                const int n = 16000;
+                float[] s = new float[n];
+                for (int i = 0; i < n; i++)
+                {
+                    float t = i / 44100f;
+                    float n1 = Mathf.Sin(2f * Mathf.PI * 523.25f * t) * Mathf.Exp(-11f * t) * .28f;
+                    float t2 = t - .09f;
+                    float n2 = t2 > 0 ? Mathf.Sin(2f * Mathf.PI * 659.25f * t2) * Mathf.Exp(-10f * t2) * .30f : 0f;
+                    s[i] = n1 + n2;
+                }
+                turnCueClip = AudioClip.Create("SiraUyari", n, 1, 44100, false);
+                turnCueClip.SetData(s, 0);
+            }
+
+            if (!timerTickClip)
+            {
+                const int n = 2205;
+                float[] s = new float[n];
+                for (int i = 0; i < n; i++)
+                {
+                    float t = i / 44100f;
+                    s[i] = Mathf.Sin(2f * Mathf.PI * 1180f * t) * Mathf.Exp(-75f * t) * .28f;
+                }
+                timerTickClip = AudioClip.Create("SureTik", n, 1, 44100, false);
+                timerTickClip.SetData(s, 0);
+            }
+
+            if (!pistiClip) pistiClip = MakeCelebrationClip("PistiKutlama", false);
+            if (!jackPistiClip) jackPistiClip = MakeCelebrationClip("ValePistiKutlama", true);
+        }
+
+        static AudioClip MakeCelebrationClip(string name, bool jack)
+        {
+            int n = jack ? 38000 : 28000;
+            float[] s = new float[n];
+            float[] notes = jack ? new[] { 523.25f, 659.25f, 783.99f, 1046.5f } : new[] { 440f, 554.37f, 659.25f };
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / 44100f;
+                float sum = 0f;
+                for (int k = 0; k < notes.Length; k++)
+                {
+                    float dt = t - k * .065f;
+                    if (dt < 0f) continue;
+                    float env = Mathf.Exp(-4.8f * dt) * Mathf.Clamp01(dt * 120f);
+                    sum += (Mathf.Sin(2f * Mathf.PI * notes[k] * dt) * .22f +
+                            Mathf.Sin(2f * Mathf.PI * notes[k] * 2f * dt) * .07f) * env;
+                }
+                s[i] = Mathf.Clamp(sum, -.9f, .9f);
+            }
+            var clip = AudioClip.Create(name, n, 1, 44100, false);
+            clip.SetData(s, 0);
+            return clip;
         }
 
         // Realistic acrylic/melamine Okey tile click synthesizer (band-passed noise + woody resonance, zero sine beep!).
@@ -177,6 +264,34 @@ namespace Okey.Game
             {
                 fxSource.pitch = Random.Range(.95f, 1.10f);
                 fxSource.PlayOneShot(popClip, .5f);
+            }
+        }
+
+        public void PlayTurnCue()
+        {
+            if (fxSource && turnCueClip)
+            {
+                fxSource.pitch = 1f;
+                fxSource.PlayOneShot(turnCueClip, .45f);
+            }
+        }
+
+        public void PlayTimerTick()
+        {
+            if (fxSource && timerTickClip)
+            {
+                fxSource.pitch = 1f;
+                fxSource.PlayOneShot(timerTickClip, .35f);
+            }
+        }
+
+        public void PlayPistiCelebration(bool jack)
+        {
+            var clip = jack ? jackPistiClip : pistiClip;
+            if (fxSource && clip)
+            {
+                fxSource.pitch = 1f;
+                fxSource.PlayOneShot(clip, .68f);
             }
         }
 

@@ -302,7 +302,7 @@ namespace Okey.Game
                         }
                     }
                 }
-                else if (chair.prop is PropState.RosaryHand or PropState.RosaryPull
+                else if ((chair.prop is PropState.RosaryHand or PropState.RosaryPull or PropState.SeedsHand or PropState.SeedsCrack)
                     && usingProp != k.bKey.isPressed)
                 {
                     Use(chair.prop, k.bKey.isPressed);
@@ -632,6 +632,7 @@ namespace Okey.Game
                         PropState.CigaretteUnlit => "[E] Paketten Yeni Sigara Al",
                         PropState.CigaretteLighting => "Önce Paketten [E] ile Sigara Al",
                         PropState.RosaryHand => "[E] Tespihi Al",
+                        PropState.SeedsHand => "[E] Çekirdek Avuçla",
                         _ => null
                     };
                 }
@@ -711,6 +712,7 @@ namespace Okey.Game
                     PropState.CigaretteHand => "[B] Nefes Çek   •   [O] Duman Halkası   •   [Q] Söndür / Fırlat   •   [E] Bırak",
                     PropState.CigaretteUnlit => "Sehpadaki Çakmağa Bakıp [E] ile Sigarayı Yak",
                     PropState.RosaryHand => "[B] Tespih Çek   •   [E] Sehpaya Bırak",
+                    PropState.SeedsHand => "[B] Çekirdek Çıtlat   •   [E] Sehpaya Bırak",
                     _ => null
                 };
             }
@@ -767,6 +769,7 @@ namespace Okey.Game
             {
                 PropState.TeaHand or PropState.TeaMouth => pressed ? PropState.TeaMouth : PropState.TeaHand,
                 PropState.RosaryHand or PropState.RosaryPull => pressed ? PropState.RosaryPull : PropState.RosaryHand,
+                PropState.SeedsHand or PropState.SeedsCrack => pressed ? PropState.SeedsCrack : PropState.SeedsHand,
                 _ => pressed ? PropState.CigaretteMouth : PropState.CigaretteHand
             };
             app.link.Send(Intent.Prop, (int)pose);

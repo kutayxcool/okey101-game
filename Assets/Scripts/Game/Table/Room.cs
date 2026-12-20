@@ -7,13 +7,21 @@ namespace Okey.Game
     internal static class Room
     {
         const int Walnut = 0x633521, Oak = 0xb77944, Brass = 0xcb9950;
-        // map: 0 Mahalle Kahvesi, 1 Cerrahpaşalılar Kahvehanesi (RoomRules.MapNames). Ana masa, oyuncu
-        // lambaları, çay ocağı ve tavan lambası her haritada aynı yerdedir; Cemal Dayı'nın yolu değişmez.
+        // map: 0 Mahalle Kahvesi, 1 Cerrahpaşalılar Kahvehanesi, 2 Yazlık Çay Bahçesi (RoomRules.MapNames).
+        // Ana masa, oyuncu lambaları, çay ocağı ve tavan lambası her haritada aynı yerdedir; Cemal Dayı'nın yolu değişmez.
         public static void Build(Transform root, int map = 0)
         {
             if (map == 1)
             {
                 CerrahpasaRoom.Build(root);
+                Lamp(root, true);
+                TeaCorner(root);
+                MainTable(root);
+                return;
+            }
+            if (map == 2)
+            {
+                TeaGardenRoom.Build(root);
                 Lamp(root, true);
                 TeaCorner(root);
                 MainTable(root);

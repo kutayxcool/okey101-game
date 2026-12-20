@@ -26,6 +26,25 @@ namespace Okey.Game
             "Bir çay daha!"
         };
 
+        public static readonly string[] PistiLines =
+        {
+            "Pişti geldi!",
+            "Vale sakladın ha!",
+            "Kart mı sayıyorsun?",
+            "Ortayı süpürdüm!",
+            "Sinek 2'li bende!",
+            "Karo 10'lu gitti!"
+        };
+
+        public static int TotalCount => Lines.Length + PistiLines.Length;
+        public static string Text(int index)
+        {
+            if (index >= 0 && index < Lines.Length) return Lines[index];
+            int p = index - Lines.Length;
+            if (p >= 0 && p < PistiLines.Length) return PistiLines[p];
+            return "";
+        }
+
         // Cemal Dayı konuşunca oyuncunun 1/2/3 ile verebileceği cevaplar (Lines içindeki sıralar; sesli)
         // ve Cemal Dayı'nın bunlara karşılığı. "Bir çay daha!" cevabında Cemal Dayı o oyuncuya çay getirir.
         public static readonly int[] CemalReplies = { 14, 9, 15 };
@@ -62,14 +81,16 @@ namespace Okey.Game
     public enum PropState
     {
         Rest = 0, TeaHand = 1, TeaMouth = 2, CigaretteHand = 3, CigaretteMouth = 4,
-        CigaretteUnlit = 5, CigaretteLighting = 6, TeaClink = 7, RosaryHand = 8, RosaryPull = 9
+        CigaretteUnlit = 5, CigaretteLighting = 6, TeaClink = 7, RosaryHand = 8, RosaryPull = 9,
+        SeedsHand = 10, SeedsCrack = 11
     }
 
     public enum Intent
     {
         Start, Pick, DrawStack, TakeDiscard, Drop, Discard, Meld, Swap, Select, OpenMelds,
         MoveRack, Prop, ConfirmEnd, NewHand, TakeFromMeld, MoveMeld, Emote, Reach, FlipTile, Radio,
-        StubCigarette, FlickCigarette, SmokeRing, AutoArrange, NewMatch, AutoOpen, ServeTea, CemalReply, PlayCard
+        StubCigarette, FlickCigarette, SmokeRing, AutoArrange, NewMatch, AutoOpen, ServeTea, CemalReply, PlayCard,
+        Chat
     }
 
     [Serializable]
@@ -92,6 +113,7 @@ namespace Okey.Game
         public int seat = -1;
         public int sub = -1;
         public float x, z;
+        public string text;
         public int[] ids;
         public Group[] groups;
     }
@@ -138,7 +160,8 @@ namespace Okey.Game
         public int me, dealer, turn, count, indicator, held, taken, winner, turns;
         public int[] rack;
         public bool playing, finalized, matchOver, mustDrawStack;
-        public int rounds, handNumber, openThreshold, stake, map;
+        public int rounds, handNumber, openThreshold, stake, map, turnSeconds;
+        public float turnRemaining = -1f;
         public int[] handScoresFlat;
         public bool teams, assisted, doubling, partnerDoubling, penalties;
 
@@ -166,6 +189,7 @@ namespace Okey.Game
             partnerDoubling = rules.PartnerDoubling;
             penalties = rules.Penalties;
             map = rules.Map;
+            turnSeconds = rules.TurnSeconds;
             game = rules.Game;
             pistiTarget = rules.PistiTarget;
             pistiFour = rules.PistiFour;
