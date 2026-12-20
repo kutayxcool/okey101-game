@@ -669,7 +669,7 @@ namespace Okey.Tests
         [Test]
         public void ChangeSeatMovesPlayerToAnyAvailableChairBeforeStart()
         {
-            var localOutput = new Sink();
+            var localOutput = new Output();
             var m = new Match(localOutput, RuleMode.Strict, Difficulty.Normal, new System.Random(7));
             Assert.True(m.Join(0, "Kurucu", 0));
             Assert.AreEqual(0, m.Seat(0));
@@ -681,7 +681,7 @@ namespace Okey.Tests
             Assert.AreEqual(3, m.Seat(1));
             // Host can still start the game from seat 2.
             m.Handle(2, new Command { kind = Intent.Start });
-            Assert.True(localOutput.views[2].playing);
+            Assert.True(localOutput.views[0].playing);
         }
 
         [Test]
