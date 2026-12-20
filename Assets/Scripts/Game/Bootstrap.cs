@@ -48,6 +48,7 @@ namespace Okey.Game
         NetworkManager manager;
         Interface ui;
         Controls controls;
+        KahvehaneMenuMusicGenerator musicGenerator;
         bool smoke, waiting, leaving;
         float deadline, nextMove, quitAt;
         int smokeTurn = -1;
@@ -101,7 +102,8 @@ namespace Okey.Game
             var musicObj = new GameObject("MenuMuzigi");
             musicObj.transform.SetParent(transform, false);
             var musicPlayer = musicObj.AddComponent<MenuMusicPlayer>();
-            musicPlayer.Initialize(new KahvehaneMenuMusicGenerator(), settings.menuMusic);
+            musicGenerator = new KahvehaneMenuMusicGenerator();
+            musicPlayer.Initialize(musicGenerator, settings.menuMusic);
             musicPlayer.SetVolumeScale(settings.musicVolume);
             MenuMusic = musicPlayer;
             manager = GetComponent<NetworkManager>();
@@ -120,16 +122,6 @@ namespace Okey.Game
             endShot = Arg("-okeyEndShot", "");
             if (Application.isBatchMode) Application.targetFrameRate = 35;
             if (args.Contains("-okeyMenuShot")) Interface.DebugFriendBadge = 2;
-            if (!Application.isBatchMode || args.Contains("-okeySceneTest")) ui = new Interface(this);
-            if (!Application.isBatchMode)
-            {
-                Ambience.PrewarmClips();
-                StartCoroutine(Tiles.PrewarmAllFaces(2));
-                if (string.IsNullOrEmpty(Arg("-okeyShots", "")) && string.IsNullOrEmpty(Arg("-okeyLookShots", "")) &&
-                    string.IsNullOrEmpty(Arg("-okeyMenuShot", "")) &&
-                    !args.Contains("-okeyHost") && !args.Contains("-okeyJoin"))
-                    BeginAutoUpdateCheck();
-            }
             if (int.TryParse(Arg("-okeyMap", ""), out int map)) settings.rules.Map = map;
             // Geliştirici testi: -okeyPisti 2|4 masayı (kaydetmeden) pişti olarak kurar.
             string pistiArg = Arg("-okeyPisti", "");
@@ -139,13 +131,76 @@ namespace Okey.Game
                 settings.rules.PistiFour = pistiArg != "2";
             }
             string shots = Arg("-okeyShots", "");
-            if (shots.Length > 0) StartCoroutine(TakeShots(shots));
             string menuShot = Arg("-okeyMenuShot", "");
-            if (menuShot.Length > 0) StartCoroutine(TakeMenuShots(menuShot));
             string looks = Arg("-okeyLookShots", "");
-            if (looks.Length > 0) StartCoroutine(TakeLookShots(looks));
-            if (args.Contains("-okeyHost") || args.Contains("-okeyJoin"))
-                Connect(args.Contains("-okeyHost"), settings.address, Arg("-okeyPort", "7777"));
+            bool automated = Application.isBatchMode || shots.Length > 0 || menuShot.Length > 0 || looks.Length > 0 ||
+                args.Contains("-okeyHost") || args.Contains("-okeyJoin");
+
+            if (automated)
+            {
+                if (!Application.isBatchMode || args.Contains("-okeySceneTest")) ui = new Interface(this);
+                if (!Application.isBatchMode)
+                {
+                    Ambience.PrewarmClips();
+                    StartCoroutine(Tiles.PrewarmAllFaces(2));
+                }
+                if (shots.Length > 0) StartCoroutine(TakeShots(shots));
+                if (menuShot.Length > 0) StartCoroutine(TakeMenuShots(menuShot));
+                if (looks.Length > 0) StartCoroutine(TakeLookShots(looks));
+                if (args.Contains("-okeyHost") || args.Contains("-okeyJoin"))
+                    Connect(args.Contains("-okeyHost"), settings.address, Arg("-okeyPort", "7777"));
+            }
+            else
+            {
+                ui = new Interface(this, deferMenu: true);
+                StartCoroutine(StartupLoadRoutine());
+            }
+        }
+
+        System.Collections.IEnumerator StartupLoadRoutine()
+        {
+            var splash = StartupSplash.Show();
+            splash.SetProgress(0.08f, "Kahvehane hazırlanıyor…");
+            yield return null;
+
+            splash.SetProgress(0.20f, "Ortam sesleri yükleniyor…");
+            yield return null;
+            Ambience.PrewarmClips();
+
+            splash.SetProgress(0.32f, "Kahvehane müziği hazırlanıyor…");
+            yield return null;
+            if (musicGenerator != null)
+            {
+                var task = System.Threading.Tasks.Task.Run(() => musicGenerator.GenerateStereoSamples());
+                float fake = 0.32f;
+                while (!task.IsCompleted)
+                {
+                    fake = Mathf.MoveTowards(fake, 0.58f, Time.unscaledDeltaTime * 0.25f);
+                    splash.SetProgress(fake, "Kahvehane müziği hazırlanıyor…");
+                    yield return null;
+                }
+                if (!task.IsFaulted && task.Result != null)
+                    musicGenerator.CacheFromSamples(task.Result);
+            }
+
+            splash.SetProgress(0.62f, "Okey taşları hazırlanıyor…");
+            yield return null;
+            var prewarm = Tiles.PrewarmAllFaces(4);
+            int step = 0;
+            while (prewarm.MoveNext())
+            {
+                step++;
+                splash.SetProgress(Mathf.Lerp(0.62f, 0.86f, Mathf.Clamp01(step / 15f)), "Okey taşları hazırlanıyor…");
+                yield return prewarm.Current;
+            }
+
+            splash.SetProgress(0.92f, "Masa kuruluyor…");
+            yield return null;
+            ui?.Menu();
+            BeginAutoUpdateCheck();
+
+            splash.SetProgress(1f, "Hoş geldiniz!");
+            yield return splash.FadeOutAndClose();
         }
 
         public void Connect(bool host, string address, string port)

@@ -115,7 +115,12 @@ namespace Okey.Game.Audio
         public AudioClip GetOrCreateClip()
         {
             if (cachedClip) return cachedClip;
-            float[] stereo = GenerateStereoSamples();
+            return CacheFromSamples(GenerateStereoSamples());
+        }
+
+        public AudioClip CacheFromSamples(float[] stereo)
+        {
+            if (cachedClip) return cachedClip;
             int frames = stereo.Length / Channels;
             cachedClip = AudioClip.Create("KahvehaneMenuMuzigi", frames, Channels, SampleRate, false);
             cachedClip.SetData(stereo, 0);

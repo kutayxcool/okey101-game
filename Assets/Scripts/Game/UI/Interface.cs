@@ -77,7 +77,7 @@ namespace Okey.Game
 
         public Camera Camera { get; }
 
-        public Interface(Bootstrap bootstrap)
+        public Interface(Bootstrap bootstrap, bool deferMenu = false)
         {
             app = bootstrap;
             prefs = app.settings;
@@ -103,7 +103,7 @@ namespace Okey.Game
             toast.resizeTextMinSize = 10;
             toast.resizeTextMaxSize = 14;
             notice.gameObject.SetActive(false);
-            Menu();
+            if (!deferMenu) Menu();
         }
 
         static Color ColorOf(string hex)
