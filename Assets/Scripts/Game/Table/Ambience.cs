@@ -13,6 +13,110 @@ namespace Okey.Game
 
         public static void PrewarmClips() => EnsureClips();
 
+        // Synthesizes the heavy ambient sample buffers off the main thread so startup stays responsive.
+        public static System.Collections.IEnumerator PrewarmClipsAsync()
+        {
+            if (murmurClip && gardenClip && shuffleClip && dealClip && pistiClip) yield break;
+            float[] murmurData = null, gardenData = null, shuffleData = null, dealData = null;
+            bool needMurmur = !murmurClip, needGarden = !gardenClip, needShuffle = !shuffleClip, needDeal = !dealClip;
+
+            var task = System.Threading.Tasks.Task.Run(() =>
+            {
+                if (needMurmur)
+                {
+                    const int n = 44100 * 4;
+                    float[] s = new float[n];
+                    var r = new System.Random(1010);
+                    float b0 = 0, b1 = 0, b2 = 0, prev = 0;
+                    for (int i = 0; i < n; i++)
+                    {
+                        float t = i / 44100f;
+                        float w = (float)(r.NextDouble() * 2 - 1);
+                        b0 = .985f * b0 + w * .04f;
+                        b1 = .955f * b1 + w * .06f;
+                        b2 = .880f * b2 + w * .08f;
+                        float cad1 = .55f + .45f * Mathf.Sin(t * 2.5f * Mathf.PI) * Mathf.Sin(t * 1.0f * Mathf.PI);
+                        float cad2 = .6f + .4f * Mathf.Sin(t * 3.5f * Mathf.PI + 1.3f);
+                        float raw = (b0 * 1.1f + b1 * .7f * cad1 + b2 * .35f * cad2);
+                        prev = prev * .90f + raw * .10f;
+                        s[i] = prev * .55f;
+                    }
+                    const int fade = 4410;
+                    for (int i = 0; i < fade; i++) s[i] = Mathf.Lerp(s[n - fade + i], s[i], (float)i / fade);
+                    murmurData = s;
+                }
+                if (needGarden)
+                {
+                    const int n = 44100 * 4;
+                    float[] s = new float[n];
+                    var r = new System.Random(2026);
+                    float b0 = 0, b1 = 0, prev = 0;
+                    for (int i = 0; i < n; i++)
+                    {
+                        float t = i / 44100f;
+                        float w = (float)(r.NextDouble() * 2 - 1);
+                        b0 = .982f * b0 + w * .045f;
+                        b1 = .940f * b1 + w * .055f;
+                        float breeze = .65f + .35f * Mathf.Sin(t * Mathf.PI * 1.0f);
+                        prev = prev * .88f + (b0 * .9f + b1 * .4f) * breeze * .12f;
+                        float chirpCycle = (t * 1.5f) % 1f;
+                        float chirpEnv = chirpCycle < 0.16f ? Mathf.Sin(chirpCycle / 0.16f * Mathf.PI) * (0.5f + 0.5f * Mathf.Sin(t * 2f * Mathf.PI * 36f)) : 0f;
+                        float cricket = Mathf.Sin(2f * Mathf.PI * 4150f * t) * chirpEnv * .045f;
+                        s[i] = Mathf.Clamp(prev * .52f + cricket, -.95f, .95f);
+                    }
+                    const int fade = 4410;
+                    for (int i = 0; i < fade; i++) s[i] = Mathf.Lerp(s[n - fade + i], s[i], (float)i / fade);
+                    gardenData = s;
+                }
+                if (needShuffle) shuffleData = MakeTileCascadeSamples(1.8f, 22, 202);
+                if (needDeal) dealData = MakeTileCascadeSamples(1.55f, 28, 303);
+            });
+
+            while (!task.IsCompleted) yield return null;
+
+            if (!murmurClip && murmurData != null)
+            {
+                murmurClip = AudioClip.Create("KahvehaneUğultu", murmurData.Length, 1, 44100, false);
+                murmurClip.SetData(murmurData, 0);
+                yield return null;
+            }
+            if (!gardenClip && gardenData != null)
+            {
+                gardenClip = AudioClip.Create("CayBahcesiOrtam", gardenData.Length, 1, 44100, false);
+                gardenClip.SetData(gardenData, 0);
+                yield return null;
+            }
+            if (!shuffleClip && shuffleData != null)
+            {
+                shuffleClip = AudioClip.Create("UzakTaşKarıştırma", shuffleData.Length, 1, 44100, false);
+                shuffleClip.SetData(shuffleData, 0);
+                yield return null;
+            }
+            if (!dealClip && dealData != null)
+            {
+                dealClip = AudioClip.Create("TaşDağıtma", dealData.Length, 1, 44100, false);
+                dealClip.SetData(dealData, 0);
+                yield return null;
+            }
+            EnsureClips();
+        }
+
+        static float[] MakeTileCascadeSamples(float seconds, int hits, int seed)
+        {
+            int n = Mathf.RoundToInt(44100 * seconds);
+            float[] s = new float[n];
+            var r = new System.Random(seed);
+            for (int h = 0; h < hits; h++)
+            {
+                int start = Mathf.RoundToInt(((float)h / hits + (float)(r.NextDouble() - .5) * .04f) * (n - 2600));
+                start = Mathf.Clamp(start, 0, n - 2600);
+                float pitch = .86f + (float)r.NextDouble() * .32f;
+                float amp = .22f + (float)r.NextDouble() * .20f;
+                StampTileHit(s, start, pitch, amp, (h % 3) == 0, r);
+            }
+            return s;
+        }
+
         public Ambience(Transform root, int map = 0)
         {
             EnsureClips();

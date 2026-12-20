@@ -161,41 +161,42 @@ namespace Okey.Game
         System.Collections.IEnumerator StartupLoadRoutine()
         {
             var splash = StartupSplash.Show();
-            splash.SetProgress(0.08f, "Kahvehane hazırlanıyor…");
+            splash.SetProgress(0.05f, "Kahvehane hazırlanıyor…");
+            yield return null;
             yield return null;
 
-            splash.SetProgress(0.20f, "Ortam sesleri yükleniyor…");
+            splash.SetProgress(0.12f, "Ortam sesleri hazırlanıyor…");
+            yield return Ambience.PrewarmClipsAsync();
+            splash.SetProgress(0.28f, "Kahvehane müziği hazırlanıyor…");
             yield return null;
-            Ambience.PrewarmClips();
 
-            splash.SetProgress(0.32f, "Kahvehane müziği hazırlanıyor…");
-            yield return null;
             if (musicGenerator != null)
             {
-                var task = System.Threading.Tasks.Task.Run(() => musicGenerator.GenerateStereoSamples());
-                float fake = 0.32f;
+                int track = settings.menuMusicTrack;
+                musicGenerator.SetTrack(track);
+                var task = System.Threading.Tasks.Task.Run(() => musicGenerator.GenerateStereoSamplesForTrack(track));
+                float fake = 0.28f;
                 while (!task.IsCompleted)
                 {
-                    fake = Mathf.MoveTowards(fake, 0.58f, Time.unscaledDeltaTime * 0.25f);
+                    fake = Mathf.MoveTowards(fake, 0.50f, Time.unscaledDeltaTime * 0.22f);
                     splash.SetProgress(fake, "Kahvehane müziği hazırlanıyor…");
                     yield return null;
                 }
                 if (!task.IsFaulted && task.Result != null)
-                    musicGenerator.CacheFromSamples(task.Result);
+                    musicGenerator.CacheFromSamples(task.Result, track);
             }
 
-            splash.SetProgress(0.62f, "Okey taşları hazırlanıyor…");
+            splash.SetProgress(0.52f, "Okey taşları hazırlanıyor…");
             yield return null;
-            var prewarm = Tiles.PrewarmAllFaces(4);
-            int step = 0;
-            while (prewarm.MoveNext())
-            {
-                step++;
-                splash.SetProgress(Mathf.Lerp(0.62f, 0.86f, Mathf.Clamp01(step / 15f)), "Okey taşları hazırlanıyor…");
-                yield return prewarm.Current;
-            }
+            yield return Tiles.PrewarmAllFacesAsync(p =>
+                splash.SetProgress(Mathf.Lerp(0.52f, 0.86f, p), "Okey taşları hazırlanıyor…"));
 
-            splash.SetProgress(0.92f, "Masa kuruluyor…");
+            splash.SetProgress(0.90f, "Yaz-Boz defteri hazırlanıyor…");
+            yield return null;
+            MenuNotebook.PrewarmAssets();
+            yield return null;
+
+            splash.SetProgress(0.95f, "Masa kuruluyor…");
             yield return null;
             ui?.Menu();
             BeginAutoUpdateCheck();
