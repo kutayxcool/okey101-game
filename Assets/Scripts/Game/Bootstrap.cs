@@ -429,6 +429,14 @@ namespace Okey.Game
                 yield return new WaitForSeconds(.6f);
                 ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, "kartlar_ust.png"));
                 yield return new WaitForSeconds(.4f);
+                // Yığın yakından: oyun sürerken art arda birkaç kare.
+                foreach (var canvas in FindObjectsByType<Canvas>(FindObjectsSortMode.None)) canvas.enabled = false;
+                board.ShotPose = (new Vector3(0, 1.45f, -.62f), Quaternion.Euler(62, 0, 0));
+                for (int i = 0; i < 10; i++)
+                {
+                    yield return new WaitForSeconds(1.3f);
+                    ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, $"yigin_{i}.png"));
+                }
                 board.ShotPose = null;
             }
             foreach (var canvas in FindObjectsByType<Canvas>(FindObjectsSortMode.None)) canvas.enabled = false;
