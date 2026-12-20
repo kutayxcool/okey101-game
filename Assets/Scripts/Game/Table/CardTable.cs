@@ -30,6 +30,7 @@ namespace Okey.Game
         readonly Transform[] takenStacks = new Transform[4];
         int[] hand = new int[0];
         int hovered = -1;
+        float topDownBlend;
         PistiInfo info;
 
         public CardTable(Transform room, Transform[] seats, int me)
@@ -48,6 +49,7 @@ namespace Okey.Game
         public int Hovered => hovered;
         public void Hover(int id) => hovered = id;
         public bool InHand(int id) => System.Array.IndexOf(hand, id) >= 0;
+        public void SetVolumeScale(float scale) { if (audio) audio.volume = .8f * Mathf.Clamp01(scale); }
 
         static void EnsureAssets()
         {
@@ -193,9 +195,13 @@ namespace Okey.Game
         {
             bool mine = s == me;
             float off = k - (n - 1) * .5f;
-            float tilt = mine ? -62f : -72f;
-            float size = mine ? HandScale : 1f;
-            var local = new Vector3(off * (mine ? .084f * HandScale : .05f), Felt + H * .5f * size * Mathf.Sin(-tilt * Mathf.Deg2Rad) + .004f, mine ? -.98f : -1.0f);
+            float td = mine ? topDownBlend : 0f;
+            float tilt = mine ? Mathf.Lerp(-62f, -16f, td) : -72f;
+            float size = mine ? Mathf.Lerp(HandScale, 1.55f, td) : 1f;
+            float spacing = mine ? Mathf.Lerp(.084f * HandScale, .094f * 1.55f, td) : .05f;
+            float zPos = mine ? Mathf.Lerp(-.98f, -.88f, td) : -1.0f;
+            float yPos = Felt + H * .5f * size * Mathf.Sin(-tilt * Mathf.Deg2Rad) + .004f + td * .06f;
+            var local = new Vector3(off * spacing, yPos, zPos);
             var rot = Quaternion.Euler(tilt, 0, 0) * Quaternion.Euler(0, off * (mine ? 2.5f : 5f), 0);
             if (!mine) rot *= Quaternion.Euler(0, 0, 180);
             if (mine && hand.Length > k && hand[k] == hovered) local += rot * Vector3.forward * .024f;
@@ -335,10 +341,12 @@ namespace Okey.Game
             }
         }
 
-        public void Tick()
+        public void Tick(float topDown = 0f)
         {
+            topDownBlend = Mathf.Clamp01(topDown);
+            float scale = Mathf.Lerp(HandScale, 1.55f, topDownBlend);
             for (int k = 0; k < hand.Length; k++)
-                if (faces.TryGetValue(hand[k], out var m)) m.Set(HandPose(me, k, hand.Length), HandScale);
+                if (faces.TryGetValue(hand[k], out var m)) m.Set(HandPose(me, k, hand.Length), scale);
         }
 
         public void BurstPisti(bool jack)

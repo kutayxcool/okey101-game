@@ -31,6 +31,7 @@ namespace Okey.Game
         public int TotalMatches => Data.okeyMatches + Data.pistiMatches;
         public int TotalWins => Data.okeyWins + Data.pistiWins;
         public int WinRatePercent => TotalMatches > 0 ? Mathf.RoundToInt(100f * TotalWins / TotalMatches) : 0;
+        public long CurrentBalance => Math.Max(0L, Okey.Core.StakeLedger.DefaultStartingWallet + Data.netEarnings);
 
         public void RecordOkeyHand(int openedPoints = 0)
         {

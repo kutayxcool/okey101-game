@@ -126,7 +126,6 @@ namespace Okey.Core.Bot
                 for (int i = 0; i < v.Table.Length; i++)
                 {
                     var meld = v.Table[i];
-                    if (opening == Opening.Pairs && meld.Kind != MeldKind.Pair) continue;
                     if (meld.Extend(tile, v.Okey) != null)
                         yield return new BotAction(ActionKind.Add, v.Seat, tile.Id, i);
                     // Keep a natural tile after discard so the bot never has to throw a joker.

@@ -411,6 +411,24 @@ namespace Okey.Tests
         }
 
         [Test]
+        public void PairOpenerCanLayoffOntoExistingSeries()
+        {
+            var runs = Runs(20, 46, 72); // Red 11-12-13, Yellow 11-12-13, Blue 11-12-13 (108 pts)
+            var pairs = Enumerable.Range(0, 5).Select(i => new[] { 2 * i, 2 * i + 1 }).ToArray();
+            var game = Room(new RoomRules(), new[] { 100 }, Flatten(runs), Flatten(pairs).Concat(new[] { 18 }).ToArray());
+            Ok(game.Discard(0, 100));
+            Ok(game.DrawFromStack(1));
+            Ok(game.OpenMelds(1, runs));
+            NextTurn(game);
+            Ok(game.DrawFromStack(2));
+            Ok(game.OpenMelds(2, pairs));
+            Assert.AreEqual(Opening.Pairs, game.View(2).Seats[2].Opening);
+            // Laying off Red 10 (id 18) onto seat 1's Red 11-12-13 run (meld 0) must succeed!
+            Ok(game.AddToMeld(2, 0, 18));
+            Assert.AreEqual(4, game.View(2).Table[0].Tiles.Count);
+        }
+
+        [Test]
         public void LayoffAndOkeyExchange()
         {
             var runs = Runs(20, 46, 72);

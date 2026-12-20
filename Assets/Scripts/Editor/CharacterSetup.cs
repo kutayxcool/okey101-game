@@ -32,6 +32,63 @@ namespace Okey.EditorTools
                     AssetDatabase.CreateFolder(dir.Substring(0, dir.LastIndexOf('/')), "Characters");
 
             string prefix = $"{Source}/{name}/{name}";
+            string glbFile = prefix + ".glb";
+            if (File.Exists(glbFile))
+            {
+                AssetDatabase.ImportAsset(glbFile, ImportAssetOptions.ForceSynchronousImport);
+                var glbSource = AssetDatabase.LoadAssetAtPath<GameObject>(glbFile);
+                if (!glbSource) throw new IOException($"GLB NPC açılamadı (glTFast gerekli): {glbFile}");
+                var glbWrapper = new GameObject(name);
+                try
+                {
+                    var bodyPivot = new GameObject("BodyPivot").transform;
+                    bodyPivot.SetParent(glbWrapper.transform, false);
+
+                    var fit = new GameObject("Model").transform;
+                    fit.SetParent(bodyPivot, false);
+                    var model = (GameObject)PrefabUtility.InstantiatePrefab(glbSource, fit);
+                    model.transform.localPosition = Vector3.zero;
+                    model.transform.localRotation = Quaternion.identity;
+                    model.transform.localScale = Vector3.one;
+
+                    var renderers = fit.GetComponentsInChildren<Renderer>(true);
+                    if (renderers.Length > 0)
+                    {
+                        var bounds = renderers[0].bounds;
+                        for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
+                        if (bounds.size.y > 0.001f)
+                        {
+                            // Standart kahvehane boyu (~1.75m); CemalDayiNpc ScaleFactor (1.12) ile masa ölçeğine uyar.
+                            float scale = 1.75f / bounds.size.y;
+                            fit.localScale = Vector3.one * scale;
+                            fit.localPosition = new Vector3(-bounds.center.x * scale, -bounds.min.y * scale, -bounds.center.z * scale);
+                        }
+                        foreach (var r in renderers)
+                        {
+                            var mats = r.sharedMaterials;
+                            bool changed = false;
+                            for (int m = 0; m < mats.Length; m++)
+                            {
+                                if (mats[m] && mats[m].shader && mats[m].shader.name != "Hidden/InternalErrorShader") continue;
+                                mats[m] = NpcSurface(mats[m], lit);
+                                changed = true;
+                            }
+                            if (changed) r.sharedMaterials = mats;
+                        }
+                    }
+
+                    // Çay servisi ve yön kontrolü için önde (+Z) TeaProp referans noktası.
+                    var teaAnchor = new GameObject("TeaProp").transform;
+                    teaAnchor.SetParent(bodyPivot, false);
+                    teaAnchor.localPosition = new Vector3(0.16f, 1.12f, 0.34f);
+
+                    var savedGlb = PrefabUtility.SaveAsPrefabAsset(glbWrapper, $"{Prefabs}/{name}.prefab");
+                    if (!savedGlb) throw new IOException($"GLB NPC kaydedilemedi: {name}");
+                    return savedGlb;
+                }
+                finally { Object.DestroyImmediate(glbWrapper); }
+            }
+
             string file = prefix + ".fbx";
             if (!(AssetImporter.GetAtPath(file) is ModelImporter importer))
             {

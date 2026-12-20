@@ -375,8 +375,6 @@ namespace Okey.Core
             if (!Free && p.Opening == Opening.None) return Error(seat, "Önce el açın.");
             if (p.Find(id) < 0 || (!Free && !swap && p.Count == 1)) return Error(seat, "İşlenecek taş yok.");
             var meld = table[index];
-            if (!Free && p.Opening == Opening.Pairs && meld.Kind != MeldKind.Pair)
-                return Error(seat, "Çift açan yalnızca çifte işleyebilir.");
             var tile = new Tile(id);
             if (swap)
             {

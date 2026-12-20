@@ -49,6 +49,9 @@ namespace Okey.Game
         void Hit()
         {
             if (!hits) return;
+            var s = Bootstrap.Current?.settings;
+            if (s != null && !s.randomAmbientSfx) return;
+            hits.volume = .5f * (s != null ? Mathf.Clamp01(s.sfxVolume) : 1f);
             var clip = SoundBank.Pick("Sounds/Tiles", "tas_");
             if (!clip)
             {

@@ -36,6 +36,9 @@ namespace Okey.Game
             if (rng == null || Time.time < next) return;
             Schedule();
             if (!source) return;
+            var s = Bootstrap.Current?.settings;
+            if (s != null && !s.randomAmbientSfx) return;
+            source.volume = .35f * (s != null ? Mathf.Clamp01(s.sfxVolume) : 1f);
             source.pitch = .96f + .08f * (float)rng.NextDouble();
             int voice = rng.Next(Voices.Count);
             int choice = rng.Next(10);

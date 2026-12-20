@@ -27,6 +27,7 @@ namespace Okey.Game
         static readonly Color InkBlue = new Color32(30, 58, 104, 255);
         static readonly Color InkDeep = new Color32(14, 32, 74, 255);
         static readonly Color InkRed = new Color32(178, 40, 32, 255);
+        static readonly Color InkGreen = new Color32(24, 98, 58, 255);
         static readonly Color Pencil = new Color32(104, 104, 112, 255);
         static bool written;
         static Font hand;
@@ -49,8 +50,10 @@ namespace Okey.Game
         }
 
         readonly List<Item> items = new();
-        Item footer, nameItem;
+        Item footer, nameItem, backItem;
+        Text balanceLabel;
         RectTransform canvasRect, pencilShadow;
+        public RectTransform ContentRoot { get; private set; }
         CanvasGroup group;
         Transform pencil;
         AudioSource audioSource;
@@ -63,7 +66,7 @@ namespace Okey.Game
         bool revealing;
 
         public static MenuNotebook Create(Transform parent, Camera cam, string player, Action openProfile,
-            IReadOnlyList<Entry> entries)
+            IReadOnlyList<Entry> entries, string balanceText = null)
         {
             EnsureAssets();
             var go = new GameObject("YazBozDefteri", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler),
@@ -74,11 +77,26 @@ namespace Okey.Game
             canvas.worldCamera = cam;
             go.GetComponent<CanvasScaler>().dynamicPixelsPerUnit = 1.6f;
             var book = go.AddComponent<MenuNotebook>();
-            book.Build(player, openProfile, entries);
+            book.Build(player, openProfile, entries, balanceText);
             return book;
         }
 
-        void Build(string player, Action openProfile, IReadOnlyList<Entry> entries)
+        public static MenuNotebook CreatePage(Transform parent, Camera cam, string title, string balanceText, Action onBack)
+        {
+            EnsureAssets();
+            var go = new GameObject("YazBozDefteriSayfa", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler),
+                typeof(GraphicRaycaster), typeof(CanvasGroup));
+            go.transform.SetParent(parent, false);
+            var canvas = go.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            canvas.worldCamera = cam;
+            go.GetComponent<CanvasScaler>().dynamicPixelsPerUnit = 1.6f;
+            var book = go.AddComponent<MenuNotebook>();
+            book.BuildPage(title, balanceText, onBack);
+            return book;
+        }
+
+        void BuildPaperBase()
         {
             canvasRect = (RectTransform)transform;
             canvasRect.sizeDelta = new Vector2(W, H);
@@ -109,6 +127,49 @@ namespace Okey.Game
                 ring.rectTransform.localEulerAngles = new Vector3(0, 0, -6);
                 Img(canvasRect, "Parıltı", whiteSprite, x - 3, 498, 2, 16, new Color32(190, 192, 198, 160));
             }
+        }
+
+        void BuildBalance(string balanceText)
+        {
+            balanceLabel = Write(canvasRect, balanceText ?? "", 310f, -432f, 34, InkGreen, FontStyle.Bold, TextAnchor.LowerRight);
+            balanceLabel.rectTransform.pivot = new Vector2(1f, 0f);
+            balanceLabel.rectTransform.anchoredPosition = new Vector2(310f, -444f);
+        }
+
+        public void SetBalance(string text)
+        {
+            if (balanceLabel) balanceLabel.text = text ?? "";
+        }
+
+        void BuildPage(string titleText, string balanceText, Action onBack)
+        {
+            BuildPaperBase();
+
+            // Başlık (sol üst) ve tutarlı Geri düğmesi (sağ üst).
+            var title = Write(canvasRect, titleText ?? "", TextLeft, 352, 58, InkRed, FontStyle.Bold);
+            title.rectTransform.localEulerAngles = new Vector3(0, 0, 0.8f);
+
+            if (onBack != null)
+            {
+                backItem = AddItem("← Geri", 306, 357, 38, InkBlue, onBack, true, 200f);
+                backItem.Label.fontStyle = FontStyle.Bold;
+            }
+
+            ContentRoot = Rect(canvasRect, "Sayfaİçerik", 0f, 34f, 520f, 620f);
+            ContentRoot.localScale = Vector3.one * 1.18f;
+
+            footer = AddItem("", TextLeft, -392, 30, Pencil, null, false);
+            footer.Label.text = "";
+            BuildBalance(balanceText);
+
+            BuildPencil();
+            age = 1f;
+            Animate(0f);
+        }
+
+        void Build(string player, Action openProfile, IReadOnlyList<Entry> entries, string balanceText)
+        {
+            BuildPaperBase();
 
             // Başlık ve sağ üstte oyuncu adı.
             var title = Write(canvasRect, "Okey 101", TextLeft, 352, 78, InkRed, FontStyle.Bold);
@@ -128,6 +189,7 @@ namespace Okey.Game
 
             footer = AddItem("", TextLeft, -392, 32, Pencil, null, false);
             footer.Label.text = "";
+            BuildBalance(balanceText);
 
             BuildPencil();
 
@@ -283,8 +345,9 @@ namespace Okey.Game
             if (revealing) Reveal();
             else if (!busy) Keys();
             foreach (var it in items) Tint(it, dt);
-            if (footer.Act != null) Tint(footer, dt);
-            if (nameItem.Act != null) Tint(nameItem, dt);
+            if (footer != null && footer.Act != null) Tint(footer, dt);
+            if (nameItem != null && nameItem.Act != null) Tint(nameItem, dt);
+            if (backItem != null && backItem.Act != null) Tint(backItem, dt);
             PosePencil(dt);
         }
 
@@ -323,6 +386,14 @@ namespace Okey.Game
         {
             var kb = Keyboard.current;
             if (kb == null) return;
+            if (items.Count == 0)
+            {
+                if (kb.escapeKey.wasPressedThisFrame && backItem?.Act != null &&
+                    (EventSystem.current == null || EventSystem.current.currentSelectedGameObject == null ||
+                     EventSystem.current.currentSelectedGameObject.GetComponent<InputField>() == null))
+                    Choose(backItem);
+                return;
+            }
             if (kb.downArrowKey.wasPressedThisFrame || kb.sKey.wasPressedThisFrame)
             {
                 int from = hover >= 0 && hover < items.Count ? hover : keyIndex;
@@ -373,6 +444,7 @@ namespace Okey.Game
         {
             if (it == footer) return items.Count;
             if (it == nameItem) return items.Count + 1;
+            if (it == backItem) return items.Count + 2;
             return items.IndexOf(it);
         }
 

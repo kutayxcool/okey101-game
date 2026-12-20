@@ -6,6 +6,7 @@ namespace Okey.Game
     internal sealed class Ambience
     {
         readonly AudioSource roomLoop, fxSource, distantSource;
+        readonly float baseLoopVolume;
         static AudioClip murmurClip, gardenClip, shuffleClip, distantClinkClip, dealClip, popClip,
             turnCueClip, timerTickClip, pistiClip, jackPistiClip;
         float nextDistant, lastDealAt = -10f;
@@ -21,7 +22,8 @@ namespace Okey.Game
             roomLoop.clip = Resources.Load<AudioClip>("Sounds/Ambience/" + loop);
             if (!roomLoop.clip) roomLoop.clip = map == 2 ? gardenClip : murmurClip;
             roomLoop.loop = true;
-            roomLoop.volume = map == 2 ? .20f : .22f;
+            baseLoopVolume = map == 2 ? .20f : .22f;
+            roomLoop.volume = baseLoopVolume;
             roomLoop.spatialBlend = 0f;
             roomLoop.timeSamples = Random.Range(0, roomLoop.clip.samples);
             roomLoop.Play();
@@ -39,6 +41,25 @@ namespace Okey.Game
             distantSource.minDistance = 1.5f;
             distantSource.maxDistance = 12f;
             nextDistant = Time.time + Random.Range(5f, 11f);
+            ApplySettings(Bootstrap.Current?.settings);
+        }
+
+        public void ApplySettings(Settings s)
+        {
+            float sfx = s != null ? Mathf.Clamp01(s.sfxVolume) : 1f;
+            bool bgOn = s == null || s.ambientAudio;
+            bool rndOn = s == null || s.randomAmbientSfx;
+            if (roomLoop)
+            {
+                roomLoop.mute = !bgOn;
+                roomLoop.volume = bgOn ? baseLoopVolume * sfx : 0f;
+            }
+            if (fxSource) fxSource.volume = sfx;
+            if (distantSource)
+            {
+                distantSource.mute = !rndOn;
+                distantSource.volume = rndOn ? sfx : 0f;
+            }
         }
 
         static void EnsureClips()
@@ -306,6 +327,8 @@ namespace Okey.Game
         {
             if (Time.time < nextDistant || !distantSource) return;
             nextDistant = Time.time + Random.Range(8f, 17f);
+            var s = Bootstrap.Current?.settings;
+            if (s != null && !s.randomAmbientSfx) return;
             float ang = Random.Range(0f, Mathf.PI * 2f);
             float dist = Random.Range(3.2f, 5.2f);
             distantSource.transform.localPosition = new Vector3(Mathf.Cos(ang) * dist, 1.0f, Mathf.Sin(ang) * dist);
