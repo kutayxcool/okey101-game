@@ -167,23 +167,20 @@ namespace Okey.Game
 
             splash.SetProgress(0.12f, "Ortam sesleri hazırlanıyor…");
             yield return Ambience.PrewarmClipsAsync();
-            splash.SetProgress(0.28f, "Kahvehane müziği hazırlanıyor…");
+            splash.SetProgress(0.28f, "Ana menü müziği yükleniyor…");
             yield return null;
-
-            if (musicGenerator != null)
+            var themeReq = Resources.LoadAsync<AudioClip>("Audio/MainMenuTheme");
+            while (!themeReq.isDone)
             {
-                int track = settings.menuMusicTrack;
-                musicGenerator.SetTrack(track);
-                var task = System.Threading.Tasks.Task.Run(() => musicGenerator.GenerateStereoSamplesForTrack(track));
-                float fake = 0.28f;
-                while (!task.IsCompleted)
-                {
-                    fake = Mathf.MoveTowards(fake, 0.50f, Time.unscaledDeltaTime * 0.22f);
-                    splash.SetProgress(fake, "Kahvehane müziği hazırlanıyor…");
-                    yield return null;
-                }
+                splash.SetProgress(Mathf.Lerp(0.28f, 0.48f, themeReq.progress), "Ana menü müziği yükleniyor…");
+                yield return null;
+            }
+            if (!themeReq.asset && musicGenerator != null)
+            {
+                var task = System.Threading.Tasks.Task.Run(() => musicGenerator.GenerateStereoSamplesForTrack(0));
+                while (!task.IsCompleted) yield return null;
                 if (!task.IsFaulted && task.Result != null)
-                    musicGenerator.CacheFromSamples(task.Result, track);
+                    musicGenerator.CacheFromSamples(task.Result, 0);
             }
 
             splash.SetProgress(0.52f, "Okey taşları hazırlanıyor…");
