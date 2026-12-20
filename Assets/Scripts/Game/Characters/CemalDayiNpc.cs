@@ -43,6 +43,7 @@ namespace Okey.Game
 
         readonly Transform root;
         readonly Transform bodyPivot, upperBody, headPivot, rightArmPivot, leftArmPivot, teaProp, leftFoot, rightFoot;
+        readonly Transform leftLegPivot, leftShinPivot, rightLegPivot, rightShinPivot;
         readonly Action<int, int> onTeaServed;
         readonly AudioSource sfx;
         readonly AudioClip serveClink;
@@ -86,6 +87,10 @@ namespace Okey.Game
                 teaProp = FindDeep(inst, "TeaProp");
                 leftFoot = FindDeep(inst, "LeftFoot");
                 rightFoot = FindDeep(inst, "RightFoot");
+                leftLegPivot = FindDeep(inst, "LeftLegPivot");
+                leftShinPivot = FindDeep(inst, "LeftShinPivot");
+                rightLegPivot = FindDeep(inst, "RightLegPivot");
+                rightShinPivot = FindDeep(inst, "RightShinPivot");
 
                 // Guarantee the character mesh faces root's local +Z forward (never walks backwards!).
                 if (teaProp && root.InverseTransformPoint(teaProp.position).z < 0f)
@@ -310,14 +315,14 @@ namespace Okey.Game
             if (align < 0.45f)
             {
                 // Pivot smoothly on his feet when turning around after serving tea instead of sliding backwards!
-                AnimateWalk(dt * 0.45f);
+                AnimateWalk(dt, 0.35f);
                 return false;
             }
 
             float speedScale = Mathf.Clamp01((align - 0.30f) / 0.55f);
             float step = Mathf.Min(dist, WalkSpeed * speedScale * dt);
             root.localPosition = current + moveDir * step;
-            AnimateWalk(dt * Mathf.Max(0.5f, speedScale));
+            AnimateWalk(dt, Mathf.Max(0.45f, speedScale), step);
             return false;
         }
 
@@ -337,54 +342,91 @@ namespace Okey.Game
             root.localRotation = Quaternion.Slerp(root.localRotation, goal, 1f - Mathf.Exp(-TurnSpeed * dt));
         }
 
-        void AnimateWalk(float dt)
+        void AnimateWalk(float dt, float speedRatio = 1f, float stepMeters = 0f)
         {
-            stridePhase += dt * 4.4f;
+            // Advance stride phase in lockstep with actual ground distance (~0.82 m full cycle) so feet don't slide.
+            float phaseStep = stepMeters > 0.0001f ? (stepMeters / 0.82f) * Mathf.PI * 2f : dt * 4.8f * speedRatio;
+            stridePhase += phaseStep;
             float s = Mathf.Sin(stridePhase);
             float c = Mathf.Cos(stridePhase);
+            float amp = Mathf.Clamp01(speedRatio);
+            float smooth = Mathf.Min(1f, dt * 14f);
 
-            // Smooth grounded walk with subtle natural torso/shoulder sway (zero vertical hopping!).
+            // Grounded walk: zero vertical hopping, natural leg stride + knee bend + subtle arm & torso counter-swing.
             if (bodyPivot)
             {
-                bodyPivot.localPosition = Vector3.Lerp(bodyPivot.localPosition, Vector3.zero, Mathf.Min(1f, dt * 10f));
-                bodyPivot.localRotation = Quaternion.Slerp(
-                    bodyPivot.localRotation,
-                    Quaternion.Euler(1.4f, s * 2.2f, s * 0.7f),
-                    Mathf.Min(1f, dt * 10f));
+                bodyPivot.localPosition = Vector3.Lerp(bodyPivot.localPosition, Vector3.zero, smooth);
+                bodyPivot.localRotation = Quaternion.Slerp(bodyPivot.localRotation,
+                    Quaternion.Euler(1.2f * amp, 0f, s * 0.65f * amp), smooth);
             }
-            if (upperBody) upperBody.localRotation = Quaternion.Euler(0f, -s * 2.5f, 0f);
-            if (headPivot) headPivot.localRotation = Quaternion.Euler(1.5f, s * 1.8f, 0f);
-            if (leftArmPivot) leftArmPivot.localRotation = Quaternion.Euler(s * 14f, 0f, 0f);
-            if (rightArmPivot) rightArmPivot.localRotation = Quaternion.Euler(-2.5f + c * 2.0f, 0f, 0f);
-            if (leftFoot) leftFoot.localPosition = new Vector3(leftFoot.localPosition.x, 0f, s * 0.06f);
-            if (rightFoot) rightFoot.localPosition = new Vector3(rightFoot.localPosition.x, 0f, -s * 0.06f);
+            if (leftLegPivot)
+                leftLegPivot.localRotation = Quaternion.Slerp(leftLegPivot.localRotation,
+                    Quaternion.Euler(s * 24f * amp, 0f, 0f), smooth);
+            if (rightLegPivot)
+                rightLegPivot.localRotation = Quaternion.Slerp(rightLegPivot.localRotation,
+                    Quaternion.Euler(-s * 24f * amp, 0f, 0f), smooth);
+            if (leftShinPivot)
+            {
+                float bend = Mathf.Max(0f, -c) * 28f * amp;
+                leftShinPivot.localRotation = Quaternion.Slerp(leftShinPivot.localRotation,
+                    Quaternion.Euler(bend, 0f, 0f), smooth);
+            }
+            if (rightShinPivot)
+            {
+                float bend = Mathf.Max(0f, c) * 28f * amp;
+                rightShinPivot.localRotation = Quaternion.Slerp(rightShinPivot.localRotation,
+                    Quaternion.Euler(bend, 0f, 0f), smooth);
+            }
+            if (upperBody)
+                upperBody.localRotation = Quaternion.Slerp(upperBody.localRotation,
+                    Quaternion.Euler(0f, -s * 2.8f * amp, 0f), smooth);
+            if (headPivot)
+                headPivot.localRotation = Quaternion.Euler(1.5f, s * 1.8f * amp, 0f);
+            if (leftArmPivot)
+                leftArmPivot.localRotation = Quaternion.Slerp(leftArmPivot.localRotation,
+                    Quaternion.Euler(-s * 14f * amp, 0f, 0f), smooth);
+            if (rightArmPivot)
+                rightArmPivot.localRotation = Quaternion.Slerp(rightArmPivot.localRotation,
+                    Quaternion.Euler(s * 7f * amp, 0f, 0f), smooth);
+            if (leftFoot) leftFoot.localPosition = new Vector3(leftFoot.localPosition.x, 0f, s * 0.06f * amp);
+            if (rightFoot) rightFoot.localPosition = new Vector3(rightFoot.localPosition.x, 0f, -s * 0.06f * amp);
         }
 
         void AnimateServe(float dt)
         {
             float blend = serveBlend;
+            float k = Mathf.Min(1f, dt * 8f);
             if (bodyPivot)
             {
-                bodyPivot.localPosition = Vector3.Lerp(bodyPivot.localPosition, Vector3.zero, dt * 8f);
-                bodyPivot.localRotation = Quaternion.Slerp(bodyPivot.localRotation, Quaternion.Euler(blend * 9f, 0f, 0f), dt * 8f);
+                bodyPivot.localPosition = Vector3.Lerp(bodyPivot.localPosition, Vector3.zero, k);
+                bodyPivot.localRotation = Quaternion.Slerp(bodyPivot.localRotation, Quaternion.Euler(blend * 7f, 0f, 0f), k);
             }
-            if (upperBody) upperBody.localRotation = Quaternion.Slerp(upperBody.localRotation, Quaternion.Euler(blend * 7f, -blend * 5f, 0f), dt * 8f);
-            if (headPivot) headPivot.localRotation = Quaternion.Slerp(headPivot.localRotation, Quaternion.Euler(blend * 12f, 0f, 0f), dt * 8f);
-            if (rightArmPivot) rightArmPivot.localRotation = Quaternion.Slerp(rightArmPivot.localRotation, Quaternion.Euler(-blend * 14f, -blend * 6f, 0f), dt * 8f);
-            if (leftArmPivot) leftArmPivot.localRotation = Quaternion.Slerp(leftArmPivot.localRotation, Quaternion.Euler(-blend * 8f, 0f, 0f), dt * 8f);
+            if (leftLegPivot) leftLegPivot.localRotation = Quaternion.Slerp(leftLegPivot.localRotation, Quaternion.identity, k);
+            if (rightLegPivot) rightLegPivot.localRotation = Quaternion.Slerp(rightLegPivot.localRotation, Quaternion.identity, k);
+            if (leftShinPivot) leftShinPivot.localRotation = Quaternion.Slerp(leftShinPivot.localRotation, Quaternion.identity, k);
+            if (rightShinPivot) rightShinPivot.localRotation = Quaternion.Slerp(rightShinPivot.localRotation, Quaternion.identity, k);
+            if (upperBody) upperBody.localRotation = Quaternion.Slerp(upperBody.localRotation, Quaternion.Euler(blend * 6f, -blend * 4f, 0f), k);
+            if (headPivot) headPivot.localRotation = Quaternion.Slerp(headPivot.localRotation, Quaternion.Euler(blend * 10f, 0f, 0f), k);
+            if (rightArmPivot) rightArmPivot.localRotation = Quaternion.Slerp(rightArmPivot.localRotation, Quaternion.Euler(-blend * 14f, -blend * 5f, 0f), k);
+            if (leftArmPivot) leftArmPivot.localRotation = Quaternion.Slerp(leftArmPivot.localRotation, Quaternion.Euler(-blend * 6f, 0f, 0f), k);
         }
 
         void AnimateIdle(float dt)
         {
+            float k = Mathf.Min(1f, dt * 6f);
             if (bodyPivot)
             {
-                bodyPivot.localPosition = Vector3.Lerp(bodyPivot.localPosition, Vector3.zero, dt * 5f);
-                bodyPivot.localRotation = Quaternion.Slerp(bodyPivot.localRotation, Quaternion.identity, dt * 5f);
+                bodyPivot.localPosition = Vector3.Lerp(bodyPivot.localPosition, Vector3.zero, k);
+                bodyPivot.localRotation = Quaternion.Slerp(bodyPivot.localRotation, Quaternion.identity, k);
             }
-            if (upperBody) upperBody.localRotation = Quaternion.Slerp(upperBody.localRotation, Quaternion.identity, dt * 5f);
-            if (headPivot) headPivot.localRotation = Quaternion.Slerp(headPivot.localRotation, Quaternion.identity, dt * 5f);
-            if (rightArmPivot) rightArmPivot.localRotation = Quaternion.Slerp(rightArmPivot.localRotation, Quaternion.identity, dt * 5f);
-            if (leftArmPivot) leftArmPivot.localRotation = Quaternion.Slerp(leftArmPivot.localRotation, Quaternion.identity, dt * 5f);
+            if (leftLegPivot) leftLegPivot.localRotation = Quaternion.Slerp(leftLegPivot.localRotation, Quaternion.identity, k);
+            if (rightLegPivot) rightLegPivot.localRotation = Quaternion.Slerp(rightLegPivot.localRotation, Quaternion.identity, k);
+            if (leftShinPivot) leftShinPivot.localRotation = Quaternion.Slerp(leftShinPivot.localRotation, Quaternion.identity, k);
+            if (rightShinPivot) rightShinPivot.localRotation = Quaternion.Slerp(rightShinPivot.localRotation, Quaternion.identity, k);
+            if (upperBody) upperBody.localRotation = Quaternion.Slerp(upperBody.localRotation, Quaternion.identity, k);
+            if (headPivot) headPivot.localRotation = Quaternion.Slerp(headPivot.localRotation, Quaternion.identity, k);
+            if (rightArmPivot) rightArmPivot.localRotation = Quaternion.Slerp(rightArmPivot.localRotation, Quaternion.identity, k);
+            if (leftArmPivot) leftArmPivot.localRotation = Quaternion.Slerp(leftArmPivot.localRotation, Quaternion.identity, k);
         }
 
         void SetTeaVisible(bool visible)

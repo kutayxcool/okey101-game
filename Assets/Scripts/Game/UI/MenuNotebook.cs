@@ -36,6 +36,7 @@ namespace Okey.Game
 
         public static Font HandFont { get { EnsureAssets(); return hand; } }
         public static Sprite WhiteSprite { get { EnsureAssets(); return whiteSprite; } }
+        public static Sprite RingSprite { get { EnsureAssets(); return ringSprite; } }
         public static void PrewarmAssets() => EnsureAssets();
 
         sealed class Item
@@ -149,17 +150,17 @@ namespace Okey.Game
         {
             BuildPaperBase();
 
-            // Başlık (sol üst) ve tutarlı Geri düğmesi (sağ üst).
-            var title = Write(canvasRect, titleText ?? "", TextLeft, 352, 58, InkRed, FontStyle.Bold);
+            // Başlık (sol üst) ve tutarlı Geri düğmesi (sağ üst) — spiral telin altında ferah üst boşluk.
+            var title = Write(canvasRect, titleText ?? "", TextLeft, 344, 56, InkRed, FontStyle.Bold);
             title.rectTransform.localEulerAngles = new Vector3(0, 0, 0.8f);
 
             if (onBack != null)
             {
-                backItem = AddItem("← Geri", 312, 358, 42, InkRed, onBack, true, 220f);
+                backItem = AddItem("← Geri", 312, 348, 40, InkRed, onBack, true, 220f);
                 backItem.Label.fontStyle = FontStyle.Bold;
             }
 
-            ContentRoot = Rect(canvasRect, "Sayfaİçerik", 0f, -18f, 620f, 680f);
+            ContentRoot = Rect(canvasRect, "Sayfaİçerik", 0f, -24f, 620f, 680f);
             ContentRoot.localScale = Vector3.one;
 
             footer = AddItem("", TextLeft, -392, 30, Pencil, null, false);

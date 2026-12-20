@@ -521,10 +521,10 @@ namespace Okey.Game
             }
             smoothMouse = Vector2.Lerp(smoothMouse, targetMouse, 1f - Mathf.Exp(-3.2f * dt));
 
-            float sway = Mathf.Lerp(1f, 0.08f, zoomBlend);
+            float sway = Mathf.Lerp(1f, 0.06f, zoomBlend);
             float driftX = (Mathf.Sin(phase * 0.24f) * 0.085f + smoothMouse.x * 0.075f) * sway;
-            float driftZ = Mathf.Lerp(Mathf.Cos(phase * 0.19f) * 0.065f + smoothMouse.y * 0.055f, -0.02f, zoomBlend);
-            float baseY = Mathf.Lerp(2.74f, 1.82f, zoomBlend);
+            float driftZ = Mathf.Lerp(Mathf.Cos(phase * 0.19f) * 0.065f + smoothMouse.y * 0.055f, -0.01f, zoomBlend);
+            float baseY = Mathf.Lerp(2.74f, 2.30f, zoomBlend);
             float driftY = baseY + Mathf.Sin(phase * 0.32f) * 0.032f * sway;
             float roll = (Mathf.Sin(phase * 0.17f) * 1.15f - smoothMouse.x * 0.85f) * sway;
             float tiltX = 90f - smoothMouse.y * 1.1f * sway;
@@ -534,6 +534,95 @@ namespace Okey.Game
                 new Vector3(driftX, driftY, driftZ),
                 Quaternion.Euler(tiltX, roll, tiltZ));
             cam.fieldOfView = Mathf.Lerp(55.6f + Mathf.Sin(phase * 0.28f) * 0.65f, 52.0f, zoomBlend);
+        }
+    }
+
+    /// <summary>
+    /// Subtle ink-on-paper hover feedback for transparent notebook controls:
+    /// gentle ink color shift, micro scale lift, soft pencil highlight wash, and sliding ink underline.
+    /// </summary>
+    internal sealed class NotebookInkHover : MonoBehaviour,
+        IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler
+    {
+        Button button;
+        Text label;
+        Image highlight;
+        Image underline;
+        Image rim;
+        Color restInk, hoverInk, restRim, hoverRim;
+        float hoverBlend, pressBlend;
+        bool hovered, pressed;
+
+        public void Configure(Button targetButton, Text textLabel, Image bgHighlight, Image inkUnderline, Image borderRim,
+            Color normalInk, Color activeInk, Color? normalRim = null, Color? activeRim = null)
+        {
+            button = targetButton;
+            label = textLabel;
+            highlight = bgHighlight;
+            underline = inkUnderline;
+            rim = borderRim;
+            restInk = normalInk;
+            hoverInk = activeInk;
+            restRim = normalRim ?? Color.clear;
+            hoverRim = activeRim ?? activeInk;
+            Apply(0f, 0f);
+        }
+
+        public void SetRestInk(Color c)
+        {
+            restInk = c;
+            Apply(hoverBlend, pressBlend);
+        }
+
+        public void OnPointerEnter(PointerEventData e) => hovered = true;
+        public void OnPointerExit(PointerEventData e) { hovered = false; pressed = false; }
+        public void OnPointerDown(PointerEventData e) { if (e.button == PointerEventData.InputButton.Left) pressed = true; }
+        public void OnPointerUp(PointerEventData e) => pressed = false;
+
+        void OnDisable()
+        {
+            hovered = pressed = false;
+            hoverBlend = pressBlend = 0f;
+            Apply(0f, 0f);
+        }
+
+        void Update()
+        {
+            bool interactable = !button || button.interactable;
+            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            float targetH = (interactable && hovered) ? 1f : 0f;
+            float targetP = (interactable && pressed) ? 1f : 0f;
+            hoverBlend = Mathf.Lerp(hoverBlend, targetH, 1f - Mathf.Exp(-18f * dt));
+            pressBlend = Mathf.Lerp(pressBlend, targetP, 1f - Mathf.Exp(-24f * dt));
+            Apply(hoverBlend, pressBlend);
+        }
+
+        void Apply(float h, float p)
+        {
+            bool interactable = !button || button.interactable;
+            float scale = interactable ? (1f + 0.032f * h - 0.025f * p) : 1f;
+            transform.localScale = new Vector3(scale, scale, 1f);
+            if (label)
+            {
+                var c = Color.Lerp(restInk, hoverInk, h);
+                if (!interactable) c.a *= 0.45f;
+                label.color = c;
+            }
+            if (highlight)
+            {
+                highlight.color = new Color(0.72f, 0.58f, 0.32f, interactable ? (0.14f * h + 0.08f * p) : 0f);
+            }
+            if (underline)
+            {
+                underline.fillAmount = interactable ? h : 0f;
+                underline.color = new Color(hoverInk.r, hoverInk.g, hoverInk.b, 0.78f * h);
+            }
+            if (rim && restRim.a > 0f)
+            {
+                var rc = Color.Lerp(restRim, hoverRim, h);
+                if (!interactable) rc.a *= 0.4f;
+                rim.color = rc;
+            }
         }
     }
 

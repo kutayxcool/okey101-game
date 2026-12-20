@@ -475,31 +475,89 @@ namespace Okey.Game
         }
 
         Button NoteButton(Transform parent, string title, float y, Action click, float x = 0,
-            float w = 520, float h = 52, string inkHex = NotebookDeep, int fontSize = 24,
-            string fillHex = NotePaper, string rimHex = NoteRim)
+            float w = 520, float h = 50, string inkHex = NotebookDeep, int fontSize = 24,
+            bool stamped = false, string rimHex = null, TextAnchor align = TextAnchor.MiddleCenter)
         {
-            var r = Surface(parent, x, y, w, h, fillHex, radius: 10, rimHex: rimHex, shadow: false, gradient: 0.05f);
-            var fill = r.GetComponent<Image>();
-            fill.raycastTarget = true;
-            var rimImg = r.Find("Rim")?.GetComponent<Image>();
+            var r = Rect(parent, x, y, w, h);
+            var bg = r.gameObject.AddComponent<Image>();
+            bg.sprite = MenuVisuals.RoundedFill(8, 0f);
+            bg.type = Image.Type.Sliced;
+            bg.color = Color.clear;
+            bg.raycastTarget = true;
+
+            Image rimImg = null;
+            Color? restRimColor = null;
+            if (stamped)
+            {
+                var rimRect = Rect(r, 0, 0, 0, 0);
+                rimRect.anchorMin = Vector2.zero;
+                rimRect.anchorMax = Vector2.one;
+                rimImg = rimRect.gameObject.AddComponent<Image>();
+                rimImg.sprite = MenuVisuals.RoundedRim(10, 2.0f);
+                rimImg.type = Image.Type.Sliced;
+                restRimColor = ColorOf(rimHex ?? (inkHex + "AA"));
+                rimImg.color = restRimColor.Value;
+                rimImg.raycastTarget = false;
+            }
+
+            Image underline = null;
+            if (!stamped)
+            {
+                var ulRect = Rect(r, 0, -h * 0.40f, w * 0.72f, 2.4f);
+                underline = ulRect.gameObject.AddComponent<Image>();
+                underline.sprite = MenuNotebook.WhiteSprite;
+                underline.type = Image.Type.Filled;
+                underline.fillMethod = Image.FillMethod.Horizontal;
+                underline.fillAmount = 0f;
+                underline.color = Color.clear;
+                underline.raycastTarget = false;
+            }
 
             var b = r.gameObject.AddComponent<Button>();
-            b.targetGraphic = fill;
+            b.targetGraphic = bg;
             b.transition = Selectable.Transition.None;
             b.onClick.AddListener(() => click());
 
-            var lbl = NoteLabel(r, title, 0, 0, fontSize, w - 20f, inkHex, h - 4f, FontStyle.Bold);
+            var lbl = NoteLabel(r, title, 0, 0, fontSize, w - 16f, inkHex, h - 4f, FontStyle.Bold, align);
             lbl.resizeTextForBestFit = true;
-            lbl.resizeTextMinSize = Mathf.Max(14, fontSize - 7);
+            lbl.resizeTextMinSize = Mathf.Max(15, fontSize - 6);
             lbl.resizeTextMaxSize = fontSize;
 
-            var motion = r.gameObject.AddComponent<ModernButtonMotion>();
-            motion.Configure(b, fill, rimImg, null, null, ColorOf(fillHex), ColorOf(rimHex), ColorOf(NotebookRed), 0f, 0f);
+            var hover = r.gameObject.AddComponent<NotebookInkHover>();
+            Color hoverInk = inkHex == NotebookRed ? ColorOf("7D1610") : ColorOf(NotebookRed);
+            hover.Configure(b, lbl, bg, underline, rimImg, ColorOf(inkHex), hoverInk, restRimColor, hoverInk);
+            return b;
+        }
+
+        Button NoteCircleButton(Transform parent, string glyph, float x, float y, Action click,
+            string inkHex = NotebookInk, float diameter = 40f, int fontSize = 24)
+        {
+            var r = Rect(parent, x, y, diameter, diameter);
+            var bg = r.gameObject.AddComponent<Image>();
+            bg.sprite = MenuVisuals.RoundedFill(20, 0f);
+            bg.type = Image.Type.Sliced;
+            bg.color = Color.clear;
+            bg.raycastTarget = true;
+
+            var ringRect = Rect(r, 0, 0, diameter, diameter);
+            var ring = ringRect.gameObject.AddComponent<Image>();
+            ring.sprite = MenuNotebook.RingSprite;
+            ring.color = ColorOf(inkHex + "CC");
+            ring.raycastTarget = false;
+
+            var b = r.gameObject.AddComponent<Button>();
+            b.targetGraphic = bg;
+            b.transition = Selectable.Transition.None;
+            b.onClick.AddListener(() => click());
+
+            var lbl = NoteLabel(r, glyph, 0, 1, fontSize, diameter, inkHex, diameter, FontStyle.Bold);
+            var hover = r.gameObject.AddComponent<NotebookInkHover>();
+            hover.Configure(b, lbl, bg, null, ring, ColorOf(inkHex), ColorOf(NotebookRed), ColorOf(inkHex + "CC"), ColorOf(NotebookRed));
             return b;
         }
 
         Button NoteToggle(Transform parent, Func<string> title, Func<bool> active, float y, Action change,
-            float x = 0, float w = 266, float h = 48, int fontSize = 20)
+            float x = 0, float w = 266, float h = 46, int fontSize = 21)
         {
             bool initOn = active();
             Button btn = null;
@@ -508,35 +566,40 @@ namespace Okey.Game
                 if (!btn) return;
                 bool on = active();
                 var txt = btn.GetComponentInChildren<Text>();
-                if (txt)
-                {
-                    txt.text = (on ? "☑ " : "☐ ") + title();
-                    txt.color = ColorOf(on ? NotebookGreen : NotebookMuted);
-                }
-                var motion = btn.GetComponent<ModernButtonMotion>();
-                if (motion) motion.SetBaseColor(ColorOf(on ? "E3ECDDF0" : NotePaper), ColorOf(on ? "175C3688" : NoteRim));
+                if (txt) txt.text = (on ? "☑  " : "☐  ") + title();
+                var hover = btn.GetComponent<NotebookInkHover>();
+                if (hover) hover.SetRestInk(ColorOf(on ? NotebookGreen : NotebookInk));
             }
-            btn = NoteButton(parent, (initOn ? "☑ " : "☐ ") + title(), y, () =>
+            btn = NoteButton(parent, (initOn ? "☑  " : "☐  ") + title(), y, () =>
             {
                 change();
                 RefreshStyle();
-            }, x: x, w: w, h: h, inkHex: initOn ? NotebookGreen : NotebookMuted, fontSize: fontSize,
-                fillHex: initOn ? "E3ECDDF0" : NotePaper, rimHex: initOn ? "175C3688" : NoteRim);
+            }, x: x, w: w, h: h, inkHex: initOn ? NotebookGreen : NotebookInk, fontSize: fontSize,
+                stamped: false, align: TextAnchor.MiddleLeft);
             return btn;
         }
 
         InputField NoteField(string value, float y, float width = 520, float x = 0, int charLimit = 18,
-            float height = 50, bool password = false, string placeholderText = "")
+            float height = 48, bool password = false, string placeholderText = "")
         {
-            var r = Surface(card, x, y, width, height, NotePaperInput, radius: 8, rimHex: "1B335C88", gradient: 0f);
-            r.GetComponent<Image>().raycastTarget = true;
+            var r = Rect(card, x, y, width, height);
+            var hit = r.gameObject.AddComponent<Image>();
+            hit.color = new Color(0.76f, 0.68f, 0.50f, 0.06f);
+            hit.raycastTarget = true;
+
+            // Simple clean ink underline beneath the typed value (no bulky box).
+            var line = Rect(r, 0, -height * 0.44f, width, 2.4f).gameObject.AddComponent<Image>();
+            line.sprite = MenuNotebook.WhiteSprite;
+            line.color = ColorOf("1B335CAA");
+            line.raycastTarget = false;
+
             var field = r.gameObject.AddComponent<InputField>();
-            field.targetGraphic = r.GetComponent<Image>();
-            var txt = NoteLabel(r, "", 0, 0, 24, width - 24f, NotebookDeep, height - 4f, FontStyle.Bold);
+            field.targetGraphic = hit;
+            var txt = NoteLabel(r, "", 0, 2, 24, width - 16f, NotebookDeep, height - 6f, FontStyle.Bold);
             field.textComponent = txt;
             if (!string.IsNullOrEmpty(placeholderText))
             {
-                var ph = NoteLabel(r, placeholderText, 0, 0, 18, width - 24f, NotebookMuted, height - 4f, FontStyle.Italic);
+                var ph = NoteLabel(r, placeholderText, 0, 2, 18, width - 16f, NotebookMuted, height - 6f, FontStyle.Italic);
                 field.placeholder = ph;
             }
             field.characterLimit = charLimit;
@@ -549,38 +612,47 @@ namespace Okey.Game
             float min, float max, float initial, bool wholeNumbers, Func<float, string> formatValue,
             Action<float> onChanged, string fillHex = "1B4D7A")
         {
-            var row = Surface(parent, x, y, w, h, NotePaper, radius: 10, rimHex: NoteRim, shadow: false, gradient: 0.04f);
+            // Transparent row sitting directly on the lined notebook paper (no surrounding card/box).
+            var row = Rect(parent, x, y, w, h);
 
-            var titleLbl = NoteLabel(row, title, 0, h * 0.22f, 20, w - 28f, NotebookDeep, 26, FontStyle.Bold, TextAnchor.MiddleLeft);
-            var valueLbl = NoteLabel(row, "", 0, h * 0.22f, 20, w - 28f, NotebookRed, 26, FontStyle.Bold, TextAnchor.MiddleRight);
+            NoteLabel(row, title, 0, h * 0.22f, 21, w - 8f, NotebookDeep, 28, FontStyle.Bold, TextAnchor.MiddleLeft);
+            var valueLbl = NoteLabel(row, "", 0, h * 0.22f, 21, w - 8f, NotebookRed, 28, FontStyle.Bold, TextAnchor.MiddleRight);
 
-            var sliderRoot = Rect(row, 0, -h * 0.22f, w - 32f, 20f);
+            var sliderRoot = Rect(row, 0, -h * 0.24f, w - 12f, 20f);
             var hitImg = sliderRoot.gameObject.AddComponent<Image>();
             hitImg.color = Color.clear;
             hitImg.raycastTarget = true;
 
-            var track = Surface(sliderRoot, 0, 0, 0, 10f, "D2C7B0FF", radius: 5, rimHex: "1B335C44", gradient: 0f);
+            var track = Rect(sliderRoot, 0, 0, 0, 4f);
             track.anchorMin = new Vector2(0f, 0.5f);
             track.anchorMax = new Vector2(1f, 0.5f);
-            track.sizeDelta = new Vector2(0f, 10f);
+            track.sizeDelta = new Vector2(0f, 4f);
+            var trackImg = track.gameObject.AddComponent<Image>();
+            trackImg.sprite = MenuNotebook.WhiteSprite;
+            trackImg.color = ColorOf("1B335C44");
+            trackImg.raycastTarget = false;
 
-            var fillArea = Rect(sliderRoot, 0, 0, 0, 10f);
+            var fillArea = Rect(sliderRoot, 0, 0, 0, 4f);
             fillArea.anchorMin = new Vector2(0f, 0.5f);
             fillArea.anchorMax = new Vector2(1f, 0.5f);
-            fillArea.sizeDelta = new Vector2(-4f, 8f);
+            fillArea.sizeDelta = new Vector2(0f, 4f);
 
-            var fill = Surface(fillArea, 0, 0, 0, 0, fillHex, radius: 4, rimHex: null, gradient: 0.12f);
+            var fill = Rect(fillArea, 0, 0, 0, 0);
             fill.anchorMin = Vector2.zero;
             fill.anchorMax = Vector2.one;
             fill.sizeDelta = Vector2.zero;
+            var fillImg = fill.gameObject.AddComponent<Image>();
+            fillImg.sprite = MenuNotebook.WhiteSprite;
+            fillImg.color = ColorOf(fillHex);
+            fillImg.raycastTarget = false;
 
-            var handleArea = Rect(sliderRoot, 0, 0, 0, 20f);
+            var handleArea = Rect(sliderRoot, 0, 0, 0, 18f);
             handleArea.anchorMin = new Vector2(0f, 0.5f);
             handleArea.anchorMax = new Vector2(1f, 0.5f);
-            handleArea.sizeDelta = new Vector2(-20f, 20f);
+            handleArea.sizeDelta = new Vector2(-18f, 18f);
 
-            var handle = Surface(handleArea, 0, 0, 20f, 0f, NotebookRed, radius: 10, rimHex: "FBF8EECC", shadow: false, gradient: 0.12f);
-            handle.sizeDelta = new Vector2(20f, 0f);
+            var handle = Surface(handleArea, 0, 0, 18f, 0f, NotebookRed, radius: 9, rimHex: "FBF8EEDD", shadow: false, gradient: 0.10f);
+            handle.sizeDelta = new Vector2(18f, 0f);
             var handleImg = handle.GetComponent<Image>();
             handleImg.raycastTarget = true;
 
@@ -848,9 +920,6 @@ namespace Okey.Game
             notebook = MenuNotebook.Create(preview, Camera, prefs.name, ProfilePage, entries, PlayerBalanceText);
             RefreshNotebookFooter();
 
-            // Sol alt köşede ana menü müzik değiştirici (◀ ♪ Parça Adı ▶).
-            BuildMenuMusicSwitcher();
-
             // Sağ alt köşede belirgin, okunaklı simgeler: çıkış (+ onay penceresi), ayarlar, müzik.
             BuildExitConfirmPopover();
             CornerIcon("✕", 0, () => "Çıkış", ToggleExitConfirm, "4A1D19F0", "FF9E94AA");
@@ -864,46 +933,6 @@ namespace Okey.Game
                 music.color = ColorOf(prefs.menuMusic ? Cream : "8A7B6A");
             }, "182821F0", "7CE6B8AA");
             music.color = ColorOf(prefs.menuMusic ? Cream : "8A7B6A");
-        }
-
-        void BuildMenuMusicSwitcher()
-        {
-            var bar = Surface(page, 0, 0, 310, 48, "18110CEB", radius: 24, rimHex: "F5C47888", shadow: true, gradient: 0.12f);
-            bar.anchorMin = bar.anchorMax = new Vector2(0f, 0f);
-            bar.pivot = new Vector2(0f, 0f);
-            bar.anchoredPosition = new Vector2(22f, 22f);
-
-            var trackLbl = Label(bar, "", 0, 0, 14, 210, Cream, 36, FontStyle.Bold);
-            trackLbl.resizeTextForBestFit = true;
-            trackLbl.resizeTextMinSize = 11;
-            trackLbl.resizeTextMaxSize = 14;
-            void RefreshTrack()
-            {
-                string name = app.MenuMusic != null ? app.MenuMusic.CurrentTrackName : "Kahvehane Nihavend";
-                trackLbl.text = "♪  " + name;
-                trackLbl.color = ColorOf(prefs.menuMusic ? Cream : "8A7B6A");
-            }
-            RefreshTrack();
-
-            Action(bar, "◀", 0, () =>
-            {
-                if (app.MenuMusic == null) return;
-                if (!prefs.menuMusic) { prefs.menuMusic = true; app.MenuMusic.SetEnabled(true); }
-                app.MenuMusic.PrevTrack();
-                prefs.menuMusicTrack = app.MenuMusic.TrackIndex;
-                prefs.Apply(true);
-                RefreshTrack();
-            }, x: -126, w: 36, bg: "241A13EB", h: 34, accentHex: null, fontSize: 15);
-
-            Action(bar, "▶", 0, () =>
-            {
-                if (app.MenuMusic == null) return;
-                if (!prefs.menuMusic) { prefs.menuMusic = true; app.MenuMusic.SetEnabled(true); }
-                app.MenuMusic.NextTrack();
-                prefs.menuMusicTrack = app.MenuMusic.TrackIndex;
-                prefs.Apply(true);
-                RefreshTrack();
-            }, x: 126, w: 36, bg: "241A13EB", h: 34, accentHex: null, fontSize: 15);
         }
 
         void BuildExitConfirmPopover()
@@ -1037,7 +1066,7 @@ namespace Okey.Game
                 app.Stats?.Reset();
                 Toast("İstatistiklerin sıfırlandı.");
                 ProfilePage();
-            }, x: 0, w: 360, h: 48, inkHex: NotebookRed, fontSize: 21, fillHex: "F6E5DEEB", rimHex: "A8231B88");
+            }, x: 0, w: 360, h: 48, inkHex: NotebookRed, fontSize: 21, stamped: true, rimHex: "A8231B88");
         }
 
         // Arkadaşlar: kendi kodun, kodla ekleme, gelen/giden istekler, çevrimiçi durumu ve son görülme.
@@ -1064,7 +1093,7 @@ namespace Okey.Game
                 if (error != null) { Toast(error); return; }
                 input.text = "";
                 Toast("Arkadaşlık isteği gönderildi.");
-            }, x: 196, w: 160, h: 48, inkHex: NotebookGreen, fontSize: 20, fillHex: "E3ECDDF0", rimHex: "175C3688");
+            }, x: 196, w: 160, h: 48, inkHex: NotebookGreen, fontSize: 20, stamped: true, rimHex: "175C3688");
 
             var info = NoteLabel(card, "", 0, 128, 19, 550, NotebookInk, 30, FontStyle.Bold);
             NoteRule(card, 108, 560);
@@ -1119,10 +1148,11 @@ namespace Okey.Game
 
         void FriendRow(Transform parent, float y, FriendView v, int kind, FriendsHub hub)
         {
-            var row = Surface(parent, 0, y, 556, 50, kind == 0 ? "F6EBD2EB" : NotePaper, radius: 8, rimHex: NoteRim, gradient: 0.02f);
+            var row = Rect(parent, 0, y, 556, 52);
+            NoteRule(row, -25, 556, "1B335C22");
             string dotColor = kind == 0 ? "C47D18" : kind == 2 ? NotebookMuted : v.online ? NotebookGreen : "8A7F73";
-            NoteLabel(row, "●", -258, 0, 18, 26, dotColor, 34);
-            var name = NoteLabel(row, v.name, -74, 11, 21, 330, NotebookDeep, 26, FontStyle.Bold, TextAnchor.MiddleLeft);
+            NoteLabel(row, "●", -262, 0, 18, 26, dotColor, 34);
+            NoteLabel(row, v.name, -74, 11, 21, 330, NotebookDeep, 26, FontStyle.Bold, TextAnchor.MiddleLeft);
             string sub = kind == 0 ? "arkadaşlık isteği gönderdi" : kind == 2 ? "istek gönderildi"
                 : v.online ? "çevrimiçi · " + v.status + (string.IsNullOrEmpty(v.code) ? "" : " · " + v.code) : v.lastSeen;
             NoteLabel(row, sub, -74, -12, 15, 330, v.online ? NotebookGreen : NotebookMuted, 22, FontStyle.Normal, TextAnchor.MiddleLeft);
@@ -1134,22 +1164,22 @@ namespace Okey.Game
             }
             if (kind == 0)
             {
-                NoteButton(row, "Kabul", 0, () => Do(() => hub.Accept(v.id), "Artık arkadaşsınız."), x: 146, w: 92, h: 34, inkHex: NotebookGreen, fontSize: 17, fillHex: "E3ECDDF0", rimHex: "175C3688");
-                NoteButton(row, "Reddet", 0, () => Do(() => hub.Decline(v.id), "İstek reddedildi."), x: 234, w: 74, h: 34, inkHex: NotebookRed, fontSize: 16, fillHex: "F6E5DEEB", rimHex: "A8231B88");
+                NoteButton(row, "Kabul", 0, () => Do(() => hub.Accept(v.id), "Artık arkadaşsınız."), x: 146, w: 92, h: 36, inkHex: NotebookGreen, fontSize: 18);
+                NoteButton(row, "Reddet", 0, () => Do(() => hub.Decline(v.id), "İstek reddedildi."), x: 234, w: 78, h: 36, inkHex: NotebookRed, fontSize: 17);
             }
             else if (kind == 2)
-                NoteButton(row, "İptal", 0, () => Do(() => hub.Cancel(v.id), "İstek geri çekildi."), x: 226, w: 86, h: 34, inkHex: NotebookMuted, fontSize: 17);
+                NoteButton(row, "İptal", 0, () => Do(() => hub.Cancel(v.id), "İstek geri çekildi."), x: 226, w: 86, h: 36, inkHex: NotebookMuted, fontSize: 18);
             else
             {
                 if (v.online && !string.IsNullOrEmpty(v.code))
-                    NoteButton(row, "Katıl", 0, () => app.ConnectOnline(false, v.code), x: 146, w: 92, h: 34, inkHex: NotebookGreen, fontSize: 17, fillHex: "E3ECDDF0", rimHex: "175C3688");
+                    NoteButton(row, "Katıl", 0, () => app.ConnectOnline(false, v.code), x: 146, w: 92, h: 36, inkHex: NotebookGreen, fontSize: 18);
                 Button remove = null;
                 bool armed = false;
                 remove = NoteButton(row, "Sil", 0, () =>
                 {
                     if (!armed) { armed = true; remove.GetComponentInChildren<Text>().text = "Emin?"; return; }
                     Do(() => hub.Remove(v.id), "Arkadaşlıktan çıkarıldı.");
-                }, x: 234, w: 74, h: 34, inkHex: NotebookRed, fontSize: 16, fillHex: "F6E5DEEB", rimHex: "A8231B88");
+                }, x: 234, w: 74, h: 36, inkHex: NotebookRed, fontSize: 17);
             }
         }
 
@@ -1163,12 +1193,12 @@ namespace Okey.Game
 
             NoteButton(card, "◆   Okey 101", 116,
                 () => { prefs.rules.Game = RoomRules.Okey; Connection(true, online); },
-                x: 0, w: 500, h: 72, inkHex: NotebookGreen, fontSize: 30, fillHex: "E3ECDDF0", rimHex: "175C3688");
+                x: 0, w: 480, h: 66, inkHex: NotebookGreen, fontSize: 32, stamped: true, rimHex: "175C3699");
             NoteLabel(card, "Klasik veya serbest 101, tekli ya da eşli, masa bahisli", 0, 62, 18, 520, NotebookMuted, 28);
 
             NoteButton(card, "♠   Pişti", -36,
                 () => { prefs.rules.Game = RoomRules.Pisti; Connection(true, online); },
-                x: 0, w: 500, h: 72, inkHex: NotebookRed, fontSize: 30, fillHex: "F6E5DEEB", rimHex: "A8231B88");
+                x: 0, w: 480, h: 66, inkHex: NotebookRed, fontSize: 32, stamped: true, rimHex: "A8231B99");
             NoteLabel(card, "2 kişi karşılıklı ya da 4 kişi eşli · 51, 101 veya 151 sayı", 0, -90, 18, 520, NotebookMuted, 28);
         }
 
@@ -1180,11 +1210,11 @@ namespace Okey.Game
             NoteRule(card, 204, 540);
 
             NoteButton(card, "◆   Masa Kur", 116, () => GameChoice(false),
-                x: 0, w: 500, h: 72, inkHex: NotebookGreen, fontSize: 30, fillHex: "E3ECDDF0", rimHex: "175C3688");
+                x: 0, w: 480, h: 66, inkHex: NotebookGreen, fontSize: 32, stamped: true, rimHex: "175C3699");
             NoteLabel(card, "Kuralları, haritayı, masayı ve bahsi belirleyip oyunu aç", 0, 62, 18, 520, NotebookMuted, 28);
 
             NoteButton(card, "◈   Masaya Katıl", -36, () => Connection(false),
-                x: 0, w: 500, h: 72, inkHex: NotebookDeep, fontSize: 30, fillHex: NotePaperStrong, rimHex: "1B335C88");
+                x: 0, w: 480, h: 66, inkHex: NotebookDeep, fontSize: 32, stamped: true, rimHex: "1B335C99");
             NoteLabel(card, "Kuran arkadaşının IP adresini yazarak masaya otur", 0, -90, 18, 520, NotebookMuted, 28);
 
             NoteLabel(card, "Not: IP adresi masayı kuran kişinin bekleme odasında görünür.", 0, -182, 17, 540, NotebookMuted, 28, FontStyle.Italic);
@@ -1210,7 +1240,7 @@ namespace Okey.Game
             }
 
             NoteButton(card, "◆   Masa Kur (Oyunu Seç)", 96, () => { if (SaveName()) GameChoice(true); },
-                x: 0, w: 540, h: 62, inkHex: NotebookGreen, fontSize: 26, fillHex: "E3ECDDF0", rimHex: "175C3688");
+                x: 0, w: 500, h: 58, inkHex: NotebookGreen, fontSize: 26, stamped: true, rimHex: "175C3699");
 
             NoteRule(card, 32, 540, "A8231B44");
             NoteLabel(card, "veya mevcut bir masaya katıl", 0, 6, 19, 440, NotebookRed, 28, FontStyle.Bold);
@@ -1224,7 +1254,7 @@ namespace Okey.Game
                 if (n != t) code.SetTextWithoutNotify(n);
             });
             NoteButton(card, "❂   Masaya Katıl", -174, () => { if (SaveName()) app.ConnectOnline(false, code.text); },
-                x: 0, w: 540, h: 60, inkHex: NotebookDeep, fontSize: 26, fillHex: NotePaperStrong, rimHex: "1B335C88");
+                x: 0, w: 500, h: 58, inkHex: NotebookDeep, fontSize: 26, stamped: true, rimHex: "1B335C99");
         }
 
         void Connection(bool host, bool online = false)
@@ -1277,9 +1307,9 @@ namespace Okey.Game
                         () => prefs.mode = prefs.mode == RuleMode.Free ? RuleMode.Strict : RuleMode.Free,
                         x: -140, w: 268, h: 46, fontSize: 20);
 
-                    // Tur Sayısı (1..7)
-                    var roundsBox = Surface(card, 140, 206, 268, 46, NotePaper, radius: 10, rimHex: NoteRim, gradient: 0.04f);
-                    var roundsLbl = NoteLabel(roundsBox, "", 0, 0, 20, 160, NotebookDeep, 38, FontStyle.Bold);
+                    // Tur Sayısı (1..7) — sade el çizimi dairelerle (− / +), kutu yok.
+                    var roundsBox = Rect(card, 140, 206, 268, 46);
+                    var roundsLbl = NoteLabel(roundsBox, "", 0, 0, 21, 160, NotebookDeep, 38, FontStyle.Bold);
                     Button decRoundBtn = null, incRoundBtn = null;
                     void RefreshRoundsUi()
                     {
@@ -1287,10 +1317,8 @@ namespace Okey.Game
                         if (decRoundBtn) decRoundBtn.interactable = rules.Rounds > 1;
                         if (incRoundBtn) incRoundBtn.interactable = rules.Rounds < RoomRules.MaxRounds;
                     }
-                    decRoundBtn = NoteButton(roundsBox, "−", 0, () => { rules.Rounds = Mathf.Max(1, rules.Rounds - 1); RefreshRoundsUi(); },
-                        x: -106, w: 42, h: 36, inkHex: NotebookRed, fontSize: 24);
-                    incRoundBtn = NoteButton(roundsBox, "+", 0, () => { rules.Rounds = Mathf.Min(RoomRules.MaxRounds, rules.Rounds + 1); RefreshRoundsUi(); },
-                        x: 106, w: 42, h: 36, inkHex: NotebookGreen, fontSize: 24);
+                    decRoundBtn = NoteCircleButton(roundsBox, "−", -104, 0, () => { rules.Rounds = Mathf.Max(1, rules.Rounds - 1); RefreshRoundsUi(); }, NotebookRed, 38f, 24);
+                    incRoundBtn = NoteCircleButton(roundsBox, "+", 104, 0, () => { rules.Rounds = Mathf.Min(RoomRules.MaxRounds, rules.Rounds + 1); RefreshRoundsUi(); }, NotebookGreen, 38f, 24);
                     RefreshRoundsUi();
 
                     NoteToggle(card, () => rules.Teams ? "Eşli (2v2)" : "Tekli", () => rules.Teams, 150,
@@ -1362,7 +1390,7 @@ namespace Okey.Game
                     if (host) prefs.Apply(true);
                     if (online) app.ConnectOnline(true);
                     else app.Connect(host, ip ? ip.text : "127.0.0.1", port.text);
-                }, x: 0, w: 548, h: 62, inkHex: NotebookGreen, fontSize: 26, fillHex: "E3ECDDF0", rimHex: "175C36AA");
+                }, x: 0, w: 460, h: 58, inkHex: NotebookGreen, fontSize: 26, stamped: true, rimHex: "175C36AA");
         }
 
         void Options(int tab = -1)
@@ -1397,9 +1425,9 @@ namespace Okey.Game
                 NoteButton(card, tabNames[i], 266, () =>
                 {
                     if (TrySavePrefs()) Options(idx);
-                }, x: (i - 1) * 186f, w: 174, h: 48,
-                    inkHex: active ? NotebookRed : NotebookInk, fontSize: 23,
-                    fillHex: active ? "F6E5DEEB" : NotePaper, rimHex: active ? "A8231B99" : NoteRim);
+                }, x: (i - 1) * 186f, w: 174, h: 46,
+                    inkHex: active ? NotebookRed : NotebookInk, fontSize: 24,
+                    stamped: active, rimHex: active ? "A8231B88" : null);
             }
             NoteRule(card, 232, 556);
 
@@ -1446,7 +1474,7 @@ namespace Okey.Game
                 }, x: -140, w: 268, h: 50, inkHex: NotebookInk, fontSize: 20);
 
                 NoteButton(card, "★  Güncellemeler", -88, () => { if (TrySavePrefs()) UpdateScreen(); },
-                    x: 140, w: 268, h: 50, inkHex: NotebookRed, fontSize: 20, fillHex: "F6E5DEEB", rimHex: "A8231B88");
+                    x: 140, w: 268, h: 50, inkHex: NotebookRed, fontSize: 20, stamped: true, rimHex: "A8231B88");
             }
             else if (optionsTab == 1)
             {
@@ -1480,16 +1508,6 @@ namespace Okey.Game
                     app.board?.Radio?.RefreshChannels();
                     Toast("RadioMusic klasörü açıldı (.mp3 / .wav / .ogg ekleyebilirsiniz).");
                 }, x: 140, w: 268, h: 50, inkHex: NotebookInk, fontSize: 19);
-
-                Button trackBtn = null;
-                trackBtn = NoteButton(card, "♫  Menü Müziği: " + (app.MenuMusic?.CurrentTrackName ?? "Kahvehane Nihavend"), -162, () =>
-                {
-                    if (app.MenuMusic == null) return;
-                    app.MenuMusic.NextTrack();
-                    prefs.menuMusicTrack = app.MenuMusic.TrackIndex;
-                    prefs.Apply(true);
-                    trackBtn.GetComponentInChildren<Text>().text = "♫  Menü Müziği: " + app.MenuMusic.CurrentTrackName;
-                }, x: 0, w: 548, h: 50, inkHex: NotebookDeep, fontSize: 20);
             }
             else
             {
@@ -1562,8 +1580,8 @@ namespace Okey.Game
                 NoteLabel(card, "Görüntü değişiklikleri anında uygulanır ve kaydedilir.", 0, -82, 18, 540, NotebookMuted, 28, FontStyle.Italic);
             }
 
-            NoteButton(card, "✓  Kaydet", -232, saveAndBack, x: 0, w: 320, h: 54,
-                inkHex: NotebookGreen, fontSize: 24, fillHex: "E3ECDDF0", rimHex: "175C3699");
+            NoteButton(card, "✓  Kaydet", -232, saveAndBack, x: 0, w: 300, h: 52,
+                inkHex: NotebookGreen, fontSize: 24, stamped: true, rimHex: "175C3699");
         }
 
         Showcase showcase;
@@ -1645,16 +1663,16 @@ namespace Okey.Game
             string repoLabel = updater != null ? updater.Repository.ToString() : "kutayxcool/okey101-game";
             NoteLabel(card, $"Mevcut Sürüm: {CurrentVersionTag}   ·   {repoLabel}", 0, 240, 20, 550, NotebookDeep, 30, FontStyle.Bold);
 
-            var statusBox = Surface(card, 0, 178, 548, 58, NotePaperStrong, radius: 10, rimHex: NoteRim, gradient: 0.04f);
-            var statusImg = statusBox.GetComponent<Image>();
-            var statusText = NoteLabel(statusBox, "GitHub Releases kontrol ediliyor…", 0, 0, 22, 520, NotebookDeep, 50, FontStyle.Bold);
+            var statusBox = Rect(card, 0, 178, 548, 56);
+            var statusText = NoteLabel(statusBox, "GitHub Releases kontrol ediliyor…", 0, 0, 23, 536, NotebookDeep, 48, FontStyle.Bold);
             statusText.resizeTextForBestFit = true;
             statusText.resizeTextMinSize = 15;
-            statusText.resizeTextMaxSize = 22;
+            statusText.resizeTextMaxSize = 23;
+            NoteRule(card, 146, 548);
 
-            var notesBox = Surface(card, 0, 44, 548, 178, NotePaperInput, radius: 10, rimHex: NoteRim, gradient: 0f);
+            var notesBox = Rect(card, 0, 44, 548, 176);
             var notesText = NoteLabel(notesBox, "Sunucudan en güncel sürüm ve paket bilgileri alınıyor…",
-                0, 0, 18, 516, NotebookInk, 158, FontStyle.Normal, TextAnchor.UpperLeft);
+                0, 0, 18, 536, NotebookInk, 160, FontStyle.Normal, TextAnchor.UpperLeft);
             notesText.resizeTextForBestFit = true;
             notesText.resizeTextMinSize = 13;
             notesText.resizeTextMaxSize = 18;
@@ -1663,13 +1681,19 @@ namespace Okey.Game
                 placeholderText: "GitHub Token (ghp_... — yalnızca bu bilgisayarda saklanır)");
             tokenField.gameObject.SetActive(false);
 
-            var progressTrack = Surface(card, 0, -74, 548, 34, "D2C7B0FF", radius: 8, rimHex: NoteRim, gradient: 0f);
-            var progressFill = Surface(progressTrack, 0, 0, 0, 30, "175C36FF", radius: 7, rimHex: null, gradient: 0.12f);
+            var progressTrack = Rect(card, 0, -74, 548, 30);
+            var trackLine = Rect(progressTrack, 0, -8, 548, 6).gameObject.AddComponent<Image>();
+            trackLine.sprite = MenuNotebook.WhiteSprite;
+            trackLine.color = ColorOf("1B335C38");
+            var progressFill = Rect(progressTrack, 0, -8, 0, 6);
             progressFill.anchorMin = new Vector2(0, 0.5f);
             progressFill.anchorMax = new Vector2(0, 0.5f);
             progressFill.pivot = new Vector2(0, 0.5f);
-            progressFill.anchoredPosition = new Vector2(2, 0);
-            var progressLabel = NoteLabel(progressTrack, "", 0, 0, 17, 528, NotebookDeep, 30, FontStyle.Bold);
+            progressFill.anchoredPosition = new Vector2(0, -8);
+            var pfImg = progressFill.gameObject.AddComponent<Image>();
+            pfImg.sprite = MenuNotebook.WhiteSprite;
+            pfImg.color = ColorOf("175C36FF");
+            var progressLabel = NoteLabel(progressTrack, "", 0, 10, 17, 528, NotebookDeep, 24, FontStyle.Bold);
             progressTrack.gameObject.SetActive(false);
 
             ReleaseInfo activeRelease = null;
@@ -1705,14 +1729,14 @@ namespace Okey.Game
                     (ratio, progressMsg) =>
                     {
                         if (!statusBox) return;
-                        float barWidth = Mathf.Max(6f, 544f * Mathf.Clamp01(ratio));
-                        progressFill.sizeDelta = new Vector2(barWidth, 30f);
+                        float barWidth = Mathf.Max(6f, 548f * Mathf.Clamp01(ratio));
+                        progressFill.sizeDelta = new Vector2(barWidth, 6f);
                         progressLabel.text = progressMsg;
                     },
                     (ok, doneMsg) =>
                     {
                         if (!statusBox) return;
-                        statusImg.color = ColorOf(ok ? "E3ECDDF0" : "F6E5DEEB");
+                        statusText.color = ColorOf(ok ? NotebookGreen : NotebookRed);
                         statusText.text = ok ? "Güncelleme Kuruluyor…" : "Bilgi";
                         notesText.text = doneMsg;
                         if (!ok)
@@ -1733,7 +1757,6 @@ namespace Okey.Game
                 switch (result.Status)
                 {
                     case UpdateCheckStatus.UpdateAvailable:
-                        statusImg.color = ColorOf("E3ECDDF0");
                         statusText.color = ColorOf(NotebookGreen);
                         statusText.text = $"★ Yeni Güncelleme Mevcut: {activeRelease.Version.ToTagString()}";
                         string sizeInfo = activeRelease.PrimaryAsset != null
@@ -1747,7 +1770,6 @@ namespace Okey.Game
                         break;
 
                     case UpdateCheckStatus.UpToDate:
-                        statusImg.color = ColorOf("E3ECDDF0");
                         statusText.color = ColorOf(NotebookGreen);
                         statusText.text = $"✓ Oyununuz Güncel ({result.CurrentVersion.ToTagString()})";
                         notesText.text = activeRelease != null
@@ -1757,7 +1779,6 @@ namespace Okey.Game
                         break;
 
                     case UpdateCheckStatus.NoReleaseFound:
-                        statusImg.color = ColorOf(NotePaperStrong);
                         statusText.color = ColorOf(NotebookDeep);
                         statusText.text = "Henüz Yayınlanmış Sürüm Yok";
                         notesText.text = result.Message;
@@ -1765,7 +1786,6 @@ namespace Okey.Game
                         break;
 
                     case UpdateCheckStatus.AuthRequired:
-                        statusImg.color = ColorOf("F6E5DEEB");
                         statusText.color = ColorOf(NotebookRed);
                         statusText.text = "Gizli Depo — Erişim Anahtarı Gerekli";
                         notesText.text = "Kişisel GitHub Token girebilir veya 'gh auth login' yapabilirsiniz.";
@@ -1774,7 +1794,6 @@ namespace Okey.Game
                         break;
 
                     default:
-                        statusImg.color = ColorOf("F6E5DEEB");
                         statusText.color = ColorOf(NotebookRed);
                         statusText.text = "Güncelleme Kontrolü Başarısız";
                         notesText.text = result.Message;
@@ -1793,7 +1812,6 @@ namespace Okey.Game
                 activeRelease = null;
                 tokenField.gameObject.SetActive(false);
                 progressTrack.gameObject.SetActive(false);
-                statusImg.color = ColorOf(NotePaperStrong);
                 statusText.color = ColorOf(NotebookDeep);
                 statusText.text = "GitHub Releases kontrol ediliyor…";
                 notesText.text = "kutayxcool/okey101-game deposundaki yayınlanmış sürümler sorgulanıyor…";
@@ -1823,7 +1841,7 @@ namespace Okey.Game
                     tokenField.text = string.Empty;
                 }
                 RunCheck();
-            }, x: 0, w: 548, h: 56, inkHex: NotebookGreen, fontSize: 22, fillHex: "E3ECDDF0", rimHex: "175C3688");
+            }, x: 0, w: 500, h: 54, inkHex: NotebookGreen, fontSize: 22, stamped: true, rimHex: "175C3688");
 
             githubBtn = NoteButton(card, "GitHub'da Aç", -208, () =>
             {
@@ -1838,7 +1856,7 @@ namespace Okey.Game
                 updater?.SaveManualToken(string.Empty);
                 RefreshClearTokenVisibility();
                 Toast("Yerel GitHub erişim anahtarı temizlendi.");
-            }, x: 0, w: 280, h: 38, inkHex: NotebookRed, fontSize: 17, fillHex: "F6E5DEEB", rimHex: "A8231B88");
+            }, x: 0, w: 280, h: 38, inkHex: NotebookRed, fontSize: 17, stamped: true, rimHex: "A8231B88");
 
             if (app.LastUpdateCheck != null) ApplyResult(app.LastUpdateCheck);
             else RunCheck();
@@ -1913,20 +1931,19 @@ namespace Okey.Game
                 if (!occupied && !unused)
                 {
                     NoteButton(card, seatText, y, () => app.link?.Send(Intent.ChangeSeat, seatIdx),
-                        x: 0, w: 548, h: 48, inkHex: NotebookInk, fontSize: 20, fillHex: NotePaper, rimHex: "1B335C55");
+                        x: 0, w: 548, h: 48, inkHex: NotebookInk, fontSize: 21, align: TextAnchor.MiddleLeft);
                 }
                 else
                 {
-                    var row = Surface(card, 0, y, 548, 48, i == v.me ? "E3ECDDF0" : NotePaperStrong,
-                        radius: 10, rimHex: i == v.me ? "175C3699" : NoteRim, gradient: 0.03f);
-                    NoteLabel(row, seatText, 0, 0, 21, 520, i == v.me ? NotebookGreen : unused ? NotebookMuted : NotebookDeep, 40,
-                        i == v.me ? FontStyle.Bold : FontStyle.Normal);
+                    NoteLabel(card, seatText, 0, y, 22, 548, i == v.me ? NotebookGreen : unused ? NotebookMuted : NotebookDeep, 44,
+                        i == v.me ? FontStyle.Bold : FontStyle.Normal, TextAnchor.MiddleLeft);
                 }
+                NoteRule(card, y - 26, 548, "1B335C22");
             }
 
             if (app.Host)
                 NoteButton(card, "◆   Oyunu Başlat", -186, () => app.link.Send(Intent.Start),
-                    x: 0, w: 548, h: 62, inkHex: NotebookGreen, fontSize: 28, fillHex: "E3ECDDF0", rimHex: "175C36AA");
+                    x: 0, w: 460, h: 58, inkHex: NotebookGreen, fontSize: 28, stamped: true, rimHex: "175C36AA");
             else
                 NoteLabel(card, "Kurucunun oyunu başlatması bekleniyor…", 0, -186, 22, 540, NotebookRed, 36, FontStyle.Bold);
         }
@@ -2039,22 +2056,22 @@ namespace Okey.Game
             Box(menuCard, 0, 152, 540, 1f, "FFFFFF1E");
             var controlsPanel = Surface(menuCard, 0, 12, 548, 282, "070A0988", radius: 10, rimHex: "FFFFFF14", gradient: 0f);
             var controlsText = Label(controlsPanel,
-                "Sol tık  ·  Al / bırak / at / işle     |     2 sn basılı tut  ·  Ters çevir (Klasikte yalnız okey)\n" +
-                "V  ·  Yere Ser (ıstakada dizdiğin perler)     |     Alt veya Shift + sol tık  ·  Okey değiştir\n" +
-                "Ctrl + Sol Tık  ·  Çoklu taş seç        |        F  ·  Seçili taşları indir / işle\n" +
-                "Space  ·  Kuş görünümü     |     R  ·  90° çevir     |     Ctrl + sol tık  ·  Per taşı\n" +
-                "Shift  ·  Yakınlaş / atıkları göster     |     Yardımlı odada G / H  ·  Perleri / çiftleri diz\n" +
-                "E  ·  Sehpa / Radyo (Çay, Sigara, Paket, Çakmak, Tespih, 3D Radyo)\n" +
-                "B  ·  Çay iç / Sigara çek / Tespih çek     |     O  ·  Duman halkası     |     Q  ·  Sigara söndür / fırlat\n" +
-                "Y  ·  Radyo Paneli (RadioMusic)     |     M  ·  Kanal     |     N / →  ·  +1 dk     |     Enter  ·  Masa Sohbeti\n" +
-                "T  ·  Kahvehane sözleri çarkı        |        C  ·  Kamerayı ortala        |        Tab  ·  Puan tablosu",
-                0, 0, 13, 512, Cream, 256);
+                "Sol Tık  ·  Al / bırak / at / işle   |   2 sn basılı tut  ·  Ters çevir\n" +
+                "V  ·  Yere Ser (dizili perler)   |   Alt/Shift + Sol Tık  ·  Okey değiştir\n" +
+                "Ctrl + Sol Tık  ·  Çoklu taş seç   |   F  ·  Seçili taşları indir / işle\n" +
+                "Space  ·  Kuş görünümü   |   R  ·  90° çevir   |   Ctrl + Tık  ·  Per taşı\n" +
+                "Shift  ·  Yakınlaş / atıkları aç   |   G / H  ·  Perleri / çiftleri diz\n" +
+                "E  ·  Sehpa & Radyo (Çay, Sigara, Paket, Çakmak, Tespih)\n" +
+                "B  ·  Çay iç / Sigara çek / Tespih çek   |   O  ·  Duman halkası\n" +
+                "Q  ·  Sigara söndür / fırlat   |   Y / M / N  ·  Radyo / Kanal / +1 dk\n" +
+                "Enter  ·  Sohbet   |   T  ·  Sözler   |   C  ·  Ortala   |   Tab  ·  Puan",
+                0, 0, 12, 516, Cream, 258);
             pauseControls = controlsText;
             controlsText.alignment = TextAnchor.MiddleLeft;
             controlsText.resizeTextForBestFit = true;
             controlsText.resizeTextMinSize = 10;
-            controlsText.resizeTextMaxSize = 13;
-            controlsText.lineSpacing = 1.26f;
+            controlsText.resizeTextMaxSize = 12;
+            controlsText.lineSpacing = 1.32f;
             Action(menuCard, "Devam Et", -184, Lock, -207, 130, Pine, 38, accentHex: null, fontSize: 14);
             Action(menuCard, "Ayarlar", -184, () =>
             {
@@ -2623,15 +2640,15 @@ namespace Okey.Game
             if (pauseModeLabel) pauseModeLabel.text = $"Pişti  •  {(v.pistiFour ? "4 kişi, eşli" : "2 kişi")}  •  Hedef {p.target}";
             if (pauseControls && !pauseControls.text.StartsWith("Pişti"))
                 pauseControls.text =
-                    "Pişti  ·  Sıra sendeyken elindeki bir karta bak ve sol tıkla; kart ortaya atılır\n" +
-                    "Yerdeki üst kartla aynı sayıyı atarsan yığını alırsın  •  Vale yerdeki bütün kartları alır\n" +
-                    "Yerde tek kart varken aynısını atarsan PİŞTİ: 10 puan  •  Tek Vale üstüne Vale: 20 puan\n" +
-                    "As ve Vale 1, Sinek 2'li 2, Karo 10'lu 3 puan  •  En çok kartı alan taraf +3\n" +
-                    "Space  ·  Kuş görünümü (fareyle karta gel, tıkla)     |     Tab  ·  Puan tablosu\n" +
-                    "E  ·  Sehpa / Radyo (Çay, Sigara, Paket, Çakmak, Tespih, 3D Radyo)\n" +
-                    "B  ·  Çay iç / Sigara çek / Tespih çek     |     O  ·  Duman halkası     |     Q  ·  Sigara söndür / fırlat\n" +
-                    "Y  ·  Radyo Paneli     |     M  ·  Kanal     |     N / →  ·  +1 dk     |     Enter  ·  Masa Sohbeti\n" +
-                    "T  ·  Kahvehane ve Pişti sözleri        |        C  ·  Kamerayı ortala";
+                    "Pişti  ·  Sıra sendeyken elindeki karta bak ve sol tıkla ortaya at\n" +
+                    "Üst kartla aynı sayı yığını alır   |   Vale yerdeki tüm kartları alır\n" +
+                    "Tek kart üstüne aynısı PİŞTİ: 10 puan   |   Vale Piştisi: 20 puan\n" +
+                    "As & Vale: 1  ·  Sinek 2'li: 2  ·  Karo 10'lu: 3  ·  Çok kart: +3\n" +
+                    "Space  ·  Kuş görünümü (fareyle kart seç)   |   Tab  ·  Puan tablosu\n" +
+                    "E  ·  Sehpa & Radyo (Çay, Sigara, Paket, Çakmak, Tespih)\n" +
+                    "B  ·  Çay iç / Sigara çek / Tespih çek   |   O  ·  Duman halkası\n" +
+                    "Q  ·  Sigara söndür / fırlat   |   Y / M / N  ·  Radyo / Kanal / +1 dk\n" +
+                    "Enter  ·  Sohbet   |   T  ·  Sözler   |   C  ·  Kamera ortala";
             UpdateHint(v);
 
             string title = p.stage == 2 ? $"Maç bitti  •  Kazanan: {SideName(p.winner)}" : p.stage == 1 ? $"{v.handNumber}. el bitti" : "PİŞTİ PUAN TABLOSU";
