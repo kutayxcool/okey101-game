@@ -339,21 +339,25 @@ namespace Okey.Game
 
         void AnimateWalk(float dt)
         {
-            stridePhase += dt * 5.8f;
+            stridePhase += dt * 4.4f;
             float s = Mathf.Sin(stridePhase);
             float c = Mathf.Cos(stridePhase);
 
+            // Smooth grounded walk with subtle natural torso/shoulder sway (zero vertical hopping!).
             if (bodyPivot)
             {
-                bodyPivot.localPosition = new Vector3(0f, Mathf.Abs(s) * 0.026f, 0f);
-                bodyPivot.localRotation = Quaternion.Euler(2.5f, 0f, s * 1.8f);
+                bodyPivot.localPosition = Vector3.Lerp(bodyPivot.localPosition, Vector3.zero, Mathf.Min(1f, dt * 10f));
+                bodyPivot.localRotation = Quaternion.Slerp(
+                    bodyPivot.localRotation,
+                    Quaternion.Euler(1.4f, s * 2.2f, s * 0.7f),
+                    Mathf.Min(1f, dt * 10f));
             }
-            if (upperBody) upperBody.localRotation = Quaternion.Euler(0f, -s * 3.5f, 0f);
-            if (headPivot) headPivot.localRotation = Quaternion.Euler(2f, s * 2.5f, 0f);
-            if (leftArmPivot) leftArmPivot.localRotation = Quaternion.Euler(s * 18f, 0f, 0f);
-            if (rightArmPivot) rightArmPivot.localRotation = Quaternion.Euler(-3f + c * 2.5f, 0f, 0f);
-            if (leftFoot) leftFoot.localPosition = new Vector3(leftFoot.localPosition.x, Mathf.Max(0f, s) * 0.045f, s * 0.07f);
-            if (rightFoot) rightFoot.localPosition = new Vector3(rightFoot.localPosition.x, Mathf.Max(0f, -s) * 0.045f, -s * 0.07f);
+            if (upperBody) upperBody.localRotation = Quaternion.Euler(0f, -s * 2.5f, 0f);
+            if (headPivot) headPivot.localRotation = Quaternion.Euler(1.5f, s * 1.8f, 0f);
+            if (leftArmPivot) leftArmPivot.localRotation = Quaternion.Euler(s * 14f, 0f, 0f);
+            if (rightArmPivot) rightArmPivot.localRotation = Quaternion.Euler(-2.5f + c * 2.0f, 0f, 0f);
+            if (leftFoot) leftFoot.localPosition = new Vector3(leftFoot.localPosition.x, 0f, s * 0.06f);
+            if (rightFoot) rightFoot.localPosition = new Vector3(rightFoot.localPosition.x, 0f, -s * 0.06f);
         }
 
         void AnimateServe(float dt)

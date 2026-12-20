@@ -282,14 +282,6 @@ namespace Okey.Game
             Vector2 dotDelta = new((nx - .5f) * aspect, ny - .175f);
             float d = dotDelta.magnitude - .046f;
 
-            // Small curved distinguisher bar under 6 and 9 so they're instantly clear from any angle.
-            if (number == 6 || number == 9)
-            {
-                float bar = SegDist(new Vector2(nx * aspect, ny),
-                    new Vector2(.37f * aspect, .258f), new Vector2(.63f * aspect, .258f)) - .014f;
-                d = Mathf.Min(d, bar);
-            }
-
             // Number area: ny in [0.33, 0.89], centered horizontally.
             const float top = .885f, bot = .340f, h = top - bot;
             if (number < 10)
