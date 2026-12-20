@@ -82,6 +82,9 @@ namespace Okey.EditorTools
                     teaAnchor.SetParent(bodyPivot, false);
                     teaAnchor.localPosition = new Vector3(0.16f, 1.12f, 0.34f);
 
+                    // Statik GLB ağını prosedürel 8 kemikli (kalça, gövde, 2 bacak, 2 diz, 2 kol) SkinnedMeshRenderer'a dönüştür.
+                    BuildProceduralWalkRig(bodyPivot, fit, name);
+
                     var savedGlb = PrefabUtility.SaveAsPrefabAsset(glbWrapper, $"{Prefabs}/{name}.prefab");
                     if (!savedGlb) throw new IOException($"GLB NPC kaydedilemedi: {name}");
                     return savedGlb;
@@ -117,6 +120,138 @@ namespace Okey.EditorTools
                 return saved;
             }
             finally { Object.DestroyImmediate(wrapper); }
+        }
+
+        static float SmoothStep01(float edge0, float edge1, float x)
+        {
+            float t = Mathf.Clamp01((x - edge0) / (edge1 - edge0));
+            return t * t * (3f - 2f * t);
+        }
+
+        static void BuildProceduralWalkRig(Transform bodyPivot, Transform modelRoot, string npcName)
+        {
+            var meshFilters = modelRoot.GetComponentsInChildren<MeshFilter>(true);
+            if (meshFilters.Length == 0) return;
+
+            Transform MakeBone(Transform parent, string boneName, Vector3 localPos)
+            {
+                var t = new GameObject(boneName).transform;
+                t.SetParent(parent, false);
+                t.localPosition = localPos;
+                t.localRotation = Quaternion.identity;
+                t.localScale = Vector3.one;
+                return t;
+            }
+
+            // 8 kemik: 0=Hips, 1=UpperBody, 2=LeftLegPivot, 3=LeftShinPivot, 4=RightLegPivot, 5=RightShinPivot, 6=LeftArmPivot, 7=RightArmPivot
+            var hips = MakeBone(bodyPivot, "Hips", new Vector3(0f, 0.84f, 0f));
+            var upper = MakeBone(hips, "UpperBody", new Vector3(0f, 0.04f, 0f));
+            var leftLeg = MakeBone(hips, "LeftLegPivot", new Vector3(-0.13f, 0f, 0f));
+            var leftShin = MakeBone(leftLeg, "LeftShinPivot", new Vector3(0f, -0.41f, 0f));
+            var rightLeg = MakeBone(hips, "RightLegPivot", new Vector3(0.13f, 0f, 0f));
+            var rightShin = MakeBone(rightLeg, "RightShinPivot", new Vector3(0f, -0.41f, 0f));
+            var leftArm = MakeBone(upper, "LeftArmPivot", new Vector3(-0.24f, 0.48f, 0f));
+            var rightArm = MakeBone(upper, "RightArmPivot", new Vector3(0.24f, 0.48f, 0f));
+            var bones = new[] { hips, upper, leftLeg, leftShin, rightLeg, rightShin, leftArm, rightArm };
+
+            int meshIdx = 0;
+            foreach (var mf in meshFilters)
+            {
+                var mr = mf.GetComponent<MeshRenderer>();
+                if (!mr || !mf.sharedMesh) continue;
+                var src = mf.sharedMesh;
+                var verts = src.vertices;
+                if (verts == null || verts.Length == 0) continue;
+
+                var cloned = Object.Instantiate(src);
+                cloned.name = $"{npcName}_Skinned_{meshIdx}";
+
+                var weights = new BoneWeight[verts.Length];
+                for (int i = 0; i < verts.Length; i++)
+                {
+                    Vector3 vp = bodyPivot.InverseTransformPoint(mf.transform.TransformPoint(verts[i]));
+                    float h = vp.y / 1.75f;
+                    float x = vp.x;
+
+                    float wHips = 0f, wUpper = 0f, wLLeg = 0f, wLShin = 0f, wRLeg = 0f, wRShin = 0f, wLArm = 0f, wRArm = 0f;
+                    if (h < 0.52f)
+                    {
+                        float legBlend = SmoothStep01(0.52f, 0.42f, h);
+                        float sideBlend = SmoothStep01(0.0f, 0.055f, Mathf.Abs(x));
+                        float wLeg = legBlend * sideBlend;
+                        float shinBlend = SmoothStep01(0.28f, 0.20f, h);
+                        if (x < 0f)
+                        {
+                            wLShin = wLeg * shinBlend;
+                            wLLeg = wLeg * (1f - shinBlend);
+                        }
+                        else
+                        {
+                            wRShin = wLeg * shinBlend;
+                            wRLeg = wLeg * (1f - shinBlend);
+                        }
+                        wHips = 1f - wLeg;
+                    }
+                    else
+                    {
+                        float armBlend = SmoothStep01(0.19f, 0.27f, Mathf.Abs(x))
+                            * SmoothStep01(0.84f, 0.77f, h)
+                            * SmoothStep01(0.48f, 0.56f, h);
+                        if (armBlend > 0.001f)
+                        {
+                            if (x < 0f) wLArm = armBlend;
+                            else wRArm = armBlend;
+                            wUpper = 1f - armBlend;
+                        }
+                        else
+                        {
+                            float upperBlend = SmoothStep01(0.48f, 0.56f, h);
+                            wUpper = upperBlend;
+                            wHips = 1f - upperBlend;
+                        }
+                    }
+
+                    // En yüksek ağırlıklı kemikleri BoneWeight'e yerleştir.
+                    var pairs = new (int idx, float w)[]
+                    {
+                        (0, wHips), (1, wUpper), (2, wLLeg), (3, wLShin),
+                        (4, wRLeg), (5, wRShin), (6, wLArm), (7, wRArm)
+                    };
+                    Array.Sort(pairs, (a, b) => b.w.CompareTo(a.w));
+                    float sum = pairs[0].w + pairs[1].w + pairs[2].w + pairs[3].w;
+                    if (sum < 1e-5f) { pairs[0] = (0, 1f); sum = 1f; }
+                    weights[i] = new BoneWeight
+                    {
+                        boneIndex0 = pairs[0].idx, weight0 = pairs[0].w / sum,
+                        boneIndex1 = pairs[1].idx, weight1 = pairs[1].w / sum,
+                        boneIndex2 = pairs[2].idx, weight2 = pairs[2].w / sum,
+                        boneIndex3 = pairs[3].idx, weight3 = pairs[3].w / sum
+                    };
+                }
+
+                cloned.boneWeights = weights;
+                var bindposes = new Matrix4x4[bones.Length];
+                for (int b = 0; b < bones.Length; b++)
+                    bindposes[b] = bones[b].worldToLocalMatrix * mf.transform.localToWorldMatrix;
+                cloned.bindposes = bindposes;
+
+                string meshAssetPath = $"{Prefabs}/{npcName}_Skinned_{meshIdx}.asset";
+                if (AssetDatabase.LoadAssetAtPath<Mesh>(meshAssetPath))
+                    AssetDatabase.DeleteAsset(meshAssetPath);
+                AssetDatabase.CreateAsset(cloned, meshAssetPath);
+
+                var mats = mr.sharedMaterials;
+                var go = mf.gameObject;
+                Object.DestroyImmediate(mr);
+                Object.DestroyImmediate(mf);
+                var smr = go.AddComponent<SkinnedMeshRenderer>();
+                smr.sharedMesh = cloned;
+                smr.sharedMaterials = mats;
+                smr.bones = bones;
+                smr.rootBone = hips;
+                smr.updateWhenOffscreen = true;
+                meshIdx++;
+            }
         }
 
         static Material NpcSurface(Material source, Shader lit)
