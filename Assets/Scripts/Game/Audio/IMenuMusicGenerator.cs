@@ -21,8 +21,13 @@ namespace Okey.Game.Audio
     {
         bool IsEnabled { get; }
         bool IsMenuActive { get; }
+        int TrackIndex { get; }
+        string CurrentTrackName { get; }
         void SetMenuActive(bool active);
         void SetEnabled(bool enabled);
         void SetVolumeScale(float scale);
+        void SelectTrack(int index);
+        void NextTrack();
+        void PrevTrack();
     }
 }

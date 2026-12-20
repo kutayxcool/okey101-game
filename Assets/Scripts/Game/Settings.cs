@@ -21,6 +21,7 @@ namespace Okey.Game
         public float musicVolume = PlayerPrefs.GetFloat("musicVolume", .75f);
         public float sfxVolume = PlayerPrefs.GetFloat("sfxVolume", 1f);
         public bool menuMusic = PlayerPrefs.GetInt("menuMusic", 1) != 0;
+        public int menuMusicTrack = Mathf.Clamp(PlayerPrefs.GetInt("menuMusicTrack", 0), 0, 2);
         public bool ambientAudio = PlayerPrefs.GetInt("ambientAudio", 1) != 0;
         public bool randomAmbientSfx = PlayerPrefs.GetInt("randomAmbientSfx", 1) != 0;
         public int quality = Mathf.Clamp(PlayerPrefs.GetInt("quality", 2), 0, 2);
@@ -42,6 +43,7 @@ namespace Okey.Game
             PartnerDoubling = PlayerPrefs.GetInt("partnerDoubling") != 0,
             Penalties = PlayerPrefs.GetInt("penalties", 1) != 0,
             Map = PlayerPrefs.GetInt("map"),
+            TableSpot = PlayerPrefs.GetInt("tableSpot"),
             TurnSeconds = PlayerPrefs.GetInt("turnSeconds", 0),
             Game = PlayerPrefs.GetInt("game"),
             PistiTarget = PlayerPrefs.GetInt("pistiTarget", 151),
@@ -122,6 +124,7 @@ namespace Okey.Game
             PlayerPrefs.SetFloat("musicVolume", musicVolume);
             PlayerPrefs.SetFloat("sfxVolume", sfxVolume);
             PlayerPrefs.SetInt("menuMusic", menuMusic ? 1 : 0);
+            PlayerPrefs.SetInt("menuMusicTrack", menuMusicTrack);
             PlayerPrefs.SetInt("ambientAudio", ambientAudio ? 1 : 0);
             PlayerPrefs.SetInt("randomAmbientSfx", randomAmbientSfx ? 1 : 0);
             PlayerPrefs.SetInt("quality", quality);
@@ -141,6 +144,7 @@ namespace Okey.Game
             PlayerPrefs.SetInt("partnerDoubling", rules.PartnerDoubling ? 1 : 0);
             PlayerPrefs.SetInt("penalties", rules.Penalties ? 1 : 0);
             PlayerPrefs.SetInt("map", rules.Map);
+            PlayerPrefs.SetInt("tableSpot", rules.TableSpot);
             PlayerPrefs.SetInt("turnSeconds", rules.TurnSeconds);
             PlayerPrefs.SetInt("game", rules.Game);
             PlayerPrefs.SetInt("pistiTarget", rules.PistiTarget);

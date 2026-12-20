@@ -72,7 +72,7 @@ namespace Okey.Game
             {
                 Rounds = rules.Rounds, Stake = rules.Stake, Teams = rules.Teams, Assisted = rules.Assisted,
                 Doubling = rules.Doubling, Penalties = rules.Penalties, Map = rules.Map,
-                TurnSeconds = rules.TurnSeconds,
+                TableSpot = rules.TableSpot, TurnSeconds = rules.TurnSeconds,
                 Game = rules.Game, PistiTarget = rules.PistiTarget, PistiFour = rules.PistiFour,
                 PartnerDoubling = rules.Teams && rules.Doubling && rules.PartnerDoubling
             };
@@ -82,6 +82,9 @@ namespace Okey.Game
             bot = new BotPlayer(difficulty);
             easyBots = difficulty == Difficulty.Easy;
         }
+
+        ulong? hostClient;
+        bool IsHostSeat(int s) => (uint)s < 4 && clients[s].HasValue && hostClient.HasValue && clients[s].Value == hostClient.Value;
 
         public int Seat(ulong id) => Array.IndexOf(clients, (ulong?)id);
         public const string CemalReplyTag = "cemal";
@@ -96,6 +99,7 @@ namespace Okey.Game
             if (s < 0 && !Started) s = Enumerable.Range(0, 4).Where(i => !clients[i].HasValue && SeatInPlay(i)).DefaultIfEmpty(-1).First();
             if (s < 0 || clients[s].HasValue) return false;
             clients[s] = id;
+            if (!hostClient.HasValue) hostClient = id;
             seats[s].bot = false;
             seats[s].name = name;
             seats[s].avatar = Avatars.Clamp(avatar);
@@ -229,13 +233,24 @@ namespace Okey.Game
             session.Animate(new GameEvent(EventKind.Chat, s, null, -1, clean));
         }
 
+        void ChangeSeat(int from, int to)
+        {
+            if (Started || (uint)from >= 4 || (uint)to >= 4 || from == to || !SeatInPlay(to) || clients[to].HasValue) return;
+            clients[to] = clients[from];
+            clients[from] = null;
+            seats[to] = seats[from];
+            seats[from] = new Chair();
+            Publish();
+        }
+
         public void Handle(int s, Command cmd)
         {
             if (s < 0 || cmd == null) return;
             if (cmd.kind == Intent.Chat) { HandleChat(s, cmd.text); return; }
             if (!Started)
             {
-                if (s == 0 && cmd.kind == Intent.Start) Deal();
+                if (IsHostSeat(s) && cmd.kind == Intent.Start) Deal();
+                else if (cmd.kind == Intent.ChangeSeat) ChangeSeat(s, cmd.value);
                 return;
             }
             if (pisti != null)
@@ -247,14 +262,14 @@ namespace Okey.Game
                         Publish();
                         return;
                     case Intent.NewHand:
-                        if (s == 0 && pisti.Stage == PistiStage.HandEnd) Deal();
+                        if (IsHostSeat(s) && pisti.Stage == PistiStage.HandEnd) Deal();
                         return;
                     case Intent.NewMatch:
-                        if (s == 0 && pisti.Stage == PistiStage.MatchOver) Deal(true);
+                        if (IsHostSeat(s) && pisti.Stage == PistiStage.MatchOver) Deal(true);
                         return;
                     case Intent.ServeTea: case Intent.Prop: case Intent.SmokeRing: case Intent.CemalReply: case Intent.Emote:
                     case Intent.Reach: case Intent.Radio: case Intent.StubCigarette: case Intent.FlickCigarette:
-                        break; // çay, sigara, tespih, çekirdek, radyo ve sözler piştide de aynı
+                        break; // çay, sigara, tespih, radyo ve sözler piştide de aynı
                     default: return;
                 }
             }
@@ -597,8 +612,6 @@ namespace Okey.Game
                 PropState.CigaretteLighting => c.prop == PropState.CigaretteUnlit,
                 PropState.RosaryHand => c.prop is PropState.Rest or PropState.RosaryPull,
                 PropState.RosaryPull => c.prop == PropState.RosaryHand,
-                PropState.SeedsHand => c.prop is PropState.Rest or PropState.SeedsCrack,
-                PropState.SeedsCrack => c.prop == PropState.SeedsHand,
                 _ => false
             };
             if (!valid)

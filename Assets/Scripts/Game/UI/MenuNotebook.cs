@@ -34,6 +34,10 @@ namespace Okey.Game
         static Sprite paperSprite, whiteSprite, ringSprite, discSprite, shadowSprite;
         static AudioClip scratch, tap;
 
+        public static Font HandFont { get { EnsureAssets(); return hand; } }
+        public static Sprite WhiteSprite { get { EnsureAssets(); return whiteSprite; } }
+        public static void PrewarmAssets() => EnsureAssets();
+
         sealed class Item
         {
             public RectTransform Root;
@@ -151,12 +155,12 @@ namespace Okey.Game
 
             if (onBack != null)
             {
-                backItem = AddItem("← Geri", 306, 357, 38, InkBlue, onBack, true, 200f);
+                backItem = AddItem("← Geri", 312, 358, 42, InkRed, onBack, true, 220f);
                 backItem.Label.fontStyle = FontStyle.Bold;
             }
 
-            ContentRoot = Rect(canvasRect, "Sayfaİçerik", 0f, 34f, 520f, 620f);
-            ContentRoot.localScale = Vector3.one * 1.18f;
+            ContentRoot = Rect(canvasRect, "Sayfaİçerik", 0f, -18f, 620f, 680f);
+            ContentRoot.localScale = Vector3.one;
 
             footer = AddItem("", TextLeft, -392, 30, Pencil, null, false);
             footer.Label.text = "";

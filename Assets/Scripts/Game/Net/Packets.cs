@@ -81,8 +81,7 @@ namespace Okey.Game
     public enum PropState
     {
         Rest = 0, TeaHand = 1, TeaMouth = 2, CigaretteHand = 3, CigaretteMouth = 4,
-        CigaretteUnlit = 5, CigaretteLighting = 6, TeaClink = 7, RosaryHand = 8, RosaryPull = 9,
-        SeedsHand = 10, SeedsCrack = 11
+        CigaretteUnlit = 5, CigaretteLighting = 6, TeaClink = 7, RosaryHand = 8, RosaryPull = 9
     }
 
     public enum Intent
@@ -90,7 +89,7 @@ namespace Okey.Game
         Start, Pick, DrawStack, TakeDiscard, Drop, Discard, Meld, Swap, Select, OpenMelds,
         MoveRack, Prop, ConfirmEnd, NewHand, TakeFromMeld, MoveMeld, Emote, Reach, FlipTile, Radio,
         StubCigarette, FlickCigarette, SmokeRing, AutoArrange, NewMatch, AutoOpen, ServeTea, CemalReply, PlayCard,
-        Chat
+        Chat, ChangeSeat
     }
 
     [Serializable]
@@ -160,7 +159,7 @@ namespace Okey.Game
         public int me, dealer, turn, count, indicator, held, taken, winner, turns;
         public int[] rack;
         public bool playing, finalized, matchOver, mustDrawStack;
-        public int rounds, handNumber, openThreshold, stake, map, turnSeconds;
+        public int rounds, handNumber, openThreshold, stake, map, tableSpot, turnSeconds;
         public float turnRemaining = -1f;
         public int[] handScoresFlat;
         public bool teams, assisted, doubling, partnerDoubling, penalties;
@@ -189,6 +188,7 @@ namespace Okey.Game
             partnerDoubling = rules.PartnerDoubling;
             penalties = rules.Penalties;
             map = rules.Map;
+            tableSpot = rules.TableSpot;
             turnSeconds = rules.TurnSeconds;
             game = rules.Game;
             pistiTarget = rules.PistiTarget;
