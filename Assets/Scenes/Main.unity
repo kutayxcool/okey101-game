@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!21 &682755842
+--- !u!21 &87895917
 Material:
   serializedVersion: 8
   m_ObjectHideFlags: 0
@@ -244,7 +244,7 @@ Material:
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
---- !u!1 &833448248
+--- !u!1 &1240843947
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -252,11 +252,11 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 833448253}
-  - component: {fileID: 833448252}
-  - component: {fileID: 833448251}
-  - component: {fileID: 833448250}
-  - component: {fileID: 833448249}
+  - component: {fileID: 1240843952}
+  - component: {fileID: 1240843951}
+  - component: {fileID: 1240843950}
+  - component: {fileID: 1240843949}
+  - component: {fileID: 1240843948}
   m_Layer: 0
   m_Name: Bootstrap
   m_TagString: Untagged
@@ -264,13 +264,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &833448249
+--- !u!114 &1240843948
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 833448248}
+  m_GameObject: {fileID: 1240843947}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 172515602e62fb746b5d573b38a5fe58, type: 3}
@@ -281,13 +281,13 @@ MonoBehaviour:
   blendDistance: 0
   weight: 1
   sharedProfile: {fileID: 11400000, guid: 702b267d3adb29a4894a5dcc57f57833, type: 2}
---- !u!114 &833448250
+--- !u!114 &1240843949
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 833448248}
+  m_GameObject: {fileID: 1240843947}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 941c43f091204ce693fca005792cc29e, type: 3}
@@ -297,15 +297,15 @@ MonoBehaviour:
   art: {fileID: 11400000, guid: 65abca4b040fe54439edfe61e5dfc4fc, type: 2}
   lit: {fileID: 4800000, guid: 933532a4fcc9baf4fa0491de14d08ed7, type: 3}
   unlit: {fileID: 4800000, guid: 650dd9526735d5b46b79224bc6e94025, type: 3}
-  glass: {fileID: 682755842}
-  smokeBillboard: {fileID: 926304933}
---- !u!114 &833448251
+  glass: {fileID: 87895917}
+  smokeBillboard: {fileID: 1695207330}
+--- !u!114 &1240843950
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 833448248}
+  m_GameObject: {fileID: 1240843947}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 6960e84d07fb87f47956e7a81d71c4e6, type: 3}
@@ -330,13 +330,13 @@ MonoBehaviour:
     PacketDelayMS: 0
     PacketJitterMS: 0
     PacketDropRate: 0
---- !u!114 &833448252
+--- !u!114 &1240843951
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 833448248}
+  m_GameObject: {fileID: 1240843947}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 593a2fe42fa9d37498c96f9a383b6521, type: 3}
@@ -345,7 +345,7 @@ MonoBehaviour:
   NetworkManagerExpanded: 0
   NetworkConfig:
     ProtocolVersion: 0
-    NetworkTransport: {fileID: 833448251}
+    NetworkTransport: {fileID: 1240843950}
     PlayerPrefab: {fileID: 0}
     Prefabs:
       NetworkPrefabsLists: []
@@ -371,13 +371,13 @@ MonoBehaviour:
     OldPrefabList: []
   RunInBackground: 1
   LogLevel: 1
---- !u!4 &833448253
+--- !u!4 &1240843952
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 833448248}
+  m_GameObject: {fileID: 1240843947}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -386,7 +386,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!21 &926304933
+--- !u!21 &1695207330
 Material:
   serializedVersion: 8
   m_ObjectHideFlags: 0
@@ -447,4 +447,4 @@ Material:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 833448253}
+  - {fileID: 1240843952}
