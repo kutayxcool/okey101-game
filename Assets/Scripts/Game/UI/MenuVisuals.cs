@@ -495,16 +495,20 @@ namespace Okey.Game
     internal sealed class MenuCameraDrift : MonoBehaviour
     {
         public bool Active;
+        public bool Focused;
         Camera cam;
         Vector2 smoothMouse;
         float phase;
+        float zoomBlend;
 
         void Awake() => cam = GetComponent<Camera>();
 
         void LateUpdate()
         {
             if (!Active || !cam) return;
-            phase += Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+            phase += dt;
+            zoomBlend = Mathf.Lerp(zoomBlend, Focused ? 1f : 0f, 1f - Mathf.Exp(-7.5f * dt));
 
             // Subtle pointer parallax in normalized screen coordinates (-1..1).
             Vector2 targetMouse = Vector2.zero;
@@ -515,19 +519,21 @@ namespace Okey.Game
                     Mathf.Clamp((p.x / Screen.width) * 2f - 1f, -1f, 1f),
                     Mathf.Clamp((p.y / Screen.height) * 2f - 1f, -1f, 1f));
             }
-            smoothMouse = Vector2.Lerp(smoothMouse, targetMouse, 1f - Mathf.Exp(-3.2f * Mathf.Min(Time.unscaledDeltaTime, 0.05f)));
+            smoothMouse = Vector2.Lerp(smoothMouse, targetMouse, 1f - Mathf.Exp(-3.2f * dt));
 
-            float driftX = Mathf.Sin(phase * 0.24f) * 0.085f + smoothMouse.x * 0.075f;
-            float driftZ = Mathf.Cos(phase * 0.19f) * 0.065f + smoothMouse.y * 0.055f;
-            float driftY = 2.74f + Mathf.Sin(phase * 0.32f) * 0.032f;
-            float roll = Mathf.Sin(phase * 0.17f) * 1.15f - smoothMouse.x * 0.85f;
-            float tiltX = 90f - smoothMouse.y * 1.1f;
-            float tiltZ = smoothMouse.x * 0.9f;
+            float sway = Mathf.Lerp(1f, 0.08f, zoomBlend);
+            float driftX = (Mathf.Sin(phase * 0.24f) * 0.085f + smoothMouse.x * 0.075f) * sway;
+            float driftZ = Mathf.Lerp(Mathf.Cos(phase * 0.19f) * 0.065f + smoothMouse.y * 0.055f, -0.02f, zoomBlend);
+            float baseY = Mathf.Lerp(2.74f, 1.82f, zoomBlend);
+            float driftY = baseY + Mathf.Sin(phase * 0.32f) * 0.032f * sway;
+            float roll = (Mathf.Sin(phase * 0.17f) * 1.15f - smoothMouse.x * 0.85f) * sway;
+            float tiltX = 90f - smoothMouse.y * 1.1f * sway;
+            float tiltZ = smoothMouse.x * 0.9f * sway;
 
             cam.transform.SetPositionAndRotation(
                 new Vector3(driftX, driftY, driftZ),
                 Quaternion.Euler(tiltX, roll, tiltZ));
-            cam.fieldOfView = 55.6f + Mathf.Sin(phase * 0.28f) * 0.65f;
+            cam.fieldOfView = Mathf.Lerp(55.6f + Mathf.Sin(phase * 0.28f) * 0.65f, 52.0f, zoomBlend);
         }
     }
 

@@ -21,6 +21,11 @@ namespace Okey.Core
         private int map;
         public int Map { get => map; set => map = Math.Max(0, Math.Min(MapNames.Length - 1, value)); }
 
+        // Mekân içinde oturulacak masa konumu: her haritada oyuncular dilediği masaya oturabilir.
+        public static readonly string[] TableSpotNames = { "Orta Masa", "Pencere Kenarı", "Çay Ocağı Yanı", "Köşe Masası" };
+        private int tableSpot;
+        public int TableSpot { get => tableSpot; set => tableSpot = Math.Max(0, Math.Min(TableSpotNames.Length - 1, value)); }
+
         // İsteğe bağlı sıra süresi (saniye): 0 = kapalı, 30 / 45 / 60 sn.
         public static readonly int[] TurnTimerPresets = { 0, 30, 45, 60 };
         private int turnSeconds;

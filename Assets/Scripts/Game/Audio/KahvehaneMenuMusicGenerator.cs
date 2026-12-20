@@ -16,7 +16,29 @@ namespace Okey.Game.Audio
         const float BeatSeconds = 0.80f; // 75 BPM relaxed cafe tempo
         const float TailSeconds = 2.40f;
 
-        static AudioClip cachedClip;
+        public static readonly string[] TrackNames =
+        {
+            "Kahvehane Nihavend",
+            "Gece Hicaz",
+            "Çay Bahçesi Akustik"
+        };
+
+        static readonly AudioClip[] cachedClips = new AudioClip[3];
+        int trackIndex;
+
+        public int TrackIndex => trackIndex;
+        public string TrackName => TrackNames[Mathf.Clamp(trackIndex, 0, TrackNames.Length - 1)];
+
+        public void SetTrack(int index)
+        {
+            trackIndex = ((index % TrackNames.Length) + TrackNames.Length) % TrackNames.Length;
+        }
+
+        public bool HasCachedTrack(int index)
+        {
+            int idx = ((index % TrackNames.Length) + TrackNames.Length) % TrackNames.Length;
+            return cachedClips[idx] != null;
+        }
 
         public int SampleRate => DefaultSampleRate;
         public int Channels => 2;
@@ -114,28 +136,37 @@ namespace Okey.Game.Audio
 
         public AudioClip GetOrCreateClip()
         {
-            if (cachedClip) return cachedClip;
-            return CacheFromSamples(GenerateStereoSamples());
+            int idx = Mathf.Clamp(trackIndex, 0, cachedClips.Length - 1);
+            if (cachedClips[idx]) return cachedClips[idx];
+            return CacheFromSamples(GenerateStereoSamplesForTrack(idx), idx);
         }
 
-        public AudioClip CacheFromSamples(float[] stereo)
+        public AudioClip CacheFromSamples(float[] stereo, int index = -1)
         {
-            if (cachedClip) return cachedClip;
+            int idx = index < 0 ? Mathf.Clamp(trackIndex, 0, cachedClips.Length - 1)
+                : ((index % cachedClips.Length) + cachedClips.Length) % cachedClips.Length;
+            if (cachedClips[idx]) return cachedClips[idx];
             int frames = stereo.Length / Channels;
-            cachedClip = AudioClip.Create("KahvehaneMenuMuzigi", frames, Channels, SampleRate, false);
-            cachedClip.SetData(stereo, 0);
-            return cachedClip;
+            cachedClips[idx] = AudioClip.Create("KahvehaneMenuMuzigi_" + idx, frames, Channels, SampleRate, false);
+            cachedClips[idx].SetData(stereo, 0);
+            return cachedClips[idx];
         }
 
-        public float[] GenerateStereoSamples()
+        public float[] GenerateStereoSamples() => GenerateStereoSamplesForTrack(trackIndex);
+
+        public float[] GenerateStereoSamplesForTrack(int track)
         {
+            int idx = ((track % TrackNames.Length) + TrackNames.Length) % TrackNames.Length;
+            int transpose = idx == 1 ? -2 : idx == 2 ? 2 : 0;
+            float decayBoost = idx == 1 ? 0.0005f : idx == 2 ? -0.0006f : 0f;
+            float bendirMul = idx == 1 ? 0.72f : idx == 2 ? 1.18f : 1f;
             int loopFrames = Mathf.RoundToInt(DurationSeconds * SampleRate);
             int tailFrames = Mathf.RoundToInt(TailSeconds * SampleRate);
             int totalFrames = loopFrames + tailFrames;
 
             var left = new float[totalFrames];
             var right = new float[totalFrames];
-            var rng = new System.Random(10101);
+            var rng = new System.Random(10101 + idx * 733);
 
             // 1. Warm velvety chord pad bed (subtle ambient depth).
             RenderPad(left, right, loopFrames);
@@ -147,28 +178,31 @@ namespace Okey.Game.Audio
                 float barBeat = bar * BeatsPerBar;
 
                 // Warm bass pluck on beat 0 and soft fifth/root on beat 2.5
-                StampPluck(left, right, barBeat, MidiToFreq(chord[0] - 12), 2.2f, 0.34f, 0.04f, 0.9965f, 0.25f, rng);
-                StampPluck(left, right, barBeat + 2.5f, MidiToFreq(chord[1] - 12), 1.4f, 0.22f, 0.06f, 0.9960f, 0.28f, rng);
+                StampPluck(left, right, barBeat, MidiToFreq(chord[0] - 12 + transpose), 2.2f, 0.34f, 0.04f, 0.9965f + decayBoost, 0.25f, rng);
+                StampPluck(left, right, barBeat + 2.5f, MidiToFreq(chord[1] - 12 + transpose), 1.4f, 0.22f, 0.06f, 0.9960f + decayBoost, 0.28f, rng);
 
                 // Gentle plucked arpeggio shimmer (right side)
-                StampPluck(left, right, barBeat + 0.5f, MidiToFreq(chord[1]), 1.6f, 0.16f, 0.28f, 0.9945f, 0.40f, rng);
-                StampPluck(left, right, barBeat + 1.5f, MidiToFreq(chord[2]), 1.6f, 0.18f, 0.32f, 0.9945f, 0.42f, rng);
-                StampPluck(left, right, barBeat + 2.0f, MidiToFreq(chord[3]), 1.6f, 0.15f, 0.36f, 0.9940f, 0.45f, rng);
-                StampPluck(left, right, barBeat + 3.0f, MidiToFreq(chord[2]), 1.2f, 0.14f, 0.30f, 0.9940f, 0.42f, rng);
+                StampPluck(left, right, barBeat + 0.5f, MidiToFreq(chord[1] + transpose), 1.6f, 0.16f, 0.28f, 0.9945f + decayBoost, 0.40f, rng);
+                StampPluck(left, right, barBeat + 1.5f, MidiToFreq(chord[2] + transpose), 1.6f, 0.18f, 0.32f, 0.9945f + decayBoost, 0.42f, rng);
+                StampPluck(left, right, barBeat + 2.0f, MidiToFreq(chord[3] + transpose), 1.6f, 0.15f, 0.36f, 0.9940f + decayBoost, 0.45f, rng);
+                StampPluck(left, right, barBeat + 3.0f, MidiToFreq(chord[2] + transpose), 1.2f, 0.14f, 0.30f, 0.9940f + decayBoost, 0.42f, rng);
 
                 // Subtle wooden bendir frame-drum groove (cozy cafe pulse)
-                StampBendir(left, right, barBeat + 0.0f, isDum: true, amp: 0.13f, rng);
-                StampBendir(left, right, barBeat + 1.0f, isDum: false, amp: 0.055f, rng);
-                StampBendir(left, right, barBeat + 2.5f, isDum: true, amp: 0.095f, rng);
-                StampBendir(left, right, barBeat + 3.0f, isDum: false, amp: 0.060f, rng);
+                StampBendir(left, right, barBeat + 0.0f, isDum: true, amp: 0.13f * bendirMul, rng);
+                StampBendir(left, right, barBeat + 1.0f, isDum: false, amp: 0.055f * bendirMul, rng);
+                StampBendir(left, right, barBeat + 2.5f, isDum: true, amp: 0.095f * bendirMul, rng);
+                StampBendir(left, right, barBeat + 3.0f, isDum: false, amp: 0.060f * bendirMul, rng);
             }
 
             // 3. Lead acoustic Ud / nylon melody (left-center warmth).
             for (int i = 0; i < Melody.Length; i++)
             {
                 var n = Melody[i];
-                StampPluck(left, right, n.Beat, MidiToFreq(n.Midi), n.DurationBeats + 0.7f,
-                    n.Velocity * 0.46f, n.Pan, 0.9958f, 0.48f, rng);
+                int midi = n.Midi + transpose;
+                if (idx == 1 && (i % 4 == 1)) midi -= 1; // Hicaz color shift
+                else if (idx == 2 && (i % 5 == 2)) midi += 2; // Airy garden lift
+                StampPluck(left, right, n.Beat, MidiToFreq(midi), n.DurationBeats + 0.7f,
+                    n.Velocity * 0.46f, n.Pan, 0.9958f + decayBoost, idx == 2 ? 0.56f : 0.48f, rng);
             }
 
             // 4. Warm stereo wooden-room reverb (parallel Schroeder comb filters).

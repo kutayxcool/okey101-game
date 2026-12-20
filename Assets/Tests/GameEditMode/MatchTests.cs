@@ -667,14 +667,21 @@ namespace Okey.Tests
         }
 
         [Test]
-        public void SeedsPropStatesSyncAcrossPlayers()
+        public void ChangeSeatMovesPlayerToAnyAvailableChairBeforeStart()
         {
-            match.Handle(0, new Command { kind = Intent.Prop, value = (int)PropState.SeedsHand });
-            Assert.AreEqual(PropState.SeedsHand, output.views[1].chairs[0].prop);
-            match.Handle(0, new Command { kind = Intent.Prop, value = (int)PropState.SeedsCrack });
-            Assert.AreEqual(PropState.SeedsCrack, output.views[1].chairs[0].prop);
-            match.Handle(0, new Command { kind = Intent.Prop, value = (int)PropState.Rest });
-            Assert.AreEqual(PropState.Rest, output.views[1].chairs[0].prop);
+            var localOutput = new Output();
+            var m = new Match(localOutput, RuleMode.Strict, Difficulty.Normal, new System.Random(7));
+            Assert.True(m.Join(0, "Kurucu", 0));
+            Assert.AreEqual(0, m.Seat(0));
+            m.Handle(0, new Command { kind = Intent.ChangeSeat, value = 2 });
+            Assert.AreEqual(2, m.Seat(0));
+            Assert.True(m.Join(1, "Misafir", 1));
+            Assert.AreEqual(0, m.Seat(1));
+            m.Handle(0, new Command { kind = Intent.ChangeSeat, value = 3 });
+            Assert.AreEqual(3, m.Seat(1));
+            // Host can still start the game from seat 2.
+            m.Handle(2, new Command { kind = Intent.Start });
+            Assert.True(localOutput.views[0].playing);
         }
 
         [Test]

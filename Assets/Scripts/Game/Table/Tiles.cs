@@ -50,6 +50,57 @@ namespace Okey.Game
             }
         }
 
+        // Bakes all 53 SDF tile textures on a background thread so the startup splash never freezes,
+        // then uploads 2 textures per frame on the main thread (~1 ms/frame).
+        public static IEnumerator PrewarmAllFacesAsync(Action<float> onProgress = null)
+        {
+            if (prewarming) yield break;
+            prewarming = true;
+            try
+            {
+                if (!body) body = Bevel();
+                EnsureMaterials();
+                var needed = new List<int>(faces.Length);
+                for (int key = 0; key < faces.Length; key++)
+                    if (!faces[key]) needed.Add(key);
+                if (needed.Count == 0) { onProgress?.Invoke(1f); yield break; }
+
+                int doneBake = 0;
+                var buffers = new Color32[needed.Count][];
+                var task = System.Threading.Tasks.Task.Run(() =>
+                {
+                    System.Threading.Tasks.Parallel.For(0, needed.Count, i =>
+                    {
+                        buffers[i] = BakeFacePixels(new Tile(needed[i] * 2));
+                        System.Threading.Interlocked.Increment(ref doneBake);
+                    });
+                });
+
+                while (!task.IsCompleted)
+                {
+                    onProgress?.Invoke(0.70f * ((float)doneBake / needed.Count));
+                    yield return null;
+                }
+                if (task.IsFaulted) yield break;
+
+                for (int i = 0; i < needed.Count; i++)
+                {
+                    int key = needed[i];
+                    if (!faces[key] && buffers[i] != null)
+                        faces[key] = MaterialFromPixels(buffers[i]);
+                    if ((i & 1) == 1 || i == needed.Count - 1)
+                    {
+                        onProgress?.Invoke(0.70f + 0.30f * ((float)(i + 1) / needed.Count));
+                        yield return null;
+                    }
+                }
+            }
+            finally
+            {
+                prewarming = false;
+            }
+        }
+
         public static Transform Make(Transform parent, Vector3 pos, int id, float width, bool flat = false, bool selected = false)
         {
             if (!body) body = Bevel();
@@ -199,10 +250,22 @@ namespace Okey.Game
         }
 
         // Smooth analytical SDF renderer for realistic engraved Okey tile typography.
-        static Material Draw(Tile tile)
+        static Material Draw(Tile tile) => MaterialFromPixels(BakeFacePixels(tile));
+
+        static Material MaterialFromPixels(Color32[] pixels)
         {
             var tex = new Texture2D(TexW, TexH, TextureFormat.RGBA32, true)
                 { wrapMode = TextureWrapMode.Clamp, anisoLevel = 8, filterMode = FilterMode.Trilinear };
+            tex.SetPixels32(pixels);
+            tex.Apply(true, true);
+            var mat = new Material(ivory);
+            mat.SetTexture("_BaseMap", tex);
+            return mat;
+        }
+
+        // Thread-safe CPU SDF rasterizer (no UnityEngine object creation).
+        static Color32[] BakeFacePixels(Tile tile)
+        {
             var inkPalette = new[]
             {
                 new Color(.76f, .07f, .08f), // Kırmızı
@@ -261,12 +324,7 @@ namespace Okey.Game
                     pixels[row + px] = (Color32)col;
                 }
             }
-
-            tex.SetPixels32(pixels);
-            tex.Apply(true, true);
-            var mat = new Material(ivory);
-            mat.SetTexture("_BaseMap", tex);
-            return mat;
+            return pixels;
         }
 
         static float Smooth(float a, float b, float x)
@@ -281,14 +339,6 @@ namespace Okey.Game
             float aspect = (float)TexW / TexH;
             Vector2 dotDelta = new((nx - .5f) * aspect, ny - .175f);
             float d = dotDelta.magnitude - .046f;
-
-            // Small curved distinguisher bar under 6 and 9 so they're instantly clear from any angle.
-            if (number == 6 || number == 9)
-            {
-                float bar = SegDist(new Vector2(nx * aspect, ny),
-                    new Vector2(.37f * aspect, .258f), new Vector2(.63f * aspect, .258f)) - .014f;
-                d = Mathf.Min(d, bar);
-            }
 
             // Number area: ny in [0.33, 0.89], centered horizontally.
             const float top = .885f, bot = .340f, h = top - bot;

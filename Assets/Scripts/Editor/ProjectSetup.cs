@@ -5,6 +5,7 @@ using Okey.Game;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -58,8 +59,9 @@ namespace Okey.EditorTools
             }
             QualitySettings.SetQualityLevel(current, false);
             PlayerSettings.companyName = PlayerSettings.productName = "Okey 101 Kahvehane";
-            PlayerSettings.bundleVersion = "1.12.0";
+            PlayerSettings.bundleVersion = "1.13.0";
             PlayerSettings.runInBackground = true;
+            AssignApplicationIcon();
             var settings = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0]);
             settings.FindProperty("activeInputHandler").intValue = 1;
             settings.ApplyModifiedPropertiesWithoutUndo();
@@ -172,6 +174,127 @@ namespace Okey.EditorTools
             Effect<Vignette>().intensity.Override(.28f);
             EditorUtility.SetDirty(profile);
             return profile;
+        }
+
+        // Generates a crisp 256x256 kahvehane Okey tile application icon and assigns it as the Windows/Default icon.
+        static void AssignApplicationIcon()
+        {
+            if (!AssetDatabase.IsValidFolder("Assets/Art")) AssetDatabase.CreateFolder("Assets", "Art");
+            if (!AssetDatabase.IsValidFolder("Assets/Art/Icons")) AssetDatabase.CreateFolder("Assets/Art", "Icons");
+            const string iconPath = "Assets/Art/Icons/OkeyIcon.png";
+            const int size = 256;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            var px = new Color32[size * size];
+
+            float RoundBox(float x, float y, float bx, float by, float r)
+            {
+                float qx = Mathf.Abs(x) - (bx - r);
+                float qy = Mathf.Abs(y) - (by - r);
+                return Mathf.Sqrt(Mathf.Max(qx, 0f) * Mathf.Max(qx, 0f) + Mathf.Max(qy, 0f) * Mathf.Max(qy, 0f))
+                    + Mathf.Min(Mathf.Max(qx, qy), 0f) - r;
+            }
+            float Seg(Vector2 p, Vector2 a, Vector2 b)
+            {
+                Vector2 pa = p - a, ba = b - a;
+                float h = Mathf.Clamp01(Vector2.Dot(pa, ba) / Mathf.Max(1e-6f, Vector2.Dot(ba, ba)));
+                return (pa - ba * h).magnitude;
+            }
+            float Arc(Vector2 p, Vector2 c, float rx, float ry, float a0, float a1)
+            {
+                float best = 1e6f;
+                Vector2 prev = c + new Vector2(Mathf.Cos(a0 * Mathf.Deg2Rad) * rx, Mathf.Sin(a0 * Mathf.Deg2Rad) * ry);
+                for (int i = 1; i <= 14; i++)
+                {
+                    float a = Mathf.Lerp(a0, a1, i / 14f) * Mathf.Deg2Rad;
+                    Vector2 cur = c + new Vector2(Mathf.Cos(a) * rx, Mathf.Sin(a) * ry);
+                    best = Mathf.Min(best, Seg(p, prev, cur));
+                    prev = cur;
+                }
+                return best;
+            }
+
+            float half = size * 0.5f;
+            float cosT = Mathf.Cos(8f * Mathf.Deg2Rad), sinT = Mathf.Sin(8f * Mathf.Deg2Rad);
+
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float cx = x + 0.5f - half;
+                    float cy = y + 0.5f - half;
+                    float dOuter = RoundBox(cx, cy, half - 6f, half - 6f, 44f);
+                    float alpha = Mathf.Clamp01(0.5f - dOuter);
+                    if (alpha <= 0.001f) { px[y * size + x] = new Color32(0, 0, 0, 0); continue; }
+
+                    // Rich emerald felt gradient with warm top-center spotlight.
+                    float rad = Mathf.Clamp01(new Vector2(cx, cy - 20f).magnitude / (half * 1.15f));
+                    Color col = Color.Lerp(new Color(0.11f, 0.42f, 0.31f), new Color(0.05f, 0.19f, 0.14f), rad);
+
+                    // Warm antique gold rim.
+                    float rimBand = Mathf.Clamp01(1f - Mathf.Abs(dOuter + 8f) / 4.2f);
+                    col = Color.Lerp(col, new Color(0.92f, 0.74f, 0.42f), rimBand * 0.92f);
+
+                    // Soft drop shadow behind the tilted ivory Okey tile.
+                    float sx = (cx - 6f) * cosT - (cy + 8f) * sinT;
+                    float sy = (cx - 6f) * sinT + (cy + 8f) * cosT;
+                    float dShadow = RoundBox(sx, sy, 66f, 88f, 14f);
+                    float shadow = Mathf.Clamp01(1f - Mathf.Clamp01((dShadow + 4f) / 18f));
+                    col = Color.Lerp(col, new Color(0.02f, 0.06f, 0.04f), shadow * 0.55f);
+
+                    // Tilted ivory Okey tile body.
+                    float tx = cx * cosT - cy * sinT;
+                    float ty = cx * sinT + cy * cosT;
+                    float dTile = RoundBox(tx, ty, 66f, 88f, 14f);
+                    if (dTile < 1.5f)
+                    {
+                        float tMask = Mathf.Clamp01(0.5f - dTile);
+                        float shade = Mathf.Clamp01((ty + 88f) / 176f);
+                        Color ivory = Color.Lerp(new Color(0.89f, 0.85f, 0.75f), new Color(0.98f, 0.95f, 0.88f), shade);
+                        float tileRim = Mathf.Clamp01(1f - Mathf.Abs(dTile + 2.5f) / 2.2f);
+                        ivory = Color.Lerp(ivory, new Color(0.76f, 0.68f, 0.54f), tileRim * 0.65f);
+
+                        // Crimson "13" + classic recessed dot.
+                        Color crimson = new Color(0.74f, 0.10f, 0.10f);
+                        Vector2 tp = new Vector2(tx, ty);
+                        float dInk = (tp - new Vector2(0f, -50f)).magnitude - 10.5f; // bottom dot
+                        // Digit '1' on the left
+                        dInk = Mathf.Min(dInk, Seg(tp, new Vector2(-24f, -12f), new Vector2(-24f, 52f)) - 7.5f);
+                        dInk = Mathf.Min(dInk, Seg(tp, new Vector2(-42f, 36f), new Vector2(-24f, 52f)) - 6.8f);
+                        dInk = Mathf.Min(dInk, Seg(tp, new Vector2(-40f, -12f), new Vector2(-8f, -12f)) - 6.8f);
+                        // Digit '3' on the right
+                        dInk = Mathf.Min(dInk, Arc(tp, new Vector2(18f, 36f), 20f, 16f, 152f, -90f) - 7.2f);
+                        dInk = Mathf.Min(dInk, Arc(tp, new Vector2(18f, 4f), 22f, 17f, 90f, -155f) - 7.2f);
+
+                        float inkMask = Mathf.Clamp01(0.5f - dInk * 0.7f);
+                        ivory = Color.Lerp(ivory, crimson, inkMask);
+                        col = Color.Lerp(col, ivory, tMask);
+                    }
+
+                    col.a = alpha;
+                    px[y * size + x] = (Color32)col;
+                }
+
+            tex.SetPixels32(px);
+            tex.Apply(false, false);
+            File.WriteAllBytes(iconPath, tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+            AssetDatabase.ImportAsset(iconPath, ImportAssetOptions.ForceSynchronousImport);
+
+            if (AssetImporter.GetAtPath(iconPath) is TextureImporter importer)
+            {
+                importer.textureType = TextureImporterType.Default;
+                importer.alphaIsTransparency = true;
+                importer.mipmapEnabled = false;
+                importer.npotScale = TextureImporterNPOTScale.None;
+                importer.textureCompression = TextureImporterCompression.Uncompressed;
+                importer.SaveAndReimport();
+            }
+
+            var iconAsset = AssetDatabase.LoadAssetAtPath<Texture2D>(iconPath);
+            if (iconAsset)
+            {
+                PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { iconAsset }, IconKind.Any);
+                PlayerSettings.SetIcons(NamedBuildTarget.Standalone, new[] { iconAsset }, IconKind.Application);
+            }
         }
     }
 

@@ -92,7 +92,7 @@ namespace Okey.Game
             me = v.me;
             cardMode = v.IsPisti && v.pisti != null;
             room = Root(null, "Masa");
-            Room.Build(room, v.map);
+            Room.Build(room, v.map, v.tableSpot);
             var centerLamp = room.Find("Sarkıt");
             centerLampMeshes = centerLamp ? centerLamp.GetComponentsInChildren<Renderer>(true) : Array.Empty<Renderer>();
             Radio = new Radio(room, app);
@@ -1074,7 +1074,6 @@ namespace Okey.Game
             if (myChair.prop != PropState.Rest) return null;
             if (Tea.Target.IntersectRay(ray)) return myChair.sip >= Chair.Empty ? PropState.TeaClink : PropState.TeaHand;
             if (Rosary.Target.IntersectRay(ray)) return PropState.RosaryHand;
-            if (Seeds.Target.IntersectRay(ray)) return PropState.SeedsHand;
             if (Cigarette.PackTarget.IntersectRay(ray)) return PropState.CigaretteUnlit;
             if (Cigarette.LighterTarget.IntersectRay(ray)) return PropState.CigaretteLighting;
             if (Cigarette.Target.IntersectRay(ray)) return PropState.CigaretteHand;

@@ -12,8 +12,7 @@ namespace Okey.Game
         readonly Tea tea;
         readonly Cigarette cigarette;
         readonly Rosary rosary;
-        readonly Seeds seeds;
-        float teaLift, cigaretteLift, rosaryLift, seedsLift, toMouth, lighterLift, lastCigActiveAt;
+        float teaLift, cigaretteLift, rosaryLift, toMouth, lighterLift, lastCigActiveAt;
         static readonly Vector3 Hand = new(-.35f, 1.12f, -1.27f);
         static readonly Vector3 Lips = new(0, -.099f, .166f);
         readonly bool local;
@@ -38,7 +37,6 @@ namespace Okey.Game
             tea = new Tea(root);
             cigarette = new Cigarette(root);
             rosary = new Rosary(root);
-            seeds = new Seeds(root);
             figure = SeatedFigure.Create(root, style, local);
             if (figure != null) return;
             style %= 4;
@@ -171,9 +169,6 @@ namespace Okey.Game
         static bool IsRosaryState(PropState s) =>
             s is PropState.RosaryHand or PropState.RosaryPull;
 
-        static bool IsSeedsState(PropState s) =>
-            s is PropState.SeedsHand or PropState.SeedsCrack;
-
         void PositionLighter(bool lighting, float t)
         {
             lighterLift = Mathf.Lerp(lighterLift, lighting ? 1 : 0, t);
@@ -189,14 +184,12 @@ namespace Okey.Game
             bool teaClink = state == PropState.TeaClink;
             bool cigaretteHeld = IsCigState(state);
             bool rosaryHeld = IsRosaryState(state);
-            bool seedsHeld = IsSeedsState(state);
             bool usingCig = state is PropState.CigaretteMouth or PropState.CigaretteLighting;
-            bool usingProp = state == PropState.TeaMouth || usingCig || state == PropState.SeedsCrack;
+            bool usingProp = state == PropState.TeaMouth || usingCig;
             bool lighting = state == PropState.CigaretteLighting;
             teaLift = Mathf.Lerp(teaLift, teaHeld ? 1 : 0, t);
             cigaretteLift = Mathf.Lerp(cigaretteLift, cigaretteHeld ? 1 : 0, t);
             rosaryLift = Mathf.Lerp(rosaryLift, rosaryHeld ? 1 : 0, t);
-            seedsLift = Mathf.Lerp(seedsLift, seedsHeld ? 1 : 0, t);
             toMouth = Mathf.Lerp(toMouth, usingProp ? 1 : 0, t);
 
             // Blend the reach, not camera transforms. A fast turn must not sweep a prop through the eye.
@@ -221,7 +214,6 @@ namespace Okey.Game
             else if (teaClink) wrist = Tea.Rest + new Vector3(Mathf.Cos(Time.time * 16f) * .018f, .095f, Mathf.Sin(Time.time * 16f) * .018f);
             else if (cigaretteHeld) wrist = Vector3.Lerp(cigHand, cigMouth, toMouth);
             else if (rosaryHeld) wrist = rosHand + (state == PropState.RosaryPull ? new Vector3(0, Mathf.Sin(Time.time * 14f) * .014f, 0) : default);
-            else if (seedsHeld) wrist = Vector3.Lerp(rosHand, cigMouth + new Vector3(0, Mathf.Sin(Time.time * 15f) * .015f, 0), toMouth);
             arms[0].Move(wrist, usingProp ? 1 : t);
 
             // Anchor cigarette clearly above/between index & middle fingers so it's never hidden inside the palm.
@@ -236,10 +228,6 @@ namespace Okey.Game
             var rosaryGrip = arms[0].palm.localPosition + new Vector3(.015f, -.012f, .022f);
             rosary.Body.localPosition = Vector3.Lerp(Rosary.Rest, rosaryGrip, rosaryLift);
             rosary.Tick(rosaryHeld, state == PropState.RosaryPull);
-
-            seeds.HandCluster.localPosition = Vector3.Lerp(Seeds.Rest, arms[0].palm.localPosition + new Vector3(.01f, .01f, .02f), seedsLift);
-            MouthPose(out var seedMouth, out _);
-            seeds.Tick(seedsHeld, state == PropState.SeedsCrack, seedMouth);
         }
 
         void MoveSeatedProps(PropState state, float t)
@@ -251,14 +239,11 @@ namespace Okey.Game
             bool cigAtMouth = state is PropState.CigaretteMouth or PropState.CigaretteLighting;
             bool lighting = state == PropState.CigaretteLighting;
             bool rosaryHeld = IsRosaryState(state);
-            bool seedsHeld = IsSeedsState(state);
-            bool crackingSeeds = state == PropState.SeedsCrack;
 
             teaLift = Mathf.Lerp(teaLift, teaHeld ? 1 : 0, t);
             cigaretteLift = Mathf.Lerp(cigaretteLift, cigHeld ? 1 : 0, t);
             rosaryLift = Mathf.Lerp(rosaryLift, rosaryHeld ? 1 : 0, t);
-            seedsLift = Mathf.Lerp(seedsLift, seedsHeld ? 1 : 0, t);
-            toMouth = Mathf.Lerp(toMouth, (drinking || cigAtMouth || crackingSeeds) ? 1 : 0, t);
+            toMouth = Mathf.Lerp(toMouth, (drinking || cigAtMouth) ? 1 : 0, t);
 
             var rest = new Vector3(-.41f, .84f, -1.36f);
             var view = local ? ViewRotation : figure.Gaze;
@@ -316,15 +301,6 @@ namespace Okey.Game
                 float pitch = pulling ? Mathf.Cos(Time.time * 21.4f) * 10f : 6f;
                 figure.MoveLeft(rosHand, pulling ? Mathf.Min(1f, t * 1.6f) : t, roll, pitch);
             }
-            else if (seedsHeld)
-            {
-                var handPose = new Vector3(-.30f, 1.12f, -1.27f);
-                var mouthPose = local
-                    ? Eye + Board.CameraLift + ClampedMouthGaze * new Vector3(-.04f, -.14f, .26f)
-                    : figure.Mouth + figure.Gaze * new Vector3(-.02f, -.03f, .03f);
-                if (crackingSeeds) mouthPose += new Vector3(0, Mathf.Sin(Time.time * 16f) * .014f, 0);
-                figure.MoveLeft(Vector3.Lerp(handPose, mouthPose, toMouth), crackingSeeds ? Mathf.Min(1f, t * 1.6f) : t, 72f, -12f);
-            }
             else if (!teaHeld)
             {
                 figure.MoveLeft(rest, t);
@@ -370,10 +346,6 @@ namespace Okey.Game
             var rosaryAnchor = solvedFinger + fDir * .058f + new Vector3(.026f, .016f, .012f);
             rosary.Body.localPosition = Vector3.Lerp(Rosary.Rest, rosaryAnchor, rosaryLift);
             rosary.Tick(rosaryHeld, state == PropState.RosaryPull);
-
-            seeds.HandCluster.localPosition = Vector3.Lerp(Seeds.Rest, solvedFinger + fDir * .025f, seedsLift);
-            MouthPose(out var mPos, out _);
-            seeds.Tick(seedsHeld, crackingSeeds, mPos);
         }
 
         public void Tick(Chair c)

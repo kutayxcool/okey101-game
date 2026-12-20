@@ -19,10 +19,15 @@ namespace Okey.Game.Audio
         bool isMenuActive;
         float currentVolume;
         float volumeScale = 1f;
+        int trackIndex;
+        bool loadingTrack;
 
         public bool IsEnabled => isEnabled;
         public bool IsMenuActive => isMenuActive;
         public float VolumeScale => volumeScale;
+        public int TrackIndex => trackIndex;
+        public string CurrentTrackName =>
+            generator is KahvehaneMenuMusicGenerator k ? k.TrackName : "Kahvehane Müziği";
 
         public void Initialize(IMenuMusicGenerator musicGenerator, bool enabled)
         {
@@ -56,9 +61,51 @@ namespace Okey.Game.Audio
             volumeScale = Mathf.Clamp01(scale);
         }
 
+        public void SelectTrack(int index)
+        {
+            int count = KahvehaneMenuMusicGenerator.TrackNames.Length;
+            trackIndex = ((index % count) + count) % count;
+            if (generator is KahvehaneMenuMusicGenerator k)
+            {
+                k.SetTrack(trackIndex);
+                if (Application.isBatchMode || !source) return;
+                if (k.HasCachedTrack(trackIndex))
+                {
+                    source.clip = k.GetOrCreateClip();
+                    currentVolume = 0f;
+                    if (isMenuActive && isEnabled) source.Play();
+                }
+                else
+                {
+                    StartCoroutine(LoadTrackAsync(k, trackIndex));
+                }
+            }
+        }
+
+        public void NextTrack() => SelectTrack(trackIndex + 1);
+        public void PrevTrack() => SelectTrack(trackIndex - 1);
+
+        System.Collections.IEnumerator LoadTrackAsync(KahvehaneMenuMusicGenerator k, int idx)
+        {
+            loadingTrack = true;
+            var task = System.Threading.Tasks.Task.Run(() => k.GenerateStereoSamplesForTrack(idx));
+            while (!task.IsCompleted) yield return null;
+            loadingTrack = false;
+            if (!task.IsFaulted && task.Result != null)
+            {
+                var clip = k.CacheFromSamples(task.Result, idx);
+                if (idx == trackIndex && source)
+                {
+                    source.clip = clip;
+                    currentVolume = 0f;
+                    if (isMenuActive && isEnabled) source.Play();
+                }
+            }
+        }
+
         void EnsurePlaybackState()
         {
-            if (Application.isBatchMode || !source || generator == null) return;
+            if (Application.isBatchMode || !source || generator == null || loadingTrack) return;
             if (isMenuActive && isEnabled)
             {
                 if (!source.clip) source.clip = generator.GetOrCreateClip();
@@ -70,7 +117,7 @@ namespace Okey.Game.Audio
         {
             if (Application.isBatchMode || !source) return;
 
-            bool shouldPlay = isMenuActive && isEnabled;
+            bool shouldPlay = isMenuActive && isEnabled && !loadingTrack;
             float target = shouldPlay ? MaxMusicVolume * volumeScale : 0f;
             float speed = shouldPlay ? FadeInSpeed : FadeOutSpeed;
             currentVolume = Mathf.MoveTowards(currentVolume, target, Time.unscaledDeltaTime * speed);

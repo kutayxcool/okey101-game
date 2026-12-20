@@ -9,21 +9,25 @@ namespace Okey.Game
         const int Walnut = 0x633521, Oak = 0xb77944, Brass = 0xcb9950;
         // map: 0 Mahalle Kahvesi, 1 Cerrahpaşalılar Kahvehanesi, 2 Yazlık Çay Bahçesi (RoomRules.MapNames).
         // Ana masa, oyuncu lambaları, çay ocağı ve tavan lambası her haritada aynı yerdedir; Cemal Dayı'nın yolu değişmez.
-        public static void Build(Transform root, int map = 0)
+        public static void Build(Transform root, int map = 0, int tableSpot = 0)
         {
+            var venue = Root(root, "Mekan");
+            ApplyTableSpot(venue, tableSpot);
             if (map == 1)
             {
-                CerrahpasaRoom.Build(root);
+                CerrahpasaRoom.Build(venue);
+                ClearNearbySideTables(venue);
                 Lamp(root, true);
-                TeaCorner(root);
+                TeaCorner(venue);
                 MainTable(root);
                 return;
             }
             if (map == 2)
             {
-                TeaGardenRoom.Build(root);
+                TeaGardenRoom.Build(venue);
+                ClearNearbySideTables(venue);
                 Lamp(root, true);
-                TeaCorner(root);
+                TeaCorner(venue);
                 MainTable(root);
                 return;
             }
@@ -35,14 +39,14 @@ namespace Okey.Game
             RenderSettings.fogColor = new Color(.032f, .023f, .019f);
             RenderSettings.fogDensity = .135f;
             if (Current && Current.floor)
-                Block(root, new(0, -.05f, 0), new(12, .1f, 12), Current.floor, Oak);
+                Block(venue, new(0, -.05f, 0), new(12, .1f, 12), Current.floor, Oak);
             else
                 for (int i = 0; i < 30; i++)
-                    Box(root, new(-5.8f + i * .4f, -.055f, 0), new(.396f, .1f, 12), i % 3 == 0 ? 0x845336 : 0x74482e);
-            Box(root, new(0, 4, 0), new(12, .1f, 12), 0xcabb9c);
+                    Box(venue, new(-5.8f + i * .4f, -.055f, 0), new(.396f, .1f, 12), i % 3 == 0 ? 0x845336 : 0x74482e);
+            Box(venue, new(0, 4, 0), new(12, .1f, 12), 0xcabb9c);
             for (int i = 0; i < 4; i++)
             {
-                var wall = Root(root, "Duvar");
+                var wall = Root(venue, "Duvar");
                 wall.localRotation = Quaternion.Euler(0, i * 90, 0);
                 Block(wall, new(0, 2, 6), new(12, 4, .1f), Current?.plaster, 0xcca572);
                 Block(wall, new(0, .59f, 5.9f), new(12, 1.18f, .08f), Current?.panels, Walnut);
@@ -75,12 +79,51 @@ namespace Okey.Game
                 Box(wall, new(-2.55f, 2.58f, 5.68f), new(2.36f, .05f, .09f), Walnut);
                 Box(wall, new(-2.55f, 1.38f, 5.65f), new(2.58f, .08f, .32f), Brass);
             }
+            ClearNearbySideTables(venue);
             Lamp(root, true);
-            var fan = Place(root, "ceiling_fan", new(-2.48f, 3.31f, 0));
+            var fan = Place(venue, "ceiling_fan", new(-2.48f, 3.31f, 0));
             if (fan) fan.gameObject.AddComponent<CeilingFan>();
-            if (!Place(root, "wall_clock", new(.13f, 2.72f, 5.87f))) Clock(root);
-            TeaCorner(root);
+            if (!Place(venue, "wall_clock", new(.13f, 2.72f, 5.87f))) Clock(venue);
+            TeaCorner(venue);
             MainTable(root);
+        }
+
+        static void ApplyTableSpot(Transform venue, int tableSpot)
+        {
+            switch (tableSpot)
+            {
+                case 1: // Pencere Kenarı
+                    venue.localPosition = new Vector3(1.45f, 0f, -1.55f);
+                    venue.localRotation = Quaternion.Euler(0f, 90f, 0f);
+                    break;
+                case 2: // Çay Ocağı Yanı
+                    venue.localPosition = new Vector3(-0.30f, 0f, -1.45f);
+                    venue.localRotation = Quaternion.identity;
+                    break;
+                case 3: // Köşe Masası
+                    venue.localPosition = new Vector3(-1.35f, 0f, 1.30f);
+                    venue.localRotation = Quaternion.Euler(0f, -90f, 0f);
+                    break;
+                default: // Orta Masa
+                    venue.localPosition = Vector3.zero;
+                    venue.localRotation = Quaternion.identity;
+                    break;
+            }
+        }
+
+        // Seçilen masa konumunda aktif oyun masasıyla çakışabilecek yan dekor masalarını gizle.
+        static void ClearNearbySideTables(Transform venue)
+        {
+            var root = venue.parent;
+            if (!root) return;
+            foreach (var child in venue.GetComponentsInChildren<Transform>(true))
+            {
+                if (!child || child == venue) continue;
+                if (child.name != "Masa" && child.name != "YanMasa") continue;
+                var local = root.InverseTransformPoint(child.position);
+                if (new Vector2(local.x, local.z).magnitude < 3.0f)
+                    child.gameObject.SetActive(false);
+            }
         }
 
         static void Clock(Transform root)
