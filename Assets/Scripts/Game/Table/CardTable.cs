@@ -14,7 +14,7 @@ namespace Okey.Game
         public const float W = .074f, H = .104f, T = .0014f, Felt = .7625f;
         // Uzaktan okunsun diye ortadaki yığın ve kendi elin gerçek boydan büyük.
         const float HandScale = 1.3f, PileScale = 1.65f, DeckScale = 1.3f;
-        static Material body, back;
+        static Material body, back, ink;
         static Font font;
         static AudioClip flick, sweep;
 
@@ -53,6 +53,9 @@ namespace Okey.Game
         {
             if (body) return;
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            // Yazı malzemesi derinlik testli olmalı: yoksa yığında alttaki kartların yazısı üsttekinin üstüne biner.
+            ink = new Material(font.material) { name = "KartYazısı" };
+            ink.SetFloat("unity_GUIZTestMode", (float)UnityEngine.Rendering.CompareFunction.LessEqual);
             body = new Material(Bootstrap.Current.lit);
             body.SetColor("_BaseColor", new Color32(226, 220, 207, 255));
             body.SetFloat("_Smoothness", .08f);
@@ -172,7 +175,7 @@ namespace Okey.Game
             t.localRotation = Quaternion.Euler(90, yaw, 0);
             var tm = t.gameObject.AddComponent<TextMesh>();
             tm.font = font;
-            if (font && font.material) t.GetComponent<MeshRenderer>().sharedMaterial = font.material;
+            t.GetComponent<MeshRenderer>().sharedMaterial = ink;
             tm.text = text;
             tm.fontSize = 64;
             tm.characterSize = .5f;
@@ -264,6 +267,7 @@ namespace Okey.Game
                 keep.Add(id);
                 if (!faces.ContainsKey(id)) faces[id] = MakeCard(id, DeckTop());
                 SetHit(faces[id], id, true);
+                faces[id].ShowFace(true);
             }
             var pile = info.pile ?? new int[0];
             int down = 0;
@@ -278,6 +282,8 @@ namespace Okey.Game
                     m = faces[id] = MakeCard(id, from);
                 }
                 SetHit(m, id, false);
+                // Yazılar derinlik testi yapmaz: üst üste binmesin diye yalnızca en üstteki kartın yüzü yazılı.
+                m.ShowFace(i == pile.Length - 1);
                 m.Set(PilePose(i, id), PileScale);
             }
             int taker = info.lastCapturer >= 0 ? info.lastCapturer : me;
@@ -357,8 +363,18 @@ namespace Okey.Game
             scale = size;
         }
 
+        bool faceShown = true;
+        public void ShowFace(bool on)
+        {
+            if (faceShown == on) return;
+            faceShown = on;
+            foreach (var text in GetComponentsInChildren<TextMesh>(true))
+                text.GetComponent<MeshRenderer>().enabled = on;
+        }
+
         public void Retire((Vector3 pos, Quaternion rot) to)
         {
+            ShowFace(false);
             Set(to);
             dieAt = Time.time + .55f;
             var hit = GetComponent<Hit>();
