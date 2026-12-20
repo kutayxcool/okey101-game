@@ -172,7 +172,7 @@ namespace Okey.Game
                     {
                         teaDelivered = true;
                         SetTeaVisible(false);
-                        if (sfx && serveClink) sfx.PlayOneShot(serveClink, .75f);
+                        if (sfx) sfx.PlayOneShot(SoundBank.Pick("Sounds/Ambience", "cay_") ?? serveClink, .75f);
 
                         int remarkIdx = -1;
                         float now = Application.isPlaying ? Time.unscaledTime : lastRemarkAt + 25f;

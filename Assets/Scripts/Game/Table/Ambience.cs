@@ -3,7 +3,6 @@ using static Okey.Game.Shapes;
 
 namespace Okey.Game
 {
-    // Procedural kahvehane ambience: soft background murmur, distant tile shuffling & teacup clinks, deal shuffle SFX.
     internal sealed class Ambience
     {
         readonly AudioSource roomLoop, fxSource, distantSource;
@@ -18,11 +17,19 @@ namespace Okey.Game
             EnsureClips();
 
             roomLoop = Root(root, "KahveOrtamSesi").gameObject.AddComponent<AudioSource>();
-            roomLoop.clip = map == 2 ? gardenClip : murmurClip;
+            string loop = map switch { 1 => "kalabalik_dongu", 2 => "bahce_dongu", _ => "kahvehane_dongu" };
+            roomLoop.clip = Resources.Load<AudioClip>("Sounds/Ambience/" + loop);
+            if (!roomLoop.clip) roomLoop.clip = map == 2 ? gardenClip : murmurClip;
             roomLoop.loop = true;
-            roomLoop.volume = map == 2 ? .18f : .16f;
+            roomLoop.volume = map == 2 ? .20f : .22f;
             roomLoop.spatialBlend = 0f;
+            roomLoop.timeSamples = Random.Range(0, roomLoop.clip.samples);
             roomLoop.Play();
+
+            var zone = Root(root, "MasaYankısı", new(0, .82f, 0)).gameObject.AddComponent<AudioReverbZone>();
+            zone.reverbPreset = map == 2 ? AudioReverbPreset.Plain : AudioReverbPreset.Room;
+            zone.minDistance = 4f;
+            zone.maxDistance = 14f;
 
             fxSource = Root(root, "MasaEfektSesi", new(0, .82f, 0)).gameObject.AddComponent<AudioSource>();
             fxSource.spatialBlend = .35f;
@@ -250,11 +257,11 @@ namespace Okey.Game
         {
             if (Time.unscaledTime - lastDealAt < 1.2f) return;
             lastDealAt = Time.unscaledTime;
-            if (fxSource && dealClip)
+            if (fxSource)
             {
                 fxSource.Stop();
                 fxSource.pitch = Random.Range(.97f, 1.03f);
-                fxSource.PlayOneShot(dealClip, .55f);
+                fxSource.PlayOneShot(SoundBank.Pick("Sounds/Tiles", "karistirma_") ?? dealClip, .55f);
             }
         }
 
@@ -302,11 +309,14 @@ namespace Okey.Game
             float ang = Random.Range(0f, Mathf.PI * 2f);
             float dist = Random.Range(3.2f, 5.2f);
             distantSource.transform.localPosition = new Vector3(Mathf.Cos(ang) * dist, 1.0f, Mathf.Sin(ang) * dist);
-            distantSource.pitch = Random.Range(.90f, 1.12f);
-            if (Random.value < .68f)
-                distantSource.PlayOneShot(shuffleClip, .32f);
+            distantSource.pitch = Random.Range(.95f, 1.05f);
+            float choice = Random.value;
+            if (choice < .25f && SoundBank.Has("Sounds/Tiles", "tas_"))
+                distantSource.PlayOneShot(SoundBank.Pick("Sounds/Tiles", "tas_"), .18f);
+            else if (choice < .72f)
+                distantSource.PlayOneShot(SoundBank.Pick("Sounds/Tiles", "karistirma_") ?? shuffleClip, .32f);
             else
-                distantSource.PlayOneShot(distantClinkClip, .28f);
+                distantSource.PlayOneShot(SoundBank.Pick("Sounds/Ambience", "cay_") ?? distantClinkClip, .28f);
         }
     }
 }

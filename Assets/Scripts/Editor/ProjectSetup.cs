@@ -58,7 +58,7 @@ namespace Okey.EditorTools
             }
             QualitySettings.SetQualityLevel(current, false);
             PlayerSettings.companyName = PlayerSettings.productName = "Okey 101 Kahvehane";
-            PlayerSettings.bundleVersion = "1.10.0";
+            PlayerSettings.bundleVersion = "1.11.0";
             PlayerSettings.runInBackground = true;
             var settings = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0]);
             settings.FindProperty("activeInputHandler").intValue = 1;

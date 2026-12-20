@@ -48,11 +48,17 @@ namespace Okey.Game
 
         void Hit()
         {
-            int i = soundRng.Next(TileSounds.Length);
-            if (!TileSounds[i])
-                TileSounds[i] = Ambience.MakeTileClip($"Yan taş {i}", felt: false, doubleBounce: true, seed: 731 + i);
+            if (!hits) return;
+            var clip = SoundBank.Pick("Sounds/Tiles", "tas_");
+            if (!clip)
+            {
+                int i = soundRng.Next(TileSounds.Length);
+                if (!TileSounds[i])
+                    TileSounds[i] = Ambience.MakeTileClip($"Yan taş {i}", felt: false, doubleBounce: true, seed: 731 + i);
+                clip = TileSounds[i];
+            }
             hits.pitch = .92f + .16f * (float)soundRng.NextDouble();
-            hits.PlayOneShot(TileSounds[i]);
+            hits.PlayOneShot(clip);
         }
 
         void OnDisable() => CancelInvoke(nameof(Hit));
