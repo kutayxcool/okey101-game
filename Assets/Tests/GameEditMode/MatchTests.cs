@@ -677,7 +677,7 @@ namespace Okey.Tests
             Assert.AreEqual(2, m.Seat(0));
             Assert.True(m.Join(1, "Misafir", 1));
             Assert.AreEqual(0, m.Seat(1));
-            m.Handle(1, new Command { kind = Intent.ChangeSeat, value = 3 });
+            m.Handle(0, new Command { kind = Intent.ChangeSeat, value = 3 });
             Assert.AreEqual(3, m.Seat(1));
             // Host can still start the game from seat 2.
             m.Handle(2, new Command { kind = Intent.Start });
