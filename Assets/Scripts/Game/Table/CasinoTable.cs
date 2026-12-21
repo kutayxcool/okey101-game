@@ -10,10 +10,12 @@ namespace Okey.Game
     internal static class TableLayout
     {
         // Koltuk açıları (derece). Krupiyeli masalarda +Z tarafı boş kalır; krupiye orada durur.
+        // Rulette koltuklar masa kenarına dik bakar: 0 uzun kenarın ortası (en iyi yer), 1 çark tarafı,
+        // 2 ve 4 köşeler, 3 dar uç, 5 krupiye kenarı.
         public static float[] Yaws(int game) => game switch
         {
             RoomRules.Blackjack => new float[] { -90, -30, 30, 90 },
-            RoomRules.Roulette => new float[] { -125, -75, -25, 25, 75, 125 },
+            RoomRules.Roulette => new float[] { 0, 12, -24, -90, -142, 180 },
             _ => new float[] { 0, -60, -120, -180, -240, -300 }
         };
 
@@ -21,6 +23,12 @@ namespace Okey.Game
 
         // Poker masası stadyum biçimlidir: uzun ekseni Z boyunca, iki ucu yarım daire.
         public const float PokerHalfLength = 1.62f, PokerHalfWidth = 1.0f;
+
+        // Rulet masası gerçeğindeki gibi uzun, köşeleri yuvarlatılmış dikdörtgendir (uzun ekseni X).
+        // Çark -X ucunda durur; krupiye +Z kenarında çarkla halının arasında ayaktadır.
+        public const float RouletteHalfLength = 1.62f, RouletteHalfWidth = .9f, RouletteCorner = .42f;
+        public static readonly Vector3 RouletteWheel = new(-.88f, 0, 0);
+        public static readonly Vector3 RouletteDealer = new(-.6f, 0, 1.32f);
 
         // Merkezden verilen yöne (XZ, birim) masa kenarına uzaklık.
         public static float StadiumEdge(Vector2 d)
@@ -36,28 +44,51 @@ namespace Okey.Game
             return dc + Mathf.Sqrt(dc * dc - c.sqrMagnitude + PokerHalfWidth * PokerHalfWidth);
         }
 
-        // Masa biçimi: 0 yuvarlak (rulet), 1 stadyum (poker), 2 yarım ay (yirmibir; düz kenarda krupiye).
-        public static int Shape(int game) => game == RoomRules.Poker ? 1 : game == RoomRules.Blackjack ? 2 : 0;
+        public static float RoundedRectEdge(Vector2 d)
+        {
+            float a = RouletteHalfLength, b = RouletteHalfWidth, r = RouletteCorner;
+            float t = Mathf.Min(Mathf.Abs(d.x) > 1e-4f ? a / Mathf.Abs(d.x) : 1e4f, Mathf.Abs(d.y) > 1e-4f ? b / Mathf.Abs(d.y) : 1e4f);
+            var p = d * t;
+            if (Mathf.Abs(p.x) <= a - r || Mathf.Abs(p.y) <= b - r) return t;
+            var c = new Vector2(Mathf.Sign(d.x) * (a - r), Mathf.Sign(d.y) * (b - r));
+            float dc = Vector2.Dot(d, c);
+            return dc + Mathf.Sqrt(Mathf.Max(0, dc * dc - c.sqrMagnitude + r * r));
+        }
+
+        // Masa biçimi: 0 yuvarlak, 1 stadyum (poker), 2 yarım ay (yirmibir; düz kenarda krupiye), 3 dikdörtgen (rulet).
+        public static int Shape(int game) => game switch
+        {
+            RoomRules.Poker => 1, RoomRules.Blackjack => 2, RoomRules.Roulette => 3, _ => 0
+        };
         public const float HalfMoonChord = .8f;
 
         public static float Edge(int shape, Vector2 d)
         {
             if (shape == 1) return StadiumEdge(d);
+            if (shape == 3) return RoundedRectEdge(d);
             float r = Room.CasinoRadius;
             if (shape == 2 && d.y > 1e-4f) r = Mathf.Min(r, HalfMoonChord / d.y);
             return r;
         }
 
-        // Koltuğun yuvarlak masaya göre ne kadar dışarı (artı) ya da içeri (eksi) kayacağı.
-        public static float[] Offsets(int game)
+        // Koltuk köklerinin oda içindeki yeri. Yuvarlak masada hepsi merkezdedir (sandalye kökten 1,87 m geride,
+        // masa kenarı 1,3 m geride). Poker ovalinde koltuk kendi yönünde dışarı kayar; rulette kenara dik
+        // bakabilmesi için yana da kayar (kökün yerel z = -1,3 noktası masanın kenarına denk gelir).
+        public static Vector3[] Shifts(int game)
         {
             var yaws = Yaws(game);
-            var o = new float[yaws.Length];
+            var o = new Vector3[yaws.Length];
+            if (game == RoomRules.Roulette)
+                return new Vector3[]
+                {
+                    new(.1f, 0, .4f), new(-1.017f, 0, .381f), new(.842f, 0, .324f),
+                    new(.32f, 0, -.12f), new(.658f, 0, -.213f), new(.35f, 0, -.4f)
+                };
             if (game != RoomRules.Poker) return o;
             for (int i = 0; i < yaws.Length; i++)
             {
                 float r = yaws[i] * Mathf.Deg2Rad;
-                o[i] = StadiumEdge(new Vector2(-Mathf.Sin(r), -Mathf.Cos(r))) - Room.CasinoRadius;
+                o[i] = SeatShift(yaws[i], StadiumEdge(new Vector2(-Mathf.Sin(r), -Mathf.Cos(r))) - Room.CasinoRadius);
             }
             return o;
         }
@@ -76,6 +107,15 @@ namespace Okey.Game
             new(32, 74, 168, 255), new(178, 34, 38, 255), new(226, 222, 214, 255)
         };
         static readonly Material[] chipMats = new Material[Denoms.Length];
+        // Rulette her oyuncunun fişi kendi rengindedir (değersiz renkli fiş); halıda kimin bahsi olduğu böyle anlaşılır.
+        static readonly Color32[] SeatColors =
+        {
+            new(36, 98, 200, 255), new(232, 190, 36, 255), new(224, 102, 166, 255),
+            new(234, 120, 30, 255), new(124, 72, 184, 255), new(38, 170, 158, 255)
+        };
+        static readonly string[] SeatColorNames = { "mavi", "sarı", "pembe", "turuncu", "mor", "turkuaz" };
+        static readonly Material[] seatChipMats = new Material[SeatColors.Length];
+        public static string SeatColorName(int seat) => SeatColorNames[((seat % SeatColorNames.Length) + SeatColorNames.Length) % SeatColorNames.Length];
         static Font font;
 
         readonly Bootstrap app;
@@ -88,7 +128,10 @@ namespace Okey.Game
         readonly HashSet<string> touchedCards = new(), touchedStacks = new();
         readonly TextMesh[] labels;
         readonly TextMesh centerText;
-        readonly Transform[] mats;
+        readonly Dictionary<string, (string sig, Transform t)> columns = new();
+        readonly HashSet<string> touchedColumns = new();
+        Transform layout, dolly;
+        TextMesh marqueeBig, marqueeList;
         readonly DealerFigure dealer;
         Transform rotor, ball, dealerButton, shoe;
         CasinoInfo info;
@@ -125,8 +168,9 @@ namespace Okey.Game
             else if (game == RoomRules.Roulette)
             {
                 BuildWheel();
-                mats = new Transform[n];
-                for (int s = 0; s < n; s++) mats[s] = BuildMat(s);
+                BuildLayout();
+                BuildDealerTray();
+                BuildMarquee(v.casino != null ? v.casino.limit : 0);
                 rolling = root.gameObject.AddComponent<AudioSource>();
                 rolling.clip = RollingClip();
                 rolling.loop = true;
@@ -136,7 +180,7 @@ namespace Okey.Game
             else BuildPoker();
 
             if (TableLayout.HasDealer(game))
-                dealer = DealerFigure.Create(room, new Vector3(0, 0, game == RoomRules.Roulette ? 1.72f : TableLayout.HalfMoonChord + .3f), 180f,
+                dealer = DealerFigure.Create(room, game == RoomRules.Roulette ? TableLayout.RouletteDealer : new Vector3(0, 0, TableLayout.HalfMoonChord + .3f), 180f,
                     game == RoomRules.Roulette ? 6 : 4);
             Refresh(v);
         }
@@ -158,6 +202,14 @@ namespace Okey.Game
                 m.SetColor("_BaseColor", Color.white);
                 m.SetFloat("_Smoothness", .35f);
                 chipMats[i] = m;
+            }
+            for (int i = 0; i < SeatColors.Length; i++)
+            {
+                var m = new Material(Bootstrap.Current.lit) { name = "Renkli Fiş " + SeatColorNames[i] };
+                m.SetTexture("_BaseMap", ChipTexture(SeatColors[i]));
+                m.SetColor("_BaseColor", Color.white);
+                m.SetFloat("_Smoothness", .35f);
+                seatChipMats[i] = m;
             }
         }
 
@@ -236,8 +288,9 @@ namespace Okey.Game
 
         void BuildPoker()
         {
-            FlatText(root, "TEXAS HOLD'EM", new Vector3(0, Felt + .003f, .42f), 0, .05f, new Color(.95f, .84f, .45f, .75f)).transform.localRotation = Face * Quaternion.Euler(90, 0, 0);
-            FlatText(root, "♠ ♥ ♦ ♣", new Vector3(0, Felt + .003f, -.42f), 0, .045f, new Color(.95f, .84f, .45f, .55f)).transform.localRotation = Face * Quaternion.Euler(90, 0, 0);
+            // Yazılar oturan oyuncunun tarafına konur: masanın öbür ucunda, yatık açıyla okunmuyordu.
+            FlatText(root, "TEXAS HOLD'EM", Face * new Vector3(0, 0, -.5f) + new Vector3(0, Felt + .003f, 0), 0, .075f, new Color(.95f, .84f, .45f, .8f)).transform.localRotation = Face * Quaternion.Euler(90, 0, 0);
+            FlatText(root, "♠ ♥ ♦ ♣", Face * new Vector3(0, 0, .42f) + new Vector3(0, Felt + .003f, 0), 0, .06f, new Color(.95f, .84f, .45f, .55f)).transform.localRotation = Face * Quaternion.Euler(90, 0, 0);
             // Ortadaki beş açık kartın yerleri: ince altın çerçeveler.
             var lineMat = Paint(0xd8b866);
             for (int k = 0; k < 5; k++)
@@ -266,7 +319,7 @@ namespace Okey.Game
 
         void BuildWheel()
         {
-            var wheel = Root(root, "RuletÇarkı", new Vector3(0, Felt, 0));
+            var wheel = Root(root, "RuletÇarkı", TableLayout.RouletteWheel + Vector3.up * Felt);
             var wood = Paint(0x4a2416); // koyu maun çark kasesi
             Vessel(wheel, "Kase", Lathe(new Vector2(.47f, 0), new Vector2(.48f, .06f), new Vector2(.465f, .085f), new Vector2(.44f, .08f),
                 new Vector2(.39f, .055f), new Vector2(.34f, .04f), new Vector2(.33f, .035f)), wood);
@@ -304,6 +357,16 @@ namespace Okey.Game
                 Ball(rotor, Quaternion.Euler(0, i * 45, 0) * new Vector3(0, .1f, .1f), Vector3.one * .02f, 0xd6aa5a);
                 Ball(rotor, Quaternion.Euler(0, i * 45 + 180, 0) * new Vector3(0, .1f, .1f), Vector3.one * .02f, 0xd6aa5a);
             }
+            // Top pistindeki sekiz pirinç saptırıcı (elmas): sırayla yatay ve dik.
+            for (int k = 0; k < 8; k++)
+            {
+                float a = (k * 45f + 22.5f) * Mathf.Deg2Rad;
+                var d = Box(wheel, new Vector3(Mathf.Sin(a) * .392f, .064f, Mathf.Cos(a) * .392f),
+                    k % 2 == 0 ? new Vector3(.036f, .011f, .011f) : new Vector3(.011f, .024f, .011f), 0xd6aa5a);
+                d.localRotation = Quaternion.Euler(0, k * 45f + 22.5f, 0) * Quaternion.Euler(k % 2 == 0 ? 45 : 0, 0, k % 2 == 0 ? 0 : 45) * Quaternion.Euler(-24, 0, 0);
+            }
+            // Kase dış kenarında ince pirinç halka.
+            Vessel(wheel, "Halka", Lathe(new Vector2(.47f, .084f), new Vector2(.478f, .087f), new Vector2(.484f, .083f)), Paint(0xd6aa5a));
             ball = Ball(wheel, new Vector3(0, .07f, .38f), Vector3.one * .019f, 0xf4f1ea);
         }
 
@@ -356,45 +419,131 @@ namespace Okey.Game
         }
 
         // ---------- Rulet bahis halısı ----------
-        // Halı yerel düzlemi: x ∈ [-.28,.28], z ∈ [-.104,.104]; +z masanın ortasına doğru.
-        const float CW = .04f, CH = .048f, GX0 = -.24f, ZTop = .104f, StripH = .032f;
+        // Gerçek masadaki gibi tek, büyük, ortak halı. Çizim düzlemi (halının yerel birimi): x ∈ [-.28,.28]
+        // (0 çarka bakan -x ucunda, 2:1 kutuları +x ucunda), z ∈ [-.104,.104] (+z krupiyeye doğru, -z oyuncu
+        // kenarı: düzineler ve dış bahisler). Baskı MatScale ile büyütülür; fişler büyütülmemiş halı kökünde durur.
+        const float CW = .04f, CH = .048f, GX0 = -.24f, ZTop = .104f, StripH = .032f, MatScale = 2.8f;
+        static readonly Vector3 MatCenter = new(.444f, 0, -.25f);
+        const float ChipLift = .0042f; // baskının üstü, halı köküne göre
 
-        Transform BuildMat(int s)
+        void BuildLayout()
         {
-            var mat = Root(root, "BahisHalısı", SeatPoint(s, new Vector3(0, Felt + .0012f, -.72f)));
-            mat.localRotation = seats[s].localRotation;
-            Box(mat, new Vector3(0, 0, 0), new Vector3(.58f, .0012f, .22f), 0x0f4f39);
-            var line = new Color(.93f, .9f, .82f);
+            layout = Root(root, "BahisHalısı", MatCenter + Vector3.up * (Felt + .0008f));
+            var print = Root(layout, "Baskı");
+            print.localScale = Vector3.one * MatScale;
+            var line = new Color(.95f, .92f, .84f);
+            const int Gold = 0xd8b866, Ink = 0xeae4d2;
+            float rowsBottom = ZTop - CH * 3, bottom = rowsBottom - StripH * 2;
+            // Sayı kutuları: kırmızı ya da siyah zemin, beyaz rakam.
             for (int c = 0; c < 12; c++)
                 for (int r = 0; r < 3; r++)
                 {
                     int num = 3 * c + r + 1;
                     var center = Cell(c, r);
-                    Box(mat, center + Vector3.up * .0008f, new Vector3(CW * .9f, .0004f, CH * .88f), Roulette.IsRed(num) ? 0x9e1e1e : 0x161616);
-                    FlatText(mat, num.ToString(), center + Vector3.up * .0013f, 0, .022f, line);
+                    Box(print, center + Vector3.up * .0008f, new Vector3(CW * .86f, .0004f, CH * .84f), Roulette.IsRed(num) ? 0x9e1e1e : 0x161616);
+                    FlatText(print, num.ToString(), center + Vector3.up * .0013f, 0, .021f, line);
                 }
-            Box(mat, new Vector3(GX0 - CW * .5f, .0008f, ZTop - CH * 1.5f), new Vector3(CW * .9f, .0004f, CH * 2.9f), 0x1d7a3a);
-            FlatText(mat, "0", new Vector3(GX0 - CW * .5f, .0013f, ZTop - CH * 1.5f), 0, .026f, line);
+            // Sıfır: çarka doğru sivrilen yeşil kutu.
+            float zt = ZTop, zb = rowsBottom, zm = (zt + zb) * .5f, x0 = GX0 - CW * .06f;
+            var zero = new List<Vector3>();
+            Vector3 A = new(x0, .001f, zt - .004f), B = new(x0, .001f, zb + .004f), C = new(GX0 - CW * .62f, .001f, zb + .004f),
+                D = new(GX0 - CW * .97f, .001f, zm), E = new(GX0 - CW * .62f, .001f, zt - .004f);
+            zero.AddRange(new[] { A, B, C, A, C, D, A, D, E });
+            BuildMesh(print, "Sıfır", zero, 0x1d7a3a);
+            FlatText(print, "0", new Vector3(GX0 - CW * .46f, .0013f, zm), 0, .026f, line);
+            // 2:1 sütun kutuları
             for (int r = 0; r < 3; r++)
-                FlatText(mat, "2:1", new Vector3(-GX0 + CW * .5f, .0013f, ZTop - CH * (2 - r + .5f)), 0, .014f, line);
+                FlatText(print, "2:1", new Vector3(-GX0 + CW * .5f, .0013f, ZTop - CH * (2 - r + .5f)), 0, .014f, line);
+            // Düzineler ve dış bahisler
             string[] dozens = { "1. 12", "2. 12", "3. 12" };
             for (int d = 0; d < 3; d++)
-                FlatText(mat, dozens[d], new Vector3(GX0 + CW * (4 * d + 2), .0013f, ZTop - CH * 3 - StripH * .5f), 0, .016f, line);
+                FlatText(print, dozens[d], new Vector3(GX0 + CW * (4 * d + 2), .0013f, rowsBottom - StripH * .5f), 0, .017f, line);
             string[] outer = { "1-18", "ÇİFT", "", "", "TEK", "19-36" };
             for (int i = 0; i < 6; i++)
             {
-                var p = new Vector3(GX0 + CW * (2 * i + 1), .0013f, ZTop - CH * 3 - StripH * 1.5f);
-                if (i == 2) Box(mat, p, new Vector3(.022f, .0005f, .016f), 0x9e1e1e);
-                else if (i == 3) Box(mat, p, new Vector3(.022f, .0005f, .016f), 0x161616);
-                else FlatText(mat, outer[i], p, 0, .014f, line);
+                var p = new Vector3(GX0 + CW * (2 * i + 1), .0012f, rowsBottom - StripH * 1.5f);
+                if (i == 2 || i == 3) Diamond(print, p, CW * .62f, StripH * .34f, i == 2 ? 0x9e1e1e : 0x161616);
+                else FlatText(print, outer[i], p, 0, .015f, line);
             }
-            // Çizgiler
-            for (int c = 0; c <= 12; c++) Box(mat, new Vector3(GX0 + c * CW, .0011f, ZTop - CH * 1.5f), new Vector3(.0012f, .0003f, CH * 3), 0xe8e2d0);
-            for (int r = 0; r <= 3; r++) Box(mat, new Vector3(0, .0011f, ZTop - r * CH), new Vector3(CW * 14, .0003f, .0012f), 0xe8e2d0);
-            Box(mat, new Vector3(0, .0011f, ZTop - CH * 3 - StripH), new Vector3(CW * 12, .0003f, .0012f), 0xe8e2d0);
-            Box(mat, new Vector3(0, .0011f, ZTop - CH * 3 - StripH * 2), new Vector3(CW * 12, .0003f, .0012f), 0xe8e2d0);
-            if (s == me) Target(mat, new Vector3(0, .006f, 0), new Vector3(.58f, .012f, .22f), Spot.RouletteMat, s);
-            return mat;
+            // Çizgiler: sayı ızgarası, şeritler, 2:1 kutuları ve dış çerçeve.
+            for (int c = 0; c <= 12; c++)
+            {
+                // Sayı satırlarında her sütun çizgisi; düzine şeridinde dörtte bir, dış şeritte ikide bir.
+                float x = GX0 + c * CW;
+                Line(print, new Vector3(x, 0, ZTop), new Vector3(x, 0, rowsBottom), Ink);
+                if (c % 4 == 0) Line(print, new Vector3(x, 0, rowsBottom), new Vector3(x, 0, rowsBottom - StripH), Ink);
+                if (c % 2 == 0) Line(print, new Vector3(x, 0, rowsBottom - StripH), new Vector3(x, 0, bottom), Ink);
+            }
+            for (int r = 0; r <= 3; r++) Line(print, new Vector3(GX0, 0, ZTop - r * CH), new Vector3(-GX0 + CW, 0, ZTop - r * CH), Ink);
+            Line(print, new Vector3(GX0, 0, rowsBottom - StripH), new Vector3(-GX0, 0, rowsBottom - StripH), Ink);
+            Line(print, new Vector3(GX0, 0, bottom), new Vector3(-GX0, 0, bottom), Ink);
+            Line(print, new Vector3(-GX0 + CW, 0, ZTop), new Vector3(-GX0 + CW, 0, rowsBottom), Ink);
+            // Sıfırın sivri kenarları
+            Line(print, new Vector3(GX0, 0, zt), E, Ink); Line(print, E, D, Ink); Line(print, D, C, Ink); Line(print, C, new Vector3(GX0, 0, zb), Ink);
+            // Altın dış çerçeve
+            float fx0 = GX0 - CW * 1.08f, fx1 = -GX0 + CW * 1.08f, fz0 = bottom - .008f, fz1 = ZTop + .008f;
+            Line(print, new Vector3(fx0, 0, fz1), new Vector3(fx1, 0, fz1), Gold, .0022f);
+            Line(print, new Vector3(fx0, 0, fz0), new Vector3(fx1, 0, fz0), Gold, .0022f);
+            Line(print, new Vector3(fx0, 0, fz0), new Vector3(fx0, 0, fz1), Gold, .0022f);
+            Line(print, new Vector3(fx1, 0, fz0), new Vector3(fx1, 0, fz1), Gold, .0022f);
+            FlatText(print, "TEK SIFIRLI RULET", new Vector3(.02f, .0012f, fz1 + .016f), 0, .014f, new Color(.95f, .84f, .45f, .8f));
+            Target(layout, new Vector3(0, .008f, 0), new Vector3((fx1 - fx0) * MatScale, .016f, (fz1 - fz0) * MatScale), Spot.RouletteMat, me);
+            // Kazanan sayıya konan işaretçi (dolly): şeffafa yakın gövde, pirinç tepe.
+            dolly = Root(layout, "İşaretçi");
+            Disc(dolly, new Vector3(0, .004f, 0), .036f, .008f, 0xe9e5dc);
+            Disc(dolly, new Vector3(0, .02f, 0), .014f, .026f, 0xe9e5dc);
+            Ball(dolly, new Vector3(0, .038f, 0), Vector3.one * .022f, 0xd6aa5a);
+            dolly.gameObject.SetActive(false);
+        }
+
+        // İnce baskı çizgisi (çizim düzleminde iki nokta arası).
+        static void Line(Transform parent, Vector3 a, Vector3 b, int color, float width = .0012f)
+        {
+            a.y = b.y = .0011f;
+            var d = b - a;
+            var t = Box(parent, (a + b) * .5f, new Vector3(width, .0003f, d.magnitude + width), color);
+            t.localRotation = Quaternion.Euler(0, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, 0);
+        }
+
+        static void Diamond(Transform parent, Vector3 c, float w, float h, int color)
+        {
+            var top = c + new Vector3(0, 0, h); var right = c + new Vector3(w * .5f, 0, 0);
+            var bot = c - new Vector3(0, 0, h); var left = c - new Vector3(w * .5f, 0, 0);
+            BuildMesh(parent, "Elmas", new List<Vector3> { top, right, bot, top, bot, left }, color);
+        }
+
+        // Krupiyenin önündeki fiş rafı: oyuncu renklerinde dizili sütunlar.
+        void BuildDealerTray()
+        {
+            var tray = Root(root, "FişRafı", new Vector3(TableLayout.RouletteDealer.x + .52f, Felt, .5f));
+            Box(tray, new Vector3(0, .008f, 0), new Vector3(.5f, .016f, .14f), 0x2b1a10);
+            for (int i = 0; i < 6; i++)
+            {
+                var parts = new List<(int seat, int count)> { (i, 14 + (i * 5) % 7) };
+                ColorColumn(tray, new Vector3(-.2f + i * .08f, .016f, 0), parts);
+            }
+        }
+
+        // Çarkın yanındaki son sayılar tabelası.
+        void BuildMarquee(int limit)
+        {
+            var board = Root(root, "SayıTabelası", new Vector3(-1.36f, Felt, .56f));
+            board.localRotation = Quaternion.Euler(0, -43, 0);
+            Disc(board, new Vector3(0, .004f, 0), .14f, .008f, 0x1a1a1a);
+            Disc(board, new Vector3(0, .11f, 0), .026f, .22f, 0x2a2a2a);
+            Box(board, new Vector3(0, .5f, 0), new Vector3(.24f, .56f, .05f), 0x111111);
+            Box(board, new Vector3(0, .5f, -.026f), new Vector3(.215f, .53f, .002f), 0x050505);
+            marqueeBig = Label(board, "", new Vector3(0, .645f, -.028f), .1f, Color.white);
+            marqueeList = Label(board, "", new Vector3(0, .40f, -.028f), .03f, Color.white);
+            marqueeList.lineSpacing = .9f;
+            var head = Label(board, limit > 0 ? "RULET\nMin " + CasinoHost.Money(limit) : "RULET", new Vector3(0, .745f, -.028f), .022f, new Color(.95f, .84f, .45f));
+            head.lineSpacing = .9f;
+        }
+
+        static string Colored(int num, string text = null)
+        {
+            string hex = num == 0 ? "3fbf6a" : Roulette.IsRed(num) ? "e2453c" : "e8e8e8";
+            return $"<color=#{hex}>{text ?? num.ToString()}</color>";
         }
 
         static Vector3 Cell(int c, int r) => new(GX0 + CW * (c + .5f), 0, ZTop - CH * (2 - r + .5f));
@@ -403,8 +552,8 @@ namespace Okey.Game
         public bool BetAt(Vector3 roomPoint, out RouletteBetKind kind, out int a)
         {
             kind = RouletteBetKind.Straight; a = -1;
-            if (mats == null || (uint)me >= mats.Length || !mats[me]) return false;
-            var p = mats[me].InverseTransformPoint(root.parent.TransformPoint(roomPoint));
+            if (!layout || (uint)me >= (uint)n) return false;
+            var p = layout.InverseTransformPoint(root.parent.TransformPoint(roomPoint)) / MatScale;
             float x = p.x, z = p.z;
             if (Mathf.Abs(x) > .29f || Mathf.Abs(z) > .11f) return false;
             float rowsBottom = ZTop - CH * 3;
@@ -562,8 +711,14 @@ namespace Okey.Game
                 if (stacks[key].t) Object.Destroy(stacks[key].t.gameObject);
                 stacks.Remove(key);
             }
+            foreach (var key in columns.Keys.Where(k => !touchedColumns.Contains(k)).ToList())
+            {
+                if (columns[key].t) Object.Destroy(columns[key].t.gameObject);
+                columns.Remove(key);
+            }
             touchedCards.Clear();
             touchedStacks.Clear();
+            touchedColumns.Clear();
         }
 
         (Vector3, Quaternion) ShoeSpawn => (new Vector3(.56f, Felt + .1f, .36f), Quaternion.Euler(0, 200, 180));
@@ -686,16 +841,37 @@ namespace Okey.Game
 
         void RefreshRoulette()
         {
+            int unit = Mathf.Max(1, info.limit);
             for (int s = 0; s < n; s++)
             {
                 if (!info.Has(s, CasinoInfo.Seated)) continue;
-                Stack($"bank{s}", SeatPoint(s, new Vector3(.36f, Felt + .001f, -.92f)), seats[s].localRotation, info.bank[s], true);
+                // Oyuncunun önündeki kendi renginde fişleri: en çok üç sütun.
+                int count = Mathf.Clamp(info.bank[s] / unit, 0, 60);
+                for (int k = 0; k < 3; k++)
+                {
+                    int here = Mathf.Clamp(count - k * 20, 0, 20);
+                    var parts = new List<(int seat, int count)>();
+                    if (here > 0) parts.Add((s, here));
+                    Column($"bank{s}_{k}", root, SeatPoint(s, new Vector3(-.04f + k * .044f, Felt + .001f, -1.02f)), seats[s].localRotation, parts);
+                }
             }
+            // Aynı yere konan bahisler gerçekteki gibi tek sütunda üst üste durur; her oyuncunun dilimi kendi renginde.
+            var spots = new Dictionary<(int kind, int a), List<(int seat, int count)>>();
             foreach (var b in info.chips ?? new CasinoBetInfo[0])
             {
-                if (mats == null || (uint)b.seat >= mats.Length || !mats[b.seat]) continue;
-                var local = BetLocal((RouletteBetKind)b.kind, b.a) + Vector3.up * .002f;
-                Stack($"r{b.seat}_{b.kind}_{b.a}", local, Quaternion.identity, b.amount, true, mats[b.seat]);
+                if (b.amount <= 0) continue;
+                var key = (b.kind, b.a);
+                if (!spots.TryGetValue(key, out var list)) spots[key] = list = new List<(int seat, int count)>();
+                list.Add((b.seat, Mathf.Clamp(Mathf.CeilToInt(b.amount / (float)unit), 1, 20)));
+            }
+            float winnerHeight = 0;
+            foreach (var kv in spots)
+            {
+                kv.Value.Sort((x, y) => x.seat.CompareTo(y.seat));
+                var local = BetLocal((RouletteBetKind)kv.Key.kind, kv.Key.a) * MatScale + Vector3.up * ChipLift;
+                Column($"r{kv.Key.kind}_{kv.Key.a}", layout, local, Quaternion.identity, kv.Value);
+                if (kv.Key.kind == (int)RouletteBetKind.Straight && kv.Key.a == info.result)
+                    winnerHeight = kv.Value.Sum(x => Mathf.Min(x.count, 40)) * ChipH;
             }
             if (info.stage == (int)RouletteStage.Spinning && spinResult != info.result)
             {
@@ -705,12 +881,57 @@ namespace Okey.Game
                 landed = -1;
             }
             if (info.stage == (int)RouletteStage.Betting) { spinResult = -1; landed = -1; }
-            string hist = info.history != null && info.history.Length > 0 ? string.Join("  ", info.history.Take(8)) : "";
-            centerText.transform.localPosition = Face * new Vector3(0, Felt + .002f, -.55f);
-            centerText.characterSize = .3f;
-            centerText.text = info.stage == (int)RouletteStage.Result && info.result >= 0
-                ? $"{info.result}  {Roulette.ColorName(info.result)}" : hist;
-            if (dealer != null) dealer.LookAt(new Vector3(0, .9f, 0));
+            // Sonuç belli olunca krupiye kazanan sayıya işaretçiyi koyar; yeni bahisler açılınca kaldırır.
+            bool showDolly = info.stage == (int)RouletteStage.Result && info.result >= 0;
+            if (dolly)
+            {
+                dolly.gameObject.SetActive(showDolly);
+                if (showDolly) dolly.localPosition = BetLocal(RouletteBetKind.Straight, info.result) * MatScale + Vector3.up * (ChipLift + winnerHeight);
+            }
+            centerText.text = "";
+            if (marqueeBig)
+            {
+                bool result = info.stage == (int)RouletteStage.Result && info.result >= 0;
+                marqueeBig.text = result ? Colored(info.result) : info.stage == (int)RouletteStage.Spinning ? "<color=#d8b866>•••</color>" : "";
+                var recent = (info.history ?? new int[0]).Skip(result ? 1 : 0).Take(9);
+                // Gerçek tabeladaki gibi: kırmızılar sağa, siyahlar sola, sıfır ortaya.
+                marqueeList.text = string.Join("\n", recent.Select(h => h == 0 ? Colored(h) : Roulette.IsRed(h) ? Colored(h, "      " + h) : Colored(h, h + "      ")));
+            }
+            if (dealer != null)
+                dealer.LookAt(info.stage == (int)RouletteStage.Spinning
+                    ? TableLayout.RouletteWheel + Vector3.up * .9f
+                    : MatCenter + Vector3.up * .9f);
+        }
+
+        // Rulet fişi sütunu: dilimler alttan üste sırayla, her biri oyuncunun renginde. Yüksekliği bahis/masa limiti oranıdır.
+        static Transform ColorColumn(Transform parent, Vector3 pos, List<(int seat, int count)> parts)
+        {
+            var t = Root(parent, "RenkliFişler", pos);
+            int h = 0;
+            foreach (var (seat, count) in parts)
+                for (int i = 0; i < count && h < 40; i++, h++)
+                {
+                    var c = Disc(t, new Vector3(0, ChipH * (h + .5f), 0), ChipD, ChipH * .92f, 0xffffff);
+                    c.GetComponent<Renderer>().sharedMaterial = seatChipMats[((seat % seatChipMats.Length) + seatChipMats.Length) % seatChipMats.Length];
+                    c.localRotation = Quaternion.Euler(0, (h * 47) % 360, 0);
+                }
+            return t;
+        }
+
+        void Column(string key, Transform parent, Vector3 pos, Quaternion rot, List<(int seat, int count)> parts)
+        {
+            touchedColumns.Add(key);
+            string sig = string.Join(",", parts.Select(x => x.seat * 1000 + x.count));
+            if (columns.TryGetValue(key, out var e))
+            {
+                if (e.sig == sig && e.t) { e.t.localPosition = pos; e.t.localRotation = rot; return; }
+                if (e.t) Object.Destroy(e.t.gameObject);
+                columns.Remove(key);
+            }
+            if (parts.Count == 0 || !parent) return;
+            var t = ColorColumn(parent, pos, parts);
+            t.localRotation = rot;
+            columns[key] = (sig, t);
         }
 
         // ---------- Rulet dönüşü ----------
@@ -801,7 +1022,10 @@ namespace Okey.Game
                     if (dealer != null && game == RoomRules.Blackjack) dealer.Reach(new Vector3(.5f, Felt + .1f, .4f), .8f);
                     break;
                 case CasinoHost.CueNoMoreBets:
-                    if (dealer != null) dealer.Reach(new Vector3(-.2f, Felt + .12f, .3f), 1.2f);
+                    if (dealer != null)
+                        dealer.Reach(game == RoomRules.Roulette
+                            ? TableLayout.RouletteWheel + new Vector3(.09f, Felt + .1f, .44f)
+                            : new Vector3(-.2f, Felt + .12f, .3f), 1.2f);
                     break;
             }
         }

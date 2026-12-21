@@ -41,13 +41,14 @@ namespace Okey.Game
         public bool ChatOpen => ui != null && ui.ChatOpen;
         public bool MovingMeld => controls != null && controls.MovingMeld;
         public bool CursorFree => TopDown || EmoteOpen || RadioOpen || ChatOpen ||
-            (View != null && View.IsCasino && UnityEngine.InputSystem.Keyboard.current?.leftAltKey.isPressed == true);
+            (View != null && (View.IsCasino || View.IsParlor) && UnityEngine.InputSystem.Keyboard.current?.leftAltKey.isPressed == true);
         public float FlipProgress => controls != null ? controls.FlipProgress : 0f;
         public string HoverPrompt => controls?.HoverPrompt;
         public Spot? ActiveRadioKnob => controls?.ActiveRadioKnob;
         public Spot? HoveredRadioKnob => controls?.HoveredRadioKnob;
         NetworkManager manager;
         Interface ui;
+        internal Interface UI => ui;
         Controls controls;
         KahvehaneMenuMusicGenerator musicGenerator;
         bool smoke, waiting, leaving, shotAuto;
@@ -120,6 +121,7 @@ namespace Okey.Game
             settings.address = Arg("-okeyJoin", settings.address);
             autoStart = args.Contains("-okeyAutoStart");
             smoke = args.Contains("-okeySmoke");
+            Match.AutoplayHumans = smoke;
             if (int.TryParse(Arg("-okeySmokeTurns", ""), out int st)) smokeTurns = Mathf.Max(1, st);
             endShot = Arg("-okeyEndShot", "");
             if (Application.isBatchMode) Application.targetFrameRate = 35;
@@ -135,7 +137,7 @@ namespace Okey.Game
             // Geliştirici testi: -okeyGame 2|3|4 (Yirmibir, Poker, Rulet), -okeyTournament poker turnuvası.
             if (int.TryParse(Arg("-okeyGame", ""), out int gameArg)) settings.rules.Game = gameArg;
             if (args.Contains("-okeyTournament")) settings.rules.PokerTournament = true;
-                        string shots = Arg("-okeyShots", "");
+            string shots = Arg("-okeyShots", "");
             string menuShot = Arg("-okeyMenuShot", "");
             string looks = Arg("-okeyLookShots", "");
             bool automated = Application.isBatchMode || shots.Length > 0 || menuShot.Length > 0 || looks.Length > 0 ||
@@ -149,7 +151,7 @@ namespace Okey.Game
                     Ambience.PrewarmClips();
                     StartCoroutine(Tiles.PrewarmAllFaces(2));
                 }
-                if (shots.Length > 0) { shotAuto = true; StartCoroutine(TakeShots(shots)); }
+                if (shots.Length > 0) { shotAuto = true; Match.AutoplayHumans = true; StartCoroutine(TakeShots(shots)); }
                 if (menuShot.Length > 0) StartCoroutine(TakeMenuShots(menuShot));
                 if (looks.Length > 0) StartCoroutine(TakeLookShots(looks));
                 if (args.Contains("-okeyHost") || args.Contains("-okeyJoin"))
@@ -347,6 +349,92 @@ namespace Okey.Game
         internal int casinoChip = 100;
 
         // Kumar masası olayları: ses, krupiye hareketi, kısa yazı ve karakter sözleri.
+        // Kart ve zar masası olayları: masadaki ses/animasyon, bildirim ve söz.
+        public void ParlorCue(int seat, int code, string message)
+        {
+            board?.ParlorCue(seat, code, message);
+            if (View == null) return;
+            if (code >= ParlorHost.DiceCueBase) { DiceCue(seat, (Okey.Core.Dice.DiceEventKind)(code - ParlorHost.DiceCueBase - 1), message); return; }
+            var kind = (Okey.Core.Cards.CardEventKind)(code - 1);
+            string who = (uint)seat < View.chairs.Length && View.chairs[seat].name != null ? (seat == View.me ? "Sen" : View.chairs[seat].name) : "";
+            switch (kind)
+            {
+                case Okey.Core.Cards.CardEventKind.Trump:
+                case Okey.Core.Cards.CardEventKind.Contract:
+                case Okey.Core.Cards.CardEventKind.Eliminated:
+                case Okey.Core.Cards.CardEventKind.HandOver:
+                case Okey.Core.Cards.CardEventKind.SuitChosen:
+                    if (!string.IsNullOrEmpty(message) && !int.TryParse(message, out _)) Toast((who.Length > 0 ? who + ": " : "") + message);
+                    break;
+                case Okey.Core.Cards.CardEventKind.MatchOver:
+                    Toast("Maç bitti" + (string.IsNullOrEmpty(message) ? "" : " · Kazanan: " + message));
+                    break;
+            }
+            ParlorVoice(seat, kind, message);
+        }
+
+        // Zar olayları: sonucu zar masada durunca söyle (yuvarlanırken söylemek sürprizi bozar).
+        void DiceCue(int seat, Okey.Core.Dice.DiceEventKind kind, string message)
+        {
+            string who = (uint)seat < View.chairs.Length && View.chairs[seat].name != null ? (seat == View.me ? "Sen" : View.chairs[seat].name) : "";
+            string voice = null, toast = null;
+            float delay = 0;
+            switch (kind)
+            {
+                case Okey.Core.Dice.DiceEventKind.Rolled:
+                    var parts = (message ?? "").Split('-');
+                    if (parts.Length == 2 && int.TryParse(parts[0], out int a) && int.TryParse(parts[1], out int b))
+                    {
+                        int hi = Mathf.Max(a, b), lo = Mathf.Min(a, b);
+                        voice = hi == lo ? $"zar_{hi}{lo}" : hi == 6 && lo == 5 ? "zar_65" : null;
+                    }
+                    delay = 1.9f;
+                    break;
+                case Okey.Core.Dice.DiceEventKind.Won: toast = $"{who} kazandı" + (message == "Mars!" ? " · Mars! (iki kat)" : ""); voice = message == "Mars!" ? "zar_mars" : "zar_geldi"; delay = 2f; break;
+                case Okey.Core.Dice.DiceEventKind.Lost: toast = $"{who}: yandı"; voice = "zar_yandim"; delay = 2f; break;
+                case Okey.Core.Dice.DiceEventKind.Tie: toast = "Berabere, berabere kalanlar yeniden atacak"; delay = 2f; break;
+                case Okey.Core.Dice.DiceEventKind.NoMoves: toast = $"{who}: oynayacak hamle yok"; delay = 2f; break;
+                case Okey.Core.Dice.DiceEventKind.Hit: voice = UnityEngine.Random.value < .6f ? "zar_kirdim" : null; break;
+            }
+            if (toast == null && voice == null) return;
+            StartCoroutine(Later(delay, () =>
+            {
+                if (toast != null) Toast(toast);
+                if (voice != null && View != null && (uint)seat < View.chairs.Length && View.chairs[seat].name != null)
+                    board?.Speak(seat, Voices.Parlor(Voices.VoiceFor(View.chairs[seat].avatar), voice));
+            }));
+        }
+
+        static System.Collections.IEnumerator Later(float seconds, System.Action act)
+        {
+            if (seconds > 0) yield return new WaitForSeconds(seconds);
+            act();
+        }
+
+        void ParlorVoice(int seat, Okey.Core.Cards.CardEventKind kind, string message)
+        {
+            if (View == null || (uint)seat >= View.chairs.Length || View.chairs[seat].name == null) return;
+            string key = kind switch
+            {
+                Okey.Core.Cards.CardEventKind.Pass => "pas",
+                Okey.Core.Cards.CardEventKind.Bid => "ihale",
+                Okey.Core.Cards.CardEventKind.Trump => "koz",
+                Okey.Core.Cards.CardEventKind.Contract => "secim",
+                Okey.Core.Cards.CardEventKind.SuitChosen => "renk",
+                Okey.Core.Cards.CardEventKind.Melded => "actim",
+                Okey.Core.Cards.CardEventKind.Eliminated => "elendim",
+                Okey.Core.Cards.CardEventKind.HandOver => "bittim",
+                Okey.Core.Cards.CardEventKind.Skipped => "atla",
+                Okey.Core.Cards.CardEventKind.Reversed => "don",
+                Okey.Core.Cards.CardEventKind.Played => View.game == RoomRules.PisYedili && int.TryParse(message, out int card) && card % 13 == 6 ? "yedili" : null,
+                _ => null
+            };
+            if (key == null) return;
+            bool big = kind is Okey.Core.Cards.CardEventKind.Trump or Okey.Core.Cards.CardEventKind.Contract or Okey.Core.Cards.CardEventKind.HandOver;
+            if (!big && UnityEngine.Random.value > .5f) return;
+            board?.Speak(seat, Voices.Parlor(Voices.VoiceFor(View.chairs[seat].avatar), key));
+        }
+
         public void CasinoCue(int seat, int code, string message)
         {
             board?.CasinoCue(seat, code);
@@ -480,6 +568,12 @@ namespace Okey.Game
                 if (becameMyTurn) board?.PlayTurnCue();
             }
             TrackStats(v, previous);
+            if (smoke && v.parlor != null && quitAt == 0 && (v.parlor.handNumber >= 3 || v.parlor.winners.Length > 0 || v.parlor.rollSeq >= 6))
+            {
+                Debug.Log($"OKEY parlor game={v.game} hands={v.parlor.handNumber} rolls={v.parlor.rollSeq}");
+                Debug.Log("OKEY smoke round complete");
+                quitAt = Time.time + (Host ? 3 : 1);
+            }
             if (smoke && v.casino != null && quitAt == 0 && (v.casino.round >= 2 || v.casino.handNumber >= 3))
             {
                 Debug.Log($"OKEY casino rounds={v.casino.round} hands={v.casino.handNumber}");
@@ -509,6 +603,12 @@ namespace Okey.Game
         void TrackStats(Snapshot v, Snapshot previous)
         {
             if (Stats == null || v == null || !v.playing) return;
+            if (v.IsParlor)
+            {
+                if (v.parlor != null && (uint)v.me < v.chairs.Length && (previous?.parlor == null || previous.chairs[v.me].wallet != v.chairs[v.me].wallet))
+                    Stats.SetBalance(v.chairs[v.me].wallet);
+                return;
+            }
             if (v.IsCasino)
             {
                 // Kumar masasında bakiye sunucudan gelir; her değişiklik cüzdana işlenir.
@@ -576,6 +676,7 @@ namespace Okey.Game
         void SmokeMove()
         {
             var v = View;
+            if (v.IsParlor) return; // Kart/zar duman testinde hamleleri sunucu yapar (Match.AutoplayHumans).
             if (v.IsCasino)
             {
                 if (v.casino == null || Time.time < nextMove || quitAt != 0 || !link) return;
@@ -695,7 +796,8 @@ namespace Okey.Game
                 {
                     ("masa_ust", new(0, 3.4f, -.4f), new(80, 0, 0)),
                     ("krupiye", new(0, 1.7f, -1.3f), new(18, 0, 0)),
-                    ("cark", new(0, 1.55f, .2f), new(62, 0, 0)),
+                    ("cark", View.game == RoomRules.Roulette ? TableLayout.RouletteWheel + new Vector3(0, 1.72f, -.5f) : new Vector3(0, 1.55f, .2f),
+                        View.game == RoomRules.Roulette ? new Vector3(58, 0, 0) : new Vector3(62, 0, 0)),
                     ("oturan", default, default),
                 };
                 for (int i = 0; i < 8; i++)
@@ -710,6 +812,29 @@ namespace Okey.Game
                     }
                     board.ShotPose = null;
                     yield return new WaitForSeconds(3.5f);
+                }
+            }
+            if (View?.IsParlor == true)
+            {
+                // Kart masası: oyun kendi kendine ilerlerken üstten, oyuncu gözünden ve yandan kareler.
+                var parlorPoses = new (string name, Vector3 pos, Vector3 euler)[]
+                {
+                    ("masa_ust", new(0, 2.5f, -.35f), new(84, 0, 0)),
+                    ("yan", new(1.7f, 1.6f, -1.5f), new(30, -48, 0)),
+                    ("oturan", default, default),
+                };
+                for (int i = 0; i < 8; i++)
+                {
+                    foreach (var p in parlorPoses)
+                    {
+                        foreach (var canvas in FindObjectsByType<Canvas>(FindObjectsSortMode.None)) canvas.enabled = p.name == "oturan";
+                        board.ShotPose = p.pos == default ? null : (p.pos, Quaternion.Euler(p.euler));
+                        yield return new WaitForSeconds(.35f);
+                        ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, $"{p.name}_{i}.png"));
+                        yield return new WaitForSeconds(.2f);
+                    }
+                    board.ShotPose = null;
+                    yield return new WaitForSeconds(2.5f);
                 }
             }
             if (View?.IsPisti == true)

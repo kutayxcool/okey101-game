@@ -283,9 +283,9 @@ namespace Okey.Game
         }
 
         // Kumar masalarında koltuklar farklı açılarda durur (Board ayarlar).
-        public static float[] SeatYaws, SeatOffsets;
-        static Vector3 SeatShift(int seat) => SeatYaws != null && SeatOffsets != null && (uint)seat < SeatOffsets.Length
-            ? TableLayout.SeatShift(SeatYaws[seat], SeatOffsets[seat]) : Vector3.zero;
+        public static float[] SeatYaws;
+        public static Vector3[] SeatShifts;
+        static Vector3 SeatShift(int seat) => SeatShifts != null && (uint)seat < SeatShifts.Length ? SeatShifts[seat] : Vector3.zero;
         static Quaternion SeatRot(int seat) => Quaternion.Euler(0, SeatYaws != null && (uint)seat < SeatYaws.Length ? SeatYaws[seat] : -90f * seat, 0);
 
         public static Vector3 SeatServeStandingPos(int seat)

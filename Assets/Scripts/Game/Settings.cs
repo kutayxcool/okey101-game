@@ -47,7 +47,11 @@ namespace Okey.Game
             TurnSeconds = PlayerPrefs.GetInt("turnSeconds", 0),
             Game = PlayerPrefs.GetInt("game"),
             PistiTarget = PlayerPrefs.GetInt("pistiTarget", 151),
-            PistiFour = PlayerPrefs.GetInt("pistiFour", 1) != 0
+            PistiFour = PlayerPrefs.GetInt("pistiFour", 1) != 0,
+            CasinoLimit = PlayerPrefs.GetInt("casinoLimit", 100),
+            PokerTournament = PlayerPrefs.GetInt("pokerTournament", 0) != 0,
+            BatakVariant = PlayerPrefs.GetInt("batakVariant", 0),
+            BatakHands = PlayerPrefs.GetInt("batakHands", 11)
         };
         public ushort port = 7777;
         public string address = "127.0.0.1";
@@ -149,6 +153,10 @@ namespace Okey.Game
             PlayerPrefs.SetInt("game", rules.Game);
             PlayerPrefs.SetInt("pistiTarget", rules.PistiTarget);
             PlayerPrefs.SetInt("pistiFour", rules.PistiFour ? 1 : 0);
+            PlayerPrefs.SetInt("casinoLimit", rules.CasinoLimit);
+            PlayerPrefs.SetInt("pokerTournament", rules.PokerTournament ? 1 : 0);
+            PlayerPrefs.SetInt("batakVariant", rules.BatakVariant);
+            PlayerPrefs.SetInt("batakHands", rules.BatakHands);
             PlayerPrefs.Save();
         }
     }

@@ -90,7 +90,10 @@ namespace Okey.Game
         MoveRack, Prop, ConfirmEnd, NewHand, TakeFromMeld, MoveMeld, Emote, Reach, FlipTile, Radio,
         StubCigarette, FlickCigarette, SmokeRing, AutoArrange, NewMatch, AutoOpen, ServeTea, CemalReply, PlayCard,
         Chat, ChangeSeat,
-        CasinoBet, CasinoReady, CasinoInsure, CasinoMove, RouletteBet, RouletteClear, RouletteRepeat, CasinoRebuy
+        CasinoBet, CasinoReady, CasinoInsure, CasinoMove, RouletteBet, RouletteClear, RouletteRepeat, CasinoRebuy,
+        // Kart masaları (Batak, King, Pis Yedili, Konken) ve zar masaları.
+        CardPlay, CardBid, CardChoose, CardBury, CardDraw, CardPass, CardTakeDiscard, CardUndo, CardOpen, CardMeld, CardLayOff, CardDiscard,
+        DiceRoll, DiceMove
     }
 
     [Serializable]
@@ -180,7 +183,10 @@ namespace Okey.Game
         public int casinoLimit;
         public bool pokerTournament;
         public CasinoInfo casino;
-        public bool IsCasino => game >= RoomRules.Blackjack;
+        public bool IsCasino => RoomRules.IsCasinoGame(game);
+        public int batakVariant, batakHands;
+        public ParlorInfo parlor;
+        public bool IsParlor => RoomRules.IsParlorGame(game);
         public Face Wild => new Tile(indicator).IndicatorOkey();
 
         internal void SetRules(RoomRules rules)
@@ -200,6 +206,22 @@ namespace Okey.Game
             pistiFour = rules.PistiFour;
             casinoLimit = rules.CasinoLimit;
             pokerTournament = rules.PokerTournament;
+            batakVariant = rules.BatakVariant;
+            batakHands = rules.BatakHands;
+        }
+
+        // Kart ve zar masaları: oyun durumu parlor içinde gider.
+        internal static Snapshot FromParlor(ParlorInfo info, int me, Chair[] chairs, int turns, RoomRules rules)
+        {
+            foreach (var c in chairs) c.discards ??= new int[0];
+            var state = new Snapshot
+            {
+                chairs = chairs, me = me, playing = true, turn = info.turnSeat, turns = turns, held = -1, taken = -1, winner = -1,
+                phase = Phase.MustDiscard, rack = Enumerable.Repeat(-1, 30).ToArray(), table = new Group[0],
+                handScoresFlat = new int[0], parlor = info
+            };
+            state.SetRules(rules);
+            return state;
         }
 
         // Kumar masası: okey alanları boş kalır, oyun durumu casino içinde gider.

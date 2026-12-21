@@ -147,22 +147,57 @@ namespace Okey.Game
         CardMotion MakeCard(int id, (Vector3 pos, Quaternion rot) spawn) => NewCard(root, id, spawn);
 
         internal static AudioClip FlickClip { get { EnsureAssets(); return flick; } }
+        internal static AudioClip SweepClip { get { EnsureAssets(); return sweep; } }
+
+        // Karta tıklanabilirlik: kart masalarında (Batak, King…) eldeki kartın sırası index olarak gider.
+        internal static void SetClickable(CardMotion m, Spot spot, int index, int sub, bool on)
+        {
+            var hit = m.GetComponent<Hit>();
+            if (on && !hit)
+            {
+                m.gameObject.AddComponent<BoxCollider>().size = new Vector3(W, T * 6, H);
+                hit = m.gameObject.AddComponent<Hit>();
+            }
+            else if (!on && hit)
+            {
+                Object.Destroy(hit);
+                Object.Destroy(m.GetComponent<BoxCollider>());
+                return;
+            }
+            if (!on) return;
+            hit.spot = spot;
+            hit.index = index;
+            hit.subIndex = sub;
+        }
 
         // Kumar masaları da aynı kartları kullanır. id < 0: kapalı kart.
         internal static CardMotion NewCard(Transform root, int id, (Vector3 pos, Quaternion rot) spawn)
         {
             EnsureAssets();
-            var t = Root(root, id >= 0 ? new Card(id).ToString() : "Kart");
+            bool joker = id == 52;
+            var t = Root(root, joker ? "Joker" : id >= 0 ? new Card(id).ToString() : "Kart");
             var b = Box(t, default, new(W, T, H), 0xf6f2e8);
             b.GetComponent<Renderer>().sharedMaterial = body;
             var plate = Box(t, new(0, id >= 0 ? -T * .5f - .0002f : T * .5f + .0002f, 0), new(W * .94f, .0003f, H * .95f), 0);
             plate.GetComponent<Renderer>().sharedMaterial = back;
-            if (id >= 0) PrintFace(t, new Card(id));
+            if (joker) PrintJoker(t);
+            else if (id >= 0) PrintFace(t, new Card(id));
             t.localPosition = spawn.pos;
             t.localRotation = spawn.rot;
             var m = t.gameObject.AddComponent<CardMotion>();
             m.Set(spawn.pos, spawn.rot);
             return m;
+        }
+
+        // Konken jokeri: iki renkli yıldız ve dikey JOKER yazısı.
+        static void PrintJoker(Transform card)
+        {
+            float top = T * .5f + .0004f;
+            var red = new Color(.78f, .1f, .12f);
+            var dark = new Color(.07f, .07f, .08f);
+            Ink(card, "J\nO\nK\nE\nR", new(-W * .5f + .0095f, top, H * .5f - .005f), 0, .0085f, red, TextAnchor.UpperCenter);
+            Ink(card, "J\nO\nK\nE\nR", new(W * .5f - .0095f, top, -H * .5f + .005f), 180, .0085f, dark, TextAnchor.UpperCenter);
+            Ink(card, "JOKER", new(0, top, .004f), 0, .016f, red, TextAnchor.MiddleCenter);
         }
 
         static void PrintFace(Transform card, Card c)

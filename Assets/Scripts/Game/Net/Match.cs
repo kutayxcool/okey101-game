@@ -58,7 +58,10 @@ namespace Okey.Game
         readonly int[] brought = new int[RoomRules.MaxSeats];
         readonly Difficulty difficulty;
         float nextCasinoPublish;
-        bool Started => game != null || pisti != null || casino != null;
+        ParlorHost parlor;
+        // Duman testinde kart ve zar masalarındaki insanların hamlesini sunucu (bot mantığıyla) yapar.
+        public static bool AutoplayHumans;
+        bool Started => game != null || pisti != null || casino != null || parlor != null;
         bool IsPisti => rules.Game == RoomRules.Pisti;
         // 2 kişilik piştide oyuncular karşılıklı 0 ve 2 numaralı koltuklara oturur.
         bool SeatInPlay(int s) => s < N && (!IsPisti || rules.PistiFour || s % 2 == 0);
@@ -81,6 +84,7 @@ namespace Okey.Game
                 TableSpot = rules.TableSpot, TurnSeconds = rules.TurnSeconds,
                 Game = rules.Game, PistiTarget = rules.PistiTarget, PistiFour = rules.PistiFour,
                 CasinoLimit = rules.CasinoLimit, PokerTournament = rules.PokerTournament,
+                BatakVariant = rules.BatakVariant, BatakHands = rules.BatakHands,
                 PartnerDoubling = rules.Teams && rules.Doubling && rules.PartnerDoubling
             };
             seats = Enumerable.Range(0, this.rules.SeatCount).Select(_ => new Chair()).ToArray();
@@ -157,6 +161,21 @@ namespace Okey.Game
 
         void Deal(bool newMatch = false)
         {
+            if (rules.IsParlor)
+            {
+                if (parlor == null)
+                {
+                    SeatBots();
+                    parlor = new ParlorHost(rules, random, difficulty, seats, s => clients[s].HasValue && !AutoplayHumans,
+                        (s, m) => { if ((uint)s < N && clients[s].HasValue) session.Notify(clients[s].Value, m); },
+                        (s, code, m) => session.Animate(new GameEvent(EventKind.ParlorCue, s, null, code, m ?? "")));
+                    parlor.Start(brought, session.Now);
+                    for (int s = 0; s < N; s++) { SetProp(s, PropState.Rest); seats[s].wallet = parlor.Wallet(s); }
+                    teaAt = session.Now + 12;
+                }
+                Publish();
+                return;
+            }
             if (rules.IsCasino)
             {
                 if (casino == null)
@@ -277,6 +296,24 @@ namespace Okey.Game
                 if (IsHostSeat(s) && cmd.kind == Intent.Start) Deal();
                 else if (cmd.kind == Intent.ChangeSeat) ChangeSeat(s, cmd.value);
                 return;
+            }
+            if (parlor != null)
+            {
+                switch (cmd.kind)
+                {
+                    case Intent.CardPlay: case Intent.CardBid: case Intent.CardChoose: case Intent.CardBury: case Intent.CardDraw:
+                    case Intent.CardPass: case Intent.CardTakeDiscard: case Intent.CardUndo: case Intent.CardOpen: case Intent.CardMeld:
+                    case Intent.CardLayOff: case Intent.CardDiscard: case Intent.DiceRoll: case Intent.DiceMove:
+                        if (parlor.Handle(s, cmd, session.Now)) Publish();
+                        return;
+                    case Intent.NewMatch:
+                        if (IsHostSeat(s) && parlor.Handle(s, cmd, session.Now)) Publish();
+                        return;
+                    case Intent.ServeTea: case Intent.Prop: case Intent.SmokeRing: case Intent.CemalReply: case Intent.Emote:
+                    case Intent.Reach: case Intent.Radio: case Intent.StubCigarette: case Intent.FlickCigarette:
+                        break;
+                    default: return;
+                }
             }
             if (casino != null)
             {
@@ -751,6 +788,12 @@ namespace Okey.Game
             bool propChanged = false;
             for (int i = 0; i < N; i++) propChanged |= UpdateProps(i);
             if (propChanged) Publish();
+            if (parlor != null)
+            {
+                BotTea(parlor.Turn);
+                if (parlor.Tick(session.Now) || session.Now >= nextCasinoPublish) Publish();
+                return;
+            }
             if (casino != null)
             {
                 BotTea(casino.Turn);
@@ -1019,7 +1062,12 @@ namespace Okey.Game
                 nextCasinoPublish = session.Now + 1f;
                 for (int s = 0; s < N; s++) seats[s].wallet = casino.Wallet(s);
             }
-            if (Started && casino == null)
+            if (parlor != null)
+            {
+                nextCasinoPublish = session.Now + 1f;
+                for (int s = 0; s < N; s++) seats[s].wallet = parlor.Wallet(s);
+            }
+            if (Started && casino == null && parlor == null)
             {
                 int curTurn = pisti != null ? pisti.Turn : game.Turn;
                 int curHand = pisti != null ? pisti.HandNumber : game.HandNumber;
@@ -1037,7 +1085,8 @@ namespace Okey.Game
             for (int s = 0; s < N; s++)
             {
                 if (!clients[s].HasValue) continue;
-                var state = casino != null ? Snapshot.FromCasino(casino.View(s, session.Now), s, seats, turns, rules)
+                var state = parlor != null ? Snapshot.FromParlor(parlor.View(s, session.Now), s, seats, turns, rules)
+                    : casino != null ? Snapshot.FromCasino(casino.View(s, session.Now), s, seats, turns, rules)
                     : pisti != null ? Snapshot.FromPisti(pisti, s, seats, turns, rules)
                     : game == null ? new Snapshot { chairs = seats, me = s, mode = mode } : Snapshot.From(game.View(s), seats, turns);
                 if (!Started) state.SetRules(rules);

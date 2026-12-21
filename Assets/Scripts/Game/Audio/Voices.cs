@@ -17,6 +17,10 @@ namespace Okey.Game
         public static AudioClip Casino(int voice, string key) =>
             string.IsNullOrEmpty(key) ? null : Resources.Load<AudioClip>($"Voices/v{VoiceFor(voice)}/kumar_{key}");
 
+        // Kart ve zar masası sözleri: Voices/v{n}/masa_{anahtar} (Tools/Voices/make_parlor_voices.py).
+        public static AudioClip Parlor(int voice, string key) =>
+            string.IsNullOrEmpty(key) ? null : Resources.Load<AudioClip>($"Voices/v{VoiceFor(voice)}/masa_{key}");
+
         // Krupiye sözleri: Voices/krupiye/{anahtar} (Tools/Voices/make_casino_voices.py).
         public static AudioClip Dealer(string key) =>
             string.IsNullOrEmpty(key) ? null : Resources.Load<AudioClip>($"Voices/krupiye/{key}");

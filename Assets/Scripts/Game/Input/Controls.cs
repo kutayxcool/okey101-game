@@ -8,7 +8,7 @@ using UnityEngine.InputSystem;
 
 namespace Okey.Game
 {
-    public sealed class Controls
+    public sealed partial class Controls
     {
         readonly Bootstrap app;
         const float MaxYaw = 128, Down = -80, Up = 35;
@@ -319,6 +319,11 @@ namespace Okey.Game
                 CasinoInput(v, net, hit, prop, m, tablePoint);
                 return;
             }
+            if (v.IsParlor && v.parlor != null)
+            {
+                ParlorInput(v, net, hit, prop, m);
+                return;
+            }
 
             var selected = Enumerable.Range(0, 30).Where(j => (chair.selected & (1 << j)) != 0)
                 .Select(j => v.rack[j]).ToList();
@@ -590,6 +595,88 @@ namespace Okey.Game
             if (!myTurn) { app.Toast("Sıra sende değil."); return; }
             cards.Hover(-1);
             net.Send(Intent.PlayCard, id);
+        }
+
+        // Kart masası: eldeki karta tıklayınca at ya da seç; desteye, yere ve perlere tıklayınca çek, al, işle.
+        void ParlorInput(Snapshot v, Session net, Hit hit, PropState? prop, Mouse m)
+        {
+            app.board.HidePreview();
+            var p = v.parlor;
+            var table = app.board.Parlor;
+            if (table == null) return;
+            if (prop.HasValue || v.chairs[v.me].prop != PropState.Rest)
+            {
+                table.Hovered = -1;
+                HoverPrompt = BuildHoverPrompt(v, v.chairs[v.me], null, prop, 0);
+                return;
+            }
+            HoverPrompt = null;
+            if (RoomRules.IsDiceGame(v.game)) { DiceInput(v, net, hit, m); return; }
+            if (app.CursorFree && app.OverHelpers(m.position.ReadValue())) { table.Hovered = -1; return; }
+            bool left = m.leftButton.wasPressedThisFrame, right = m.rightButton.wasPressedThisFrame;
+            bool mine = p.turnSeat == v.me;
+            int handIndex = hit && hit.spot == Spot.Card && hit.index < p.hand.Length ? hit.index : -1;
+            table.Hovered = handIndex;
+            if (right && table.Selected.Count > 0) { table.Selected.Clear(); app.UI?.ParlorRefreshBar(); return; }
+            bool selecting = (v.game == RoomRules.Batak && p.stage == (int)Okey.Core.Cards.BatakStage.Burying) || v.game == RoomRules.Konken;
+            if (handIndex >= 0)
+            {
+                int card = p.hand[handIndex];
+                string name = card == 52 ? "Joker" : Okey.Core.Casino.Cards.Text(card);
+                if (selecting)
+                {
+                    HoverPrompt = $"[Sol Tık] {name} {(table.Selected.Contains(handIndex) ? "seçimini kaldır" : "seç")}   •   [Sağ Tık] Seçimi bırak";
+                    if (left)
+                    {
+                        if (!table.Selected.Remove(handIndex))
+                        {
+                            if (v.game == RoomRules.Batak && table.Selected.Count >= 4) app.Toast("En çok 4 kart gömebilirsin.");
+                            else table.Selected.Add(handIndex);
+                        }
+                        app.UI?.ParlorRefreshBar();
+                        app.board.Parlor.Refresh(v);
+                    }
+                    return;
+                }
+                bool legal = p.legal.Contains(card);
+                HoverPrompt = mine ? (legal ? $"[Sol Tık] {name} at" : $"{name} şimdi atılamaz") : name;
+                if (left && mine)
+                {
+                    if (!legal) { app.Toast("Bu kart şimdi atılamaz."); return; }
+                    if (v.game == RoomRules.PisYedili && Okey.Core.Casino.Cards.Rank(card) == 11) app.UI?.AskSuit(card);
+                    else net.Send(Intent.CardPlay, card);
+                }
+                return;
+            }
+            if (!mine || !hit) return;
+            if (hit.spot == Spot.Stack)
+            {
+                bool can = v.game == RoomRules.PisYedili ? !p.hasDrawn : v.game == RoomRules.Konken && p.phase == (int)Okey.Core.Cards.KonkenPhase.Draw;
+                if (!can) return;
+                HoverPrompt = "[Sol Tık] Desteden çek";
+                if (left) net.Send(Intent.CardDraw);
+            }
+            else if (hit.spot == Spot.Pile && v.game == RoomRules.Konken)
+            {
+                var sel = table.Selected.Where(k => k < p.hand.Length).Select(k => p.hand[k]).ToArray();
+                if (p.phase == (int)Okey.Core.Cards.KonkenPhase.Draw)
+                {
+                    HoverPrompt = "[Sol Tık] Yerdeki kartı al (bu el kullanmalısın)";
+                    if (left) net.Send(Intent.CardTakeDiscard);
+                }
+                else if (sel.Length == 1)
+                {
+                    HoverPrompt = "[Sol Tık] Seçili kartı yere at";
+                    if (left) { net.Send(Intent.CardDiscard, sel[0]); table.Selected.Clear(); app.UI?.ParlorRefreshBar(); }
+                }
+            }
+            else if (hit.spot == Spot.Meld && v.game == RoomRules.Konken && p.phase == (int)Okey.Core.Cards.KonkenPhase.Act)
+            {
+                var sel = table.Selected.Where(k => k < p.hand.Length).Select(k => p.hand[k]).ToArray();
+                if (sel.Length != 1) { HoverPrompt = "İşlemek için elinden tek kart seç"; return; }
+                HoverPrompt = "[Sol Tık] Seçili kartı bu pere işle";
+                if (left) { net.Send(Intent.CardLayOff, hit.index, sub: sel[0]); table.Selected.Clear(); app.UI?.ParlorRefreshBar(); }
+            }
         }
 
         // Kumar masası: bahis halkasına (yirmibir) ya da kendi rulet halına tıklayarak fiş koy.

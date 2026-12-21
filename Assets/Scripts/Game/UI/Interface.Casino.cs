@@ -52,7 +52,7 @@ namespace Okey.Game
                 pauseControls.text = "Kumar masası  ·  Space: kuş bakışı (fareyle tıkla)  ·  Sol Alt basılı: fare serbest\n" +
                     (v.game == RoomRules.Blackjack ? "1 Kart  ·  2 Dur  ·  3 İkiye katla  ·  4 Böl  ·  5 Dağıt\nBahis halkasına sol tık: fiş koy  ·  sağ tık: bahsi geri al\n"
                     : v.game == RoomRules.Poker ? "1 Pas  ·  2 Kontrol / Gör  ·  3 Artır  ·  4 Hepsi  ·  ←/→ artırma miktarı\n"
-                    : "Kendi halına sol tık: seçili fişi koy (kenara yakın: ikili, köşe, sıra)\n5 Hazır  ·  sağ tık: bahisleri temizle\n") +
+                    : $"Halıya sol tık: seçili fişi koy (kenara yakın: ikili, köşe, sıra) · senin fişin {CasinoTable.SeatColorName(v.me)}\n5 Hazır  ·  sağ tık: bahisleri temizle\n") +
                     "E  ·  Sehpa & Radyo   |   B  ·  Çay / Sigara   |   T  ·  Sözler   |   Tab  ·  Masa tablosu";
             UpdateHint(v);
             scoreboard.text = CasinoBoard(v);
@@ -134,7 +134,7 @@ namespace Okey.Game
                 case RoomRules.Roulette:
                     switch ((RouletteStage)c.stage)
                     {
-                        case RouletteStage.Betting: return (c.ready[me] ? "Hazırsın" : $"Fiş: {M(app.casinoChip)}  ·  Halına tıklayarak bahis koy") + time;
+                        case RouletteStage.Betting: return (c.ready[me] ? "Hazırsın" : $"Fiş: {M(app.casinoChip)} ({CasinoTable.SeatColorName(me)})  ·  Halıya tıklayarak bahis koy") + time;
                         case RouletteStage.Spinning: return "Bahisler kapandı, top dönüyor…";
                         default: return c.result >= 0 ? $"{c.result} {Roulette.ColorName(c.result)}" + (c.lastWin[me] > 0 ? $"  ·  Kazancın {M(c.lastWin[me])}" : "") : "";
                     }

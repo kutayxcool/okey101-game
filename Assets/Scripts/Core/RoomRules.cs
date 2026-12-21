@@ -33,13 +33,20 @@ namespace Okey.Core
         public int TurnSeconds { get => turnSeconds; set => turnSeconds = value <= 0 ? 0 : Math.Max(15, Math.Min(120, value)); }
 
         // Masada oynanan oyun: Okey 101 ya da Pişti. Pişti 2 kişi (karşılıklı) veya 4 kişi (eşli) oynanır.
-        public const int Okey = 0, Pisti = 1, Blackjack = 2, Poker = 3, Roulette = 4;
-        public static readonly string[] GameNames = { "Okey 101", "Pişti", "Yirmibir", "Poker", "Rulet" };
+        public const int Okey = 0, Pisti = 1, Blackjack = 2, Poker = 3, Roulette = 4,
+            Batak = 5, King = 6, PisYedili = 7, Konken = 8, BuyukZar = 9, Barbut = 10, Tavla = 11;
+        public static readonly string[] GameNames = { "Okey 101", "Pişti", "Yirmibir", "Poker", "Rulet",
+            "Batak", "King", "Pis Yedili", "Konken", "Büyük Zar", "Barbut", "Tavla" };
         private int game, pistiTarget = 151;
         public int Game { get => game; set => game = value >= 0 && value < GameNames.Length ? value : Okey; }
-        public bool IsCasino => game >= Blackjack;
-        // Poker ve rulet 6 kişilik masada; diğer oyunlar 4 koltuk.
-        public static int SeatsFor(int game) => game is Poker or Roulette ? 6 : 4;
+        public bool IsCasino => IsCasinoGame(game);
+        public static bool IsCasinoGame(int game) => game is Blackjack or Poker or Roulette;
+        // Kart (Batak, King, Pis Yedili, Konken) ve zar (Büyük Zar, Barbut, Tavla) masaları.
+        public bool IsParlor => IsParlorGame(game);
+        public static bool IsParlorGame(int game) => game >= Batak;
+        public static bool IsDiceGame(int game) => game >= BuyukZar;
+        // Poker ve rulet 6 kişilik masada, tavla 2 kişilik; diğer oyunlar 4 koltuk.
+        public static int SeatsFor(int game) => game is Poker or Roulette ? 6 : game == Tavla ? 2 : 4;
         public int SeatCount => SeatsFor(game);
         public const int MaxSeats = 6;
 
@@ -48,6 +55,13 @@ namespace Okey.Core
         private int casinoLimit = 100;
         public int CasinoLimit { get => casinoLimit; set => casinoLimit = CasinoLimits.Contains(value) ? value : CasinoLimits[0]; }
         public bool PokerTournament { get; set; }
+
+        // Batak: çeşit (kurucu seçer) ve maç uzunluğu (el sayısı).
+        public static readonly string[] BatakVariantNames = { "İhaleli Tekli", "İhaleli Eşli", "Gömmeli", "Koz Maça" };
+        public static readonly int[] BatakHandOptions = { 5, 11, 21 };
+        private int batakVariant, batakHands = 11;
+        public int BatakVariant { get => batakVariant; set => batakVariant = Math.Max(0, Math.Min(BatakVariantNames.Length - 1, value)); }
+        public int BatakHands { get => batakHands; set => batakHands = BatakHandOptions.Contains(value) ? value : 11; }
         public int PistiTarget { get => pistiTarget; set => pistiTarget = value <= 51 ? 51 : value <= 101 ? 101 : 151; }
         public bool PistiFour { get; set; } = true;
 

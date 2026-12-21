@@ -1192,21 +1192,42 @@ namespace Okey.Game
             NotebookPanel("Hangi Oyun?", online ? "ONLINE MASA" : "YEREL AĞ MASASI", back);
             NoteLabel(card, "Masada ne oynanacağını seç; kuralları sonraki sayfada belirlersin.", 0, 262, 19, 560, NotebookInk, 30, FontStyle.Bold);
             NoteRule(card, 240, 540);
-            var games = new (string title, string sub, int game, string ink, string rim)[]
+            // Üç bölüm: kahvehane kart oyunları, zar oyunları ve kumar masaları.
+            var sections = new (string head, (string title, string sub, int game)[] games, string ink)[]
             {
-                ("◆   Okey 101", "Klasik veya serbest 101, tekli ya da eşli, masa bahisli", RoomRules.Okey, NotebookGreen, "175C3699"),
-                ("♠   Pişti", "2 kişi karşılıklı ya da 4 kişi eşli · 51, 101 veya 151 sayı", RoomRules.Pisti, NotebookRed, "A8231B99"),
-                ("♣   Yirmibir", "Krupiyeye karşı 4 kişi · katla, böl, sigorta · blackjack 3:2", RoomRules.Blackjack, NotebookDeep, "1B335C99"),
-                ("♠   Poker", "Texas Hold'em · 6 kişi · nakit masa ya da turnuva", RoomRules.Poker, NotebookInk, "1B335C99"),
-                ("◉   Rulet", "Tek sıfırlı çark · 6 kişi · krupiye çevirir", RoomRules.Roulette, NotebookRed, "A8231B99"),
+                ("KAHVEHANE", new[]
+                {
+                    ("◆ Okey 101", "Klasik ya da serbest", RoomRules.Okey), ("♠ Pişti", "2 ya da 4 kişi", RoomRules.Pisti),
+                    ("♥ Batak", "4 çeşit, ihaleli", RoomRules.Batak), ("♛ King", "20 el, ceza ve koz", RoomRules.King),
+                    ("7 Pis Yedili", "101'de elenir", RoomRules.PisYedili), ("♦ Konken", "51 ile açılır", RoomRules.Konken),
+                }, NotebookGreen),
+                ("ZAR", new[]
+                {
+                    ("⚀ Büyük Zar", "En büyük atan alır", RoomRules.BuyukZar), ("⚅ Barbut", "6-6 kazanır, 1-1 yanar", RoomRules.Barbut),
+                    ("◐ Tavla", "2 kişi, mars iki kat", RoomRules.Tavla),
+                }, NotebookDeep),
+                ("KUMAR", new[]
+                {
+                    ("♣ Yirmibir", "Krupiyeye karşı", RoomRules.Blackjack), ("♠ Poker", "Texas Hold'em, 6 kişi", RoomRules.Poker),
+                    ("◉ Rulet", "Tek sıfırlı çark", RoomRules.Roulette),
+                }, NotebookRed),
             };
-            for (int i = 0; i < games.Length; i++)
+            float y = 214;
+            foreach (var sec in sections)
             {
-                var g = games[i];
-                float y = 186 - i * 98;
-                NoteButton(card, g.title, y, () => { prefs.rules.Game = g.game; Connection(true, online); },
-                    x: 0, w: 480, h: 56, inkHex: g.ink, fontSize: 28, stamped: true, rimHex: g.rim);
-                NoteLabel(card, g.sub, 0, y - 40, 16, 540, NotebookMuted, 24);
+                NoteLabel(card, sec.head, -246, y, 15, 120, NotebookMuted, 24, FontStyle.Bold).alignment = TextAnchor.MiddleLeft;
+                y -= 30;
+                for (int i = 0; i < sec.games.Length; i++)
+                {
+                    var g = sec.games[i];
+                    int col = i % 3;
+                    if (i > 0 && col == 0) y -= 72;
+                    float x = -188 + col * 188;
+                    NoteButton(card, g.title, y, () => { prefs.rules.Game = g.game; Connection(true, online); },
+                        x: x, w: 178, h: 44, inkHex: sec.ink, fontSize: 20, stamped: true, rimHex: sec.ink + "99");
+                    NoteLabel(card, g.sub, x, y - 32, 13, 178, NotebookMuted, 20);
+                }
+                y -= 84;
             }
         }
 
@@ -1269,6 +1290,7 @@ namespace Okey.Game
         {
             bool pistiHost = host && prefs.rules.Game == RoomRules.Pisti;
             bool casinoHost = host && prefs.rules.IsCasino;
+            bool parlorHost = host && prefs.rules.IsParlor;
             Action back = () => { if (host) GameChoice(online); else if (online) OnlineMenu(); else LanMenu(); };
             string gameName = RoomRules.GameNames[prefs.rules.Game];
             NotebookPanel(online ? (host && prefs.rules.Game != RoomRules.Okey ? "Online " + gameName : "Online Kur")
@@ -1325,6 +1347,10 @@ namespace Okey.Game
                     };
                     NoteLabel(card, about, 0, rules.Game == RoomRules.Poker ? 96 : 130, 17, 550, NotebookMuted, 56, FontStyle.Bold);
                     NoteLabel(card, $"Cüzdanın: {FormatMoney((int)Math.Min(int.MaxValue, app.Stats?.CurrentBalance ?? 0))}  ·  Ayarlar'dan fiş ekleyebilirsin", 0, 52, 17, 550, NotebookGreen, 28, FontStyle.Bold);
+                }
+                else if (parlorHost)
+                {
+                    ParlorOptions(rules);
                 }
                 else if (pistiHost)
                 {
@@ -1384,7 +1410,7 @@ namespace Okey.Game
                     formatValue: v =>
                     {
                         int amt = Mathf.RoundToInt(v) * 500;
-                        int mult = pistiHost && !rules.PistiFour ? 2 : 4;
+                        int mult = pistiHost && !rules.PistiFour ? 2 : parlorHost ? RoomRules.SeatsFor(rules.Game) : 4;
                         return amt <= 0 ? "Bahissiz ($0)" : $"{FormatMoney(amt)} (Pot: {FormatMoney(amt * mult)})";
                     },
                     onChanged: v => rules.Stake = Mathf.RoundToInt(v) * 500,
@@ -1420,7 +1446,7 @@ namespace Okey.Game
                     timerBtn.GetComponentInChildren<Text>().text = TimerTxt();
                 }, x: 0, w: 548, h: 46, inkHex: NotebookInk, fontSize: 20);
 
-                if (!pistiHost && !casinoHost)
+                if (!pistiHost && !casinoHost && !parlorHost)
                 {
                     partner = NoteToggle(card, () => "Eşe Katlama: " + (rules.PartnerDoubling ? "Açık" : "Kapalı"),
                         () => rules.PartnerDoubling, -158, () => rules.PartnerDoubling = !rules.PartnerDoubling,
@@ -1965,7 +1991,10 @@ namespace Okey.Game
             string mapName = RoomRules.MapNames[Mathf.Clamp(v.map, 0, RoomRules.MapNames.Length - 1)];
             string spotName = RoomRules.TableSpotNames[Mathf.Clamp(v.tableSpot, 0, RoomRules.TableSpotNames.Length - 1)];
 
-            if (v.IsCasino)
+            if (v.IsParlor)
+                NoteLabel(card, $"⌂ {mapName} ({spotName})  ·  {v.chairs.Length} koltuk  ·  boş koltuklara bot oturur\n" + ParlorLobbyLine(v),
+                    0, 204, 18, 556, NotebookInk, 56, FontStyle.Bold);
+            else if (v.IsCasino)
                 NoteLabel(card, $"⌂ {mapName} ({spotName})  ·  {RoomRules.GameNames[v.game]}  ·  {v.chairs.Length} koltuk\n" +
                     (v.game == RoomRules.Poker ? $"{(v.pokerTournament ? "Turnuva" : "Nakit masa")} · Büyük kör {FormatMoney(Mathf.Max(20, v.casinoLimit / 5))}"
                         : $"Masa limiti {FormatMoney(v.casinoLimit)} · Kasa sınırsız") + $" · Cüzdanın {FormatMoney((int)Math.Min(int.MaxValue, app.Stats?.CurrentBalance ?? 0))}",
@@ -2582,11 +2611,16 @@ namespace Okey.Game
 
         static string FaceName(Face f) => new[] { "Kırmızı", "Sarı", "Mavi", "Siyah" }[(int)f.Color] + " " + f.Number;
 
-        internal bool OverHelpers(Vector2 cursor) => OverCasinoBar(cursor) || helpers && helpers.gameObject.activeInHierarchy &&
+        internal bool OverHelpers(Vector2 cursor) => OverCasinoBar(cursor) || OverParlorBar(cursor) || helpers && helpers.gameObject.activeInHierarchy &&
             RectTransformUtility.RectangleContainsScreenPoint(helpers, cursor);
 
         public void Hud(Snapshot v)
         {
+            if (v.IsParlor && v.parlor != null)
+            {
+                ParlorHud(v);
+                return;
+            }
             if (v.IsCasino && v.casino != null)
             {
                 CasinoHud(v);
@@ -2940,7 +2974,7 @@ namespace Okey.Game
                 text = "Per Taşınıyor: [Sol Tık] Masaya Bırak   •   [R] 90° Çevir   •   [Space] İptal";
             else if (!string.IsNullOrEmpty(app.HoverPrompt))
                 text = app.HoverPrompt;
-            else if (app.TopDown && v.IsCasino)
+            else if (app.TopDown && (v.IsCasino || v.IsParlor))
                 text = "Fareyle düğmelere ve masaya tıkla   •   [Space] Masaya Dön";
             else if (app.TopDown)
                 text = "[Sol Tık] Al / Bırak   •   [Ctrl + Sol Tık] Per Taşı   •   [V] Yere Ser   •   [Space] Masaya Dön";

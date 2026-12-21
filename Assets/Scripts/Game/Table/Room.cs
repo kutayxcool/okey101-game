@@ -9,7 +9,7 @@ namespace Okey.Game
         const int Walnut = 0x633521, Oak = 0xb77944, Brass = 0xcb9950;
         // map: 0 Mahalle Kahvesi, 1 Cerrahpaşalılar Kahvehanesi, 2 Yazlık Çay Bahçesi (RoomRules.MapNames).
         // Ana masa, oyuncu lambaları, çay ocağı ve tavan lambası her haritada aynı yerdedir; Cemal Dayı'nın yolu değişmez.
-        public static void Build(Transform root, int map = 0, int tableSpot = 0, float[] casinoYaws = null, float[] casinoOffsets = null, int casinoShape = 0)
+        public static void Build(Transform root, int map = 0, int tableSpot = 0, float[] casinoYaws = null, Vector3[] casinoShifts = null, int casinoShape = 0)
         {
             var venue = Root(root, "Mekan");
             ApplyTableSpot(venue, tableSpot);
@@ -19,7 +19,7 @@ namespace Okey.Game
                 ClearNearbySideTables(venue);
                 Lamp(root, true);
                 TeaCorner(venue);
-                MainTable(root, casinoYaws, casinoOffsets, casinoShape);
+                MainTable(root, casinoYaws, casinoShifts, casinoShape);
                 return;
             }
             if (map == 2)
@@ -28,7 +28,7 @@ namespace Okey.Game
                 ClearNearbySideTables(venue);
                 Lamp(root, true);
                 TeaCorner(venue);
-                MainTable(root, casinoYaws, casinoOffsets, casinoShape);
+                MainTable(root, casinoYaws, casinoShifts, casinoShape);
                 return;
             }
             // Moody dim Turkish coffeehouse ambient & smoky exponential fog fading distant walls into darkness.
@@ -85,7 +85,7 @@ namespace Okey.Game
             if (fan) fan.gameObject.AddComponent<CeilingFan>();
             if (!Place(venue, "wall_clock", new(.13f, 2.72f, 5.87f))) Clock(venue);
             TeaCorner(venue);
-            MainTable(root, casinoYaws, casinoOffsets, casinoShape);
+            MainTable(root, casinoYaws, casinoShifts, casinoShape);
         }
 
         static void ApplyTableSpot(Transform venue, int tableSpot)
@@ -164,9 +164,9 @@ namespace Okey.Game
             }
         }
 
-        static void MainTable(Transform root, float[] casinoYaws, float[] casinoOffsets = null, int casinoShape = 0)
+        static void MainTable(Transform root, float[] casinoYaws, Vector3[] casinoShifts = null, int casinoShape = 0)
         {
-            if (casinoYaws != null) { CasinoTable(root, casinoYaws, casinoOffsets, casinoShape); return; }
+            if (casinoYaws != null) { CasinoTable(root, casinoYaws, casinoShifts, casinoShape); return; }
             var wood = Current?.walnut;
             Block(root, new(0, .68f, 0), new(2.72f, .14f, 2.72f), wood, Walnut);
             Block(root, new(0, .753f, 0), new(2.56f, .014f, 2.56f), Current?.felt, 0x126049);
@@ -183,9 +183,9 @@ namespace Okey.Game
         }
 
         // Kumar masası: yuvarlak ceviz gövde, yeşil çuha, deri kol yastığı; koltuklar verilen açılarda.
-        // Poker masası ayrıca stadyum (oval) biçimlidir; koltuklar ovalin çevresine kaydırılır.
+        // Poker masası stadyum (oval), rulet masası uzun dikdörtgen biçimlidir; koltuklar kenarın çevresine kaydırılır.
         public const float CasinoRadius = 1.3f;
-        static void CasinoTable(Transform root, float[] yaws, float[] offsets, int shape)
+        static void CasinoTable(Transform root, float[] yaws, Vector3[] shifts, int shape)
         {
             var top = Root(root, "KumarMasası");
             if (shape != 0) ShapedTable(top, shape);
@@ -209,7 +209,7 @@ namespace Okey.Game
             {
                 var side = Root(root, "Kenar");
                 side.localRotation = Quaternion.Euler(0, yaws[i], 0);
-                if (offsets != null) side.localPosition = TableLayout.SeatShift(yaws[i], offsets[i]);
+                if (shifts != null) side.localPosition = shifts[i];
                 Chair(side, 1.87f);
                 SeatLamp(side);
             }
@@ -224,7 +224,7 @@ namespace Okey.Game
             return leather;
         }
 
-        // Biçimli kumar masası (stadyum poker ya da yarım ay yirmibir): ceviz etek, siyah deri kol yastığı,
+        // Biçimli kumar masası (stadyum poker, yarım ay yirmibir ya da dikdörtgen rulet): ceviz etek, siyah deri kol yastığı,
         // ahşap şerit, çuha ve bahis çizgisi.
         static void ShapedTable(Transform top, int shape)
         {
@@ -258,11 +258,14 @@ namespace Okey.Game
             Vessel(top, "AhşapŞerit", Sweep(path, normals, new Vector2(-.146f, .766f), new Vector2(-.16f, .767f), new Vector2(-.205f, .765f), new Vector2(-.21f, .7625f)), wood);
             if (shape == 1) Vessel(top, "BahisÇizgisi", Sweep(path, normals, new Vector2(-.40f, .7632f), new Vector2(-.412f, .7632f)), Paint(0xd8b866));
             var felt = Vessel(top, "Çuha", Fan(path, normals, -.205f, .7622f), Current?.felt ? Current.felt : Paint(0x126049));
-            // Ayaklar: iki sütun ve tabanları.
-            foreach (float z in shape == 1 ? new[] { -.62f, .62f } : new[] { -.15f })
+            // Ayaklar: sütunlar ve tabanları (rulet masasında uzun eksen boyunca iki tane).
+            var legs = shape == 1 ? new[] { new Vector3(0, 0, -.62f), new Vector3(0, 0, .62f) }
+                : shape == 3 ? new[] { new Vector3(-.95f, 0, 0), new Vector3(.95f, 0, 0) }
+                : new[] { new Vector3(0, 0, -.15f) };
+            foreach (var leg in legs)
             {
-                Disc(top, new(0, .32f, z), .2f, .58f, Walnut);
-                Disc(top, new(0, .03f, z), .7f, .06f, Walnut);
+                Disc(top, leg + new Vector3(0, .32f, 0), .2f, .58f, Walnut);
+                Disc(top, leg + new Vector3(0, .03f, 0), .7f, .06f, Walnut);
             }
         }
 

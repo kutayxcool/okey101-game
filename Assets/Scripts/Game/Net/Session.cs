@@ -98,6 +98,11 @@ namespace Okey.Game
                 if (kind == EventKind.CardPisti) app.ShowPisti(seat, meld);
                 return;
             }
+            if (kind == EventKind.ParlorCue)
+            {
+                app.ParlorCue(seat, meld, message);
+                return;
+            }
             if (kind == EventKind.CasinoCue)
             {
                 app.CasinoCue(seat, meld, message);
