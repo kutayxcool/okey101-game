@@ -918,6 +918,7 @@ namespace Okey.Game
                 new() { Text = "Arkadaşlar", Badge = requests, Act = FriendsPage },
                 new() { Text = "Karakterim", Act = CharacterPage },
                 new() { Text = "Profilim", Act = ProfilePage },
+                new() { Text = "Evim", Act = EnterHouse },
             };
             notebook = MenuNotebook.Create(preview, Camera, prefs.name, ProfilePage, entries, PlayerBalanceText);
             RefreshNotebookFooter();

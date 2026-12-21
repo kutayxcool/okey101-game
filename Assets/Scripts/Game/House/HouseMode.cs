@@ -1,0 +1,113 @@
+using System.Collections;
+using System.IO;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Okey.Game
+{
+    internal static class HouseMode
+    {
+        static Transform root;
+        static Camera camera;
+        static float previousFov;
+        static HouseTv tv;
+        internal static System.Action<string> BeforeShot = null;
+        internal static HouseWalker Walker { get; private set; }
+        public static bool Active => root != null;
+        public static HouseLayout Layout { get; private set; }
+
+        public static void Enter(Interface ui)
+        {
+            if (Active) return;
+            root = new GameObject("HarapEv").transform;
+            RenderSettings.ambientMode = AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(.15f,.14f,.13f);
+            RenderSettings.fog = false;
+            Layout = HouseRoom.Build(root);
+            camera = ui.Camera;
+            previousFov = camera.fieldOfView;
+            camera.fieldOfView = 72;
+            camera.farClipPlane = 60;
+            Walker = Shapes.Root(root,"Oyuncu",Layout.Spawn).gameObject.AddComponent<HouseWalker>();
+            Walker.Setup(camera,Layout);
+            HouseHud.Build(ui);
+            tv = Layout.TvScreen.gameObject.AddComponent<HouseTv>();
+            tv.Setup(Layout,camera);
+            Walker.gameObject.AddComponent<HouseInteraction>().Setup(Walker,camera,Layout,tv);
+            HouseVices.Setup(Layout,camera,root);
+        }
+
+        public static void Exit()
+        {
+            if (!Active) return;
+            tv.Dispose();
+            tv = null;
+            camera.transform.SetParent(null,true);
+            camera.fieldOfView = previousFov;
+            camera.farClipPlane = 40;
+            HouseHud.Clear();
+            root.gameObject.SetActive(false);
+            Object.Destroy(root.gameObject);
+            root = null;
+            Layout = null;
+            Walker = null;
+            camera = null;
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void StartShots()
+        {
+            var args = System.Environment.GetCommandLineArgs();
+            int i = System.Array.IndexOf(args,"-okeyHouseShots");
+            if (i < 0 || i+1 >= args.Length) return;
+            var runner = new GameObject("Ev çekimleri");
+            Object.DontDestroyOnLoad(runner);
+            runner.AddComponent<HouseShotRunner>().StartCoroutine(Capture(args[i+1]));
+        }
+
+        static IEnumerator Capture(string folder)
+        {
+            Directory.CreateDirectory(folder);
+            yield return new WaitForSecondsRealtime(12);
+            while (Bootstrap.Current?.UI == null) yield return null;
+            Bootstrap.Current.UI.EnterHouse();
+            yield return new WaitForSecondsRealtime(2.5f);
+            Walker.enabled = false;
+            HouseHud.Hide();
+            foreach (var shot in Layout.Shots)
+            {
+                bool plan = shot.name == "kat_plani";
+                Layout.CeilingRoot.gameObject.SetActive(!plan);
+                bool seated = shot.name == "salon_oturma";
+                bool kitchen = shot.name == "mutfak";
+                bool bedroom = shot.name == "yatak_odasi";
+                camera.fieldOfView = plan ? 60 : seated ? 52 : bedroom ? 84 : 76;
+                if (seated) Layout.Seats[0].Target.GetComponent<HouseInteractable>().Use();
+                else camera.transform.SetPositionAndRotation(shot.pos,Quaternion.Euler(shot.euler));
+                if (kitchen) Layout.FridgeDoor.GetComponent<HouseInteractable>().Use();
+                if (bedroom) Layout.RoomDoors[0].GetComponent<HouseInteractable>().Use();
+                // Let the same scaled clock as the interaction tweens finish,
+                // even if the first TV frames take longer than a normal frame.
+                yield return new WaitForSeconds(.6f);
+                BeforeShot?.Invoke(shot.name);
+                yield return new WaitForEndOfFrame();
+                ScreenCapture.CaptureScreenshot(Path.Combine(folder,shot.name+".png"));
+                Debug.Log("OKEY ev görüntüsü: " + shot.name);
+                yield return null;
+                yield return new WaitForEndOfFrame();
+                Layout.CeilingRoot.gameObject.SetActive(true);
+                if (kitchen) Layout.FridgeDoor.GetComponent<HouseInteractable>().Use();
+                if (bedroom) Layout.RoomDoors[0].GetComponent<HouseInteractable>().Use();
+                if (seated)
+                {
+                    HouseInteraction.Instance.Stand();
+                    yield return new WaitForSeconds(.6f);
+                }
+            }
+            yield return new WaitForSecondsRealtime(1);
+            Application.Quit();
+        }
+    }
+
+    internal sealed class HouseShotRunner : MonoBehaviour { }
+}

@@ -1,0 +1,82 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Okey.Game
+{
+    [RequireComponent(typeof(CharacterController))]
+    internal sealed class HouseWalker : MonoBehaviour
+    {
+        public bool InputEnabled = true;
+        CharacterController body;
+        Transform view;
+        float pitch, vertical, phase;
+        float stride;
+        AudioSource feet;
+
+        internal void Setup(Camera camera, HouseLayout layout)
+        {
+            body = GetComponent<CharacterController>();
+            feet = HouseSounds.Source(transform);
+            body.height = 1.75f;
+            body.radius = .28f;
+            body.center = Vector3.up * .875f;
+            body.skinWidth = .025f;
+            body.stepOffset = .13f;
+            view = camera.transform;
+            view.SetParent(transform, false);
+            transform.rotation = Quaternion.Euler(0, layout.SpawnYaw, 0);
+            pitch = 10;
+            Look(0);
+        }
+
+        public void TeleportView(Vector3 eye, Vector3 euler)
+        {
+            body.enabled = false;
+            transform.SetPositionAndRotation(eye - Vector3.up * 1.62f, Quaternion.Euler(0,euler.y,0));
+            body.enabled = true;
+            pitch = Mathf.DeltaAngle(0,euler.x);
+            vertical = phase = 0;
+            view.SetPositionAndRotation(eye, Quaternion.Euler(euler));
+        }
+
+        void Look(float bob)
+        {
+            view.localPosition = Vector3.up * (1.62f + bob);
+            view.localRotation = Quaternion.Euler(pitch,0,0);
+        }
+
+        void Update()
+        {
+            var keys = Keyboard.current;
+            if (keys != null && keys.escapeKey.wasPressedThisFrame) HouseHud.Toggle();
+            if (HouseHud.Paused || !InputEnabled) return;
+            Cursor.lockState = CursorLockMode.Locked;
+            var delta = (Mouse.current?.delta.ReadValue() ?? Vector2.zero) * Bootstrap.Current.settings.sensitivity;
+            transform.Rotate(0,delta.x,0);
+            pitch = Mathf.Clamp(pitch - delta.y,-85,85);
+            Vector3 move = default;
+            if (keys != null)
+            {
+                if (keys.wKey.isPressed) move += transform.forward;
+                if (keys.sKey.isPressed) move -= transform.forward;
+                if (keys.dKey.isPressed) move += transform.right;
+                if (keys.aKey.isPressed) move -= transform.right;
+                move = move.normalized * (keys.shiftKey.isPressed ? 4.2f : 2.6f);
+            }
+            vertical = body.isGrounded ? -2 : vertical - 18 * Time.deltaTime;
+            var before = transform.position;
+            body.Move((move + Vector3.up * vertical) * Time.deltaTime);
+            var travel = transform.position - before;
+            travel.y = 0;
+            float distance = travel.magnitude;
+            if (body.isGrounded) stride += distance;
+            if (stride >= .78f)
+            {
+                stride %= .78f;
+                HouseSounds.Play(feet,HouseSounds.Cue.Step,.38f);
+            }
+            phase += distance * 4;
+            Look(distance > .0001f ? Mathf.Sin(phase) * .008f : 0);
+        }
+    }
+}
