@@ -14,15 +14,15 @@ namespace Okey.Game
     {
         readonly Bootstrap app;
         readonly Transform room;
-        readonly Transform[] seats = new Transform[4], racks = new Transform[4], tiles = new Transform[4], grips = new Transform[4];
-        readonly List<Transform>[] discardHolders = { new(), new(), new(), new() };
-        readonly List<Transform>[] seatTilesPool = { new(32), new(32), new(32), new(32) };
+        readonly Transform[] seats = new Transform[RoomRules.MaxSeats], racks = new Transform[RoomRules.MaxSeats], tiles = new Transform[RoomRules.MaxSeats], grips = new Transform[RoomRules.MaxSeats];
+        readonly List<Transform>[] discardHolders = { new(), new(), new(), new(), new(), new() };
+        readonly List<Transform>[] seatTilesPool = { new(32), new(32), new(32), new(32), new(0), new(0) };
         readonly List<Transform> centerTilesPool = new(64);
-        readonly float[] fanBlend = new float[4];
-        readonly PlayerFigure[] people = new PlayerFigure[4];
+        readonly float[] fanBlend = new float[RoomRules.MaxSeats];
+        readonly PlayerFigure[] people = new PlayerFigure[RoomRules.MaxSeats];
         readonly CemalDayiNpc cemalDayi;
         readonly AudioVoiceLimiter sfxLimiter = new(0.055f, 0.35f, 4);
-        readonly bool[] picking = new bool[4];
+        readonly bool[] picking = new bool[RoomRules.MaxSeats];
         Coroutine dealRoutine;
         float lastDealStartedAt = -10f;
         readonly Camera camera;
@@ -81,7 +81,10 @@ namespace Okey.Game
         public bool Zooming { get; set; }
         // Pişti masasında ıstaka ve taş yerine kartlar (CardTable) kullanılır.
         internal CardTable Cards { get; private set; }
-        readonly bool cardMode;
+        readonly bool cardMode, casinoMode;
+        readonly int seatCount;
+        // Kumar masası (Yirmibir, Poker, Rulet): 4-6 koltuklu yuvarlak masa.
+        internal CasinoTable Casino { get; private set; }
         public Transform MySeat => seats[me];
         public Transform RoomRoot => room;
 
@@ -91,8 +94,14 @@ namespace Okey.Game
             this.camera = camera;
             me = v.me;
             cardMode = v.IsPisti && v.pisti != null;
+            casinoMode = v.IsCasino && v.casino != null;
+            seatCount = Mathf.Min(v.chairs.Length, RoomRules.MaxSeats);
+            var yaws = casinoMode ? TableLayout.Yaws(v.game) : null;
+            var offsets = casinoMode ? TableLayout.Offsets(v.game) : null;
+            CemalDayiNpc.SeatYaws = yaws;
+            CemalDayiNpc.SeatOffsets = offsets;
             room = Root(null, "Masa");
-            Room.Build(room, v.map, v.tableSpot);
+            Room.Build(room, v.map, v.tableSpot, yaws, offsets, casinoMode ? TableLayout.Shape(v.game) : 0);
             var centerLamp = room.Find("Sarkıt");
             centerLampMeshes = centerLamp ? centerLamp.GetComponentsInChildren<Renderer>(true) : Array.Empty<Renderer>();
             Radio = new Radio(room, app);
@@ -107,10 +116,11 @@ namespace Okey.Game
 
             EnsureRackAssets();
 
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < seatCount; i++)
             {
                 var seat = seats[i] = Root(room, v.chairs[i].name ?? "Boş Koltuk");
-                seat.localRotation = Quaternion.Euler(0, -90 * i, 0);
+                seat.localRotation = Quaternion.Euler(0, yaws != null ? yaws[i] : -90 * i, 0);
+                if (offsets != null) seat.localPosition = TableLayout.SeatShift(yaws[i], offsets[i]);
                 people[i] = new PlayerFigure(seat, v.chairs[i].avatar, i == me);
                 var rack = racks[i] = Root(seat, "Istaka", new(0, .787f, -1.055f));
                 rack.localRotation = Quaternion.Euler(19, 0, 0);
@@ -118,6 +128,10 @@ namespace Okey.Game
                 {
                     // 2 kişilik piştide yan koltuklar boş kalır.
                     if (!v.pisti.Plays(i)) people[i].RootObject.gameObject.SetActive(false);
+                }
+                else if (casinoMode)
+                {
+                    if (v.chairs[i].name == null) people[i].RootObject.gameObject.SetActive(false);
                 }
                 else
                 {
@@ -148,8 +162,9 @@ namespace Okey.Game
                     spot.renderMode = LightRenderMode.ForcePixel;
                 }
             }
-            Target(room, new(0, .756f, 0), new(2.48f, .01f, 2.48f), Spot.Center);
+            if (!casinoMode) Target(room, new(0, .756f, 0), new(2.48f, .01f, 2.48f), Spot.Center);
             if (cardMode) Cards = new CardTable(room, seats, me);
+            if (casinoMode) Casino = new CasinoTable(app, room, seats, seatCount, me, v);
             sound = room.gameObject.AddComponent<AudioSource>();
             tileAudio = new TileAudio(app);
             ambience = new Ambience(room, v.map);
@@ -158,7 +173,7 @@ namespace Okey.Game
                 if (app.Host && app.link)
                     app.link.Send(Intent.ServeTea, value: remarkIdx, seat: servedSeat);
             });
-            StartDealAnimation();
+            if (!casinoMode) StartDealAnimation();
             ApplyAudioSettings();
             fov = Mathf.Clamp(108 / camera.aspect, 67, 89);
             camera.fieldOfView = fov;
@@ -285,9 +300,9 @@ namespace Okey.Game
 
         public void Refresh(Snapshot v)
         {
-            if (cardMode)
+            if (cardMode || casinoMode)
             {
-                for (int i = 0; i < 4; i++)
+                for (int i = 0; i < seatCount; i++)
                 {
                     var c = v.chairs[i];
                     if (people[i].Avatar != c.avatar && c.name != null)
@@ -295,9 +310,11 @@ namespace Okey.Game
                         Object.Destroy(people[i].RootObject.gameObject);
                         people[i] = new PlayerFigure(seats[i], c.avatar, i == me);
                     }
+                    if (casinoMode) people[i].RootObject.gameObject.SetActive(c.name != null);
                     people[i].SyncProp(c, old?.chairs[i]);
                 }
-                Cards.Refresh(v);
+                if (cardMode) Cards.Refresh(v);
+                else Casino.Refresh(v);
                 if (me != 0 && Radio != null)
                     Radio.SyncState(v.radioChannel, v.radioVolume, v.radioTime, v.radioSeekSeq);
                 old = v;
@@ -686,6 +703,7 @@ namespace Okey.Game
             Cards?.SetVolumeScale(sfx);
         }
 
+        public void CasinoCue(int seat, int code) => Casino?.Cue(seat, code);
         public void PlayChatPop() => ambience?.PlayChatPop();
         public void PlayTurnCue() => ambience?.PlayTurnCue();
         public void PlayTimerTick() => ambience?.PlayTimerTick();
@@ -696,12 +714,12 @@ namespace Okey.Game
             Cards?.BurstPisti(jack);
         }
 
-        readonly AudioSource[] voiceSources = new AudioSource[4];
+        readonly AudioSource[] voiceSources = new AudioSource[RoomRules.MaxSeats];
 
         // Söz sesini konuşan karakterin başından 3B olarak çalar; yeni söz eskisini keser.
         public void Speak(int s, AudioClip clip)
         {
-            if (!clip || (uint)s >= 4 || people[s] == null) return;
+            if (!clip || (uint)s >= seatCount || people[s] == null) return;
             var src = voiceSources[s];
             if (!src)
             {
@@ -721,7 +739,7 @@ namespace Okey.Game
         }
 
         public Vector3 HeadWorld(int seat) =>
-            (uint)seat < 4 && people[seat] != null ? people[seat].HeadWorld : Vector3.up * 1.8f;
+            (uint)seat < seatCount && people[seat] != null ? people[seat].HeadWorld : Vector3.up * 1.8f;
 
         public void RequestTea(int seat) => cemalDayi?.RequestServiceForSeat(seat);
 
@@ -847,7 +865,7 @@ namespace Okey.Game
 
         public void SmokeRing(int s)
         {
-            if ((uint)s < 4 && people[s] != null) people[s].SmokeRing();
+            if ((uint)s < seatCount && people[s] != null) people[s].SmokeRing();
         }
 
         // Yalnızca yerel kamerayı sallar; ağdaki bakış yönü değişmez.
@@ -1151,6 +1169,7 @@ namespace Okey.Game
             Radio?.Tick();
             topDownBlend = Mathf.Lerp(topDownBlend, TopDown ? 1f : 0f, 1f - Mathf.Exp(-10f * dt));
             Cards?.Tick(topDownBlend);
+            Casino?.Tick(dt, topDownBlend);
             cemalDayi?.Tick(dt, v);
 
             // In Top-Down view, tilt our own Okey rack toward the camera so every tile face stays clearly visible & usable.
@@ -1189,7 +1208,7 @@ namespace Okey.Game
                 }
             }
 
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < seatCount; i++)
             {
                 people[i].Tick(v.chairs[i]);
                 bool shouldFan = Zooming && (hoveredPile == i || TopDown) && discardHolders[i].Count > 1;
@@ -1220,6 +1239,7 @@ namespace Okey.Game
         public void Dispose()
         {
             Cards?.Dispose();
+            Casino?.Dispose();
             if (dealRoutine != null && app) app.StopCoroutine(dealRoutine);
             dealRoutine = null;
             for (int i = 0; i < 4; i++) Tiles.ReleaseList(seatTilesPool[i]);

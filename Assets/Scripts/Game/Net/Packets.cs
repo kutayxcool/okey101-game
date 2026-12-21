@@ -89,7 +89,8 @@ namespace Okey.Game
         Start, Pick, DrawStack, TakeDiscard, Drop, Discard, Meld, Swap, Select, OpenMelds,
         MoveRack, Prop, ConfirmEnd, NewHand, TakeFromMeld, MoveMeld, Emote, Reach, FlipTile, Radio,
         StubCigarette, FlickCigarette, SmokeRing, AutoArrange, NewMatch, AutoOpen, ServeTea, CemalReply, PlayCard,
-        Chat, ChangeSeat
+        Chat, ChangeSeat,
+        CasinoBet, CasinoReady, CasinoInsure, CasinoMove, RouletteBet, RouletteClear, RouletteRepeat, CasinoRebuy
     }
 
     [Serializable]
@@ -176,6 +177,10 @@ namespace Okey.Game
         public bool pistiFour;
         public PistiInfo pisti;
         public bool IsPisti => game == RoomRules.Pisti;
+        public int casinoLimit;
+        public bool pokerTournament;
+        public CasinoInfo casino;
+        public bool IsCasino => game >= RoomRules.Blackjack;
         public Face Wild => new Tile(indicator).IndicatorOkey();
 
         internal void SetRules(RoomRules rules)
@@ -193,6 +198,22 @@ namespace Okey.Game
             game = rules.Game;
             pistiTarget = rules.PistiTarget;
             pistiFour = rules.PistiFour;
+            casinoLimit = rules.CasinoLimit;
+            pokerTournament = rules.PokerTournament;
+        }
+
+        // Kumar masası: okey alanları boş kalır, oyun durumu casino içinde gider.
+        internal static Snapshot FromCasino(CasinoInfo info, int me, Chair[] chairs, int turns, RoomRules rules)
+        {
+            foreach (var c in chairs) c.discards ??= new int[0];
+            var state = new Snapshot
+            {
+                chairs = chairs, me = me, playing = true, turn = info.turnSeat, turns = turns, held = -1, taken = -1, winner = -1,
+                phase = Phase.MustDiscard, rack = Enumerable.Repeat(-1, 30).ToArray(), table = new Group[0],
+                handScoresFlat = new int[0], casino = info
+            };
+            state.SetRules(rules);
+            return state;
         }
 
         // Pişti masası: okey alanları boş/nötr kalır, oyun durumu pisti içinde gider. Rakiplerin kartlarından yalnızca sayı.

@@ -314,6 +314,11 @@ namespace Okey.Game
                 PistiInput(v, net, hit, prop, m);
                 return;
             }
+            if (v.IsCasino && v.casino != null)
+            {
+                CasinoInput(v, net, hit, prop, m, tablePoint);
+                return;
+            }
 
             var selected = Enumerable.Range(0, 30).Where(j => (chair.selected & (1 << j)) != 0)
                 .Select(j => v.rack[j]).ToList();
@@ -585,6 +590,38 @@ namespace Okey.Game
             if (!myTurn) { app.Toast("Sıra sende değil."); return; }
             cards.Hover(-1);
             net.Send(Intent.PlayCard, id);
+        }
+
+        // Kumar masası: bahis halkasına (yirmibir) ya da kendi rulet halına tıklayarak fiş koy.
+        void CasinoInput(Snapshot v, Session net, Hit hit, PropState? prop, Mouse m, Vector3 tablePoint)
+        {
+            app.board.HidePreview();
+            var c = v.casino;
+            var table = app.board.Casino;
+            if (prop.HasValue || v.chairs[v.me].prop != PropState.Rest)
+            {
+                HoverPrompt = BuildHoverPrompt(v, v.chairs[v.me], null, prop, 0);
+                return;
+            }
+            HoverPrompt = null;
+            if (app.CursorFree && app.OverHelpers(m.position.ReadValue())) return;
+            bool left = m.leftButton.wasPressedThisFrame, right = m.rightButton.wasPressedThisFrame;
+            int chip = app.casinoChip;
+            if (v.game == RoomRules.Blackjack && c.stage == (int)Okey.Core.Casino.BjStage.Betting && hit && hit.spot == Spot.CasinoBet && hit.index == v.me)
+            {
+                HoverPrompt = $"[Sol Tık] +{CasinoHost.Money(chip)}   •   [Sağ Tık] Bahsi geri al   •   Bahis: {CasinoHost.Money(c.pending[v.me])}";
+                if (left) net.Send(Intent.CasinoBet, c.pending[v.me] + chip);
+                else if (right) net.Send(Intent.CasinoBet, 0);
+                return;
+            }
+            if (v.game == RoomRules.Roulette && c.stage == (int)Okey.Core.Casino.RouletteStage.Betting && table != null &&
+                table.BetAt(tablePoint, out var kind, out int a))
+            {
+                int mult = 36 / Okey.Core.Casino.Roulette.Cover(kind, a).Length - 1;
+                HoverPrompt = $"[Sol Tık] {Okey.Core.Casino.Roulette.BetName(kind, a)} ({mult}:1) +{CasinoHost.Money(chip)}   •   [Sağ Tık] Bahisleri temizle";
+                if (left) net.Send(Intent.RouletteBet, ids: new[] { (int)kind, a, chip });
+                else if (right) net.Send(Intent.RouletteClear);
+            }
         }
 
         void CancelPlacement()

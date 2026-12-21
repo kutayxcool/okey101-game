@@ -15,6 +15,9 @@ namespace Okey.Game
         public int pistiCount;
         public int jackPistiCount;
         public long netEarnings;
+        public long granted;          // Ayarlar'dan kendine verilen fişler
+        public string lastDailyChips; // Son günlük bedava fiş tarihi (yyyy-MM-dd)
+        public int casinoRounds;
     }
 
     // Yerel oyuncu profili ve kahvehane istatistikleri (PlayerPrefs JSON).
@@ -31,7 +34,35 @@ namespace Okey.Game
         public int TotalMatches => Data.okeyMatches + Data.pistiMatches;
         public int TotalWins => Data.okeyWins + Data.pistiWins;
         public int WinRatePercent => TotalMatches > 0 ? Mathf.RoundToInt(100f * TotalWins / TotalMatches) : 0;
-        public long CurrentBalance => Math.Max(0L, Okey.Core.StakeLedger.DefaultStartingWallet + Data.netEarnings);
+        public long CurrentBalance => Math.Max(0L, Okey.Core.StakeLedger.DefaultStartingWallet + Data.netEarnings + Data.granted);
+        public const int DailyChips = 10000, DailyBelow = 1000;
+
+        // Kumar masasından dönen güncel bakiye: fark net kazanca yazılır.
+        public void SetBalance(long balance)
+        {
+            long diff = Math.Max(0L, balance) - CurrentBalance;
+            if (diff == 0) return;
+            Data.netEarnings += diff;
+            Save();
+        }
+
+        public void Grant(long amount)
+        {
+            if (amount <= 0) return;
+            Data.granted += Math.Min(amount, 1_000_000_000L);
+            Save();
+        }
+
+        // Bakiye azaldıysa günde bir kez bedava fiş. Verildiyse true.
+        public bool ClaimDaily(DateTime today)
+        {
+            string key = today.ToString("yyyy-MM-dd");
+            if (CurrentBalance >= DailyBelow || Data.lastDailyChips == key) return false;
+            Data.lastDailyChips = key;
+            Data.granted += DailyChips;
+            Save();
+            return true;
+        }
 
         public void RecordOkeyHand(int openedPoints = 0)
         {

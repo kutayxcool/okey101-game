@@ -139,8 +139,9 @@ namespace Okey.Game
 
             if (v?.chairs != null && State == CemalState.WaitingInShadows)
             {
-                for (int i = 0; i < 4; i++)
+                for (int i = 0; i < v.chairs.Length; i++)
                 {
+                    if (v.chairs[i].name == null) continue;
                     if (v.chairs[i].prop == PropState.TeaClink || v.chairs[i].sip >= Chair.Empty)
                     {
                         BeginVisit(i);
@@ -215,9 +216,9 @@ namespace Okey.Game
             {
                 int best = -1;
                 int maxSip = 20;
-                for (int i = 0; i < 4; i++)
+                for (int i = 0; i < v.chairs.Length; i++)
                 {
-                    if (v.chairs[i].sip > maxSip)
+                    if (v.chairs[i].name != null && v.chairs[i].sip > maxSip)
                     {
                         maxSip = v.chairs[i].sip;
                         best = i;
@@ -225,8 +226,10 @@ namespace Okey.Game
                 }
                 if (best >= 0) return best;
             }
-            int seat = nextCycleSeat % 4;
-            nextCycleSeat = (nextCycleSeat + 1) % 4;
+            int count = Mathf.Max(1, v?.chairs?.Length ?? 4);
+            int seat = nextCycleSeat % count;
+            nextCycleSeat = (nextCycleSeat + 1) % count;
+            if (v?.chairs != null && v.chairs[seat].name == null) seat = 0;
             return seat;
         }
 
@@ -279,16 +282,22 @@ namespace Okey.Game
             return best;
         }
 
+        // Kumar masalarında koltuklar farklı açılarda durur (Board ayarlar).
+        public static float[] SeatYaws, SeatOffsets;
+        static Vector3 SeatShift(int seat) => SeatYaws != null && SeatOffsets != null && (uint)seat < SeatOffsets.Length
+            ? TableLayout.SeatShift(SeatYaws[seat], SeatOffsets[seat]) : Vector3.zero;
+        static Quaternion SeatRot(int seat) => Quaternion.Euler(0, SeatYaws != null && (uint)seat < SeatYaws.Length ? SeatYaws[seat] : -90f * seat, 0);
+
         public static Vector3 SeatServeStandingPos(int seat)
         {
-            var rot = Quaternion.Euler(0, -90f * seat, 0);
-            return rot * new Vector3(-1.35f, 0f, -2.22f);
+            var rot = SeatRot(seat);
+            return SeatShift(seat) + rot * new Vector3(-1.35f, 0f, -2.22f);
         }
 
         public static Vector3 SeatSideTableRoomPos(int seat)
         {
-            var rot = Quaternion.Euler(0, -90f * seat, 0);
-            return rot * new Vector3(-.77f, 0f, -1.66f);
+            var rot = SeatRot(seat);
+            return SeatShift(seat) + rot * new Vector3(-.77f, 0f, -1.66f);
         }
 
         bool AdvancePath(float dt)

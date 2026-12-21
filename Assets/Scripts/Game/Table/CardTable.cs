@@ -144,8 +144,14 @@ namespace Okey.Game
             stack.Find("Sırt").localPosition = new Vector3(0, h + .0002f, 0);
         }
 
-        CardMotion MakeCard(int id, (Vector3 pos, Quaternion rot) spawn)
+        CardMotion MakeCard(int id, (Vector3 pos, Quaternion rot) spawn) => NewCard(root, id, spawn);
+
+        internal static AudioClip FlickClip { get { EnsureAssets(); return flick; } }
+
+        // Kumar masaları da aynı kartları kullanır. id < 0: kapalı kart.
+        internal static CardMotion NewCard(Transform root, int id, (Vector3 pos, Quaternion rot) spawn)
         {
+            EnsureAssets();
             var t = Root(root, id >= 0 ? new Card(id).ToString() : "Kart");
             var b = Box(t, default, new(W, T, H), 0xf6f2e8);
             b.GetComponent<Renderer>().sharedMaterial = body;

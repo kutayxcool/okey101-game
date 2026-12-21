@@ -13,6 +13,14 @@ namespace Okey.Game
         // Karakter → ses. Yeni karakterler eklendikçe burada eşlenir.
         public static int VoiceFor(int avatar) => ((avatar % Count) + Count) % Count;
 
+        // Kumar masası sözleri: Voices/v{n}/kumar_{anahtar}. Anahtarlar Tools/Voices/make_voices_voxcpm.py CASINO listesinde.
+        public static AudioClip Casino(int voice, string key) =>
+            string.IsNullOrEmpty(key) ? null : Resources.Load<AudioClip>($"Voices/v{VoiceFor(voice)}/kumar_{key}");
+
+        // Krupiye sözleri: Voices/krupiye/{anahtar} (Tools/Voices/make_casino_voices.py).
+        public static AudioClip Dealer(string key) =>
+            string.IsNullOrEmpty(key) ? null : Resources.Load<AudioClip>($"Voices/krupiye/{key}");
+
         public static AudioClip Chatter(int voice) => SoundBank.Pick($"Voices/v{VoiceFor(voice)}", "sohbet_");
         public static AudioClip Laugh(int voice) => SoundBank.Pick($"Voices/v{VoiceFor(voice)}", "gulme_00");
 

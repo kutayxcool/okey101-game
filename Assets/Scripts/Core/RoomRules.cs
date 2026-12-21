@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 
 namespace Okey.Core
 {
@@ -32,10 +33,21 @@ namespace Okey.Core
         public int TurnSeconds { get => turnSeconds; set => turnSeconds = value <= 0 ? 0 : Math.Max(15, Math.Min(120, value)); }
 
         // Masada oynanan oyun: Okey 101 ya da Pişti. Pişti 2 kişi (karşılıklı) veya 4 kişi (eşli) oynanır.
-        public const int Okey = 0, Pisti = 1;
-        public static readonly string[] GameNames = { "Okey 101", "Pişti" };
+        public const int Okey = 0, Pisti = 1, Blackjack = 2, Poker = 3, Roulette = 4;
+        public static readonly string[] GameNames = { "Okey 101", "Pişti", "Yirmibir", "Poker", "Rulet" };
         private int game, pistiTarget = 151;
-        public int Game { get => game; set => game = value == Pisti ? Pisti : Okey; }
+        public int Game { get => game; set => game = value >= 0 && value < GameNames.Length ? value : Okey; }
+        public bool IsCasino => game >= Blackjack;
+        // Poker ve rulet 6 kişilik masada; diğer oyunlar 4 koltuk.
+        public static int SeatsFor(int game) => game is Poker or Roulette ? 6 : 4;
+        public int SeatCount => SeatsFor(game);
+        public const int MaxSeats = 6;
+
+        // Kumar masaları: masa limiti (en düşük bahis ya da poker büyük körü) ve poker türü.
+        public static readonly int[] CasinoLimits = { 100, 500, 1000, 5000 };
+        private int casinoLimit = 100;
+        public int CasinoLimit { get => casinoLimit; set => casinoLimit = CasinoLimits.Contains(value) ? value : CasinoLimits[0]; }
+        public bool PokerTournament { get; set; }
         public int PistiTarget { get => pistiTarget; set => pistiTarget = value <= 51 ? 51 : value <= 101 ? 101 : 151; }
         public bool PistiFour { get; set; } = true;
 

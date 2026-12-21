@@ -8,7 +8,7 @@ namespace Okey.Game
     {
         Match match;
         Bootstrap app;
-        readonly float[] lastLook = new float[4];
+        readonly float[] lastLook = new float[RoomRules.MaxSeats];
 
         public override void OnNetworkSpawn()
         {
@@ -19,7 +19,8 @@ namespace Okey.Game
                 match = new Match(this, app.settings.mode, app.settings.difficulty, new System.Random(), app.settings.rules);
                 NetworkManager.OnClientDisconnectCallback += Lost;
             }
-            HelloRpc(app.settings.name.Trim(), app.settings.avatar, app.settings.finishMove, app.settings.look);
+            HelloRpc(app.settings.name.Trim(), app.settings.avatar, app.settings.finishMove, app.settings.look,
+                (int)System.Math.Min(int.MaxValue, app.Stats?.CurrentBalance ?? StakeLedger.DefaultStartingWallet));
         }
 
         public override void OnNetworkDespawn()
@@ -39,10 +40,10 @@ namespace Okey.Game
         }
 
         [Rpc(SendTo.Server)]
-        void HelloRpc(string player, int avatar, int finishMove, int look, RpcParams rpc = default)
+        void HelloRpc(string player, int avatar, int finishMove, int look, int wallet, RpcParams rpc = default)
         {
             var sender = rpc.Receive.SenderClientId;
-            if (!match.Join(sender, player, avatar, finishMove, look))
+            if (!match.Join(sender, player, avatar, finishMove, look, wallet))
                 NetworkManager.DisconnectClient(sender, "Ad kullanımda, masa dolu veya oyun başladı.");
         }
 
@@ -95,6 +96,11 @@ namespace Okey.Game
             {
                 app.board?.CardEvent(kind, seat, meld);
                 if (kind == EventKind.CardPisti) app.ShowPisti(seat, meld);
+                return;
+            }
+            if (kind == EventKind.CasinoCue)
+            {
+                app.CasinoCue(seat, meld, message);
                 return;
             }
             if (kind == EventKind.TeaServed)
