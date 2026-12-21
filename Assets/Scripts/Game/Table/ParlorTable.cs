@@ -63,7 +63,7 @@ namespace Okey.Game
             var t = Root(root, "Yazı", pos);
             var tm = t.gameObject.AddComponent<TextMesh>();
             tm.font = font;
-            tm.GetComponent<MeshRenderer>().sharedMaterial = font.material;
+            tm.GetComponent<MeshRenderer>().sharedMaterial = TableText(font);
             tm.text = text;
             tm.fontSize = 64;
             tm.characterSize = .5f;
@@ -133,7 +133,7 @@ namespace Okey.Game
             float spacing = mine ? Mathf.Min(Mathf.Lerp(.084f * HandScale, .094f * 1.5f, td), maxWidth / Mathf.Max(1, count))
                 : Mathf.Min(.05f, maxWidth / Mathf.Max(1, count));
             float zPos = mine ? Mathf.Lerp(-.98f, -.86f, td) : -1.0f;
-            float yPos = Felt + H * .5f * size * Mathf.Sin(-tilt * Mathf.Deg2Rad) + .004f + td * .06f + k * .0006f;
+            float yPos = Felt + H * .5f * size * Mathf.Sin(-tilt * Mathf.Deg2Rad) + .004f + td * .06f + k * .0022f; // kart kalınlığından fazla: elde üst üste kartlar birbirine girmesin
             var local = new Vector3(off * spacing, yPos, zPos);
             var rot = Quaternion.Euler(tilt, 0, 0) * Quaternion.Euler(0, off * (mine ? 1.2f : 3f), 0);
             if (!mine) rot *= Quaternion.Euler(0, 0, 180);

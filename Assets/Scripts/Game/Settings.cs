@@ -25,7 +25,7 @@ namespace Okey.Game
         public bool ambientAudio = PlayerPrefs.GetInt("ambientAudio", 1) != 0;
         public bool randomAmbientSfx = PlayerPrefs.GetInt("randomAmbientSfx", 1) != 0;
         // Rulette gelen sayıyı ve yirmibirde elleri ekranda gösteren masa göstergeleri.
-        public bool tableOverlays = PlayerPrefs.GetInt("tableOverlays", 1) != 0;
+        public bool tableOverlays = PlayerPrefs.GetInt("masaGostergeleri", 1) != 0;
         public int quality = Mathf.Clamp(PlayerPrefs.GetInt("quality", 2), 0, 2);
         public bool fxaa = PlayerPrefs.GetInt("fxaa") != 0;
         public bool fullscreen = PlayerPrefs.GetInt("fullscreen", 1) != 0;
@@ -133,7 +133,7 @@ namespace Okey.Game
             PlayerPrefs.SetInt("menuMusicTrack", menuMusicTrack);
             PlayerPrefs.SetInt("ambientAudio", ambientAudio ? 1 : 0);
             PlayerPrefs.SetInt("randomAmbientSfx", randomAmbientSfx ? 1 : 0);
-            PlayerPrefs.SetInt("tableOverlays", tableOverlays ? 1 : 0);
+            PlayerPrefs.SetInt("masaGostergeleri", tableOverlays ? 1 : 0);
             PlayerPrefs.SetInt("quality", quality);
             PlayerPrefs.SetInt("fxaa", fxaa ? 1 : 0);
             PlayerPrefs.SetInt("fullscreen", fullscreen ? 1 : 0);

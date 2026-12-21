@@ -145,10 +145,12 @@ namespace Okey.Game
             smoke.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = smoke.main;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.maxParticles = 220;
+            // Tüm dumanlar evdeki sigaranın dumanıyla aynı: ince, yavaş yükselen, kıvrılarak açılan beyazımsı tül.
+            main.maxParticles = 400;
             main.startSpeed = 0;
-            main.startSize = new ParticleSystem.MinMaxCurve(.032f, .062f);
-            main.startLifetime = new ParticleSystem.MinMaxCurve(1.2f, 2.0f);
+            main.startSize = new ParticleSystem.MinMaxCurve(.02f, .045f);
+            main.startLifetime = new ParticleSystem.MinMaxCurve(1.4f, 2.4f);
+            main.startColor = new Color(.86f, .88f, .9f, .5f);
             var shape = smoke.shape;
             shape.enabled = false;
             var emission = smoke.emission;
@@ -156,20 +158,27 @@ namespace Okey.Game
             var velocity = smoke.velocityOverLifetime;
             velocity.enabled = true;
             velocity.space = ParticleSystemSimulationSpace.World;
-            velocity.x = new ParticleSystem.MinMaxCurve(-.02f, .03f);
-            velocity.y = new ParticleSystem.MinMaxCurve(.10f, .17f);
-            velocity.z = new ParticleSystem.MinMaxCurve(-.02f, .02f);
+            velocity.x = new ParticleSystem.MinMaxCurve(-.025f, .03f);
+            velocity.y = new ParticleSystem.MinMaxCurve(.06f, .14f);
+            velocity.z = new ParticleSystem.MinMaxCurve(-.025f, .025f);
             var size = smoke.sizeOverLifetime;
             size.enabled = true;
             size.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(
-                new Keyframe(0, .18f), new Keyframe(.45f, 1), new Keyframe(1, 1.45f)));
+                new Keyframe(0, .3f), new Keyframe(.5f, 1.4f), new Keyframe(1, 2.6f)));
             var col = smoke.colorOverLifetime;
             col.enabled = true;
             var grad = new Gradient();
             grad.SetKeys(
-                new[] { new GradientColorKey(new Color(.88f, .90f, .92f), 0), new GradientColorKey(new Color(.75f, .78f, .82f), 1) },
-                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(.52f, .18f), new GradientAlphaKey(.32f, .65f), new GradientAlphaKey(0f, 1f) });
+                new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(new Color(.8f, .82f, .85f), 1) },
+                new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(.55f, .12f), new GradientAlphaKey(.25f, .6f), new GradientAlphaKey(0, 1) });
             col.color = grad;
+            var noise = smoke.noise;
+            noise.enabled = true;
+            noise.strength = .05f;
+            noise.frequency = .8f;
+            var smokeRenderer = smoke.GetComponent<ParticleSystemRenderer>();
+            smokeRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            smokeRenderer.receiveShadows = false;
             if (!haze)
             {
                 var texture = new Texture2D(32, 32, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
@@ -305,17 +314,25 @@ namespace Okey.Game
         {
             float k = Mathf.Clamp01(intensity);
             if (sfx && exhaleClip) { sfx.pitch = Random.Range(.92f, 1.06f); sfx.PlayOneShot(exhaleClip, Mathf.Lerp(.4f, .85f, k)); }
-            int count = Mathf.RoundToInt(Mathf.Lerp(8, 44, k));
+            // Evdeki nefes gibi: ağızdan süzülen ince bir akış (bir anda büyük bulut değil).
+            var f = forward.sqrMagnitude > 1e-4f ? forward.normalized : Vector3.forward;
+            var right = Vector3.Cross(Vector3.up, f);
+            right = right.sqrMagnitude < 1e-4f ? Vector3.right : right.normalized;
+            float seconds = .8f + Mathf.Lerp(.25f, 2.6f, k) * .45f;
+            int count = Mathf.RoundToInt(seconds * 45);
             for (int i = 0; i < count; i++)
             {
-                float frac = i / (count - 1f);
+                float frac = i / (float)Mathf.Max(1, count - 1);
+                float speed = Random.Range(.28f, .55f);
+                var dir = f * speed + Vector3.up * Random.Range(-.02f, .08f) + right * Random.Range(-.08f, .08f);
+                float delay = frac * seconds; // akış süresince çıkmış gibi: geç çıkanlar yolun gerisinde
                 smoke.Emit(new ParticleSystem.EmitParams
                 {
-                    position = origin + forward * (frac * Mathf.Lerp(.04f, .10f, k)) + Random.insideUnitSphere * Mathf.Lerp(.012f, .03f, k),
-                    velocity = forward * (Mathf.Lerp(.16f, .30f, k) + frac * Mathf.Lerp(.12f, .28f, k)) +
-                        Vector3.up * (.04f + frac * .05f) + Random.insideUnitSphere * Mathf.Lerp(.05f, .09f, k),
-                    startLifetime = Mathf.Lerp(.9f, 1.6f, k) + frac * Mathf.Lerp(.4f, 1f, k),
-                    startSize = Mathf.Lerp(.06f, .13f, k) + frac * Mathf.Lerp(.04f, .11f, k)
+                    position = origin + right * Random.Range(-.01f, .01f) + dir * (seconds - delay) * .25f,
+                    velocity = dir,
+                    startSize = Random.Range(.03f, .055f),
+                    startLifetime = Random.Range(1.8f, 2.8f) - (seconds - delay) * .25f,
+                    startColor = new Color(.86f, .87f, .88f, .28f),
                 }, 1);
             }
         }

@@ -60,8 +60,7 @@ namespace Okey.Game
             if (body) return;
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             // Yazı malzemesi derinlik testli olmalı: yoksa yığında alttaki kartların yazısı üsttekinin üstüne biner.
-            ink = new Material(font.material) { name = "KartYazısı" };
-            ink.SetFloat("unity_GUIZTestMode", (float)UnityEngine.Rendering.CompareFunction.LessEqual);
+            ink = TableText(font);
             body = new Material(Bootstrap.Current.lit);
             body.SetColor("_BaseColor", new Color32(226, 220, 207, 255));
             body.SetFloat("_Smoothness", .08f);

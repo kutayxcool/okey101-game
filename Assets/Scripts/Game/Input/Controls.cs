@@ -132,6 +132,19 @@ namespace Okey.Game
                 return;
             }
 
+            // Masalarda imleç açık; Alt (sol ya da sağ) basılıyken kilitlenir ve fareyle Okey'deki gibi etrafa bakılır.
+            // Kilit her kare eşitlenir: yoksa Alt'a basınca imleç serbest kalıyor, bakış ekran kenarında takılıyordu.
+            if (!Application.isBatchMode)
+            {
+                bool cursorFree = app.CursorFree;
+                var want = cursorFree ? CursorLockMode.None : CursorLockMode.Locked;
+                if (Cursor.lockState != want)
+                {
+                    Cursor.lockState = want;
+                    Cursor.visible = cursorFree;
+                }
+            }
+
             // Radio quick hotkeys: Y opens panel, M switches channel, N/-> skips +1 min, -/+ adjusts volume.
             if (k.yKey.wasPressedThisFrame)
             {

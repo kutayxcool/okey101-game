@@ -256,6 +256,7 @@ namespace Okey.Game
         {
             var tm = Label(parent, text, pos, lineHeight, color);
             tm.transform.localRotation = Quaternion.Euler(90, yaw, 0);
+            tm.GetComponent<MeshRenderer>().sharedMaterial = TableText(font);
             return tm;
         }
 
@@ -765,6 +766,15 @@ namespace Okey.Game
             labels[s].color = info.turnSeat == s ? new Color(1f, .85f, .35f) : Color.white;
         }
 
+        // Yirmibir puan rozetleri için ellerin dünyadaki ortası.
+        internal Vector3 BjDealerWorld => root.TransformPoint(new Vector3(0, Felt + .01f, .42f));
+        internal Vector3 BjHandWorld(int seat, int hand, int hands, int cards)
+        {
+            float hx = (hand - (hands - 1) * .5f) * .17f;
+            int k = Mathf.Max(0, cards - 1);
+            return root.TransformPoint(SeatPoint(seat, new Vector3(hx + k * .012f, Felt + .01f, -.6f + k * .015f)));
+        }
+
         void RefreshBlackjack()
         {
             var face = Face;
@@ -784,7 +794,7 @@ namespace Okey.Game
                     float hx = (j - (hs.Count - 1) * .5f) * .17f;
                     for (int k = 0; k < h.cards.Length; k++)
                     {
-                        var local = new Vector3(hx + k * .024f, Felt + .002f + k * .0004f, -.6f + k * .03f);
+                        var local = new Vector3(hx + k * .024f, Felt + .002f + k * .0026f, -.6f + k * .03f);
                         var rot = face * Quaternion.Euler(0, h.doubled && k == 2 ? 90 : 0, 0);
                         Card($"p{h.seat}_{j}_{k}", h.cards[k], (SeatPoint(h.seat, local), rot), ShoeSpawn, h.seat == me ? 1.25f : 1.1f);
                     }
@@ -800,7 +810,8 @@ namespace Okey.Game
                 if (info.insurance != null && info.insurance[s] > 0)
                     Stack($"ins{s}", SeatPoint(s, new Vector3(0, Felt + .001f, -.48f)), seats[s].localRotation, info.insurance[s]);
             }
-            centerText.text = dc > 0 ? $"Krupiye {(info.dealer.Contains(-1) ? info.dealerTotal + " + ?" : info.dealerTotal.ToString())}" : "";
+            // Masa göstergeleri açıkken krupiyenin puanı kartlarının üstündeki rozette yazar; çuhadaki yazıyla üst üste binmesin.
+            centerText.text = dc > 0 && !app.settings.tableOverlays ? $"Krupiye {(info.dealer.Contains(-1) ? info.dealerTotal + " + ?" : info.dealerTotal.ToString())}" : "";
             if (info.round != lastRound && info.stage == (int)BjStage.Playing) lastRound = info.round;
             if (dealer != null && info.turnSeat >= 0) dealer.LookAt(SeatPoint(info.turnSeat, new Vector3(0, 1.2f, -1.6f)));
         }
@@ -822,7 +833,7 @@ namespace Okey.Game
                     int id = info.hole[s * 2 + k];
                     if (id == -1) continue;
                     bool mine = s == me;
-                    var local = mine ? new Vector3((k - .5f) * .1f, Felt + .04f, -.86f) : new Vector3((k - .5f) * .055f, Felt + .002f + k * .0005f, -.78f);
+                    var local = mine ? new Vector3((k - .5f) * .1f, Felt + .04f, -.86f) : new Vector3((k - .5f) * .055f, Felt + .002f + k * .0026f, -.78f);
                     var rot = mine ? seats[s].localRotation * Quaternion.Euler(-48, (k - .5f) * 8, 0) : face * Quaternion.Euler(0, (k - .5f) * 14, 0);
                     Card($"h{s}_{k}", id < 0 ? -1 : id, (SeatPoint(s, local), rot), CenterSpawn, mine ? 1.35f : 1f);
                 }

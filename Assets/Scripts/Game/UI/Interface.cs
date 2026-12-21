@@ -1404,10 +1404,12 @@ namespace Okey.Game
                 // Masa Bahsi (kumar masalarında bahis oyunun kendisi; burada sorulmaz)
                 if (!casinoHost)
                 {
-                int initStep = Mathf.Clamp(Mathf.RoundToInt(rules.Stake / 500f), 0, 20);
+                // Kart ve zar masalarında para hep konur: en az 500 (masa limiti).
+                int minStep = parlorHost ? 1 : 0;
+                int initStep = Mathf.Clamp(Mathf.RoundToInt(rules.Stake / 500f), minStep, 20);
                 rules.Stake = initStep * 500;
                 NoteSlider(card, "Masa Bahsi (Kişi Başı)", 0, 24, 548, 62,
-                    min: 0f, max: 20f, initial: initStep, wholeNumbers: true,
+                    min: minStep, max: 20f, initial: initStep, wholeNumbers: true,
                     formatValue: v =>
                     {
                         int amt = Mathf.RoundToInt(v) * 500;
@@ -3126,6 +3128,8 @@ namespace Okey.Game
                 else if (enterPressed) CloseChat(true);
                 return false;
             }
+            // Bahis kutusuna yazılırken (ya da Enter ile yeni bitirilmişken) Enter/Esc sohbeti ve menüyü açmasın.
+            if (betField && (betField.isFocused || betEditFrame >= Time.frameCount - 1)) return false;
             if (enterPressed && !resume.activeSelf && !showScores && !app.RadioOpen && !app.EmoteOpen)
             {
                 OpenChat();

@@ -38,13 +38,13 @@ namespace Okey.Game
         public bool TopDown => controls != null && controls.TopDown;
         public bool EmoteOpen => controls != null && controls.EmoteOpen;
         public bool RadioOpen => controls != null && controls.RadioOpen;
-        public bool ChatOpen => ui != null && ui.ChatOpen;
+        public bool ChatOpen => ui != null && ui.Typing;
         public bool MovingMeld => controls != null && controls.MovingMeld;
         public bool CursorFree => TopDown || EmoteOpen || RadioOpen || ChatOpen || TableCursor;
         // Kumar, kart ve zar masalarında fare imleci hep açık (düğmeler ve fişler Esc'siz tıklanır);
         // sol Alt basılıyken imleç kilitlenir ve fareyle etrafa bakılır.
         public bool TableCursor => View != null && View.playing && (View.IsCasino || View.IsParlor) && !TopDown &&
-            UnityEngine.InputSystem.Keyboard.current?.leftAltKey.isPressed != true;
+            UnityEngine.InputSystem.Keyboard.current?.altKey.isPressed != true;
         public float FlipProgress => controls != null ? controls.FlipProgress : 0f;
         public string HoverPrompt => controls?.HoverPrompt;
         public Spot? ActiveRadioKnob => controls?.ActiveRadioKnob;

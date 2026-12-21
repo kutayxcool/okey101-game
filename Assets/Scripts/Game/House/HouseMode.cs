@@ -35,6 +35,7 @@ namespace Okey.Game
             tv.Setup(Layout,camera);
             Walker.gameObject.AddComponent<HouseInteraction>().Setup(Walker,camera,Layout,tv);
             HouseVices.Setup(Layout,camera,root);
+            root.gameObject.AddComponent<HouseZoom>().Setup(camera,72);
         }
 
         public static void Exit()

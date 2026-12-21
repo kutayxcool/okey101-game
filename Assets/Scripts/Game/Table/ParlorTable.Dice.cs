@@ -29,6 +29,15 @@ namespace Okey.Game
         int lastRollSeq = -1;
         public bool DiceRolling => flying.Count > 0;
 
+        // Son atılan zarların her birinin dünyadaki yeri (gösterge için).
+        public Vector3[] DiceWorlds(int roller)
+        {
+            if (!dicePairs.TryGetValue(game == RoomRules.BuyukZar ? Mathf.Max(0, roller) : 0, out var pair)) return new Vector3[0];
+            var list = new Vector3[pair.Length];
+            for (int i = 0; i < pair.Length; i++) list[i] = pair[i].body.position;
+            return list;
+        }
+
         // Son atılan zar çiftinin dünyadaki ortası (gösterge için); zar yoksa boş.
         public Vector3? DiceWorld(int roller)
         {

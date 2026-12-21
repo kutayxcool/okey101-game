@@ -49,6 +49,7 @@ namespace Okey.Game
     {
         public const float BotDelayMin = .8f, BotDelayMax = 1.6f, TrickShow = 1.5f, HandPause = 8f;
         public const int BotBank = 1_000_000;
+        public const int MinStake = 500; // kart ve zar masalarında en az masa bahsi (para limiti)
         // İstemcide ses ve söz için olay kodları (CardEventKind + 1).
         public static int Cue(CardEventKind k) => (int)k + 1;
 

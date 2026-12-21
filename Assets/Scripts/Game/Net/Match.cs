@@ -166,6 +166,7 @@ namespace Okey.Game
                 if (parlor == null)
                 {
                     SeatBots();
+                    if (rules.Stake < ParlorHost.MinStake) rules.Stake = ParlorHost.MinStake; // her kart/zar masasında para limiti
                     parlor = new ParlorHost(rules, random, difficulty, seats, s => clients[s].HasValue && !AutoplayHumans,
                         (s, m) => { if ((uint)s < N && clients[s].HasValue) session.Notify(clients[s].Value, m); },
                         (s, code, m) => session.Animate(new GameEvent(EventKind.ParlorCue, s, null, code, m ?? "")));

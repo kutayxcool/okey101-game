@@ -32,7 +32,8 @@ namespace Okey.Game
         Transform cigRoot, paper, ash, ember, flame;
         Light emberLight, flameLight;
         Renderer emberRenderer;
-        ParticleSystem tipSmoke, breath;
+        ParticleSystem tipSmoke, breath, ring;
+        float nextRing;
         bool holdingCig, cigLit, inhaling;
         float paperLen, ashLen, inhaled, cigBlend, flameUntil, exhaleAt, exhaleAmount, exhaleLeft;
         int buttCount;
@@ -83,6 +84,7 @@ namespace Okey.Game
             }
 
             breath = Smoke(view, new Vector3(0, -.05f, .07f), 0);
+            ring = RingSmoke(view);
             HouseMode.BeforeShot = PrepareShot;
         }
 
@@ -91,6 +93,7 @@ namespace Okey.Game
             if (cigRoot) Destroy(cigRoot.gameObject);
             if (beerRoot) Destroy(beerRoot.gameObject);
             if (breath) Destroy(breath.gameObject);
+            if (ring) Destroy(ring.gameObject);
             if (mouth) Destroy(mouth);
             HouseHud.SetHint("");
             if (HouseMode.BeforeShot == (System.Action<string>)PrepareShot) HouseMode.BeforeShot = null;
@@ -290,7 +293,7 @@ namespace Okey.Game
 
             if (cigLit)
             {
-                float burn = atMouth ? .0068f : .00045f;
+                float burn = atMouth ? .0024f : .00016f; // yavaş yanar: ~25 sn fırt ya da ~6 dk kendi kendine
                 paperLen -= burn * dt;
                 ashLen += burn * dt * .8f;
                 if (ashLen > .013f && !atMouth && Random.value < dt * .6f) DropAsh();
@@ -454,15 +457,20 @@ namespace Okey.Game
             bool paused = HouseHud.Paused;
             var mouse = Mouse.current;
             var keys = Keyboard.current;
-            bool lmb = !paused && mouse != null && mouse.leftButton.isPressed;
+            // Okey masasındaki gibi: B basılı tutunca fırt çekilir (sol tık da olur), O bırakınca duman halkası.
+            bool lmb = !paused && (keys != null && keys.bKey.isPressed || mouse != null && mouse.leftButton.isPressed);
             bool rmb = !paused && mouse != null && mouse.rightButton.isPressed;
             if (!paused && keys != null)
             {
                 if (keys.gKey.wasPressedThisFrame) ThrowButt();
                 if (keys.qKey.wasPressedThisFrame) DropBeer();
+                if (keys.oKey.wasReleasedThisFrame) BlowRing();
             }
-            UpdateCigarette(lmb, dt);
-            UpdateBeer(rmb, dt);
+            // Aynı anda hem fırt çekip hem bira içilmez: ağızda ne varsa (ya da duman veriliyorsa) o bitmeden öteki başlamaz.
+            bool smoking = holdingCig && (cigBlend > .04f || inhaling || exhaleAt > 0 || exhaleLeft > 0);
+            bool drinking = holdingBeer && beerBlend > .04f;
+            UpdateCigarette(lmb && !drinking, dt);
+            UpdateBeer(rmb && !smoking, dt);
             UpdateBreath(dt);
             Hint();
         }
@@ -470,7 +478,7 @@ namespace Okey.Game
         void Hint()
         {
             string h = "";
-            if (holdingCig) h = cigLit ? "Sol tık: Fırt çek  ·  G: İzmariti at" : "Sigara bitti  ·  G: İzmariti at";
+            if (holdingCig) h = cigLit ? "B basılı: Fırt çek  ·  O: Halka üfle  ·  G: İzmariti at" : "Sigara bitti  ·  G: İzmariti at";
             if (holdingBeer)
             {
                 string b = beerLeft > 0 ? "Sağ tık: İç  ·  Q: Şişeyi bırak" : "Şişe boş  ·  Q: Şişeyi bırak";
@@ -538,6 +546,50 @@ namespace Okey.Game
             if (!clip || !mouth) return;
             mouth.pitch = pitch;
             mouth.PlayOneShot(clip, Volume(volume));
+        }
+
+        // Masadaki gibi "O" halkası: savrulmasız ayrı sistem, Karakterim'deki duman şekliyle.
+        void BlowRing()
+        {
+            if (!holdingCig || !cigLit || inhaling || cigBlend > .3f || beerBlend > .04f || Time.time < nextRing || !ring) return;
+            nextRing = Time.time + Match.RingLock;
+            Play(exhaleClip, .32f, 1.3f);
+            var app = Bootstrap.Current;
+            int shapeId = app && app.settings != null ? Cosmetics.Get(Cosmetics.Sanitize(app.settings.look), Cosmetics.Slot.Smoke) : 0;
+            var f = view.forward;
+            var right = view.right;
+            var up = Vector3.Cross(f, right);
+            int n = shapeId == 0 ? 32 : 44;
+            float size = shapeId == 0 ? .024f : .03f;
+            var shape = Cosmetics.SmokeShape(shapeId, n);
+            var origin = view.TransformPoint(new Vector3(0, -.05f, .09f));
+            for (int i = 0; i < n; i++)
+            {
+                var radial = right * shape[i].x + up * shape[i].y;
+                ring.Emit(new ParticleSystem.EmitParams
+                {
+                    position = origin + f * .03f + radial * size,
+                    velocity = f * .46f + radial * .065f,
+                    startLifetime = 2.6f,
+                    startSize = shapeId == 0 ? .042f : .034f,
+                    startColor = new Color(.88f, .9f, .92f, .6f),
+                }, 1);
+            }
+        }
+
+        static ParticleSystem RingSmoke(Transform parent)
+        {
+            var ps = Smoke(parent, Vector3.zero, 0);
+            ps.gameObject.name = "DumanHalkası";
+            var noise = ps.noise;
+            noise.enabled = false;
+            var v = ps.velocityOverLifetime;
+            v.x = new ParticleSystem.MinMaxCurve(0f);
+            v.y = new ParticleSystem.MinMaxCurve(.04f);
+            v.z = new ParticleSystem.MinMaxCurve(0f);
+            var size = ps.sizeOverLifetime;
+            size.size = new ParticleSystem.MinMaxCurve(1, new AnimationCurve(new Keyframe(0, .7f), new Keyframe(1, 1.9f)));
+            return ps;
         }
 
         static ParticleSystem Smoke(Transform parent, Vector3 pos, float rate)

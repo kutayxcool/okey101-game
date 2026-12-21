@@ -6,6 +6,19 @@ namespace Okey.Game
     internal static class Shapes
     {
         static readonly Dictionary<int, Material> materials = new();
+        static readonly Dictionary<Font, Material> textMaterials = new();
+
+        // Masaya/karta basılı yazı malzemesi: derinlik testli (Resources/Shaders/MasaYazisi.shader).
+        // Yerleşik yazı malzemesi derinliğe bakmadığı için halıdaki sayılar fişlerin ve kartların üstüne çıkıyordu.
+        public static Material TableText(Font font)
+        {
+            if (!font) return null;
+            if (textMaterials.TryGetValue(font, out var m) && m) return m;
+            var shader = Resources.Load<Shader>("Shaders/MasaYazisi");
+            if (!shader || !shader.isSupported) return textMaterials[font] = font.material;
+            m = new Material(shader) { name = "MasaYazısı", mainTexture = font.material.mainTexture };
+            return textMaterials[font] = m;
+        }
         public static Transform Root(Transform parent, string name, Vector3 local = default)
         {
             var t = new GameObject(name).transform;

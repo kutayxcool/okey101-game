@@ -88,7 +88,7 @@ namespace Okey.Game
             }
             for (int i=0;i<5;i++)
                 Line(carpet,new(.41f,.009f,1.23f),new(.36f+i*.014f,.009f,1.04f+i*.024f),.006f,Wood);
-            var coffee=Table(p,new(-3.3f,0,-2.2f),1,.45f,.55f,90);
+            var coffee=Table(p,new(-2.5f,0,-2.2f),1,.45f,.55f,90); // kanepeye yakın: oturunca sigara, çakmak, küllük kalkmadan alınır
             HouseClutter.Coffee(coffee,d);
             Solid(p,new(1,1,-2.42f),new(.055f,2,.86f),Trim).localEulerAngles=new(0,0,-7);
         }

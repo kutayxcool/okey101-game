@@ -17,6 +17,7 @@ namespace Okey.Game
         bool lying, moving;
         float yaw, pitch, breath;
         readonly RaycastHit[] hits = new RaycastHit[32];
+        const string SeatedPrompt = "[E] / [Boşluk] Kalk";
 
         internal void Setup(HouseWalker player,Camera camera,HouseLayout layout,HouseTv tv)
         {
@@ -56,9 +57,20 @@ namespace Okey.Game
             bool use=keys!=null && keys.eKey.wasPressedThisFrame;
             if (Busy)
             {
-                if (use || keys!=null && keys.spaceKey.wasPressedThisFrame)
+                // Otururken de sehpadaki eşyalar (sigara, çakmak, küllük, kumanda…) kalkmadan alınır:
+                // bakılan bir eşya varsa E onu kullanır; yoksa E ya da Boşluk kalkar.
+                var reach=lying ? null : FindTarget();
+                if (reach && reach.transform==current.Target) reach=null;
+                if (keys!=null && keys.spaceKey.wasPressedThisFrame || use && !reach)
                 {
                     Stand();
+                    return;
+                }
+                HouseHud.Focus(reach);
+                HouseHud.SetPrompt(reach ? "[E] "+reach.CurrentPrompt+"   ·   [Boşluk] Kalk" : SeatedPrompt);
+                if (use && reach)
+                {
+                    reach.Use?.Invoke();
                     return;
                 }
                 var delta=(Mouse.current?.delta.ReadValue() ?? Vector2.zero)*Bootstrap.Current.settings.sensitivity;
@@ -132,7 +144,7 @@ namespace Okey.Game
             moving=false;
             Busy=sit;
             walker.InputEnabled=!sit;
-            HouseHud.SetPrompt(sit ? "[E] / [Boşluk] Kalk" : "");
+            HouseHud.SetPrompt(sit ? SeatedPrompt : "");
         }
 
         // The XZ projection of the upright capsule is a circle. Sweep the entire
