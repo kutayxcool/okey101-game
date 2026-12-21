@@ -16,6 +16,10 @@ namespace Okey.Game
         const float HandScale = 1.3f, PileScale = 1.65f, DeckScale = 1.3f;
         static Material body, back, ink;
         static Font font;
+        // Blender kart modeli (Tools/Blender/make_card.py) ve yüz dokuları (Tools/Cards/make_card_faces.py).
+        // Yüz, ayrı yazı katmanı değil gövdenin kendi yüzeyidir: üst üste kartlarda alttakinin sayısı üsttekinden görünmez.
+        static Mesh cardMesh;
+        static readonly Material[] faceMats = new Material[53];
         static AudioClip flick, sweep;
 
         readonly Transform root;
@@ -65,6 +69,9 @@ namespace Okey.Game
             back.SetTexture("_BaseMap", BackTexture());
             back.SetColor("_BaseColor", Color.white);
             back.SetFloat("_Smoothness", .25f);
+            var model = Resources.Load<GameObject>("Cards/Kart");
+            cardMesh = model ? model.GetComponentInChildren<MeshFilter>()?.sharedMesh : null;
+            if (cardMesh && cardMesh.subMeshCount < 3) cardMesh = null;
             flick = Noise("KartSesi", .085f, 55f, .55f);
             sweep = Noise("KartToplama", .32f, 9f, .35f);
         }
@@ -176,17 +183,44 @@ namespace Okey.Game
             EnsureAssets();
             bool joker = id == 52;
             var t = Root(root, joker ? "Joker" : id >= 0 ? new Card(id).ToString() : "Kart");
-            var b = Box(t, default, new(W, T, H), 0xf6f2e8);
-            b.GetComponent<Renderer>().sharedMaterial = body;
-            var plate = Box(t, new(0, id >= 0 ? -T * .5f - .0002f : T * .5f + .0002f, 0), new(W * .94f, .0003f, H * .95f), 0);
-            plate.GetComponent<Renderer>().sharedMaterial = back;
-            if (joker) PrintJoker(t);
-            else if (id >= 0) PrintFace(t, new Card(id));
+            var faceMat = id >= 0 ? Face(id) : null;
+            if (cardMesh && (id < 0 || faceMat))
+            {
+                var g = new GameObject("Gövde");
+                g.transform.SetParent(t, false);
+                g.AddComponent<MeshFilter>().sharedMesh = cardMesh;
+                var r = g.AddComponent<MeshRenderer>();
+                // Yuva sırası: 0 yüz (üst), 1 arka (alt), 2 kenar. Kapalı kart (id -1) arkası üstte durur.
+                r.sharedMaterials = new[] { faceMat ? faceMat : back, back, body };
+            }
+            else
+            {
+                var b = Box(t, default, new(W, T, H), 0xf6f2e8);
+                b.GetComponent<Renderer>().sharedMaterial = body;
+                var plate = Box(t, new(0, id >= 0 ? -T * .5f - .0002f : T * .5f + .0002f, 0), new(W * .94f, .0003f, H * .95f), 0);
+                plate.GetComponent<Renderer>().sharedMaterial = back;
+                if (joker) PrintJoker(t);
+                else if (id >= 0) PrintFace(t, new Card(id));
+            }
             t.localPosition = spawn.pos;
             t.localRotation = spawn.rot;
             var m = t.gameObject.AddComponent<CardMotion>();
             m.Set(spawn.pos, spawn.rot);
             return m;
+        }
+
+        static Material Face(int id)
+        {
+            if ((uint)id >= faceMats.Length) return null;
+            if (faceMats[id]) return faceMats[id];
+            var tex = Resources.Load<Texture2D>($"Cards/Faces/k{id:00}");
+            if (!tex) return null;
+            tex.mipMapBias = -.7f; // uzaktan bakınca yazı bulanıklaşmasın
+            var m = new Material(Bootstrap.Current.lit) { name = "KartYüzü " + id };
+            m.SetTexture("_BaseMap", tex);
+            m.SetColor("_BaseColor", Color.white);
+            m.SetFloat("_Smoothness", .22f);
+            return faceMats[id] = m;
         }
 
         // Konken jokeri: iki renkli yıldız ve dikey JOKER yazısı.
@@ -252,7 +286,8 @@ namespace Okey.Game
         (Vector3, Quaternion) PilePose(int i, int id)
         {
             float jx = (id * 53 % 9 - 4) * .003f, jz = (id * 29 % 9 - 4) * .003f, yaw = id * 37 % 31 - 15;
-            return (new Vector3(jx * PileScale, Felt + (T * .5f + (i + .5f) * T * 1.2f) * PileScale, jz * PileScale), seats[me].localRotation * Quaternion.Euler(0, yaw, 0));
+            // Kartlar arası en az kalınlık + yazı kabartısı (.0018); daha az olursa alttaki kartın sayısı üstteki kartın içinden görünür.
+            return (new Vector3(jx * PileScale, Felt + (T * .5f + (i + .5f) * .0021f) * PileScale, jz * PileScale), seats[me].localRotation * Quaternion.Euler(0, yaw, 0));
         }
 
         (Vector3, Quaternion) PileBackPose(int i) =>
@@ -330,7 +365,8 @@ namespace Okey.Game
                 }
                 SetHit(m, id, false);
                 // Yazılar derinlik testi yapmaz: üst üste binmesin diye yalnızca en üstteki kartın yüzü yazılı.
-                m.ShowFace(i == pile.Length - 1);
+                // Yüz gövdenin yüzeyi olduğundan alttaki kartlar da baskılı görünebilir (yazı üstten taşmaz).
+                m.ShowFace(true);
                 m.Set(PilePose(i, id), PileScale);
             }
             int taker = info.lastCapturer >= 0 ? info.lastCapturer : me;
@@ -482,7 +518,19 @@ namespace Okey.Game
             faceShown = on;
             foreach (var text in GetComponentsInChildren<TextMesh>(true))
                 text.GetComponent<MeshRenderer>().enabled = on;
+            // Blender modelli kart: yüz yuvası ya baskılı yüz ya da düz kart rengi.
+            var body = transform.Find("Gövde");
+            var r = body ? body.GetComponent<MeshRenderer>() : null;
+            if (r && r.sharedMaterials.Length == 3)
+            {
+                if (printed == null) printed = r.sharedMaterials[0];
+                var mats = r.sharedMaterials;
+                mats[0] = on ? printed : mats[2];
+                r.sharedMaterials = mats;
+            }
         }
+
+        Material printed;
 
         public void Retire((Vector3 pos, Quaternion rot) to)
         {

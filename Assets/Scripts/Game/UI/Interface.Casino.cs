@@ -49,7 +49,7 @@ namespace Okey.Game
             if (helpers) helpers.gameObject.SetActive(false);
             if (pauseModeLabel) pauseModeLabel.text = $"{GameTitle(v.game)}  •  {limit}";
             if (pauseControls && !pauseControls.text.StartsWith("Kumar"))
-                pauseControls.text = "Kumar masası  ·  Space: kuş bakışı (fareyle tıkla)  ·  Sol Alt basılı: fare serbest\n" +
+                pauseControls.text = "Kumar masası  ·  Fareyle tıkla (Esc gerekmez)  ·  Sol Alt basılı: etrafa bak  ·  Space: kuş bakışı\n" +
                     (v.game == RoomRules.Blackjack ? "1 Kart  ·  2 Dur  ·  3 İkiye katla  ·  4 Böl  ·  5 Dağıt\nBahis halkasına sol tık: fiş koy  ·  sağ tık: bahsi geri al\n"
                     : v.game == RoomRules.Poker ? "1 Pas  ·  2 Kontrol / Gör  ·  3 Artır  ·  4 Hepsi  ·  ←/→ artırma miktarı\n"
                     : $"Halıya sol tık: seçili fişi koy (kenara yakın: ikili, köşe, sıra) · senin fişin {CasinoTable.SeatColorName(v.me)}\n5 Hazır  ·  sağ tık: bahisleri temizle\n") +
@@ -273,7 +273,6 @@ namespace Okey.Game
         void CasinoKeys(Snapshot v)
         {
             if (v?.casino == null || app.link == null || app.ChatOpen || app.EmoteOpen) return;
-            if (cemalReplies && cemalReplies.gameObject.activeSelf) return;
             var k = Keyboard.current;
             if (k == null) return;
             var c = v.casino;

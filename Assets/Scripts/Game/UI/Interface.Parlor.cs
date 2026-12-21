@@ -99,7 +99,7 @@ namespace Okey.Game
             if (helpers) helpers.gameObject.SetActive(false);
             if (pauseModeLabel) pauseModeLabel.text = ParlorLobbyLine(v);
             if (pauseControls && !pauseControls.text.StartsWith("Kart masası"))
-                pauseControls.text = "Kart masası  ·  Space: kuş bakışı (fareyle tıkla)  ·  Sol Alt basılı: fare serbest\n" +
+                pauseControls.text = "Kart masası  ·  Fareyle tıkla (Esc gerekmez)  ·  Sol Alt basılı: etrafa bak  ·  Space: kuş bakışı\n" +
                     "Eldeki karta sol tık: at ya da seç  ·  sağ tık: seçimi bırak  ·  desteye/yere tık: çek ya da al\n" +
                     "E  ·  Sehpa & Radyo   |   B  ·  Çay / Sigara   |   T  ·  Sözler   |   Tab  ·  Puan tablosu";
             UpdateHint(v);

@@ -36,7 +36,7 @@ namespace Okey.Game
 
         void Update()
         {
-            if (IsSpawned && IsServer) match.Tick(app.autoStart);
+            if (IsSpawned && IsServer) { long t = FrameProbe.Start(); match.Tick(app.autoStart); FrameProbe.Stop(0, t); }
         }
 
         [Rpc(SendTo.Server)]
@@ -73,7 +73,7 @@ namespace Okey.Game
         void IMatchOutput.Notify(ulong id, string message) => NoticeRpc(message, RpcTarget.Single(id, RpcTargetUse.Temp));
 
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
-        void ViewRpc(string json, RpcParams rpc = default) => app.Receive(JsonUtility.FromJson<Snapshot>(json));
+        void ViewRpc(string json, RpcParams rpc = default) { long t = FrameProbe.Start(); app.Receive(JsonUtility.FromJson<Snapshot>(json)); FrameProbe.Stop(1, t); }
 
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         void NoticeRpc(string message, RpcParams rpc = default) => app.Toast(message);

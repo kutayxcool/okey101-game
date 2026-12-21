@@ -13,6 +13,9 @@ namespace Okey.Game
     {
         const float Felt = CardTable.Felt, W = CardTable.W, H = CardTable.H, T = CardTable.T;
         const float HandScale = 1.3f;
+        // Üst üste yatan açık kartlar arası yükseklik: kart kalınlığı ve yazının kabartısı (1,45 ölçekte ~2,6 mm)
+        // bundan küçük olursa alttaki kartın sayısı üstteki kartın içinden görünür.
+        const float Layer = .003f;
 
         readonly Bootstrap app;
         readonly Transform root;
@@ -146,7 +149,7 @@ namespace Okey.Game
 
         (Vector3, Quaternion) TrickPose(int s)
         {
-            var local = new Vector3(0, Felt + .002f + (s * .0007f), -.27f);
+            var local = new Vector3(0, Felt + .003f + s * Layer, -.27f);
             return (SeatPoint(s, local), SeatRot(s) * Quaternion.Euler(0, (s * 37 % 11) - 5, 0));
         }
 
@@ -154,12 +157,12 @@ namespace Okey.Game
             (SeatPoint(s, new Vector3(.56f, Felt + T * (j + .5f) * 1.3f, -.62f)), SeatRot(s) * Quaternion.Euler(0, 180 - 14 + j * 9, 0));
 
         (Vector3, Quaternion) StockPose(int j) =>
-            (new Vector3(-.2f, Felt + T * (j + .5f) * 1.3f, .02f), Face * Quaternion.Euler(0, 8 + j * 2, 0));
+            (new Vector3(-.2f, Felt + T * (j + .5f) * 1.6f, .02f), Face * Quaternion.Euler(0, 8 + j * 2, 0));
 
         (Vector3, Quaternion) PilePose(int j, int id)
         {
             float yaw = (id * 37 + j * 13) % 31 - 15;
-            return (Face * new Vector3(.12f + (id * 53 % 9 - 4) * .004f, 0, (id * 29 % 9 - 4) * .004f) + new Vector3(0, Felt + T * (j + .5f) * 1.3f, 0),
+            return (Face * new Vector3(.12f + (id * 53 % 9 - 4) * .004f, 0, (id * 29 % 9 - 4) * .004f) + new Vector3(0, Felt + .003f + j * Layer, 0),
                 Face * Quaternion.Euler(0, yaw, 0));
         }
 
@@ -235,7 +238,7 @@ namespace Okey.Game
             int row = local / 3, col = local % 3;
             float spacing = .036f;
             var basePos = new Vector3((col - 1) * .36f, 0, -.5f + row * .15f);
-            var p = basePos + new Vector3((k - (count - 1) * .5f) * spacing, Felt + .002f + k * .0004f, 0);
+            var p = basePos + new Vector3((k - (count - 1) * .5f) * spacing, Felt + .003f + k * Layer, 0);
             return (SeatPoint(owner, p), SeatRot(owner));
         }
 

@@ -25,8 +25,27 @@ namespace Okey.Game
         public static AudioClip Dealer(string key) =>
             string.IsNullOrEmpty(key) ? null : Resources.Load<AudioClip>($"Voices/krupiye/{key}");
 
-        public static AudioClip Chatter(int voice) => SoundBank.Pick($"Voices/v{VoiceFor(voice)}", "sohbet_");
-        public static AudioClip Laugh(int voice) => SoundBank.Pick($"Voices/v{VoiceFor(voice)}", "gulme_00");
+        // Sohbet ve gülme tek tek yüklenir: klasörün hepsini (60 dosya, ~8 MB) birden yüklemek oyunu takılatıyordu.
+        const int ChatterCount = 6;
+        static readonly int[] lastChatter = { -1, -1, -1, -1 };
+
+        public static AudioClip Chatter(int voice)
+        {
+            int v = VoiceFor(voice);
+            int i = Random.Range(0, lastChatter[v] < 0 ? ChatterCount : ChatterCount - 1);
+            if (lastChatter[v] >= 0 && i >= lastChatter[v]) i++;
+            lastChatter[v] = i;
+            return Cached($"Voices/v{v}/sohbet_{i:00}");
+        }
+
+        public static AudioClip Laugh(int voice) => Cached($"Voices/v{VoiceFor(voice)}/gulme_00");
+
+        static AudioClip Cached(string path)
+        {
+            if (!cache.TryGetValue(path, out var clip))
+                cache[path] = clip = Resources.Load<AudioClip>(path);
+            return clip;
+        }
 
         public static AudioClip Emote(int voice, int index)
         {

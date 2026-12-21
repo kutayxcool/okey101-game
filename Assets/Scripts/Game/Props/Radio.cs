@@ -532,6 +532,14 @@ namespace Okey.Game
                 dialText.text = channelIndex < 0 ? "KAPALI" : $"{CurrentName}\n{CurrentFreq}";
         }
 
+        // Kumar masalarında koltuklar farklı yerlerde durur: radyo sehpası koltuk 0'ın yanındaki boş yere taşınır.
+        public void Place(Vector3 pos, Quaternion rot)
+        {
+            if (!root) return;
+            root.localPosition = pos;
+            root.localRotation = rot;
+        }
+
         public void Dispose()
         {
             if (loadRoutine != null && host) host.StopCoroutine(loadRoutine);

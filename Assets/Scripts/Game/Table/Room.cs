@@ -6,6 +6,9 @@ namespace Okey.Game
 {
     internal static class Room
     {
+        // Yan masalardaki NPC müdavimleri (kalabalık). Performans için kapalı.
+        public static bool Crowds = false;
+
         const int Walnut = 0x633521, Oak = 0xb77944, Brass = 0xcb9950;
         // map: 0 Mahalle Kahvesi, 1 Cerrahpaşalılar Kahvehanesi, 2 Yazlık Çay Bahçesi (RoomRules.MapNames).
         // Ana masa, oyuncu lambaları, çay ocağı ve tavan lambası her haritada aynı yerdedir; Cemal Dayı'nın yolu değişmez.

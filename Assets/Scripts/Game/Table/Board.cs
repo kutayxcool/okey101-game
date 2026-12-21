@@ -93,6 +93,9 @@ namespace Okey.Game
         {
             this.app = app;
             this.camera = camera;
+            // Taş ve kart sesleri masa kurulurken yüklensin; ilk hamlede diskten okuyup takılmasın.
+            SoundBank.Has("Sounds/Tiles", "tas_");
+            SoundBank.Has("Sounds/Tiles", "karistirma_");
             me = v.me;
             cardMode = v.IsPisti && v.pisti != null;
             casinoMode = v.IsCasino && v.casino != null;
@@ -107,6 +110,7 @@ namespace Okey.Game
             var centerLamp = room.Find("Sarkıt");
             centerLampMeshes = centerLamp ? centerLamp.GetComponentsInChildren<Renderer>(true) : Array.Empty<Renderer>();
             Radio = new Radio(room, app);
+            if (casinoMode && yaws != null) PlaceRadio(yaws, shifts);
             hover = Root(room, "Hedef").gameObject.AddComponent<LineRenderer>();
             hover.enabled = false;
             hover.useWorldSpace = false;
@@ -171,11 +175,13 @@ namespace Okey.Game
             sound = room.gameObject.AddComponent<AudioSource>();
             tileAudio = new TileAudio(app);
             ambience = new Ambience(room, v.map);
-            cemalDayi = new CemalDayiNpc(room, (servedSeat, remarkIdx) =>
-            {
-                if (app.Host && app.link)
-                    app.link.Send(Intent.ServeTea, value: remarkIdx, seat: servedSeat);
-            });
+            // Çaycı Cemal Dayı yalnızca Okey masasında dolaşır.
+            if (!casinoMode && !parlorMode && !cardMode)
+                cemalDayi = new CemalDayiNpc(room, (servedSeat, remarkIdx) =>
+                {
+                    if (app.Host && app.link)
+                        app.link.Send(Intent.ServeTea, value: remarkIdx, seat: servedSeat);
+                });
             if (!casinoMode && !parlorMode) StartDealAnimation();
             ApplyAudioSettings();
             fov = Mathf.Clamp(108 / camera.aspect, 67, 89);
@@ -708,6 +714,33 @@ namespace Okey.Game
         }
 
         public void CasinoCue(int seat, int code) => Casino?.Cue(seat, code);
+        // Koltuk 0'ın çevresinde (sağ, sol, sağ arka, sol arka) başka koltuklardan ve masadan en uzak yeri seçer.
+        void PlaceRadio(float[] yaws, Vector3[] shifts)
+        {
+            Vector3 Chair(int i) => (shifts != null && i < shifts.Length ? shifts[i] : Vector3.zero) + Quaternion.Euler(0, yaws[i], 0) * new Vector3(0, 0, -1.87f);
+            var rot0 = Quaternion.Euler(0, yaws[0], 0);
+            var origin = shifts != null && shifts.Length > 0 ? shifts[0] : Vector3.zero;
+            var candidates = new (Vector3 local, float yaw)[]
+            {
+                (Radio.TablePos, -94f), (new Vector3(-.82f, 0, -1.58f), 94f),
+                (new Vector3(.78f, 0, -2.25f), -60f), (new Vector3(-.78f, 0, -2.25f), 60f),
+                (new Vector3(.45f, 0, -2.6f), -25f), (new Vector3(-.45f, 0, -2.6f), 25f),
+            };
+            float best = float.MinValue;
+            (Vector3 pos, Quaternion rot) pick = (origin + rot0 * Radio.TablePos, rot0 * Radio.TableRot);
+            foreach (var (local, yaw) in candidates)
+            {
+                var p = origin + rot0 * local;
+                float clear = float.MaxValue;
+                for (int i = 1; i < yaws.Length; i++) clear = Mathf.Min(clear, Vector2.Distance(new Vector2(p.x, p.z), new Vector2(Chair(i).x, Chair(i).z)));
+                // Masaya (merkezden ~1.45 m içi) girmesin.
+                float fromCenter = new Vector2(p.x, p.z).magnitude;
+                if (fromCenter < 1.5f) clear -= 2f;
+                if (clear > best) { best = clear; pick = (p, rot0 * Quaternion.Euler(0, yaw, 0)); }
+            }
+            Radio.Place(pick.pos, pick.rot);
+        }
+
         public void ParlorCue(int seat, int code, string message) => Parlor?.Cue(seat, code, message);
         public void PlayChatPop() => ambience?.PlayChatPop();
         public void PlayTurnCue() => ambience?.PlayTurnCue();
@@ -1088,6 +1121,22 @@ namespace Okey.Game
             hover.SetPosition(3, new(half.x, -half.y, 0));
         }
 
+        // Dünyadaki bir noktanın ekrandaki yeri; kameranın arkasındaysa boş.
+        internal Vector2? WorldToScreen(Vector3 world)
+        {
+            if (!camera) return null;
+            var p = camera.WorldToScreenPoint(world);
+            return p.z > 0 ? new Vector2(p.x, p.y) : null;
+        }
+
+        // Kumar masasının kendi koordinatındaki bir noktanın ekrandaki yeri; kameranın arkasındaysa boş.
+        internal Vector2? ScreenPoint(Vector3 casinoLocal)
+        {
+            if (Casino == null || !camera) return null;
+            var p = camera.WorldToScreenPoint(Casino.WorldPoint(casinoLocal));
+            return p.z > 0 ? new Vector2(p.x, p.y) : null;
+        }
+
         PropState? LookedAtProp(Ray world, Chair myChair)
         {
             var seat = seats[me];
@@ -1106,7 +1155,8 @@ namespace Okey.Game
         public Hit Point(Vector2 look, Vector2? screenCursor, out Vector3 aim, out PropState? prop, out Vector3 tablePoint)
         {
             SetCamera(look);
-            var ray = TopDown && screenCursor.HasValue
+            // Kuş bakışında ve imleci açık masalarda (kumar/kart/zar) ışın fare imlecinden çıkar; yoksa ekran ortasından.
+            var ray = screenCursor.HasValue
                 ? camera.ScreenPointToRay(screenCursor.Value)
                 : camera.ViewportPointToRay(new Vector3(.5f, .5f, 0));
 

@@ -28,6 +28,15 @@ namespace Okey.Game
         float flyTime;
         int lastRollSeq = -1;
         public bool DiceRolling => flying.Count > 0;
+
+        // Son atılan zar çiftinin dünyadaki ortası (gösterge için); zar yoksa boş.
+        public Vector3? DiceWorld(int roller)
+        {
+            if (!dicePairs.TryGetValue(game == RoomRules.BuyukZar ? Mathf.Max(0, roller) : 0, out var pair) || pair.Length == 0) return null;
+            var sum = Vector3.zero;
+            foreach (var d in pair) sum += d.body.position;
+            return sum / pair.Length;
+        }
         static AudioClip[] wood, cloth;
 
         float DieSize => game == RoomRules.Tavla ? .024f : .026f;
@@ -312,7 +321,7 @@ namespace Okey.Game
                 var (x, zBase, dir) = PointGeometry(i);
                 var tri = new GameObject("Hane" + i).transform;
                 tri.SetParent(board, false);
-                tri.localPosition = new Vector3(x, Surface - .0001f, zBase);
+                tri.localPosition = new Vector3(x, Surface + .0003f, zBase); // zeminin üstünde (altında kalınca görünmüyordu)
                 var mf = tri.gameObject.AddComponent<MeshFilter>();
                 mf.sharedMesh = Triangle(PointW * .46f, PointLen * dir);
                 tri.gameObject.AddComponent<MeshRenderer>().sharedMaterial = Paint(i % 2 == 0 ? 0x2e140c : 0xe9d9b2);

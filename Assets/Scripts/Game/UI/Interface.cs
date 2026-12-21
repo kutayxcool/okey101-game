@@ -1583,6 +1583,9 @@ namespace Okey.Game
                 NoteToggle(card, () => "Ortam Sesi", () => prefs.ambientAudio, -36,
                     () => { prefs.ambientAudio = !prefs.ambientAudio; prefs.Apply(true); }, x: 140, w: 268, h: 50, fontSize: 19);
 
+                NoteToggle(card, () => "Masa Göstergeleri", () => prefs.tableOverlays, -160,
+                    () => { prefs.tableOverlays = !prefs.tableOverlays; prefs.Apply(true); }, x: -140, w: 268, h: 50, fontSize: 19);
+
                 NoteToggle(card, () => "Rastgele Efektler", () => prefs.randomAmbientSfx, -98,
                     () => { prefs.randomAmbientSfx = !prefs.randomAmbientSfx; prefs.Apply(true); }, x: -140, w: 268, h: 50, fontSize: 19);
 
@@ -2211,10 +2214,10 @@ namespace Okey.Game
             cemalBubbleText.resizeTextMaxSize = 13;
             cemalBubble.gameObject.SetActive(false);
             cemalBubbleUntil = 0f;
-            // Cemal Dayı konuşunca altta çıkan cevap seçenekleri (1/2/3).
+            // Cemal Dayı konuşunca altta çıkan cevap seçenekleri (F1/F2/F3; 1-5 oyun tuşlarıdır).
             cemalReplies = Surface(page, 0, -150, 520, 30, HudGlass, radius: 15, rimHex: HudRim, gradient: .03f);
             Label(cemalReplies, "Cemal Dayı'ya cevap:   " + string.Join("     ",
-                    Emotes.CemalReplies.Select((r, i) => $"[{i + 1}] {Emotes.Lines[r]}")), 0, 0, 12, 500, HudText, 26);
+                    Emotes.CemalReplies.Select((r, i) => $"[F{i + 1}] {Emotes.Lines[r]}")), 0, 0, 12, 500, HudText, 26);
             cemalReplies.gameObject.SetActive(false);
 
             // Kahvehane söz paneli (T): 4 sütunlu ızgara. Pişti masasında Pişti'ye özel 6 söz de eklenir.
@@ -2255,10 +2258,10 @@ namespace Okey.Game
 
         void BuildInGameSettingsCard(Transform overlay)
         {
-            var sc = Surface(overlay, 0, 0, 560, 480, "0C100EF4", radius: 14, rimHex: HudRim, shadow: true, gradient: .04f);
+            var sc = Surface(overlay, 0, 0, 560, 530, "0C100EF4", radius: 14, rimHex: HudRim, shadow: true, gradient: .04f);
             sc.GetComponent<Image>().raycastTarget = true;
-            Label(sc, "AYARLAR", 0, 210, 20, 520, HudText, 30, FontStyle.Bold);
-            Box(sc, 0, 188, 500, 1f, "FFFFFF1E");
+            Label(sc, "AYARLAR", 0, 235, 20, 520, HudText, 30, FontStyle.Bold);
+            Box(sc, 0, 213, 500, 1f, "FFFFFF1E");
 
             CreateSlider(sc, "Ana Ses Seviyesi", 0, 142, 480, 46,
                 min: 0f, max: 1f, initial: prefs.volume, wholeNumbers: false,
@@ -2302,6 +2305,11 @@ namespace Okey.Game
                 () => prefs.randomAmbientSfx,
                 () => prefs.randomAmbientSfx = !prefs.randomAmbientSfx);
 
+            LiveToggle(0, -170, 480,
+                () => "Masa Göstergeleri (rulet sonucu, yirmibir eli): " + (prefs.tableOverlays ? "Açık" : "Kapalı"),
+                () => prefs.tableOverlays,
+                () => prefs.tableOverlays = !prefs.tableOverlays);
+
             var qualBtn = Action(sc, "Grafik: " + new[] { "Düşük", "Orta", "Yüksek" }[prefs.quality], -74, () =>
             {
                 prefs.quality = (prefs.quality + 1) % 3;
@@ -2331,7 +2339,7 @@ namespace Okey.Game
             fpsBtn.onClick.AddListener(() =>
                 fpsBtn.GetComponentInChildren<Text>().text = "FPS: " + (prefs.fpsCap <= 0 ? "Sınırsız" : prefs.fpsCap.ToString()));
 
-            Action(sc, "← Geri", -192, () =>
+            Action(sc, "← Geri", -222, () =>
             {
                 prefs.Apply(true);
                 sc.gameObject.SetActive(false);
@@ -3050,6 +3058,7 @@ namespace Okey.Game
 
         public bool Tick(Snapshot v)
         {
+            TableOverlays(v); // her kare: zar durunca ve sonuç süresi bitince hemen tepki versin
             if (v.IsCasino) CasinoKeys(v);
             bool showScores = v.phase == Phase.HandEnd || (v.IsPisti && v.finalized) || Keyboard.current?.tabKey.isPressed == true;
             bool showYazBoz = v.phase == Phase.HandEnd && yazBoz;

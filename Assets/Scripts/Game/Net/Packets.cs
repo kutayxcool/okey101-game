@@ -45,7 +45,7 @@ namespace Okey.Game
             return "";
         }
 
-        // Cemal Dayı konuşunca oyuncunun 1/2/3 ile verebileceği cevaplar (Lines içindeki sıralar; sesli)
+        // Cemal Dayı konuşunca oyuncunun F1/F2/F3 ile verebileceği cevaplar (Lines içindeki sıralar; sesli)
         // ve Cemal Dayı'nın bunlara karşılığı. "Bir çay daha!" cevabında Cemal Dayı o oyuncuya çay getirir.
         public static readonly int[] CemalReplies = { 14, 9, 15 };
         public static readonly string[] CemalAnswers =

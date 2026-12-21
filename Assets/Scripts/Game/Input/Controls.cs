@@ -213,8 +213,9 @@ namespace Okey.Game
             }
             if (!EmoteOpen && app.CemalReplyOpen)
             {
-                int reply = k.digit1Key.wasPressedThisFrame ? 0 : k.digit2Key.wasPressedThisFrame ? 1 :
-                    k.digit3Key.wasPressedThisFrame ? 2 : -1;
+                // F1-F3: oyun tuşlarıyla (1-5 bahis/hamle) çakışmasın.
+                int reply = k.f1Key.wasPressedThisFrame ? 0 : k.f2Key.wasPressedThisFrame ? 1 :
+                    k.f3Key.wasPressedThisFrame ? 2 : -1;
                 if (reply >= 0) { app.SendCemalReply(reply); return; }
             }
             if (EmoteOpen)
@@ -231,7 +232,7 @@ namespace Okey.Game
             bool zooming = k.shiftKey.isPressed;
             app.board.Zooming = zooming;
 
-            if (!TopDown)
+            if (!TopDown && !app.TableCursor)
             {
                 float sens = app.settings.sensitivity * (zooming ? .42f : 1f);
                 target = ClampLook(target + m.delta.ReadValue() * sens);
@@ -239,7 +240,7 @@ namespace Okey.Game
                 if (k.cKey.wasPressedThisFrame) look = target = Forward;
             }
 
-            Vector2? cursor = TopDown ? m.position.ReadValue() : null;
+            Vector2? cursor = TopDown || app.TableCursor ? m.position.ReadValue() : null;
             var hit = app.board.Point(look, cursor, out var aim, out var prop, out var tablePoint);
             hoveredRadioKnob = hit && hit.spot is Spot.RadioVolume or Spot.RadioTune or Spot.RadioSkip ? hit.spot : null;
             if (Time.time >= sendAt) { sendAt = Time.time + .1f; net.LookRpc(look, aim); }

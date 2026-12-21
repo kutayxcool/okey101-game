@@ -120,6 +120,7 @@ namespace Okey.Game
 
         readonly Bootstrap app;
         readonly Transform root;
+        internal Vector3 WorldPoint(Vector3 local) => root.TransformPoint(local);
         readonly Transform[] seats;
         readonly int n, me, game;
         readonly AudioSource audio, rolling;

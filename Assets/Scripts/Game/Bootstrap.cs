@@ -40,8 +40,11 @@ namespace Okey.Game
         public bool RadioOpen => controls != null && controls.RadioOpen;
         public bool ChatOpen => ui != null && ui.ChatOpen;
         public bool MovingMeld => controls != null && controls.MovingMeld;
-        public bool CursorFree => TopDown || EmoteOpen || RadioOpen || ChatOpen ||
-            (View != null && (View.IsCasino || View.IsParlor) && UnityEngine.InputSystem.Keyboard.current?.leftAltKey.isPressed == true);
+        public bool CursorFree => TopDown || EmoteOpen || RadioOpen || ChatOpen || TableCursor;
+        // Kumar, kart ve zar masalarında fare imleci hep açık (düğmeler ve fişler Esc'siz tıklanır);
+        // sol Alt basılıyken imleç kilitlenir ve fareyle etrafa bakılır.
+        public bool TableCursor => View != null && View.playing && (View.IsCasino || View.IsParlor) && !TopDown &&
+            UnityEngine.InputSystem.Keyboard.current?.leftAltKey.isPressed != true;
         public float FlipProgress => controls != null ? controls.FlipProgress : 0f;
         public string HoverPrompt => controls?.HoverPrompt;
         public Spot? ActiveRadioKnob => controls?.ActiveRadioKnob;
@@ -122,6 +125,7 @@ namespace Okey.Game
             autoStart = args.Contains("-okeyAutoStart");
             smoke = args.Contains("-okeySmoke");
             Match.AutoplayHumans = smoke;
+            FrameProbe.On = args.Contains("-okeyFrameLog");
             if (int.TryParse(Arg("-okeySmokeTurns", ""), out int st)) smokeTurns = Mathf.Max(1, st);
             endShot = Arg("-okeyEndShot", "");
             if (Application.isBatchMode) Application.targetFrameRate = 35;
@@ -400,7 +404,7 @@ namespace Okey.Game
             StartCoroutine(Later(delay, () =>
             {
                 if (toast != null) Toast(toast);
-                if (voice != null && View != null && (uint)seat < View.chairs.Length && View.chairs[seat].name != null)
+                if (voice != null && TableVoices && (uint)seat < View.chairs.Length && View.chairs[seat].name != null)
                     board?.Speak(seat, Voices.Parlor(Voices.VoiceFor(View.chairs[seat].avatar), voice));
             }));
         }
@@ -413,6 +417,7 @@ namespace Okey.Game
 
         void ParlorVoice(int seat, Okey.Core.Cards.CardEventKind kind, string message)
         {
+            if (!TableVoices) return;
             if (View == null || (uint)seat >= View.chairs.Length || View.chairs[seat].name == null) return;
             string key = kind switch
             {
@@ -448,8 +453,12 @@ namespace Okey.Game
             CasinoVoice(seat, code, message);
         }
 
+        // Okey dışındaki masalarda oyuncu ve krupiye sözleri şimdilik kapalı: sık olaylarda üst üste biniyordu.
+        bool TableVoices => View != null && View.game == RoomRules.Okey;
+
         void CasinoVoice(int seat, int code, string message)
         {
+            if (!TableVoices) return;
             string key = code switch
             {
                 CasinoHost.CuePokerMove => message switch { "Pas" => "pas", "Kontrol" => "kontrol", "Gör" => "gordum", "Artır" => "artir", _ => null },
@@ -724,11 +733,23 @@ namespace Okey.Game
             if (waiting && Time.time > deadline) Leave("Bağlantı zaman aşımına uğradı.");
             if (quitAt != 0 && Time.time >= quitAt) { Application.Quit(); return; }
             if (View?.playing != true || !link) return;
-            if (smoke) { SmokeMove(); ui?.Tick(View); }
-            else if (shotAuto && View.IsCasino) { SmokeMove(); controls?.Tick(View, ui.Tick(View)); }
-            else controls?.Tick(View, ui.Tick(View));
+            long t = FrameProbe.Start();
+            if (smoke) { SmokeMove(); ui?.Tick(View); FrameProbe.Stop(3, t); }
+            else
+            {
+                var over = ui.Tick(View);
+                FrameProbe.Stop(3, t);
+                t = FrameProbe.Start();
+                if (shotAuto && View.IsCasino) SmokeMove();
+                controls?.Tick(View, over);
+                FrameProbe.Stop(4, t);
+            }
+            t = FrameProbe.Start();
             board?.Tick(View);
+            FrameProbe.Stop(2, t);
         }
+
+        void LateUpdate() => FrameProbe.EndFrame();
 
         void OnApplicationQuit() => leaving = true;
 
