@@ -621,6 +621,17 @@ namespace Okey.Core
             Emit(EventKind.HandEnd, winner ?? -1);
         }
 
+        public void ArrangeBotRackAtEnd(int seat)
+        {
+            if (Phase != Phase.HandEnd || (uint)seat >= 4) return;
+            var p = players[seat];
+            var v = View(seat);
+            if (!v.Hand.Any()) return;
+            var layout = p.Opening == Opening.Pairs ? RackLayout.Pairs(v) : RackLayout.BestMelds(v);
+            for (int i = 0; i < layout.Length && i < p.Rack.Length; i++)
+                p.Rack[i] = layout[i] == -1 ? (Tile?)null : new Tile(layout[i]);
+        }
+
         public Result ConfirmEnd(int seat)
         {
             if ((uint)seat >= 4 || Phase != Phase.HandEnd || players[seat].Confirmed)
