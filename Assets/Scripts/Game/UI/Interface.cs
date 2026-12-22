@@ -60,12 +60,14 @@ namespace Okey.Game
         readonly Text[] yazBozScoreCols = new Text[4];
         readonly Text[] yazBozSummaryCols = new Text[4];
         Button[] radioChannelBtns = Array.Empty<Button>();
-        Button next, yazBozNext, yazBozConfirm, sortRunsBtn, sortPairsBtn, autoOpenBtn, autoLayoffBtn;
+        Button next, yazBozNext, yazBozConfirm, yazBozInspect, returnToScoreBtn, sortRunsBtn, sortPairsBtn, autoOpenBtn, autoLayoffBtn;
         RectTransform helpers;
         float hide;
         string rackKey;
         int points, rackPairs, unmeldedNormal, unmeldedPairs;
-        bool tabPeeking;
+        bool tabPeeking, inspectingTable;
+        readonly int[] yazBozTieOrder = { 0, 1, 2, 3 };
+        int yazBozTieHand = -1;
 
         const string Cream = "FFF2DC", MutedCream = "D7C3A5", Gold = "F5C478", SoftGold = "C89F62";
         // Oyun içi HUD paleti: koyu cam, ince açık kenar, kırık beyaz yazı ve yumuşak altın vurgu.
@@ -443,7 +445,10 @@ namespace Okey.Game
             inGameControlsCard = null;
             autoLayoffBtn = null;
             yazBozConfirm = null;
+            yazBozInspect = null;
+            returnToScoreBtn = null;
             tabPeeking = false;
+            inspectingTable = false;
             if (notebook) { UnityEngine.Object.Destroy(notebook.gameObject); notebook = null; }
             if (page) { page.gameObject.SetActive(false); UnityEngine.Object.Destroy(page.gameObject); }
             page = Rect(canvas, 0, 0, 1280, 720);
@@ -923,26 +928,23 @@ namespace Okey.Game
                 new() { Text = "Online", Act = OnlineMenu },
                 new() { Text = "Arkadaşlar", Badge = requests, Act = FriendsPage },
                 new() { Text = "Karakterim", Act = CharacterPage },
-                new() { Text = "Profilim", Act = ProfilePage },
+                new() { Text = "Ayarlar", Act = () => Options(0) },
                 new() { Text = "Evim", Act = EnterHouse },
                 new() { Text = "Kariyer", Act = CareerPage },
+                new() { Text = "Oyundan Ayrıl", Danger = true, Act = ToggleExitConfirm },
             };
             notebook = MenuNotebook.Create(preview, Camera, prefs.name, ProfilePage, entries, PlayerBalanceText);
-            RefreshNotebookFooter();
-
-            // Sağ alt köşede belirgin, okunaklı simgeler: çıkış (+ onay penceresi), ayarlar, müzik.
-            BuildExitConfirmPopover();
-            CornerIcon("✕", 0, () => "Çıkış", ToggleExitConfirm, "4A1D19F0", "FF9E94AA");
-            CornerIcon("⚙", 1, () => "Ayarlar", () => Options(0), "241A13F0", "F5C478AA");
-            Text music = null;
-            music = CornerIcon("♪", 2, () => prefs.menuMusic ? "Müzik açık" : "Müzik kapalı", () =>
+            notebook.AddCornerMusicToggle(prefs.menuMusic, () =>
             {
                 prefs.menuMusic = !prefs.menuMusic;
                 prefs.Apply(true);
                 app.MenuMusic?.SetEnabled(prefs.menuMusic);
-                music.color = ColorOf(prefs.menuMusic ? Cream : "8A7B6A");
-            }, "182821F0", "7CE6B8AA");
-            music.color = ColorOf(prefs.menuMusic ? Cream : "8A7B6A");
+                return prefs.menuMusic;
+            });
+            RefreshNotebookFooter();
+
+            // Defterdeki "Oyundan Ayrıl" satırına tıklanınca çıkan onay penceresi.
+            BuildExitConfirmPopover();
         }
 
         void BuildExitConfirmPopover()
@@ -1223,8 +1225,9 @@ namespace Okey.Game
             float y = 214;
             foreach (var sec in sections)
             {
-                NoteLabel(card, sec.head, -246, y, 15, 120, NotebookMuted, 24, FontStyle.Bold).alignment = TextAnchor.MiddleLeft;
-                y -= 30;
+                NoteLabel(card, sec.head, -246, y, 16, 160, NotebookMuted, 24, FontStyle.Bold).alignment = TextAnchor.MiddleLeft;
+                NoteRule(card, y - 14, 548, "1B335C2A");
+                y -= 32;
                 for (int i = 0; i < sec.games.Length; i++)
                 {
                     var g = sec.games[i];
@@ -1232,8 +1235,8 @@ namespace Okey.Game
                     if (i > 0 && col == 0) y -= 72;
                     float x = -188 + col * 188;
                     NoteButton(card, g.title, y, () => { prefs.rules.Game = g.game; Connection(true, online); },
-                        x: x, w: 178, h: 44, inkHex: sec.ink, fontSize: 20, stamped: true, rimHex: sec.ink + "99");
-                    NoteLabel(card, g.sub, x, y - 32, 13, 178, NotebookMuted, 20);
+                        x: x, w: 178, h: 42, inkHex: sec.ink, fontSize: 22, stamped: false);
+                    NoteLabel(card, g.sub, x, y - 30, 14, 178, NotebookMuted, 20);
                 }
                 y -= 84;
             }
@@ -1316,13 +1319,12 @@ namespace Okey.Game
             if (online)
                 NoteLabel(card, "Masa kodu kurulumdan sonra bekleme odasında görünür.", 0, 270, 19, 550, NotebookMuted, 30, FontStyle.Bold);
             else if (host)
-                NoteLabel(card, "UDP Port:", -166, 270, 22, 180, NotebookInk, 34, FontStyle.Bold, TextAnchor.MiddleLeft);
+                NoteLabel(card, "Yerel ağda (LAN) arkadaşların IP adresinle masaya katılabilir.", 0, 270, 19, 550, NotebookMuted, 30, FontStyle.Bold);
             else
-                NoteLabel(card, "Sunucu IPv4 Adresi   /   Port", 0, 220, 22, 540, NotebookInk, 34, FontStyle.Bold);
+                NoteLabel(card, "Sunucu IPv4 Adresi", 0, 220, 22, 540, NotebookInk, 34, FontStyle.Bold);
 
-            var ip = host ? null : NoteField(prefs.address, 156, 350, -96, height: 52);
-            var port = online ? null : NoteField(prefs.port.ToString(), host ? 270 : 156, host ? 220 : 164, host ? 120 : 178, height: host ? 46 : 52);
-            if (port) port.contentType = InputField.ContentType.IntegerNumber;
+            var ip = host ? null : NoteField(prefs.address, 156, 440, 0, height: 52);
+            InputField port = null;
 
             if (host)
             {
@@ -1492,7 +1494,7 @@ namespace Okey.Game
                 {
                     if (host) prefs.Apply(true);
                     if (online) app.ConnectOnline(true);
-                    else app.Connect(host, ip ? ip.text : "127.0.0.1", port.text);
+                    else app.Connect(host, ip ? ip.text : "127.0.0.1", port ? port.text : prefs.port.ToString());
                 }, x: 0, w: 460, h: 58, inkHex: NotebookGreen, fontSize: 26, stamped: true, rimHex: "175C36AA");
         }
 
@@ -1780,21 +1782,22 @@ namespace Okey.Game
             NotebookPanel("Güncellemeler", "GITHUB RELEASES", Menu);
 
             string repoLabel = updater != null ? updater.Repository.ToString() : "kutayxcool/okey101-game";
-            NoteLabel(card, $"Mevcut Sürüm: {CurrentVersionTag}   ·   {repoLabel}", 0, 240, 20, 550, NotebookDeep, 30, FontStyle.Bold);
+            NoteLabel(card, $"Mevcut Sürüm: {CurrentVersionTag}   ·   {repoLabel}", 0, 246, 22, 550, NotebookDeep, 32, FontStyle.Bold);
 
-            var statusBox = Rect(card, 0, 178, 548, 56);
-            var statusText = NoteLabel(statusBox, "GitHub Releases kontrol ediliyor…", 0, 0, 23, 536, NotebookDeep, 48, FontStyle.Bold);
+            var statusBox = Rect(card, 0, 192, 548, 56);
+            var statusText = NoteLabel(statusBox, "GitHub Releases kontrol ediliyor…", 0, 0, 26, 536, NotebookDeep, 50, FontStyle.Bold);
             statusText.resizeTextForBestFit = true;
-            statusText.resizeTextMinSize = 15;
-            statusText.resizeTextMaxSize = 23;
-            NoteRule(card, 146, 548);
+            statusText.resizeTextMinSize = 18;
+            statusText.resizeTextMaxSize = 26;
+            NoteRule(card, 160, 548);
 
-            var notesBox = Rect(card, 0, 44, 548, 176);
+            var notesBox = Rect(card, 0, 42, 548, 214);
             var notesText = NoteLabel(notesBox, "Sunucudan en güncel sürüm ve paket bilgileri alınıyor…",
-                0, 0, 18, 536, NotebookInk, 160, FontStyle.Normal, TextAnchor.UpperLeft);
+                0, 0, 22, 536, NotebookDeep, 206, FontStyle.Bold, TextAnchor.UpperLeft);
+            notesText.lineSpacing = 1.24f;
             notesText.resizeTextForBestFit = true;
-            notesText.resizeTextMinSize = 13;
-            notesText.resizeTextMaxSize = 18;
+            notesText.resizeTextMinSize = 16;
+            notesText.resizeTextMaxSize = 22;
 
             var tokenField = NoteField("", -74, 548, 0, charLimit: 140, height: 46, password: true,
                 placeholderText: "GitHub Token (ghp_... — yalnızca bu bilgisayarda saklanır)");
@@ -2016,7 +2019,7 @@ namespace Okey.Game
             }
             else
             {
-                NoteLabel(card, $"{addresses}   ·   Port {prefs.port}", 0, 262, 22, 548, NotebookRed, 36, FontStyle.Bold);
+                NoteLabel(card, $"Yerel Ağ IP:  {addresses}", 0, 262, 22, 548, NotebookRed, 36, FontStyle.Bold);
             }
 
             string partner = v.teams && v.doubling ? " · Eşe katlama: " + (v.partnerDoubling ? "Açık" : "Kapalı") : "";
@@ -2221,6 +2224,15 @@ namespace Okey.Game
             scores.gameObject.SetActive(false);
 
             BuildYazBozNotebook();
+
+            // El sonunda "Masaya Bak" seçildiğinde deftere geri dönmek için üst-ortada küçük düğme.
+            returnToScoreBtn = Action(page, "📋 Deftere Dön  (Tab / Enter)", 0, () => { inspectingTable = false; },
+                x: 0, w: 248, bg: "120C08EB", h: 36, accentHex: Gold, fontSize: 13);
+            var rtsRect = returnToScoreBtn.GetComponent<RectTransform>();
+            rtsRect.anchorMin = rtsRect.anchorMax = new Vector2(.5f, 1f);
+            rtsRect.pivot = new Vector2(.5f, 1f);
+            rtsRect.anchoredPosition = new Vector2(0, -14);
+            returnToScoreBtn.gameObject.SetActive(false);
 
             // Speech bubbles (1 per seat, projected above character heads).
             for (int i = 0; i < 4; i++)
@@ -2941,6 +2953,7 @@ namespace Okey.Game
             scoreboard.text = string.Join("\n", lines);
             next.GetComponentInChildren<Text>(true).text = v.matchOver ? "Yeni Maç" : "Yeni El";
             next.gameObject.SetActive(app.Host && v.finalized && !(v.matchOver && CareerMode.AtTable));
+            UpdateYazBoz(v);
             UpdateTurnTimerHud(v);
         }
 
@@ -3010,14 +3023,19 @@ namespace Okey.Game
             yazBozFooter.resizeTextMinSize = 12;
             yazBozFooter.resizeTextMaxSize = 16;
 
+            yazBozInspect = NoteButton(paper, "👁  Masaya Bak", -228,
+                () => { inspectingTable = true; Lock(); },
+                x: -188, w: 204, h: 42, inkHex: NotebookInk, fontSize: 19, stamped: true, rimHex: "1B335C88");
+            yazBozInspect.gameObject.SetActive(false);
+
             yazBozConfirm = NoteButton(paper, "✓  Onayla (Enter)", -228,
                 () => app.link?.Send(Intent.ConfirmEnd),
-                x: 24, w: 264, h: 42, inkHex: NotebookGreen, fontSize: 20, stamped: true, rimHex: "175C36AA");
+                x: 84, w: 248, h: 42, inkHex: NotebookGreen, fontSize: 20, stamped: true, rimHex: "175C36AA");
             yazBozConfirm.gameObject.SetActive(false);
 
             yazBozNext = NoteButton(paper, "◆  Yeni El", -228,
                 () => { if (app.View != null && app.View.matchOver) app.NewMatch(); else app.link?.Send(Intent.NewHand); },
-                x: 24, w: 264, h: 42, inkHex: NotebookGreen, fontSize: 20, stamped: true, rimHex: "175C36AA");
+                x: 84, w: 248, h: 42, inkHex: NotebookGreen, fontSize: 20, stamped: true, rimHex: "175C36AA");
 
             boardBack.gameObject.SetActive(false);
             yazBoz = boardBack;
@@ -3045,10 +3063,35 @@ namespace Okey.Game
 
         void UpdateYazBoz(Snapshot v)
         {
-            if (!yazBoz || v == null || v.IsPisti) return;
+            if (!yazBoz || v == null) return;
+            if (v.IsPisti && v.pisti != null)
+            {
+                UpdateYazBozPisti(v);
+                return;
+            }
             // Defter hem Tab canlı puan tablosu olarak hem de her el sonunda açılır.
             bool liveTab = v.phase != Phase.HandEnd;
             bool over = v.matchOver;
+
+            // Beraberliklerde kararlı rastgele sıra: her el başında bir kez karıştırılır.
+            if (yazBozTieHand != v.handNumber)
+            {
+                yazBozTieHand = v.handNumber;
+                for (int i = 0; i < 4; i++) yazBozTieOrder[i] = i;
+                for (int i = 3; i > 0; i--)
+                {
+                    int j = UnityEngine.Random.Range(0, i + 1);
+                    (yazBozTieOrder[i], yazBozTieOrder[j]) = (yazBozTieOrder[j], yazBozTieOrder[i]);
+                }
+            }
+
+            // Oyuncuları güncel sıralamalarına göre (düşük toplam = 1.) 1, 2, 3, 4 olarak sırala.
+            int StandingScore(int s) => v.teams ? v.chairs[s].teamTotal : v.chairs[s].total;
+            var rankedSeats = Enumerable.Range(0, 4)
+                .OrderBy(s => over && v.chairs[s].matchRank > 0 ? v.chairs[s].matchRank : StandingScore(s))
+                .ThenBy(s => StandingScore(s))
+                .ThenBy(s => Array.IndexOf(yazBozTieOrder, s))
+                .ToArray();
 
             string stakeNote = v.stake > 0
                 ? $"Masa Bahsi: {FormatMoney(v.stake)}   •   Pot: {FormatMoney(v.stake * 4)}"
@@ -3078,7 +3121,7 @@ namespace Okey.Game
 
             var sumLabelSb = new System.Text.StringBuilder();
             sumLabelSb.AppendLine("TOPLAM");
-            if (over) sumLabelSb.AppendLine("SIRA");
+            sumLabelSb.AppendLine("SIRA");
             if (over && v.stake > 0)
             {
                 sumLabelSb.AppendLine("ÖDEME");
@@ -3090,36 +3133,40 @@ namespace Okey.Game
             }
             if (yazBozSummaryLabels) yazBozSummaryLabels.text = sumLabelSb.ToString().TrimEnd();
 
-            for (int s = 0; s < 4; s++)
+            for (int col = 0; col < 4; col++)
             {
+                int s = rankedSeats[col];
+                int rankNum = col + 1;
                 var c = v.chairs[s];
                 string crown = over && c.matchRank == 1 ? "★ " : "";
                 string mark = liveTab
                     ? (s == v.turn ? " ▸" : "")
                     : (!over && !v.finalized && c.confirmed ? " ✓" : "");
-                yazBozNameCols[s].text = crown + c.name + mark;
-                yazBozNameCols[s].color = ColorOf(over && c.matchRank == 1 ? "962920" : (liveTab && s == v.turn) ? NotebookGreen : "1B2438");
+                yazBozNameCols[col].text = $"{crown}{rankNum}. {c.name}{mark}";
+                yazBozNameCols[col].color = ColorOf(over && c.matchRank == 1 ? "962920" : (liveTab && s == v.turn) ? NotebookGreen : "1B2438");
 
                 var colSb = new System.Text.StringBuilder();
                 for (int h = startHand; h < completedHands; h++)
                     colSb.AppendLine(v.handScoresFlat[h * 4 + s].ToString());
                 if (liveTab) colSb.AppendLine(c.penalty > 0 ? $"+{c.penalty}" : "—");
                 else if (pending || completedHands == 0) colSb.AppendLine(c.score.ToString());
-                yazBozFull[s] = colSb.ToString().TrimEnd();
-                if (liveTab) yazBozScoreCols[s].text = yazBozFull[s];
+                yazBozFull[col] = colSb.ToString().TrimEnd();
+                if (liveTab) yazBozScoreCols[col].text = yazBozFull[col];
 
-                string rankLabel = c.matchRank switch
-                {
-                    1 => "1. (Kazanan)",
-                    2 => v.stake > 0 && c.matchPayout == v.stake ? "2. (İade)" : "2.",
-                    3 => "3.",
-                    4 => "4.",
-                    _ => "-"
-                };
+                string rankLabel = over
+                    ? (c.matchRank switch
+                    {
+                        1 => "1. (Kazanan)",
+                        2 => v.stake > 0 && c.matchPayout == v.stake ? "2. (İade)" : "2.",
+                        3 => "3.",
+                        4 => "4.",
+                        _ => $"{rankNum}."
+                    })
+                    : $"{rankNum}.";
 
                 var sumSb = new System.Text.StringBuilder();
                 sumSb.AppendLine(v.teams ? $"{c.total} (T:{c.teamTotal})" : c.total.ToString());
-                if (over) sumSb.AppendLine(rankLabel);
+                sumSb.AppendLine(rankLabel);
                 if (over && v.stake > 0)
                 {
                     string netStr = c.matchNet > 0
@@ -3134,9 +3181,9 @@ namespace Okey.Game
                 {
                     sumSb.AppendLine(FormatMoney(c.wallet));
                 }
-                yazBozSums[s] = sumSb.ToString().TrimEnd();
-                if (liveTab) yazBozSummaryCols[s].text = yazBozSums[s];
-                yazBozSummaryCols[s].color = ColorOf(!over ? "1B2438" : c.matchRank == 1 ? "146636" : c.matchNet < 0 ? "962920" : "1B2438");
+                yazBozSums[col] = sumSb.ToString().TrimEnd();
+                if (liveTab) yazBozSummaryCols[col].text = yazBozSums[col];
+                yazBozSummaryCols[col].color = ColorOf(!over ? "1B2438" : c.matchRank == 1 ? "146636" : c.matchNet < 0 ? "962920" : "1B2438");
             }
 
             if (liveTab)
@@ -3160,8 +3207,125 @@ namespace Okey.Game
                     ? $"{who}   •   * Geçici puan   •   Onaylamak için Enter"
                     : $"{who}   •   " + (app.Host ? "Yeni el 10 saniye içinde başlar" : "Kurucunun yeni eli başlatması bekleniyor");
             }
+            if (yazBozInspect)
+                yazBozInspect.gameObject.SetActive(!liveTab);
             if (yazBozConfirm)
                 yazBozConfirm.gameObject.SetActive(!liveTab && !v.finalized && !v.chairs[v.me].confirmed);
+            if (yazBozNext)
+            {
+                yazBozNext.gameObject.SetActive(!liveTab && app.Host && v.finalized && !(v.matchOver && CareerMode.AtTable));
+                yazBozNext.GetComponentInChildren<Text>(true).text = over ? "◆  Yeni Maç Başlat" : "◆  Yeni El";
+            }
+        }
+
+        // Pişti için aynı diegetik Yaz-Boz Defteri düzeni (canlı Tab ve el/maç sonu ekranı).
+        void UpdateYazBozPisti(Snapshot v)
+        {
+            var p = v.pisti;
+            bool liveTab = p.stage == 0;
+            bool over = p.stage == 2;
+            int mySide = p.Side(v.me);
+            string SideName(int side)
+            {
+                if (!v.pistiFour)
+                {
+                    int seat = p.players[side];
+                    return seat == v.me ? "Sen" : v.chairs[seat].name;
+                }
+                return side == mySide ? "Biz" : "Onlar";
+            }
+            string SideMembers(int side) => string.Join(" + ", p.players.Where(s => p.Side(s) == side).Select(s => v.chairs[s].name));
+
+            if (yazBozTieHand != v.handNumber)
+            {
+                yazBozTieHand = v.handNumber;
+                yazBozTieOrder[0] = UnityEngine.Random.Range(0, 2);
+                yazBozTieOrder[1] = 1 - yazBozTieOrder[0];
+            }
+
+            var rankedSides = new[] { 0, 1 }
+                .OrderByDescending(s => over && p.winner == s ? int.MaxValue : p.totals[s])
+                .ThenBy(s => Array.IndexOf(yazBozTieOrder, s))
+                .ToArray();
+
+            string stakeNote = v.stake > 0
+                ? $"Bahis: {FormatMoney(v.stake)}   •   Pot: {FormatMoney(v.stake * (v.pistiFour ? 4 : 2))}"
+                : "Bahissiz Dostluk Maçı";
+            if (yazBozTitle)
+                yazBozTitle.text = over ? "PİŞTİ  ·  MAÇ SONU" : liveTab ? "PİŞTİ DEFTERİ  ·  CANLI" : $"PİŞTİ  ·  {v.handNumber}. EL SONU";
+            yazBozSub.text = $"Hedef: {p.target} Sayı   •   {stakeNote}";
+
+            yazBozRowLabels.text = p.stage != 0 && p.lastCards != null
+                ? "Kart\nKart P.\nPişti\nÇok Kart\nEl Top."
+                : "Alınan\nPişti";
+            var sumLbl = new System.Text.StringBuilder("TOPLAM\nSIRA");
+            if (over && v.stake > 0) sumLbl.Append("\nÖDEME\nKASA");
+            else if (v.stake > 0) sumLbl.Append("\nKASA");
+            yazBozSummaryLabels.text = sumLbl.ToString();
+
+            for (int col = 0; col < 4; col++)
+            {
+                if (col >= 2)
+                {
+                    yazBozNameCols[col].text = "";
+                    yazBozFull[col] = "";
+                    yazBozSums[col] = "";
+                    yazBozScoreCols[col].text = "";
+                    yazBozSummaryCols[col].text = "";
+                    continue;
+                }
+                int side = rankedSides[col];
+                string crown = over && p.winner == side ? "★ " : "";
+                string head = v.pistiFour ? $"{crown}{col + 1}. {SideName(side)}" : $"{crown}{col + 1}. {SideName(side)}";
+                yazBozNameCols[col].text = head;
+                yazBozNameCols[col].color = ColorOf(over && p.winner == side ? "962920" : "1B2438");
+
+                var colSb = new System.Text.StringBuilder();
+                if (p.stage != 0 && p.lastCards != null)
+                {
+                    int handTot = p.lastCardPoints[side] + p.lastPistiPoints[side] + p.lastMajority[side];
+                    colSb.AppendLine(p.lastCards[side].ToString());
+                    colSb.AppendLine(p.lastCardPoints[side].ToString());
+                    colSb.AppendLine(p.lastPistiPoints[side].ToString());
+                    colSb.AppendLine(p.lastMajority[side] > 0 ? "+3" : "—");
+                    colSb.AppendLine(handTot.ToString());
+                }
+                else
+                {
+                    colSb.AppendLine($"{p.sideCards[side]} kart");
+                    colSb.AppendLine(p.sidePistis[side].ToString());
+                }
+                yazBozFull[col] = colSb.ToString().TrimEnd();
+                if (liveTab) yazBozScoreCols[col].text = yazBozFull[col];
+
+                var sumSb = new System.Text.StringBuilder();
+                sumSb.AppendLine($"{p.totals[side]} / {p.target}");
+                sumSb.AppendLine(over && p.winner == side ? "1. (Kazanan)" : $"{col + 1}.");
+                int repSeat = p.players.First(s => p.Side(s) == side);
+                var repChair = v.chairs[repSeat];
+                if (over && v.stake > 0)
+                {
+                    string netStr = repChair.matchNet >= 0 ? $"+{FormatMoney(repChair.matchNet)}" : $"-{FormatMoney(-repChair.matchNet)}";
+                    sumSb.AppendLine(netStr);
+                    sumSb.AppendLine(FormatMoney(repChair.wallet));
+                }
+                else if (v.stake > 0)
+                {
+                    sumSb.AppendLine(FormatMoney(repChair.wallet));
+                }
+                yazBozSums[col] = sumSb.ToString().TrimEnd();
+                if (liveTab) yazBozSummaryCols[col].text = yazBozSums[col];
+                yazBozSummaryCols[col].color = ColorOf(!over ? "1B2438" : p.winner == side ? "146636" : "962920");
+            }
+
+            string teamNote = v.pistiFour ? $"({SideMembers(rankedSides[0])}  vs  {SideMembers(rankedSides[1])})   •   " : "";
+            yazBozFooter.text = over
+                ? $"{teamNote}Şampiyon: {SideName(p.winner)}" + (app.Host ? "" : "   •   Kurucu bekleniyor")
+                : liveTab
+                    ? $"{teamNote}Tab tuşunu bırakınca masaya dönersin"
+                    : $"{teamNote}Yeni el birkaç saniye içinde başlar";
+            if (yazBozInspect) yazBozInspect.gameObject.SetActive(false);
+            if (yazBozConfirm) yazBozConfirm.gameObject.SetActive(false);
             if (yazBozNext)
             {
                 yazBozNext.gameObject.SetActive(!liveTab && app.Host && v.finalized && !(v.matchOver && CareerMode.AtTable));
@@ -3255,7 +3419,7 @@ namespace Okey.Game
 
         void Lock()
         {
-            if (Application.isBatchMode || app.View?.phase == Phase.HandEnd || Keyboard.current?.tabKey.isPressed == true) return;
+            if (Application.isBatchMode || (app.View?.phase == Phase.HandEnd && !inspectingTable) || Keyboard.current?.tabKey.isPressed == true) return;
             EventSystem.current?.SetSelectedGameObject(null);
             if (inGameSettingsCard) inGameSettingsCard.SetActive(false);
             if (inGameControlsCard) inGameControlsCard.SetActive(false);
@@ -3326,15 +3490,20 @@ namespace Okey.Game
                 endScene = false;
             }
             bool tabHeld = Keyboard.current?.tabKey.isPressed == true;
-            bool handEnded = (v.phase == Phase.HandEnd && !endScene) || (v.IsPisti && v.finalized);
+            if (v.phase != Phase.HandEnd) inspectingTable = false;
+            if (inspectingTable && (tabHeld || Keyboard.current?.escapeKey.wasPressedThisFrame == true))
+                inspectingTable = false;
+            if (returnToScoreBtn) returnToScoreBtn.gameObject.SetActive(inspectingTable && v.phase == Phase.HandEnd);
+            bool handEnded = (v.phase == Phase.HandEnd && !endScene && !inspectingTable) || (v.IsPisti && v.finalized);
             bool showScores = handEnded || tabHeld;
             if (tabPeeking && !tabHeld && !handEnded)
             {
                 tabPeeking = false;
                 if (resume && resume.activeSelf) Lock();
             }
-            bool showYazBoz = !v.IsPisti && !v.IsCasino && !v.IsParlor && showScores && !endScene && yazBoz;
-            if (showYazBoz && v.phase != Phase.HandEnd)
+            bool showYazBoz = !v.IsCasino && !v.IsParlor && showScores && !endScene && yazBoz;
+            bool isLiveTab = v.IsPisti ? (v.pisti != null && v.pisti.stage == 0) : v.phase != Phase.HandEnd;
+            if (showYazBoz && isLiveTab)
             {
                 writingFrom = -1f;
                 for (int s = 0; s < 4; s++)
