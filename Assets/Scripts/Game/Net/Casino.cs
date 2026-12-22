@@ -138,7 +138,7 @@ namespace Okey.Game
                 int buy = poker.Tournament ? poker.BuyIn : Math.Min(outside[s], poker.BuyIn);
                 if (outside[s] < (poker.Tournament ? poker.BuyIn : poker.MinBuyIn))
                 {
-                    if (human(s)) notify(s, $"Masaya oturmak için en az {Money(poker.Tournament ? poker.BuyIn : poker.MinBuyIn)} gerekli. Ayarlar'dan fiş ekleyebilirsin.");
+                    if (human(s)) notify(s, $"Masaya oturmak için en az {Money(poker.Tournament ? poker.BuyIn : poker.MinBuyIn)} gerekli.{AddHint}");
                     continue;
                 }
                 outside[s] -= buy;
@@ -148,7 +148,9 @@ namespace Okey.Game
             pauseUntil = now + 2f;
         }
 
-        public static string Money(long v) => "₺" + v.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"));
+        static string AddHint => CareerMode.AtTable ? "" : " Ayarlar'dan fiş ekleyebilirsin.";
+        // Kariyerde para birimi dolardır; masa yalnızca bu bilgisayarda açıktır.
+        public static string Money(long v) => (CareerMode.AtTable ? "$" : "₺") + v.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"));
 
         public int Wallet(int s)
         {
@@ -283,7 +285,7 @@ namespace Okey.Game
                     if (poker.Tournament || poker.Betting) { notify(s, "Fiş yalnızca eller arasında alınır."); return true; }
                     var p = poker.Seats[s];
                     int want = Math.Min(outside[s], poker.BuyIn - p.Stack);
-                    if (want <= 0) { notify(s, "Cüzdanında fiş kalmadı. Ayarlar'dan fiş ekleyebilirsin."); return true; }
+                    if (want <= 0) { notify(s, "Cüzdanında fiş kalmadı." + AddHint); return true; }
                     outside[s] -= want;
                     if (p.Seated) poker.AddChips(s, want);
                     else poker.Sit(s, want);

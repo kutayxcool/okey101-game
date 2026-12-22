@@ -150,7 +150,8 @@ namespace Okey.Game
         internal void ClearCareer()
         {
             if (careerRoot) UnityEngine.Object.Destroy(careerRoot.gameObject);
-            careerRoot = careerCard = careerPage = careerBar = null;
+            careerRoot = careerCard = careerPage = careerBar = machineBar = alarm = null;
+            machine = null;
             careerFade = null;
             careerBook = false;
         }
@@ -269,6 +270,7 @@ namespace Okey.Game
             var s = CareerMode.State;
             var spot = careerRunner.Tables[table];
             int game = spot.Game, min = s.MinStakeAt(spot.Venue), asked = 0;
+            if (RoomRules.IsCasinoGame(game)) { CareerCasinoPanel(table); return; }
             int max = (int)Math.Min(s.StakeCap(game), s.Money);
             bool regular = spot.Regular >= 0, rematch = regular && s.WantsRematch(spot.Regular, out asked);
             bool ok = s.CanPlay(game, min, out var why, spot.Venue);
@@ -399,7 +401,7 @@ namespace Okey.Game
             for (int i = 0; i < CareerState.Weeks; i++) marks += i < s.Data.paidWeeks ? " ✓" : " ○";
             for (int i = 0; i < CareerRegulars.Count; i++)
                 if (s.WantsRematch(i, out int asked)) waiting += (waiting == "" ? "" : ", ") + $"{CareerRegulars.All[i].Name} ({Cash(asked)})";
-            float y = 254;
+            float y = s.Loan > 0 ? 270 : 254;
             void Row(string label, string value, string ink = NotebookDeep) => CareerRow(p, y -= 35, label, value, ink, 460);
             Row(s.Free ? $"{s.Data.day + 1}. gün, {s.DayName}" : $"{s.Week}. hafta, {s.DayName}", s.Clock);
             Row("Cebindeki para", Cash(s.Money), NotebookGreen);
@@ -409,6 +411,7 @@ namespace Okey.Game
                 Row(s.DaysLeft == 1 ? "Kalan borç, yarın sabah" : $"Kalan borç, {s.DaysLeft} gün sonra", Cash(s.Owed), s.Owed > 0 ? NotebookRed : NotebookGreen);
                 Row("Yapılan ödemeler", marks.Trim());
             }
+            if (s.Loan > 0) Row(s.LoanDaysLeft <= 1 ? "Tefeciye borç, yarın sabah" : $"Tefeciye borç, {s.LoanDaysLeft} gün", Cash(s.Loan), NotebookRed);
             Row("Ün", s.NextTitleFame == 0 ? $"{s.TitleName}, {s.Fame}" : $"{s.TitleName}, {s.Fame} / {s.NextTitleFame}");
             Row("Zar hakkı", $"{s.DiceLeft} maç, en çok {Cash(s.StakeCap(RoomRules.Barbut))}");
             Row("Cemal'in işi", QuestLine(s), s.QuestReady ? NotebookGreen : NotebookDeep);
@@ -441,8 +444,10 @@ namespace Okey.Game
             string caller = "";
             for (int i = 0; i < CareerRegulars.Count; i++)
                 if (s.WantsRematch(i, out int asked) && s.Data.rematch[i] - 1 == s.Data.day) caller = $"{CareerRegulars.All[i].Name} haber yolladı: {Cash(asked)} bahisle rövanş istiyor.";
-            var p = CareerPaper(600, report.DebtDay ? 440 + (report.Seized.Count > 0 ? 76 : 0) : 400, slept ? "Günaydın" : "Sabahı Ettin", Done);
-            float y = report.DebtDay ? 104 + (report.Seized.Count > 0 ? 38 : 0) : 84;
+            bool lender = report.LoanPaid >= 0;
+            float extra = lender ? s.Loan > 0 ? 62 : 38 : 0;
+            var p = CareerPaper(600, (report.DebtDay ? 440 + (report.Seized.Count > 0 ? 76 : 0) : 400) + extra, slept ? "Günaydın" : "Sabahı Ettin", Done);
+            float y = (report.DebtDay ? 104 + (report.Seized.Count > 0 ? 38 : 0) : 84) + extra / 2;
             NoteLabel(p, (s.Free ? $"{s.Data.day + 1}. gün" : $"{s.Week}. hafta") + $"   ·   {s.DayName}   ·   {s.Clock}", 24, y, 23, 480, NotebookDeep, 34, FontStyle.Bold);
             y -= 46;
             CareerRow(p, y, report.Fame > 0 ? $"Günlük para, evden +{report.Fame} ün" : "Günlük para", "+" + Cash(report.Allowance), NotebookGreen, 420);
@@ -461,12 +466,22 @@ namespace Okey.Game
                 y -= 38;
                 CareerRow(p, y, "Yapılan ödeme", $"{s.Data.paidWeeks} / {CareerState.Weeks}", NotebookGreen, 420);
             }
+            if (lender)
+            {
+                y -= 38;
+                CareerRow(p, y, "Tefecinin adamları kapıda aldı", "-" + Cash(report.LoanPaid), NotebookRed, 420);
+                if (s.Loan > 0)
+                {
+                    y -= 24;
+                    CareerLine(p, $"Yetmedi: {Cash(s.Loan)} oldu, yarın yine gelirler", y - 4, 18, 460, NotebookRed);
+                }
+            }
             y -= 38;
             CareerRow(p, y, "Cebindeki para", Cash(s.Money), NotebookGreen, 420);
             y -= 38;
             CareerRow(p, y, s.Free ? "Borç" : s.Owed == 0 ? "Bu haftanın borcu" : "Pazartesiye borç", s.Free ? "Yok" : s.Owed == 0 ? "Ödendi" : $"{Cash(s.Owed)}, {s.DaysLeft} gün", s.Owed == 0 ? NotebookGreen : NotebookRed, 420);
             if (caller != "") CareerLine(p, caller, y - 32, 17, 520, NotebookDeep, FontStyle.Bold);
-            Action(p, "Güne Başla", report.DebtDay ? report.Seized.Count > 0 ? -198 : -160 : -138, Done, x: 20, w: 220, bg: Pine, h: 44, fontSize: 18);
+            Action(p, "Güne Başla", (report.DebtDay ? report.Seized.Count > 0 ? -198 : -160 : -138) - extra / 2, Done, x: 20, w: 220, bg: Pine, h: 44, fontSize: 18);
         }
 
         internal void CareerEndPanel()

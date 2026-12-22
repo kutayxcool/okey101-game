@@ -200,36 +200,38 @@ namespace Okey.Game
             }
         }
 
-        public DamaInfo BuildInfo()
+        public DamaInfo BuildInfo() => InfoOf(Game);
+
+        internal static DamaInfo InfoOf(DamaGame game)
         {
-            Game.CountPieces(out int wm, out int wd, out int bm, out int bd);
-            var steps = Game.GetLegalSteps();
+            game.CountPieces(out int wm, out int wd, out int bm, out int bd);
+            var steps = game.GetLegalSteps();
             var packed = new int[steps.Count];
             for (int i = 0; i < steps.Count; i++) packed[i] = steps[i].From * DamaGame.Squares + steps[i].To;
             return new DamaInfo
             {
-                board = Game.ExportBoardInts(),
+                board = game.ExportBoardInts(),
                 players = new[] { 0, 2 },
-                movable = Game.GetMovableSquares(),
+                movable = game.GetMovableSquares(),
                 legalMoves = packed,
-                turnSide = Game.Turn,
-                stage = (int)Game.Stage,
-                winnerSide = Game.Winner,
-                endReason = (int)Game.EndReason,
+                turnSide = game.Turn,
+                stage = (int)game.Stage,
+                winnerSide = game.Winner,
+                endReason = (int)game.EndReason,
                 whiteCount = wm + wd,
                 blackCount = bm + bd,
                 whiteDamas = wd,
                 blackDamas = bd,
-                whiteWins = Game.WhiteWins,
-                blackWins = Game.BlackWins,
-                moveCount = Game.MoveCount,
-                chainSquare = Game.ChainSquare,
-                lastFrom = Game.LastFrom,
-                lastTo = Game.LastTo,
-                lastCaptured = Game.LastCaptured,
-                mandatoryCapture = Game.MandatoryCaptureActive,
-                maxCapture = Game.MaxCaptureRule,
-                oneVsOneDraw = Game.OneVsOneDraw
+                whiteWins = game.WhiteWins,
+                blackWins = game.BlackWins,
+                moveCount = game.MoveCount,
+                chainSquare = game.ChainSquare,
+                lastFrom = game.LastFrom,
+                lastTo = game.LastTo,
+                lastCaptured = game.LastCaptured,
+                mandatoryCapture = game.MandatoryCaptureActive,
+                maxCapture = game.MaxCaptureRule,
+                oneVsOneDraw = game.OneVsOneDraw
             };
         }
     }

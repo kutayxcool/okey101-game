@@ -14,6 +14,8 @@ namespace Okey.Game
         AudioSource feet;
         internal Vector2? Drive;  // geliştirici sınaması: klavye yerine bu noktaya (x, z) gerçek hareketle yürür
         internal bool DriveFast;
+        Vector3 ground;
+        float falling;
 
         internal void Setup(Camera camera, HouseLayout layout)
         {
@@ -38,6 +40,8 @@ namespace Okey.Game
             body.enabled = true;
             pitch = Mathf.DeltaAngle(0,euler.x);
             vertical = phase = 0;
+            ground = transform.position;
+            falling = 0;
             view.SetPositionAndRotation(eye, Quaternion.Euler(euler));
         }
 
@@ -90,6 +94,17 @@ namespace Okey.Game
             vertical = body.isGrounded ? -Mathf.Max(2, move.magnitude * .75f) : vertical - 18 * Time.deltaTime;
             var before = transform.position;
             body.Move((move + Vector3.up * vertical) * Time.deltaTime);
+            // Zemin bir an yoksa (sahne yeni açılırken) oyuncu boşluğa düşmesin: son bastığı yere döner.
+            if (body.isGrounded) { ground = transform.position; falling = 0; }
+            else if ((falling += Time.deltaTime) > .8f && transform.position.y < ground.y - 3.6f)
+            {
+                Debug.Log($"OKEY düşme kurtarıldı {transform.position:F1} -> {ground:F1}");
+                body.enabled = false;
+                transform.position = ground + Vector3.up * .05f;
+                body.enabled = true;
+                vertical = falling = 0;
+                before = transform.position;
+            }
             var travel = transform.position - before;
             travel.y = 0;
             float distance = travel.magnitude;

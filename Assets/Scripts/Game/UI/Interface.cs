@@ -2293,7 +2293,7 @@ namespace Okey.Game
             Action(menuCard, "Radyo (Y)", mh - 318f, OpenRadioFromPause, 0, 276, Amber, 40, accentHex: SoftGold, fontSize: 15);
             Action(menuCard, CareerMode.AtTable ? "Masadan Kalk" : "Ana Menü / Ayrıl", mh - 372f, () => app.Leave(), 0, 276, Crimson, 40, accentHex: "FF9E94", fontSize: 15);
             if (CareerMode.AtTable)
-                Label(menuCard, "Maç bitmeden kalkarsan bahsin masada kalır.", 0, -mh + 22f, 11, 320, "FF9E94", 20);
+                Label(menuCard, CareerMode.InSalon ? "El bitmeden kalkarsan koyduğun bahis masada kalır." : "Maç bitmeden kalkarsan bahsin masada kalır.", 0, -mh + 22f, 11, 320, "FF9E94", 20);
             pauseCard = menuCard.gameObject;
 
             BuildInGameSettingsCard(overlay);
@@ -3471,6 +3471,8 @@ namespace Okey.Game
                 text = "Kaşık tıngırdatılıyor… Cemal Dayı taze çay getiriyor!";
             bool show = !string.IsNullOrEmpty(text) && !resume.activeSelf && !app.RadioOpen && !app.EmoteOpen;
             hintBox.SetActive(show);
+            // Kumar çubuğu açıkken ipucu onun üstünde durur.
+            if (show) ((RectTransform)hintBox.transform).anchoredPosition = new Vector2(0, casinoBar && casinoBar.gameObject.activeInHierarchy ? 162 : 20);
             if (show) hint.text = text;
         }
 

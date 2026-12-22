@@ -42,7 +42,7 @@ namespace Okey.Core.Career
         public bool IsOpen(CareerVenue venue)
         {
             var (open, close) = Hours[(int)venue];
-            return Data.minute >= open && Data.minute < close;
+            return Data.minute >= open && Data.minute < close && !(venue == CareerVenue.Cellar && CellarSealed);
         }
 
         static string Hour(int minute) => $"{minute / 60 % 24:00}:{minute % 60:00}";
@@ -50,6 +50,7 @@ namespace Okey.Core.Career
         public string ClosedReason(CareerVenue venue)
         {
             var (open, close) = Hours[(int)venue];
+            if (venue == CareerVenue.Cellar && CellarSealed) return "Polis alt katı bu gece mühürledi. Yarın akşam yine açılır.";
             return Data.minute < open ? $"{VenueNames[(int)venue]} {Hour(open)}'de açılır."
                 : $"{VenueNames[(int)venue]} {Hour(close)}'den sonra yeni masa açmaz.";
         }
@@ -58,11 +59,6 @@ namespace Okey.Core.Career
 
         /// <summary>Alt kata inebilir mi? Ünü yeten bir kez girince kapı ona hep açıktır.</summary>
         public bool CanEnterCellar => Data.cellarSeen || Title >= CellarTitle;
-
-        public void EnterCellar()
-        {
-            if (CanEnterCellar) Data.cellarSeen = true;
-        }
 
         /// <summary>Risk - Rich'in kapısı: takım elbise her zaman, 100.000 yalnızca ilk girişte aranır (para alınmaz).</summary>
         public bool CanEnterCasino(out string reason)

@@ -42,7 +42,7 @@ namespace Okey.Game
             string turnName = c.turnSeat < 0 ? "—" : c.turnSeat == me ? "Sende" : v.chairs[c.turnSeat].name;
             string limit = v.game == RoomRules.Poker
                 ? $"Körler {M(c.smallBlind)} / {M(c.bigBlind)}" + (c.tournament ? $"  •  Seviye {c.level + 1}" : "")
-                : $"Limit {M(c.limit)}";
+                : $"{(CareerMode.Active ? "En az" : "Limit")} {M(c.limit)}";
             top.text = $"{GameTitle(v.game)}   •   {limit}   •   Sıra: {turnName}\n" +
                 $"Cüzdan: {M(chair.wallet)}" + (v.game == RoomRules.Poker ? $"   •   Masada: {M(c.bank[me])}" : "");
             if (handScoreLabel) handScoreLabel.text = MyStatus(v);

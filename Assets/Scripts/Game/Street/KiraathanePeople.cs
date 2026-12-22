@@ -109,6 +109,7 @@ namespace Okey.Game
         Vector3 right = RightRest, rightTarget = RightRest;
 
         internal int Table { get; private set; }
+        internal void Dress(int look) => figure.Dress(look);
         internal bool Drinking => Time.time < sipAt + 4.3f;
         internal float SipAge => Time.time - sipAt;
 

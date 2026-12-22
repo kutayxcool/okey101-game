@@ -10,14 +10,16 @@ namespace Okey.Game
         public static bool Crowds = false;
 
         const int Walnut = 0x633521, Oak = 0xb77944, Brass = 0xcb9950;
+        static bool salon; // kariyerin kumar salonları: kahve lambası ve tahta sandalye yerine salon mobilyası
         // map: 0 Mahalle Kahvesi, 1 Cerrahpaşalılar Kahvehanesi, 2 Yazlık Çay Bahçesi (RoomRules.MapNames).
         // Ana masa, oyuncu lambaları, çay ocağı ve tavan lambası her haritada aynı yerdedir; Cemal Dayı'nın yolu değişmez.
         public static void Build(Transform root, int map = 0, int tableSpot = 0, float[] casinoYaws = null, Vector3[] casinoShifts = null, int casinoShape = 0)
         {
+            salon = CareerMode.InSalon;
             if (CareerMode.AtTable)
             {
                 // Kariyer: mekân zaten Çiçek Kıraathanesi'nin kendisidir (HouseMode.Suspend); yalnızca masa kurulur.
-                Lamp(root, true);
+                Lamp(root, true, !salon);
                 MainTable(root, casinoYaws, casinoShifts, casinoShape);
                 return;
             }
@@ -197,7 +199,19 @@ namespace Okey.Game
         public const float CasinoRadius = 1.3f;
         static void CasinoTable(Transform root, float[] yaws, Vector3[] shifts, int shape)
         {
-            var top = Root(root, "KumarMasası");
+            CasinoTop(Root(root, "KumarMasası"), shape);
+            for (int i = 0; i < yaws.Length; i++)
+            {
+                var side = Root(root, "Kenar");
+                side.localRotation = Quaternion.Euler(0, yaws[i], 0);
+                if (shifts != null) side.localPosition = shifts[i];
+                Chair(side, 1.87f);
+                SeatLamp(side);
+            }
+        }
+
+        internal static void CasinoTop(Transform top, int shape)
+        {
             if (shape != 0) ShapedTable(top, shape);
             else
             {
@@ -214,14 +228,6 @@ namespace Okey.Game
                 if (Current?.felt) felt.GetComponent<Renderer>().sharedMaterial = Current.felt;
                 Disc(top, new(0, .32f, 0), .22f, .58f, Walnut);
                 Disc(top, new(0, .03f, 0), .95f, .06f, Walnut);
-            }
-            for (int i = 0; i < yaws.Length; i++)
-            {
-                var side = Root(root, "Kenar");
-                side.localRotation = Quaternion.Euler(0, yaws[i], 0);
-                if (shifts != null) side.localPosition = shifts[i];
-                Chair(side, 1.87f);
-                SeatLamp(side);
             }
         }
 
@@ -336,10 +342,13 @@ namespace Okey.Game
         static void SeatLamp(Transform p)
         {
             var lamp = Root(p, "OyuncuLambası", new(0, 2.56f, -1.50f));
-            Disc(lamp, new(0, .74f, 0), .016f, 1.44f, Brass);
-            Disc(lamp, new(0, .09f, 0), .34f, .10f, 0x1e4d3d);
-            Disc(lamp, new(0, .03f, 0), .42f, .035f, Brass);
-            Part(lamp, PrimitiveType.Sphere, new(0, -.01f, 0), new(.16f, .12f, .16f), 0xffe8ad, true);
+            if (!salon)
+            {
+                Disc(lamp, new(0, .74f, 0), .016f, 1.44f, Brass);
+                Disc(lamp, new(0, .09f, 0), .34f, .10f, 0x1e4d3d);
+                Disc(lamp, new(0, .03f, 0), .42f, .035f, Brass);
+                Part(lamp, PrimitiveType.Sphere, new(0, -.01f, 0), new(.16f, .12f, .16f), 0xffe8ad, true);
+            }
             // Loş ortamı bozmadan oyuncunun ıstakasını ve yan sehpasını aydınlatan küçük spot.
             var light = Root(lamp, "OyuncuIşığı", new(0, -.06f, 0)).gameObject.AddComponent<Light>();
             light.type = LightType.Spot;
@@ -352,10 +361,10 @@ namespace Okey.Game
             light.shadows = LightShadows.None;
         }
 
-        internal static void Lamp(Transform p, bool main)
+        internal static void Lamp(Transform p, bool main, bool body = true)
         {
             var lamp = Root(p, "Sarkıt", new(0, 2.56f, 0));
-            if (!Place(lamp, "hanging_industrial_lamp", default))
+            if (body && !Place(lamp, "hanging_industrial_lamp", default))
             {
                 Disc(lamp, new(0, .78f, 0), .024f, 1.42f, Walnut);
                 Disc(lamp, new(0, .12f, 0), .72f, .23f, 0x1b4738);
@@ -386,6 +395,7 @@ namespace Okey.Game
 
         internal static void Chair(Transform p, float z)
         {
+            if (salon) { PlaceKit.SalonChair(p, new(0, 0, -z), 0); return; }
             if (Place(p, "painted_wooden_chair_02", new(0, 0, -z))) return;
             var c = Root(p, "Sandalye", new(0, 0, -z));
             Box(c, new(0, .47f, 0), new(.64f, .1f, .6f), Walnut);

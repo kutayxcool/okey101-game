@@ -153,7 +153,7 @@ namespace Okey.Game
             {
                 Ball(g, P(.13f, y, z), P(.09f, .13f, .09f), warm ? 0xffc980 : 0xff6a4a, true);
                 for (int i = 0; i < 3; i++) Disc(g, P(.13f, y - .05f + i * .05f, z), .15f, .006f, 0x2a2a2a);
-                Lamp(g, P(.4f, y, z), warm ? .95f : 1.25f, warm ? new Color(1, .74f, .44f) : new Color(1, .36f, .24f), 4.4f);
+                Lamp(g, P(.4f, y, z), warm ? 3f : 2.4f, warm ? new Color(1, .74f, .44f) : new Color(1, .36f, .24f), 4.4f);
             }
             Sign(g, "SESSİZ OL", P(.066f, -1.35f, 11.65f), .12f, new Color(.72f, .16f, .12f), -90);
         }

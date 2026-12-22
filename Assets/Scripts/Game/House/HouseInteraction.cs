@@ -57,7 +57,9 @@ namespace Okey.Game
         {
             var action=spot.Target.gameObject.AddComponent<HouseInteractable>();
             action.Prompt=spot.Prompt;
-            action.Use=()=>Sit(spot,bed);
+            var machine=spot.Machine;
+            if (machine) action.DynamicPrompt=()=>machine.Prompt;
+            action.Use=()=>{ if (!machine || machine.CanSit) Sit(spot,bed); };
         }
 
         void LateUpdate()
@@ -65,6 +67,18 @@ namespace Okey.Game
             if (HouseHud.Paused || moving || !walker.enabled) return;
             var keys=Keyboard.current;
             bool use=keys!=null && keys.eKey.wasPressedThisFrame;
+            if (Busy && current.Machine)
+            {
+                // Makine başında: E kalkar (makaralar durunca), kalan tuşlar makinenindir.
+                HouseHud.Focus(false);
+                if (use && current.Machine.Idle) { Stand(); return; }
+                current.Machine.Drive(keys);
+                var turn=(Mouse.current?.delta.ReadValue() ?? Vector2.zero)*Bootstrap.Current.settings.sensitivity;
+                yaw=Mathf.Clamp(yaw+turn.x,-75,75);
+                pitch=Mathf.Clamp(pitch-turn.y,-32,38);
+                eye.SetPositionAndRotation(current.EyePos,Quaternion.Euler(Mathf.DeltaAngle(0,current.EyeEuler.x)+pitch,current.EyeEuler.y+yaw,0));
+                return;
+            }
             if (Busy)
             {
                 // Otururken de sehpadaki eşyalar (sigara, çakmak, küllük, kumanda…) kalkmadan alınır:
@@ -145,7 +159,9 @@ namespace Okey.Game
 
         internal void Stand()
         {
-            if (Busy && !moving) StartCoroutine(MoveView(standingPosition,standingRotation,false));
+            if (!Busy || moving) return;
+            if (current.Machine) current.Machine.Left();
+            StartCoroutine(MoveView(standingPosition,standingRotation,false));
         }
 
         IEnumerator MoveView(Vector3 end,Quaternion rotation,bool sit)
@@ -166,7 +182,8 @@ namespace Okey.Game
             moving=false;
             Busy=sit;
             walker.InputEnabled=!sit;
-            HouseHud.SetPrompt(sit ? SeatedPrompt : "");
+            HouseHud.SetPrompt(sit && !current.Machine ? SeatedPrompt : "");
+            if (sit && current.Machine) current.Machine.SatDown();
         }
 
         // The XZ projection of the upright capsule is a circle. Sweep the entire

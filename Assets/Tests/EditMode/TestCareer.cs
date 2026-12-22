@@ -322,10 +322,10 @@ namespace Okey.Tests
             var c = With(99999);
             c.Data.minute = 21 * 60;
             Assert.IsFalse(c.CanEnterCellar);
-            c.EnterCellar();
+            c.EnterCellar(new System.Random(1));
             Assert.IsFalse(c.Data.cellarSeen);
             c.Data.fame = 300;
-            c.EnterCellar();
+            c.EnterCellar(new System.Random(1));
             c.Data.fame = 0;
             Assert.IsTrue(c.CanEnterCellar, "Bir kez giren hep girer");
 

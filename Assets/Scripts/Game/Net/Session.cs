@@ -24,7 +24,7 @@ namespace Okey.Game
                 if (career && CareerMode.RegularAtTable >= 0)
                 {
                     var who = Okey.Core.Career.CareerRegulars.All[CareerMode.RegularAtTable];
-                    match.Guest = new Chair { name = who.Name, avatar = who.Style, look = Cosmetics.Set(0, Cosmetics.Slot.Outfit, who.Outfit) };
+                    match.Guest = new Chair { name = who.Name, avatar = who.Style, look = Cosmetics.Of(who) };
                 }
                 NetworkManager.OnClientDisconnectCallback += Lost;
             }

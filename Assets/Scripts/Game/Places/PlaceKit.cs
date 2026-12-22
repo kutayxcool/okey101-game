@@ -7,7 +7,7 @@ namespace Okey.Game
 {
     // Kariyerin yeni mekânlarında (Beylerbeyi, alt kat) ortak parçalar: boru ve levha örgüleri, parlak
     // malzemeler, döşeme dokuları, thonet sandalye, sarkıt lamba, ayakta duran insanlar.
-    internal static class PlaceKit
+    internal static partial class PlaceKit
     {
         // ---------- Malzemeler ----------
 
@@ -130,9 +130,8 @@ namespace Okey.Game
         internal static Material Steel => steel ? steel : steel = StreetKit.Lit(StreetKit.Tex(256, (x, y) =>
         {
             float g = .56f + .05f * Mathf.PerlinNoise(x * .5f, y * .01f) + .03f * Hash(x, y / 7);
-            if (Mathf.PerlinNoise(x * .025f + 5, y * .025f) > .72f) g *= .84f;
-            return new Color(g * .96f, g, g * 1.03f);
-        }), .55f);
+            return new Color(g * 1.10f, g * 1.14f, g * 1.16f);
+        }), .6f);
 
         static readonly Dictionary<(Material, int), Material> tints = new();
         /// <summary>Dokulu malzemenin renkli kopyası.</summary>
@@ -489,6 +488,7 @@ namespace Okey.Game
     internal sealed class Bystander : MonoBehaviour
     {
         internal DealerFigure Figure;
+        internal bool Shy; // gelene dönüp bakmaz (çalgıcılar)
         bool shown = true;
         float talkUntil;
 
@@ -500,7 +500,7 @@ namespace Okey.Game
             if (!eye || Figure == null) return;
             var local = transform.InverseTransformPoint(eye.transform.position);
             if (!KiraathanePeople.Near(local, this, ref shown)) return;
-            bool near = local.sqrMagnitude < 5.5f * 5.5f && !CareerMode.AtTable;
+            bool near = !Shy && local.sqrMagnitude < 5.5f * 5.5f && !CareerMode.AtTable;
             var look = near ? eye.transform.position : transform.TransformPoint(new(Mathf.Sin(Time.time * .21f + transform.position.x) * 1.4f, 1.5f, 3));
             Figure.LookAt(transform.parent.InverseTransformPoint(look));
             if (Time.time < talkUntil)

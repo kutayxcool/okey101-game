@@ -186,6 +186,40 @@ namespace Okey.Game
             Refresh(v);
         }
 
+        // Salonda boş duran masa: oyundakiyle aynı baskı, çark ve fişler; kendisi oynanmaz (kariyer mekânları).
+        CasinoTable(Transform p, int casinoGame, Transform[] chairs)
+        {
+            root = p;
+            seats = chairs;
+            n = chairs.Length;
+            game = casinoGame;
+            EnsureAssets();
+            if (game == RoomRules.Blackjack) BuildBlackjack();
+            else if (game == RoomRules.Roulette)
+            {
+                BuildWheel();
+                BuildLayout();
+                BuildDealerTray();
+                BuildMarquee(0);
+            }
+            else BuildPoker();
+        }
+
+        internal static void Decor(Transform p, int game)
+        {
+            Room.CasinoTop(p, TableLayout.Shape(game));
+            var yaws = TableLayout.Yaws(game);
+            var shifts = TableLayout.Shifts(game);
+            var chairs = new Transform[yaws.Length];
+            for (int i = 0; i < chairs.Length; i++)
+            {
+                chairs[i] = Root(p, "Koltuk", shifts[i]);
+                chairs[i].localRotation = Quaternion.Euler(0, yaws[i], 0);
+            }
+            new CasinoTable(p, game, chairs);
+            foreach (var hit in p.GetComponentsInChildren<Hit>(true)) Object.Destroy(hit.gameObject);
+        }
+
         // Shapes.Lathe milimetre ister; bu dosyadaki profiller metredir.
         static Mesh Lathe(params Vector2[] profile) => Shapes.Lathe(System.Array.ConvertAll(profile, p => p * 1000f));
 
@@ -1074,7 +1108,7 @@ namespace Okey.Game
         {
             public Transform upper, lower, hand;
             public float a, b;
-            public Vector3 rest;
+            public Vector3 rest; // gövdenin yerelinde: kariyerde masaya oturunca bütün mekân kayar
         }
 
         DealerFigure(Transform model, Dictionary<string, Transform> bones)
@@ -1085,8 +1119,8 @@ namespace Okey.Game
             if (head) headRest = head.localRotation;
             left = MakeArm(bones, "Left");
             right = MakeArm(bones, "Right");
-            if (left != null) left.rest = model.TransformPoint(new Vector3(-.2f, .95f, .32f));
-            if (right != null) right.rest = model.TransformPoint(new Vector3(.2f, .95f, .32f));
+            if (left != null) left.rest = new Vector3(-.2f, .95f, .32f);
+            if (right != null) right.rest = new Vector3(.2f, .95f, .32f);
         }
 
         static Arm MakeArm(Dictionary<string, Transform> bones, string side)
@@ -1115,13 +1149,19 @@ namespace Okey.Game
 
         readonly Dictionary<string, Transform> boneMap;
         internal Transform Body => model;
+        internal Transform Bone(string name) => boneMap.TryGetValue(name, out var t) ? t : null;
         internal void Dress(int look) => Cosmetics.Apply(model, boneMap, look);
 
         /// <summary>Ellerin duruşu; sağ el için verilir, sol el aynasıdır (gövdenin yerelinde).</summary>
         internal void Rest(Vector3 hand)
         {
-            if (right != null) right.rest = model.TransformPoint(hand);
-            if (left != null) left.rest = model.TransformPoint(new Vector3(-hand.x, hand.y, hand.z));
+            RestSides(new Vector3(-hand.x, hand.y, hand.z), hand);
+        }
+
+        internal void RestSides(Vector3 l, Vector3 r)
+        {
+            if (right != null) right.rest = r;
+            if (left != null) left.rest = l;
         }
 
         public void Reach(Vector3 roomPoint, float seconds)
@@ -1138,10 +1178,10 @@ namespace Okey.Game
             float sway = Mathf.Sin(Time.time * .9f) * .015f;
             if (right != null)
             {
-                var target = Time.time < reachUntil ? reach : right.rest + model.right * sway;
+                var target = Time.time < reachUntil ? reach : model.TransformPoint(right.rest) + model.right * sway;
                 Solve(right, target, model.right + Vector3.down * .5f);
             }
-            if (left != null) Solve(left, left.rest - model.right * sway, -model.right + Vector3.down * .5f);
+            if (left != null) Solve(left, model.TransformPoint(left.rest) - model.right * sway, -model.right + Vector3.down * .5f);
             if (head)
             {
                 head.localRotation = headRest;

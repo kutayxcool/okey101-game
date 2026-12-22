@@ -35,6 +35,9 @@ namespace Okey.Core.Career
         public int[] rematchStake = new int[CareerRegulars.Count];
         public int quest, questTarget, questStep, questDay = -1; // Cemal Dayı'nın bugünkü işi
         public int questsDone, bestScore;
+        public int casinoToday;                            // bugün ün getiren kumar masası oturumu
+        public int loan, loanDay;                          // tefeciye borç (faiziyle) ve adamların geleceği gün
+        public int raidDay = -1, raidMinute;               // alt katın o geceki baskını (0: yok, -1: yapıldı, mühürlü)
     }
 
     // Bir sabahın dökümü: ekrandaki "yeni gün" kartı bunu gösterir.
@@ -47,10 +50,12 @@ namespace Okey.Core.Career
         public readonly CareerPhase Phase;
         public readonly IReadOnlyList<int> Seized; // hacze giden eşyalar (CareerGoods.All sırası)
         public readonly int Fame;                  // evin getirdiği günlük ün
+        public readonly int LoanPaid;              // tefecinin adamlarının kapıda aldığı (-1: gelmediler)
 
         public MorningReport(int allowance, bool debtDay, int paid, long missing, CareerPhase phase,
-            IReadOnlyList<int> seized = null, int fame = 0)
+            IReadOnlyList<int> seized = null, int fame = 0, int loanPaid = -1)
         {
+            LoanPaid = loanPaid;
             Seized = seized ?? Array.Empty<int>();
             Fame = fame;
             Allowance = allowance;
@@ -65,7 +70,8 @@ namespace Okey.Core.Career
     /// Kariyer modunun kuralları: 1.000 ile pazartesi sabahı başlanır, her sabah 1.000 gelir,
     /// her pazartesi sabahı 25.000 ödenir. Dört hafta ödeyen kazanır ve isterse borçsuz sürdürür. Para yetmezse
     /// önce evdeki eşyalara haciz gelir; o da yetmezse kariyer biter.
-    /// Ün ve bahis sınırları CareerState.Fame.cs, semtler ve yolculuk CareerState.Places.cs içindedir.
+    /// Ün ve bahis sınırları CareerState.Fame.cs, semtler ve yolculuk CareerState.Places.cs, kumar masaları,
+    /// tefeci ve baskın CareerState.Casino.cs içindedir.
     /// </summary>
     public sealed partial class CareerState
     {
@@ -251,10 +257,12 @@ namespace Okey.Core.Career
             Data.day++;
             Data.minute = slept && Owns(CareerGoods.Bed) ? RestedMinute : WakeMinute;
             Data.money += DailyMoney;
-            Data.diceToday = 0;
+            Data.diceToday = Data.casinoToday = 0;
+            AtCasino = false;
             int fame = HomeFame;
             AddFame(fame);
-            if (Free || Data.day % 7 != 0) return new MorningReport(DailyMoney, false, 0, 0, Phase, null, fame);
+            if (Free || Data.day % 7 != 0)
+                return new MorningReport(DailyMoney, false, 0, 0, Phase, null, fame, CollectLoan());
 
             int paid = Pay(Data.owed);
             var seized = Seize();
@@ -270,7 +278,8 @@ namespace Okey.Core.Career
                 Data.bestScore = Math.Max(Data.bestScore, Score);
             }
             else Data.owed = DebtFor(Week);
-            return new MorningReport(DailyMoney, true, paid, 0, Phase, seized, fame);
+            // Haftalık borç önce gelir, tefeci kalanla yetinir.
+            return new MorningReport(DailyMoney, true, paid, 0, Phase, seized, fame, CollectLoan());
         }
 
         // Borcu tek başına kapatan en ucuz eşya, yoksa en değerlisi alınır; artan para cebe girer.
@@ -314,8 +323,8 @@ namespace Okey.Core.Career
             get
             {
                 long total = Math.Min(Data.money, 100000000) / 100 + Data.fame * 5L + CareerGoods.Worth(Data.goods) / 50
-                    + RegularsBeaten * 400L + WinRate * 20L + Data.paidWeeks * 500L;
-                return (int)Math.Min(int.MaxValue, Hard ? total * 3 / 2 : total);
+                    + RegularsBeaten * 400L + WinRate * 20L + Data.paidWeeks * 500L - Data.loan / 100;
+                return (int)Math.Max(0, Math.Min(int.MaxValue, Hard ? total * 3 / 2 : total));
             }
         }
 

@@ -218,7 +218,11 @@ namespace Okey.Game
 
             splash.SetProgress(1f, "Hoş geldiniz!");
             yield return splash.FadeOutAndClose();
+            MenuReady = true;
         }
+
+        /// <summary>Açılış ekranı kapandı, ana menü kullanılabilir (geliştirici sınamaları bunu bekler).</summary>
+        internal bool MenuReady { get; private set; }
 
         public void Connect(bool host, string address, string port)
         {
@@ -1042,12 +1046,38 @@ namespace Okey.Game
             }
             if (View?.IsDama == true)
             {
-                // Dama rehberinin görselleri (Resources/Rehber/g12_*): oyun kendiliğinden ilerlerken beş an.
+                // Dama rehberinin görselleri (Resources/Rehber/g12_*). Satırlar üstten alta 8. sıradan 1. sıraya; b/s yoz, B/S dama.
                 foreach (var canvas in FindObjectsByType<Canvas>(FindObjectsSortMode.None)) canvas.enabled = false;
-                for (int i = 0; i < 5; i++)
+                Match.AutoplayHumans = false;
+                var pages = new (string pos, int from)[]
                 {
+                    (null, -1),
+                    ("......../s.s...ss/.s...s../...s..../...b..../bb..b.bb/.bb..b../........", 27),
+                    ("...B..../......s./s......./.....s../...B..../......bb/.b....../........", 27),
+                    ("......../..B...../......../.....s../......../....b.../.b....../........", 20),
+                    ("......../s.ssssss/ssss.sss/.....s../b......./.bbbbbbb/bbbbbbbb/........", 24)
+                };
+                for (int i = 0; i < pages.Length; i++)
+                {
+                    var (pos, from) = pages[i];
                     board.ShotPose = i == 0 ? (new Vector3(-.75f, 1.75f, -1.35f), Quaternion.Euler(37, 29, 0)) : (new Vector3(0, 2.02f, -1.02f), Quaternion.Euler(55, 0, 0));
-                    yield return new WaitForSeconds(i == 0 ? .3f : 3.2f);
+                    yield return new WaitForSeconds(.3f);
+                    if (pos != null)
+                    {
+                        var squares = new Okey.Core.Dama.DamaPiece[64];
+                        var rows = pos.Split('/');
+                        for (int sq = 0; sq < 64; sq++)
+                            squares[sq] = rows[7 - sq / 8][sq % 8] switch
+                            {
+                                'b' => Okey.Core.Dama.DamaPiece.WhiteMan, 'B' => Okey.Core.Dama.DamaPiece.WhiteDama,
+                                's' => Okey.Core.Dama.DamaPiece.BlackMan, 'S' => Okey.Core.Dama.DamaPiece.BlackDama, _ => Okey.Core.Dama.DamaPiece.Empty
+                            };
+                        var game = new Okey.Core.Dama.DamaGame();
+                        game.LoadPosition(squares);
+                        board.Dama.Refresh(Snapshot.FromDama(DamaHost.InfoOf(game), View.me, View.chairs, View.turns, View.handNumber, new RoomRules { Game = RoomRules.Dama }));
+                        board.Dama.Select(from);
+                        yield return new WaitForSeconds(.6f); // terfi ve kayma bitsin
+                    }
                     ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, $"g{View.game}_{i + 1}.png"));
                     yield return null;
                     yield return null;

@@ -8,6 +8,7 @@ namespace Okey.Game
         public string Prompt;
         public Transform Target;
         public Vector3 EyePos, EyeEuler;
+        public CasinoMachine Machine; // kumar makinesinin taburesi: tuşlar makineye gider
     }
 
     internal sealed class HouseLayout

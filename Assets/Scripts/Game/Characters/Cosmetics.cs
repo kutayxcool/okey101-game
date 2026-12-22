@@ -8,7 +8,8 @@ namespace Okey.Game
     // Kıyafet, kolye, takı ve saatte 0 = orijinal/yok, 1-5 = çeşit; tesbih, paket ve dumanda 0-4 = çeşit.
     public static class Cosmetics
     {
-        public enum Slot { Outfit, Necklace, Jewelry, Watch, Rosary, Pack, Smoke }
+        // Hair oyuncuya sunulmaz (Options'ta yoktur): kariyerdeki kadın karakterlerin saçı.
+        public enum Slot { Outfit, Necklace, Jewelry, Watch, Rosary, Pack, Smoke, Hair }
 
         public static readonly string[] SlotNames =
             { "Kıyafet", "Kolye", "Takı", "Saat", "Tesbih", "Sigara Paketi", "Duman Şekli" };
@@ -33,6 +34,9 @@ namespace Okey.Game
             return (look & ~(7 << shift)) | ((value & 7) << shift);
         }
 
+        /// <summary>Kariyer müdaviminin görünüşü.</summary>
+        internal static int Of(Okey.Core.Career.Regular who) => Set(Set(0, Slot.Outfit, who.Outfit), Slot.Hair, who.Hair);
+
         public static int Sanitize(int look)
         {
             int result = 0;
@@ -51,7 +55,10 @@ namespace Okey.Game
             return look;
         }
 
-        static readonly int[] OutfitColors = { 0, 0x2a3a66, 0x5a3b24, 0x45484d, 0x6e1f25, 0x55603a };
+        // Son ikisi yalnızca kariyer kişilerindedir: siyah takım (koruma) ve beyaz ceket (orkestra, garson).
+        public const int BlackSuit = 6, WhiteJacket = 7;
+        static readonly int[] OutfitColors = { 0, 0x2a3a66, 0x5a3b24, 0x45484d, 0x6e1f25, 0x55603a, 0x16161a, 0xe4ddcc };
+        internal static int OutfitColor(int option) => OutfitColors[option];
         public static readonly int[][] RosaryColors =
         {
             new[] { 0x6e280d, 0x9c3d12, 0xd9731e }, new[] { 0x0e0c0b, 0x2a2623, 0x1a1715 },
@@ -76,6 +83,7 @@ namespace Okey.Game
             if (bones.TryGetValue("LeftToes", out var toes) && bones.TryGetValue("LeftFoot", out var foot))
                 forward = Vector3.ProjectOnPlane(toes.position - foot.position, Vector3.up).normalized;
             Necklace(model, bones, Get(look, Slot.Necklace), scale, up, forward);
+            Hair(head, Get(look, Slot.Hair), scale, up, forward);
             Jewelry(bones, Get(look, Slot.Jewelry), scale);
             Watch(bones, Get(look, Slot.Watch), scale);
         }
@@ -100,6 +108,72 @@ namespace Okey.Game
                 }
                 r.materials = mats;
             }
+        }
+
+        static readonly int[] HairColors = { 0, 0x4a2c1c, 0x8a4222, 0x2a2220, 0xd6a458, 0xa8552c };
+        static Mesh hair;
+        static Material strands;
+
+        // Omuza inen dalgalı saç: başı saran kabuk, yüzü açık. Yönler ve ölçüler başın kemiğine göredir.
+        static void Hair(Transform head, int option, float scale, Vector3 up, Vector3 forward)
+        {
+            if (option == 0) return;
+            if (!hair)
+            {
+                const int Around = 72, Down = 26;
+                var v = new List<Vector3>();
+                var uv = new List<Vector2>();
+                var t = new List<int>();
+                for (int j = 0; j <= Down; j++)
+                    for (int i = 0; i <= Around; i++)
+                    {
+                        // a: 0 arkada, ±180 önde. Yanda ve arkada omuza iner, yüz boyunca açılıp alında saç çizgisinde biter.
+                        float a = Mathf.Lerp(-180, 180, (float)i / Around), front = Mathf.InverseLerp(104, 156, Mathf.Abs(a));
+                        float tip = -.158f + .016f * Mathf.Sin(a * .21f) + .009f * Mathf.Sin(a * .53f + 1);
+                        float low = Mathf.Lerp(tip, .142f, front * front * (3 - 2 * front)), u = (float)j / Down;
+                        float y = Mathf.Lerp(.224f, low, Mathf.Pow(u, 1.2f));
+                        float cap = Mathf.Sqrt(Mathf.Clamp01(1 - Mathf.Pow(Mathf.Clamp01((y - .105f) / .120f), 2)));
+                        float r = y > .105f ? cap : 1 + .13f * Mathf.InverseLerp(.05f, -.12f, y) - .20f * Mathf.InverseLerp(-.10f, -.17f, y);
+                        // Aşağı indikçe büyüyen dalga ve tutam olukları.
+                        float loose = Mathf.InverseLerp(.13f, -.06f, y);
+                        r *= 1 + .050f * loose * Mathf.Sin(a * .085f + y * 52) + .017f * (.35f + loose) * Mathf.Sin(a * .42f + y * 14);
+                        float rad = a * Mathf.Deg2Rad;
+                        v.Add(new Vector3(Mathf.Sin(rad) * .096f * r, y, -Mathf.Cos(rad) * .112f * r + .012f));
+                        uv.Add(new Vector2((float)i / Around * 3, y * 1.6f));
+                        if (i == Around || j == Down) continue;
+                        int k = j * (Around + 1) + i, d = k + Around + 1;
+                        t.AddRange(new[] { k, k + 1, d + 1, k, d + 1, d });
+                    }
+                var outer = new Mesh();
+                outer.SetVertices(v);
+                outer.SetTriangles(t, 0);
+                outer.RecalculateNormals();
+                var n = new List<Vector3>(outer.normals);
+                Object.Destroy(outer);
+                // Tepede ve alın ayrımında sıfırlanan normaller dışarı bakar; içi ayrı köşelerle ters yüzdür.
+                int count = v.Count, faces = t.Count;
+                for (int i = 0; i < count; i++) if (n[i].sqrMagnitude < .5f) n[i] = Vector3.up;
+                for (int i = 0; i < count; i++) { v.Add(v[i]); uv.Add(uv[i]); n.Add(-n[i]); }
+                for (int i = 0; i < faces; i += 3) t.AddRange(new[] { t[i] + count, t[i + 2] + count, t[i + 1] + count });
+                hair = new Mesh { name = "Saç" };
+                hair.SetVertices(v);
+                hair.SetNormals(n);
+                hair.SetUVs(0, uv);
+                hair.SetTriangles(t, 0);
+                hair.RecalculateBounds();
+                strands = StreetKit.Lit(StreetKit.Tex(256, (x, y) =>
+                {
+                    float at = x + 5 * Mathf.Sin(y * .0491f);
+                    float g = .62f + .30f * Mathf.PerlinNoise(at * .19f, y * .006f + 4) + .22f * Mathf.PerlinNoise(at * .61f + 9, y * .010f);
+                    return new Color(g, g, g);
+                }), .46f);
+            }
+            var h = Holder(head, head.position, Quaternion.LookRotation(forward, up), "Saç");
+            var body = Vessel(h, "Saç", hair, PlaceKit.Tint(strands, HairColors[option])).transform;
+            body.localScale = Vector3.one * scale / h.lossyScale.x;
+            // Ruj ve küpeler.
+            Ball(body, new(0, .031f, .1035f), new(.034f, .0095f, .010f), 0xa3182a);
+            foreach (int s in new[] { -1, 1 }) Ball(body, new(s * .083f, .022f, .022f), Vector3.one * .015f, 0xe0b04a);
         }
 
         static Transform Holder(Transform bone, Vector3 world, Quaternion rotation, string name)

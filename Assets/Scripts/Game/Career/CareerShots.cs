@@ -9,7 +9,7 @@ namespace Okey.Game
     // Geliştirici testi: -okeyCareerShots <klasör> kariyeri (kayda dokunmadan) baştan sona gezer, görüntü alır,
     // altı oyunun her birinde bir maçı bitirtip cepteki parayı denetler ve çıkar.
     // -okeyCareerPart gez | merdiven | kapi | kalabalik | cemal | masa:0,1.. | oyun:7,6.. | gece  yalnızca o bölümü çalıştırır (bölümler aynı anda koşabilir).
-    internal static class CareerShots
+    internal static partial class CareerShots
     {
         static string folder;
         static int errors;
@@ -44,6 +44,7 @@ namespace Okey.Game
         static IEnumerator Shot(string name)
         {
             yield return new WaitForEndOfFrame();
+            if (HouseMode.Walker && HouseMode.Eye) Debug.Log($"OKEY görüntü {name} gövde={HouseMode.Walker.transform.position:F1} göz={HouseMode.Eye.transform.position:F1} kök={HouseMode.Root.position:F1} dt={Time.deltaTime:F2}");
             ScreenCapture.CaptureScreenshot(Path.Combine(folder, name + ".png"));
             yield return null;
             yield return null;
@@ -58,8 +59,8 @@ namespace Okey.Game
             Directory.CreateDirectory(folder);
             CareerMode.Volatile = true;
             Interface.IgnoreFocus = true;
-            yield return new WaitForSecondsRealtime(12);
-            while (Bootstrap.Current?.UI == null) yield return null;
+            while (Bootstrap.Current?.UI == null || !Bootstrap.Current.MenuReady) yield return null;
+            yield return new WaitForSecondsRealtime(.5f);
             var app = Bootstrap.Current;
             var ui = app.UI;
             yield return Shot("00_menu");
@@ -83,6 +84,7 @@ namespace Okey.Game
             if (Runs("beyler")) yield return Beyler();
             if (Runs("isler")) yield return Errands();
             if (Runs("mudavim")) yield return RegularTables();
+            if (Runs("alt")) yield return Cellar();
             ui.LeaveHouse();
             yield return new WaitForSecondsRealtime(1.5f);
             Check(!CareerMode.Active && !HouseMode.Active, "ana menüye dönüldü");

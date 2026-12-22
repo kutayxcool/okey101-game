@@ -5,16 +5,17 @@ namespace Okey.Core.Career
     public readonly struct Regular
     {
         public readonly string Name, Trait, Greeting, Lost, Rematch;
-        public readonly int Game, Style, Outfit;
+        public readonly int Game, Style, Outfit, Hair;
         public readonly CareerVenue Venue;
 
-        public Regular(string name, int game, CareerVenue venue, int style, int outfit, string trait, string greeting, string lost, string rematch)
+        public Regular(string name, int game, CareerVenue venue, int style, int outfit, string trait, string greeting, string lost, string rematch, int hair = 0)
         {
             Name = name;
             Game = game;
             Venue = venue;
             Style = style;
             Outfit = outfit;
+            Hair = hair;
             Trait = trait;
             Greeting = greeting;
             Lost = lost;
@@ -26,7 +27,7 @@ namespace Okey.Core.Career
     public static class CareerRegulars
     {
         public const int Count = 8;
-        // Style ve Outfit görünüştür (CharacterSetup.Styles sırası, kıyafet rengi).
+        // Style, Outfit ve Hair görünüştür (CharacterSetup.Styles sırası, kıyafet rengi, Cosmetics.Hair).
         public static readonly Regular[] All =
         {
             new Regular("Emekli Hoca Nazmi", RoomRules.Satranc, CareerVenue.Beylerbeyi, 4, 0, "Ağır oynar, ders verir",
@@ -36,15 +37,15 @@ namespace Okey.Core.Career
             new Regular("Bıyıklı Rıza", RoomRules.Okey, CareerVenue.Beylerbeyi, 5, 1, "Kaybedince masaya vurur",
                 "Otur bakalım. Benim masamda taş saklanmaz.", "Olmaz böyle şey! Yarın bunun hesabını görürüz.", "Geldin mi? Dünkü taşların acısı duruyor."),
             new Regular("Terzi Leman", RoomRules.Pisti, CareerVenue.Beylerbeyi, 2, 2, "Her kartı aklında tutar",
-                "Hoş geldin. Ben kart sayarım, haberin olsun.", "Bir kartı atladım. Yarın atlamam.", "Dün hangi vale kimdeydi, hepsi aklımda."),
+                "Hoş geldin. Ben kart sayarım, haberin olsun.", "Bir kartı atladım. Yarın atlamam.", "Dün hangi vale kimdeydi, hepsi aklımda.", hair: 1),
             new Regular("Kaptan Orhan", RoomRules.Tavla, CareerVenue.Beylerbeyi, 6, 3, "Zarla konuşur",
                 "Zarlar bugün bana söz verdi.", "Zar küstü bana. Yarın barışırız.", "Zarı dün gece koynumda uyuttum."),
             new Regular("Şoför Dursun", RoomRules.Barbut, CareerVenue.Beylerbeyi, 7, 5, "Hep yüksek oynar",
                 "Küçük oynayacaksan hiç oturma abi.", "Bugün senin günün. Yarın benim.", "Kontağı kapattım, seni bekliyordum."),
             new Regular("Sessiz Kenan", RoomRules.Poker, CareerVenue.Cellar, 0, 4, "Hiç konuşmaz, blöfçü",
                 "…", "…İyi.", "…Yine sen."),
-            new Regular("Madam Suzan", RoomRules.Roulette, CareerVenue.Cellar, 3, 3, "Şık ve batıl inançlı",
-                "On yediye dokunma şekerim, o benim.", "Uğurumu çaldın. Yarın geri alırım.", "Bugün kırmızı giydim. Şans bende."),
+            new Regular("Madam Suzan", RoomRules.Roulette, CareerVenue.Cellar, 2, 4, "Şık ve batıl inançlı",
+                "On yediye dokunma şekerim, o benim.", "Uğurumu çaldın. Yarın geri alırım.", "Bugün kırmızı giydim. Şans bende.", hair: 3),
         };
 
         internal static void Fit(ref int[] list)

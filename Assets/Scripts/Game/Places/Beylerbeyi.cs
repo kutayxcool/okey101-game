@@ -97,6 +97,7 @@ namespace Okey.Game
             };
 
             People(live, tables, d);
+            Cellar(root, d, runner, upper.gameObject, outside.gameObject, live.gameObject, root.Find("Boğaz").gameObject);
             for (int i = 0; i < Tables.Length; i++)
             {
                 int index = i;
