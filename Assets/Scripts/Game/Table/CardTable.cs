@@ -20,7 +20,7 @@ namespace Okey.Game
         // Yüz, ayrı yazı katmanı değil gövdenin kendi yüzeyidir: üst üste kartlarda alttakinin sayısı üsttekinden görünmez.
         static Mesh cardMesh;
         static readonly Material[] faceMats = new Material[53];
-        static AudioClip flick, sweep;
+        static AudioClip flick, sweep, shuffleClip, dealClip;
 
         readonly Transform root;
         readonly Transform[] seats;
@@ -36,6 +36,8 @@ namespace Okey.Game
         int hovered = -1;
         float topDownBlend;
         PistiInfo info;
+        bool pendingDealAnim;
+        int lastPlayedCard = -1, lastPlayedSeat = -1;
 
         public CardTable(Transform room, Transform[] seats, int me)
         {
@@ -73,6 +75,8 @@ namespace Okey.Game
             if (cardMesh && cardMesh.subMeshCount < 3) cardMesh = null;
             flick = Noise("KartSesi", .085f, 55f, .55f);
             sweep = Noise("KartToplama", .32f, 9f, .35f);
+            shuffleClip = Resources.Load<AudioClip>("Audio/Shuffle");
+            dealClip = Resources.Load<AudioClip>("Audio/Deal");
         }
 
         // Kart arkası: koyu kırmızı zemin, açık baklava kafes ve krem çerçeve.
@@ -317,23 +321,43 @@ namespace Okey.Game
             return (pos + Vector3.up * .05f, rot);
         }
 
+        void PlayDealSound(float vol = .85f)
+        {
+            if (!audio) return;
+            var clip = dealClip ? dealClip : flick;
+            if (!clip) return;
+            audio.pitch = Random.Range(.93f, 1.08f);
+            audio.PlayOneShot(clip, vol);
+        }
+
         public void Animate(EventKind kind, int seat, int value)
         {
             if (kind == EventKind.CardPlayed)
             {
-                if (value >= 0) playedBy[value] = seat;
-                audio.pitch = Random.Range(.92f, 1.1f);
-                audio.PlayOneShot(flick, .9f);
+                if (value >= 0)
+                {
+                    playedBy[value] = seat;
+                    lastPlayedCard = value;
+                    lastPlayedSeat = seat;
+                }
+                PlayDealSound(.9f);
             }
             else if (kind is EventKind.CardCaptured or EventKind.CardPisti)
             {
-                audio.pitch = kind == EventKind.CardPisti ? 1.15f : 1f;
-                audio.PlayOneShot(sweep, .8f);
+                if (audio)
+                {
+                    audio.pitch = kind == EventKind.CardPisti ? 1.12f : Random.Range(.96f, 1.05f);
+                    audio.PlayOneShot(dealClip ? dealClip : sweep, .85f);
+                }
             }
             else if (kind == EventKind.CardDeal)
             {
-                audio.pitch = 1.25f;
-                audio.PlayOneShot(sweep, .5f);
+                pendingDealAnim = true;
+                if (audio)
+                {
+                    audio.pitch = Random.Range(.97f, 1.03f);
+                    audio.PlayOneShot(shuffleClip ? shuffleClip : sweep, .85f);
+                }
             }
         }
 
@@ -341,14 +365,27 @@ namespace Okey.Game
         {
             info = v.pisti;
             if (info == null) return;
+            bool dealing = pendingDealAnim;
+            pendingDealAnim = false;
+            int dealIndex = 0;
+
             hand = info.hand ?? new int[0];
             var keep = new HashSet<int>();
-            foreach (int id in hand)
+            for (int k = 0; k < hand.Length; k++)
             {
+                int id = hand[k];
                 keep.Add(id);
-                if (!faces.ContainsKey(id)) faces[id] = MakeCard(id, DeckTop());
+                bool isNew = !faces.ContainsKey(id);
+                if (isNew) faces[id] = MakeCard(id, DeckTop());
                 SetHit(faces[id], id, true);
                 faces[id].ShowFace(true);
+                if (isNew)
+                {
+                    float delay = dealing ? .22f + dealIndex * .075f : dealIndex * .045f;
+                    dealIndex++;
+                    var pose = HandPose(me, k, hand.Length);
+                    faces[id].MoveDelayed(pose.Item1, pose.Item2, Mathf.Lerp(HandScale, 1.55f, topDownBlend), delay, .07f, () => PlayDealSound(.65f));
+                }
             }
             var pile = info.pile ?? new int[0];
             int down = 0;
@@ -357,47 +394,102 @@ namespace Okey.Game
                 int id = pile[i];
                 if (id < 0) { down++; continue; }
                 keep.Add(id);
-                if (!faces.TryGetValue(id, out var m))
+                bool isNew = !faces.TryGetValue(id, out var m);
+                if (isNew)
                 {
                     var from = playedBy.TryGetValue(id, out int s) && s != me ? HandCenter(s) : DeckTop();
                     m = faces[id] = MakeCard(id, from);
                 }
                 SetHit(m, id, false);
-                // Yazılar derinlik testi yapmaz: üst üste binmesin diye yalnızca en üstteki kartın yüzü yazılı.
-                // Yüz gövdenin yüzeyi olduğundan alttaki kartlar da baskılı görünebilir (yazı üstten taşmaz).
                 m.ShowFace(true);
-                m.Set(PilePose(i, id), PileScale);
+                var pPose = PilePose(i, id);
+                if (isNew && dealing && !playedBy.ContainsKey(id))
+                {
+                    float delay = .22f + dealIndex * .075f;
+                    dealIndex++;
+                    m.MoveDelayed(pPose.Item1, pPose.Item2, PileScale, delay, .06f, () => PlayDealSound(.65f));
+                }
+                else
+                {
+                    m.Set(pPose, PileScale);
+                }
             }
+
             int taker = info.lastCapturer >= 0 ? info.lastCapturer : me;
-            foreach (int id in faces.Keys.Where(id => !keep.Contains(id)).ToList())
+            var retiredIds = faces.Keys.Where(id => !keep.Contains(id)).ToList();
+            bool captured = pile.Length == 0 && (retiredIds.Count > 0 || pileBacks.Count > 0);
+            if (captured && lastPlayedCard >= 0 && !faces.ContainsKey(lastPlayedCard) && lastPlayedSeat >= 0)
             {
-                faces[id].Retire(TakenTop(taker));
+                // Rakibin (veya elimizden yeni çıkan) toplama kartını önce ortaya uçur, sonra yığınla birlikte kazananın destesine çek.
+                var capCard = MakeCard(lastPlayedCard, lastPlayedSeat == me ? HandCenter(me) : HandCenter(lastPlayedSeat));
+                capCard.ShowFace(true);
+                var centerPose = PilePose(retiredIds.Count + pileBacks.Count, lastPlayedCard);
+                capCard.Set(centerPose, PileScale);
+                capCard.CaptureTo(TakenTop(taker), .30f);
+                lastPlayedCard = -1;
+            }
+
+            int capIdx = 0;
+            foreach (int id in retiredIds)
+            {
+                if (captured)
+                {
+                    if (id == lastPlayedCard)
+                    {
+                        faces[id].Set(PilePose(retiredIds.Count + pileBacks.Count, id), PileScale);
+                        lastPlayedCard = -1;
+                    }
+                    faces[id].CaptureTo(TakenTop(taker), .28f + capIdx * .025f);
+                    capIdx++;
+                }
+                else
+                {
+                    faces[id].Retire(TakenTop(taker));
+                }
                 faces.Remove(id);
                 playedBy.Remove(id);
             }
-            Sync(pileBacks, down, PileBackPose, TakenTop(taker), PileScale);
+            Sync(pileBacks, down, PileBackPose, TakenTop(taker), PileScale, dealing, captured, ref dealIndex, ref capIdx);
             for (int s = 0; s < 4; s++)
             {
                 if (s == me) continue;
                 int n = info.Plays(s) ? info.handCounts[s] : 0;
                 int seat = s;
-                Sync(oppHands[s], n, k => HandPose(seat, k, n), null, 1f);
+                Sync(oppHands[s], n, k => HandPose(seat, k, n), null, 1f, dealing, false, ref dealIndex, ref capIdx);
             }
             SetStack(deckStack, info.deck, DeckPose());
             for (int s = 0; s < 4; s++) SetStack(takenStacks[s], info.captured[s], TakenPose(s));
         }
 
-        void Sync(List<CardMotion> list, int n, System.Func<int, (Vector3, Quaternion)> pose, (Vector3, Quaternion)? retireTo, float size)
+        void Sync(List<CardMotion> list, int n, System.Func<int, (Vector3, Quaternion)> pose, (Vector3, Quaternion)? retireTo, float size,
+            bool dealing, bool captured, ref int dealIndex, ref int capIdx)
         {
             while (list.Count > n)
             {
                 var m = list[list.Count - 1];
                 list.RemoveAt(list.Count - 1);
-                if (retireTo.HasValue) m.Retire(retireTo.Value);
+                if (retireTo.HasValue)
+                {
+                    if (captured) m.CaptureTo(retireTo.Value, .28f + (capIdx++) * .025f);
+                    else m.Retire(retireTo.Value);
+                }
                 else if (m) Object.Destroy(m.gameObject);
             }
+            int prevCount = list.Count;
             while (list.Count < n) list.Add(MakeCard(-1, DeckTop()));
-            for (int i = 0; i < list.Count; i++) list[i].Set(pose(i), size);
+            for (int i = 0; i < list.Count; i++)
+            {
+                var targetPose = pose(i);
+                if (i >= prevCount && dealing)
+                {
+                    float delay = .22f + (dealIndex++) * .065f;
+                    list[i].MoveDelayed(targetPose.Item1, targetPose.Item2, size, delay, .065f, () => PlayDealSound(.5f));
+                }
+                else
+                {
+                    list[i].Set(targetPose, size);
+                }
+            }
         }
 
         static void SetHit(CardMotion m, int id, bool on)
@@ -422,7 +514,7 @@ namespace Okey.Game
             topDownBlend = Mathf.Clamp01(topDown);
             float scale = Mathf.Lerp(HandScale, 1.55f, topDownBlend);
             for (int k = 0; k < hand.Length; k++)
-                if (faces.TryGetValue(hand[k], out var m)) m.Set(HandPose(me, k, hand.Length), scale);
+                if (faces.TryGetValue(hand[k], out var m) && !m.IsDelayed) m.Set(HandPose(me, k, hand.Length), scale);
         }
 
         public void BurstPisti(bool jack)
@@ -494,20 +586,36 @@ namespace Okey.Game
         }
     }
 
-    // Her kart kendi hedefine kayar; toplanan kart alan oyuncunun destesine uçup yok olur.
+    // Her kart kendi hedefine kayar; dağıtım ve toplama animasyonlarında gecikme ve yay yüksekliği desteklenir.
     internal sealed class CardMotion : MonoBehaviour
     {
-        Vector3 pos;
-        Quaternion rot;
-        float dieAt = -1;
+        Vector3 pos, startPos, pendingPos;
+        Quaternion rot, pendingRot;
+        float dieAt = -1, startAt = -1, flightStart = -1, arcHeight;
+        float scale = 1f, pendingScale = 1f;
+        bool hasPending, hideFaceOnPending;
+        System.Action onStartAction;
 
-        float scale = 1f;
+        public bool IsDelayed => hasPending && Time.time < startAt;
+
         public void Set((Vector3 pos, Quaternion rot) pose, float size = 1f) => Set(pose.pos, pose.rot, size);
         public void Set(Vector3 p, Quaternion r, float size = 1f)
         {
             pos = p;
             rot = r;
             scale = size;
+        }
+
+        public void MoveDelayed(Vector3 p, Quaternion r, float size, float delay, float arc = .06f, System.Action onStart = null)
+        {
+            pendingPos = p;
+            pendingRot = r;
+            pendingScale = size;
+            startAt = Time.time + Mathf.Max(0f, delay);
+            arcHeight = arc;
+            onStartAction = onStart;
+            hasPending = true;
+            hideFaceOnPending = false;
         }
 
         bool faceShown = true;
@@ -536,6 +644,26 @@ namespace Okey.Game
             ShowFace(false);
             Set(to);
             dieAt = Time.time + .55f;
+            StripHit();
+        }
+
+        // Toplama animasyonu: kart önce kısa süre masada görünür kalır, sonra alan oyuncunun yığınına kavisle uçar.
+        public void CaptureTo((Vector3 pos, Quaternion rot) to, float delay)
+        {
+            pendingPos = to.pos;
+            pendingRot = to.rot;
+            pendingScale = 1f;
+            startAt = Time.time + Mathf.Max(0f, delay);
+            arcHeight = .09f;
+            hasPending = true;
+            hideFaceOnPending = true;
+            onStartAction = null;
+            dieAt = startAt + .55f;
+            StripHit();
+        }
+
+        void StripHit()
+        {
             var hit = GetComponent<Hit>();
             if (hit) Destroy(hit);
             var col = GetComponent<BoxCollider>();
@@ -544,8 +672,29 @@ namespace Okey.Game
 
         void Update()
         {
+            if (hasPending && Time.time >= startAt)
+            {
+                hasPending = false;
+                startPos = transform.localPosition;
+                flightStart = Time.time;
+                if (hideFaceOnPending) ShowFace(false);
+                pos = pendingPos;
+                rot = pendingRot;
+                scale = pendingScale;
+                var cb = onStartAction;
+                onStartAction = null;
+                cb?.Invoke();
+            }
+
             float k = 1f - Mathf.Exp(-11f * Time.deltaTime);
-            transform.localPosition = Vector3.Lerp(transform.localPosition, pos, k);
+            Vector3 nextPos = Vector3.Lerp(transform.localPosition, pos, k);
+            if (arcHeight > 0.001f && flightStart > 0f)
+            {
+                float progress = Mathf.Clamp01((Time.time - flightStart) / .34f);
+                if (progress < 1f) nextPos.y = Mathf.Max(nextPos.y, Mathf.Lerp(startPos.y, pos.y, progress) + Mathf.Sin(progress * Mathf.PI) * arcHeight);
+                else arcHeight = 0f;
+            }
+            transform.localPosition = nextPos;
             transform.localRotation = Quaternion.Slerp(transform.localRotation, rot, k);
             transform.localScale = Vector3.Lerp(transform.localScale, Vector3.one * scale, k);
             if (dieAt > 0 && Time.time >= dieAt) Destroy(gameObject);
