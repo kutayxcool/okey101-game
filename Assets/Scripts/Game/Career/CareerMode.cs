@@ -178,7 +178,8 @@ namespace Okey.Game
             string sit = table.Regular < 0 ? game + " masasına otur" : $"{CareerRegulars.All[table.Regular].Name} ile {game} oyna";
             spot.DynamicPrompt = () => !S.IsOpen(table.Venue) ? S.ClosedReason(table.Venue)
                 : CareerState.IsDice(table.Game) && S.DiceLeft == 0 ? game + ": bugünlük zar hakkın bitti"
-                : casino && S.Money < S.CasinoMinimum(table.Game, table.Venue) ? $"{game}: en az {Interface.Cash(S.CasinoMinimum(table.Game, table.Venue))} ister"
+                : table.Venue == CareerVenue.RiskVip && !S.CanEnterVip ? "VIP masa: yalnızca davetliler"
+                : casino && S.Purse < S.CasinoMinimum(table.Game, table.Venue) ? $"{game}: en az {Interface.Cash(S.CasinoMinimum(table.Game, table.Venue))}{(S.InRisk ? " fiş" : "")} ister"
                 : table.Regular >= 0 && S.WantsRematch(table.Regular, out _) ? sit + " (rövanş)" : sit;
             spot.Use = () => { if (!Busy) ui.CareerSitPanel(index); };
         }
@@ -257,6 +258,7 @@ namespace Okey.Game
             busy = true;
             string how = S.OwnsCar ? "Arabanla" : S.BusRuns ? "Otobüsle" : "Taksiyle";
             HouseHud.SetPrompt("");
+            if (to == CareerPlace.RiskRich) SalonBand.Compose();
             yield return ui.CareerFade(1, .8f, $"{how} gidiyorsun…\n{CareerState.PlaceNames[(int)to]}");
             yield return new WaitForSecondsRealtime(.5f);
             int fare = S.RideFare;
@@ -321,7 +323,7 @@ namespace Okey.Game
             // Önceki masanın bağlantısı tamamen kapanmadan yenisi açılamaz.
             for (float until = Time.unscaledTime + 8; !app.TableReady && Time.unscaledTime < until;) yield return null;
 
-            Pocket = (int)Math.Min(int.MaxValue, S.Money);
+            Pocket = (int)Math.Min(int.MaxValue, RoomRules.IsCasinoGame(tables[table].Game) ? S.Purse : S.Money);
             waitNewMatch = false;
             var spot = tables[table];
             bool casino = RoomRules.IsCasinoGame(game);
@@ -386,7 +388,7 @@ namespace Okey.Game
                 }
                 betting |= bet > 0;
             }
-            long before = S.Money;
+            long before = S.Purse;
             S.Track((long)c.wallet[me] + bet, bet);
             if (settled && betting)
             {
@@ -396,12 +398,12 @@ namespace Okey.Game
                 sky.Apply(S.Data.minute);
                 Debug.Log($"OKEY kariyer el oyun={v.game} net={S.SessionNet} para={S.Money} saat={S.Clock}");
             }
-            else if (S.Money != before && Time.unscaledTime >= saveAt) { saveAt = Time.unscaledTime + 5; CareerMode.Save(); }
+            else if (S.Purse != before && Time.unscaledTime >= saveAt) { saveAt = Time.unscaledTime + 5; CareerMode.Save(); }
             // Eller arasında: baskın, kapanış ya da biten para oyuncuyu masadan kaldırır.
             if (leavingTable || busy || bet > 0 || betting) return;
             var spot = tables[Table];
             string why = S.RaidDue ? "" : !S.IsOpen(spot.Venue) ? "Salon kapanıyor, masa dağıldı."
-                : S.Money < S.MinStakeAt(spot.Venue) ? "Paran masanın en küçük bahsine yetmiyor." : null;
+                : S.Purse < S.MinStakeAt(spot.Venue) ? (S.InRisk ? "Fişin" : "Paran") + " masanın en küçük bahsine yetmiyor." : null;
             if (why == null) return;
             leavingTable = true;
             StartCoroutine(Rise(why, settled ? 4.2f : .6f));

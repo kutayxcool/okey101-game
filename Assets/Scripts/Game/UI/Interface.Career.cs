@@ -163,9 +163,10 @@ namespace Okey.Game
             careerCard.gameObject.SetActive(!CareerMode.AtTable && s.Running);
             careerDay.text = (s.Free ? $"{s.Data.day + 1}. gün" : $"{s.Week}. hafta") + $"  ·  {s.DayName}  ·  {s.Clock}";
             careerFame.text = s.NextTitleFame == 0 ? $"{s.TitleName}  ·  Ün {s.Fame}" : $"{s.TitleName}  ·  Ün {s.Fame} / {s.NextTitleFame}";
-            careerMoney.text = "Cebinde " + Cash(s.Money);
+            careerMoney.text = s.Chips > 0 ? "Fiş " + Cash(s.Chips) : "Cebinde " + Cash(s.Money);
             bool last = s.DaysLeft == 1;
             careerDebt.text = s.Free ? "Borcun yok" : s.Owed == 0 ? "Bu haftanın borcu ödendi"
+                : s.Chips > 0 ? $"Nakit {Cash(s.Money)}  ·  Borç {Cash(s.Owed)}"
                 : $"Borç {Cash(s.Owed)}  ·  {(last ? "yarın sabah!" : s.DaysLeft + " gün kaldı")}";
             careerDebt.color = ColorOf(s.Owed == 0 ? "9BE3B0" : last && s.Money + CareerState.DailyMoney < s.Owed ? "FF9E94" : HudText);
         }

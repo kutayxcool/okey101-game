@@ -57,7 +57,7 @@ namespace Okey.Game
                 hit.center = P(0, .7f, 0);
                 hit.size = t.game == RoomRules.Poker ? P(3.4f, 1.6f, 4.4f) : P(4.4f, 1.6f, 3.6f);
                 tables.Add(g);
-                StaticBatchingUtility.Combine(body.gameObject);
+                Weld(body, 0);
             }
 
             var machines = new List<ReelMachine>();
@@ -70,7 +70,7 @@ namespace Okey.Game
             Reflect(live, P(10.5f, -3.1f, 6.5f), P(15.4f, 6.2f, 13.4f), new(.66f, .40f, .26f), new(.80f, .70f, .52f), new(.40f, .05f, .05f), new(1, .86f, .58f));
             Reflect(live, P(1.9f, -1.9f, 6.5f), P(2.4f, 2.6f, 13), new(.46f, .40f, .30f), new(.5f, .46f, .38f), new(.24f, .21f, .17f), new(1, .92f, .76f));
             if (SceneAudit.Enabled || CareerMode.Volatile) SceneAudit.Run(statik);
-            StaticBatchingUtility.Combine(statik.gameObject);
+            Weld(statik, 5);
 
             var life = k.gameObject.AddComponent<CellarLife>();
             life.Init(runner, crowd, live.Find("Işıklar"), new[] { statik.gameObject, live.gameObject }, above, machines);

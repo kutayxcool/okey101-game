@@ -89,7 +89,7 @@ namespace Okey.Game
             }
             var mesh = new Mesh { vertices = points, triangles = triangles };
             mesh.RecalculateNormals();
-            mesh.UploadMeshData(true);
+            mesh.UploadMeshData(false); // PlaceKit.Weld ve Twinkle okuyup birleştirir
             return mesh;
         }
 

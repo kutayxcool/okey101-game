@@ -17,7 +17,7 @@ namespace Okey.Core.Career
         /// <summary>Bu oturumda tek elde masada duran en yüksek para.</summary>
         public int SessionPeak { get; private set; }
         long sessionStart;
-        public long SessionNet => AtCasino ? Data.money + Data.pendingStake - sessionStart : 0;
+        public long SessionNet => AtCasino ? Purse + Data.pendingStake - sessionStart : 0;
 
         /// <summary>Oturmak için gereken en az para: poker masasında yirmi büyük kör, diğerlerinde bir bahis.</summary>
         public int CasinoMinimum(int game, CareerVenue venue) => MinStakeAt(venue) * (game == RoomRules.Poker ? 4 : 1);
@@ -38,7 +38,7 @@ namespace Okey.Core.Career
                 : Seated || AtCasino ? "Zaten bir masadasın."
                 : !Offers(venue, game) || !RoomRules.IsCasinoGame(game) ? "Bu oyun burada oynanmıyor."
                 : !IsOpen(venue) ? ClosedReason(venue)
-                : Data.money < min ? $"Bu masaya en az {min} ile oturulur." : null;
+                : Purse < min ? $"Bu masaya en az {min} ile oturulur." : null;
             return reason == null;
         }
 
@@ -50,7 +50,7 @@ namespace Okey.Core.Career
             if (!CanJoin(game, venue, out _)) return false;
             AtCasino = true;
             SessionRounds = SessionPeak = 0;
-            sessionStart = Data.money;
+            sessionStart = Purse;
             return true;
         }
 
@@ -63,7 +63,7 @@ namespace Okey.Core.Career
             if (!AtCasino) return;
             inPlay = (int)Math.Max(0, Math.Min(inPlay, total));
             Data.pendingStake = inPlay;
-            Data.money = Math.Max(0, total) - inPlay;
+            Purse = Math.Max(0, total) - inPlay;
             SessionPeak = Math.Max(SessionPeak, inPlay);
         }
 
@@ -90,7 +90,8 @@ namespace Okey.Core.Career
                 Data.pendingStake = 0;
                 AddFame(-FleePenalty);
             }
-            net = Data.money - sessionStart;
+            net = Purse - sessionStart;
+            CountNight(net);
             AtCasino = false;
             if (net == 0 && SessionRounds == 0) return 0;
             Data.games++;
@@ -109,18 +110,20 @@ namespace Okey.Core.Career
         public static readonly int[] MachineBets = { 1000, 2500, 5000, 10000 };
 
         /// <summary>Makineye para atar: bahis cepten çıkar, bir dakika geçer.</summary>
-        public bool PayMachine(int bet)
+        public bool PayMachine(int bet, int minutes = 1)
         {
-            if (!Running || Seated || AtCasino || bet <= 0 || bet > Data.money) return false;
-            Data.money -= bet;
-            Data.minute = Math.Min(DayEnd, Data.minute + 1);
+            if (!Running || Seated || AtCasino || bet <= 0 || bet > Purse) return false;
+            Purse -= bet;
+            standPeak = Math.Max(standPeak, bet);
+            Data.minute = Math.Min(DayEnd, Data.minute + minutes);
             return true;
         }
 
         /// <summary>Makinenin ödediği. Makineler ün kazandırmaz; kazanma oranına da yazılmaz.</summary>
         public void CollectMachine(int bet, int prize)
         {
-            Data.money += Math.Max(0, prize);
+            Purse += Math.Max(0, prize);
+            CountNight(prize - bet);
             if (prize > bet) Data.won += prize - bet;
             else Data.lost += bet - prize;
         }

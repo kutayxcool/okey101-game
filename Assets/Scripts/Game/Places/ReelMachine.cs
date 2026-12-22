@@ -10,14 +10,16 @@ using static Okey.Game.PlaceKit;
 
 namespace Okey.Game
 {
-    // Üç makaralı makineler: kollu slot ve meyve makinesi. Makaralar gerçek silindirdir; şeritteki simgeler
+    // Üç makaralı makineler: kollu slot, meyve makinesi ve ikramiye kulesinin dört makinesi. Makaralar gerçek silindirdir; şeritteki simgeler
     // Core'daki ReelGame'in şeridiyle birebir aynı sıradadır, ekranda görünen her satır oyunun kendisidir.
     internal sealed class ReelMachine : CasinoMachine
     {
         const float R = .30f, ReelW = .118f, Gap = .012f, WindowY = 1.13f, Front = -.335f; // makara yarıçapı ve ön cam
 
         ReelGame game;
-        bool lever;
+        bool lever, crown;
+        int main, dark, glow, back;
+        string plate, motto, sign;
         readonly Transform[] reels = new Transform[3];
         readonly float[] angle = new float[3];
         int[] stops;
@@ -29,23 +31,24 @@ namespace Okey.Game
         int gamble;                                 // katlanabilecek kazanç; 0 yok
         float armSwing;
 
-        internal static ReelMachine Build(Transform p, CareerRunner runner, CareerVenue venue, HouseLayout layout, ReelGame game, Vector3 at, float yaw)
+        internal static ReelMachine Build(Transform p, CareerRunner runner, CareerVenue venue, HouseLayout layout, ReelGame game, Vector3 at, float yaw, bool rich = false)
         {
             var g = Group(p, game.Name, at, yaw);
             var m = g.gameObject.AddComponent<ReelMachine>();
             m.game = game;
             m.lever = game == ReelGame.Lever;
+            m.crown = game == ReelGame.Jackpot;
+            (m.main, m.dark, m.glow, m.back, m.plate, m.motto, m.sign) = m.crown ? (0x3d0f63, 0x1a052c, 0x8a35e0, 0x250a40, "3 TAÇ", "İKRAMİYEYİ ALIR", "İKRAMİYE")
+                : m.lever ? rich ? (0x15171d, 0x06070a, 0xc08a1c, 0x1c1606, "7 7 7", "ALTIN KOL", "ALTIN KOL") : (0x8f1219, 0x2a0a0c, 0xb5141c, 0x3a0d10, "7 7 7", "ŞANSINI DENE", "KOLLU SLOT")
+                : (0x0f4f3a, 0x0a241c, 0x138a4e, 0x0c3a2c, "MEYVE", "BEŞ ÇİZGİ", "MEYVE");
             m.stops = game.Spin(Luck);
             m.Cabinet();
-            var stool = SalonChair(g, new(0, 0, -1.02f), 0, .64f);
-            stool.name = "Tabure";
-            var hit = stool.gameObject.AddComponent<BoxCollider>();
-            hit.isTrigger = true;
-            hit.center = new(0, .95f, .35f);
-            hit.size = new(.7f, 1.9f, 1.3f);
+            var stool = Stool(g, new(0, 0, -1.02f), 0, rich ? 0x1c6b4c : 0xe9dcc0);
             m.Setup(runner, venue, game.Name, layout, stool, new(0, 1.40f, -1.03f), new(0, 1.12f, 0));
             m.Display();
-            m.Freeze(m.reels[0], m.reels[1], m.reels[2], m.arm);
+            var live = new List<Transform>(m.marks) { m.reels[0], m.reels[1], m.reels[2], m.arm, m.candle.transform };
+            if (m.redLamp) { live.Add(m.redLamp.transform); live.Add(m.blackLamp.transform); }
+            m.Freeze(live.ToArray());
             for (int i = 0; i < 3; i++) m.Turn(i, m.stops[i] * m.Step(i));
             return m;
         }
@@ -124,7 +127,7 @@ namespace Okey.Game
         }
 
         static readonly Mesh[] quads = new Mesh[16];
-        static Mesh Quad(int cell)
+        internal static Mesh Quad(int cell)
         {
             if (quads[cell]) return quads[cell];
             float u = cell % 4 * .25f, w = .75f - cell / 4 * .25f;
@@ -144,9 +147,8 @@ namespace Okey.Game
         void Cabinet()
         {
             var g = transform;
-            int main = lever ? 0x8f1219 : 0x0f4f3a, dark = lever ? 0x2a0a0c : 0x0a241c;
             Material skin = Finish(main, .78f), deep = Finish(dark, .6f), gold = Gold, chrome = Finish(0xc9ced2, .9f, .5f), black = Finish(0x0c0c10, .7f);
-            float windowW = 3 * ReelW + 2 * Gap + .03f, windowH = lever ? .215f : .262f, top = WindowY + windowH / 2, low = WindowY - windowH / 2;
+            float windowW = 3 * ReelW + 2 * Gap + .03f, windowH = lever || crown ? .215f : .262f, top = WindowY + windowH / 2, low = WindowY - windowH / 2;
 
             // Alt gövde: kaide, jeton teknesi, kırmızı/yeşil lake kapak.
             Soft(g, new(0, .06f, .02f), new(.74f, .12f, .68f), .02f, black, "Kaide");
@@ -154,8 +156,8 @@ namespace Okey.Game
             Soft(g, new(0, .52f, -.305f), new(.54f, .40f, .02f), .009f, deep, "Kapak");
             foreach (int s in new[] { -1, 1 }) Block(g, new(s * .285f, .52f, -.312f), new(.014f, .42f, .014f), gold, 0xd2a142);
             foreach (int s in new[] { -1, 1 }) Block(g, new(0, .52f + s * .207f, -.312f), new(.584f, .014f, .014f), gold, 0xd2a142);
-            StreetKit.Sign(g, lever ? "7 7 7" : "MEYVE", new(0, .56f, -.318f), lever ? .15f : .12f, new Color(1, .80f, .36f));
-            StreetKit.Sign(g, lever ? "ŞANSINI DENE" : "BEŞ ÇİZGİ", new(0, .42f, -.318f), .045f, new Color(.96f, .90f, .78f));
+            StreetKit.Sign(g, plate, new(0, .56f, -.318f), lever ? .15f : .12f, new Color(1, .80f, .36f));
+            StreetKit.Sign(g, motto, new(0, .42f, -.318f), .045f, new Color(.96f, .90f, .78f));
             // Jeton teknesi.
             Soft(g, new(0, .22f, -.36f), new(.44f, .03f, .15f), .014f, chrome, "Tekne tabanı");
             Soft(g, new(0, .26f, -.43f), new(.44f, .09f, .02f), .009f, chrome, "Tekne önü");
@@ -216,7 +218,7 @@ namespace Okey.Game
                 }
                 marks.Add(pair);
             }
-            if (lever) Box(g, new(0, WindowY, Front - .006f), new(windowW - .01f, .0025f, .001f), 0xd8231c, true);
+            if (lever || crown) Box(g, new(0, WindowY, Front - .006f), new(windowW - .01f, .0025f, .001f), 0xd8231c, true);
 
             // Dijital göstergeler.
             foreach (var (x, name) in new[] { (-.17f, "BAHİS"), (.17f, "KAZANÇ") })
@@ -230,29 +232,30 @@ namespace Okey.Game
             // Üst cam: ödeme tablosu, içeriden aydınlatılmış.
             float glassY = 1.60f;
             Soft(g, new(0, glassY, .03f), new(.70f, .40f, .62f), .03f, skin, "Üst gövde");
-            Block(g, new(0, glassY, Front + .048f), new(.62f, .33f, .02f), Paint(lever ? 0x3a0d10 : 0x0c3a2c, true), 0x3a0d10);
+            Block(g, new(0, glassY, Front + .048f), new(.62f, .33f, .02f), Paint(back, true), back);
             foreach (int s in new[] { -1, 1 })
             {
                 Block(g, new(s * .316f, glassY, Front + .04f), new(.014f, .35f, .02f), gold, 0xd2a142);
                 Block(g, new(0, glassY + s * .172f, Front + .04f), new(.646f, .014f, .02f), gold, 0xd2a142);
             }
             float zz = Front + .036f;
-            for (int i = 0; i < game.Triples.Length; i++)
+            // İkramiye makinesinde tablonun başında üç taç durur, karşılığı kulenin tepesinde yazar.
+            for (int i = crown ? -1 : 0; i < game.Triples.Length; i++)
             {
-                var (symbol, pay) = game.Triples[i];
-                int col = i % 2, row = i / 2;
+                var (symbol, pay) = i < 0 ? (Reel.Tac, 0) : game.Triples[i];
+                int slot = crown ? i + 1 : i, col = slot % 2, row = slot / 2;
                 float x = -.235f + col * .30f, y = glassY + .118f - row * .078f;
                 for (int k = 0; k < 3; k++) Icon(g, symbol, new(x + k * .055f - .02f, y, zz), .052f);
-                StreetKit.Sign(g, "×" + pay, new(x + .175f, y, zz), .034f, new Color(1, .86f, .42f)).anchor = TextAnchor.MiddleCenter;
+                StreetKit.Sign(g, i < 0 ? "KULE" : "×" + pay, new(x + .175f, y, zz), i < 0 ? .028f : .034f, new Color(1, .86f, .42f));
             }
-            string small = $"3 karışık BAR ×{game.AnyBar}     2 kiraz ×{game.TwoCherries}     1 kiraz ×{game.OneCherry}";
-            if (lever) StreetKit.Sign(g, small, new(0, glassY - .125f, zz), .021f, new Color(.96f, .92f, .82f));
+            string small = crown ? $"2 kiraz ×{game.TwoCherries}     1 kiraz ×{game.OneCherry}" : $"3 karışık BAR ×{game.AnyBar}     2 kiraz ×{game.TwoCherries}     1 kiraz ×{game.OneCherry}";
+            if (lever || crown) StreetKit.Sign(g, small, new(0, glassY - .125f, zz), .021f, new Color(.96f, .92f, .82f));
             else StreetKit.Sign(g, $"2 kiraz ×{game.TwoCherries}\n1 kiraz ×{game.OneCherry}", new(.17f, glassY - .116f, zz), .024f, new Color(.96f, .92f, .82f));
 
             // Tepe tabelası ve mum lamba.
             Soft(g, new(0, 1.885f, .02f), new(.62f, .17f, .16f), .07f, gold, "Tabela gövdesi");
-            Soft(g, new(0, 1.885f, -.052f), new(.56f, .12f, .03f), .013f, Paint(lever ? 0xb5141c : 0x138a4e, true), "Tabela");
-            StreetKit.Sign(g, lever ? "KOLLU SLOT" : "MEYVE", new(0, 1.885f, -.07f), .082f, new Color(1, .94f, .72f));
+            Soft(g, new(0, 1.885f, -.052f), new(.56f, .12f, .03f), .013f, Paint(glow, true), "Tabela");
+            StreetKit.Sign(g, sign, new(0, 1.885f, -.07f), .082f, new Color(1, .94f, .72f));
             Disc(g, new(.22f, 1.99f, .04f), .07f, .05f, 0xd2a142);
             candle = Disc(g, new(.22f, 2.05f, .04f), .06f, .08f, 0xf2ede0, true).GetComponent<Renderer>();
             candle.material = Lamp(0xb8b2a4);
@@ -266,7 +269,7 @@ namespace Okey.Game
                 Put(arm, "Çubuk", Tube(new[] { Vector3.zero, new Vector3(.03f, .1f, 0), new Vector3(.035f, .44f, -.01f) }, .013f, 10), chrome);
                 Ball(arm, new(.035f, .47f, -.01f), Vector3.one * .085f, 0xd8161c).GetComponent<Renderer>().sharedMaterial = Finish(0xd8161c, .9f);
             }
-            else
+            else if (!crown)
             {
                 // Katlama lambaları: kırmızı mı siyah mı.
                 foreach (int s in new[] { -1, 1 })
@@ -289,10 +292,9 @@ namespace Okey.Game
 
         protected override void Display()
         {
-            betText.text = Bet.ToString("N0", Turkish);
-            winText.text = LastWin.ToString("N0", Turkish);
+            betText.text = Num(Bet);
+            winText.text = Num(LastWin);
         }
-        static readonly System.Globalization.CultureInfo Turkish = new("tr-TR");
 
         void Update()
         {
@@ -327,12 +329,14 @@ namespace Okey.Game
                 MachineSounds.Play(Sound, MachineSounds.Cue.Lever);
                 yield return new WaitForSeconds(.16f);
             }
-            var target = game.Spin(Luck);
+            bool hit = false;
+            var target = crown ? Core.Casino.Jackpot.Spin(Luck, bet, out hit) : game.Spin(Luck);
             yield return Roll(target);
-            int prize = game.Score(stops, bet, wins);
-            Prize(bet, prize);
+            int prize = game.Score(stops, bet, wins), pot = crown ? S.PlayJackpot(bet, hit) : 0;
+            Prize(bet, prize + pot, pot > 0 ? $"BÜYÜK İKRAMİYE! {Interface.Cash(pot)}" : null);
+            if (pot > 0) RiskLife.JackpotFell(pot);
             // Meyve makinesi: kazanç alınmadan önce ikiye katlanabilir. Şans tam yarı yarıyadır.
-            if (lever || prize == 0) yield break;
+            if (lever || crown || prize == 0) yield break;
             gamble = prize;
             doubles = 0;
         }
@@ -380,22 +384,10 @@ namespace Okey.Game
 
         int doubles;
 
-        // ---------- Başında oturan konuk ----------
-
-        /// <summary>Taburede bir konuk oturur; makine doludur, arada bir kendi kendine çevirir.</summary>
-        internal void Occupy(int style, int look, Transform crowd)
-        {
-            var stool = transform.Find("Tabure");
-            var guest = Gambler.Place(transform, stool.localPosition + new Vector3(0, .165f, SeatedFigure.HipDepth - .02f), 0, style, look, style * 13 + Mathf.RoundToInt(transform.localPosition.z * 10));
-            if (!guest) return;
-            guest.Hands(new(.20f, .76f, -1.20f), new(-.16f, .75f, -1.22f));
-            guest.Plays(this);
-            guest.transform.SetParent(crowd, true);
-            Taken = true;
-        }
+        // ---------- Gösteri ----------
 
         bool rolling;
-        internal void Demo()
+        internal override void Demo()
         {
             if (Taken && !rolling && isActiveAndEnabled) StartCoroutine(Show());
         }
@@ -414,10 +406,11 @@ namespace Okey.Game
             rolling = false;
         }
 
-        void OnDisable()
+        protected override void OnDisable()
         {
+            base.OnDisable();
             rolling = false;
-            if (Sound) { Sound.Stop(); Sound.loop = false; Sound.volume = 1; }
+            gamble = 0;
         }
 
         protected override bool Extra(Keyboard keys)
@@ -438,11 +431,11 @@ namespace Okey.Game
         /// <summary>Kazancı kırmızı (0) ya da siyaha (1) koyar.</summary>
         internal void Double(int pick)
         {
-            if (gamble == 0 || S.Money < gamble) return;
+            if (gamble == 0 || S.Purse < gamble) return;
             int put = gamble;
             bool hit = Luck.Next(2) == pick;
             gamble = 0;
-            S.Data.money -= put;
+            S.PayMachine(put, 0);
             Prize(put, hit ? put * 2 : 0, hit ? $"Bildin! {Interface.Cash(put * 2)}" : (pick == 0 ? "Siyah" : "Kırmızı") + " geldi, kazanç gitti");
             // En çok beş kez üst üste katlanır.
             if (hit && ++doubles < 5) gamble = put * 2;

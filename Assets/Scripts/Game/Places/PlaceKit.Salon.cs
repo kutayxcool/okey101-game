@@ -185,6 +185,13 @@ namespace Okey.Game
         internal static Transform SalonChair(Transform p, Vector3 at, float yaw, float high = .47f, int cloth = 0xe9dcc0, int wood = 0x1d1210)
         {
             var c = Group(p, "Sandalye", at, yaw);
+            // Aynı sandalye bir kez kurulup kaynatılır; ötekiler onun örgülerini paylaşır.
+            if (chairs.TryGetValue((high, cloth, wood), out var made) && made[0].mesh)
+            {
+                foreach (var (mesh, mat) in made) Put(c, "Parça", mesh, mat);
+                StreetKit.Blocker(c, new(0, high * .75f, 0), new(.44f, high * 1.5f, .44f));
+                return c;
+            }
             var frame = Finish(wood, .55f);
             var pad = Finish(cloth, .22f);
             chairLeg = chairLeg ? chairLeg : Turned(new Vector2(0, 1000), new Vector2(21, 1000), new Vector2(23, 900), new Vector2(14, 60), new Vector2(0, 60));
@@ -208,9 +215,14 @@ namespace Okey.Game
                 float y = high + .19f + i * .165f;
                 Soft(c, new(0, y, -.212f - (y - high - .27f) * .105f), new(.34f, .125f, .06f), .028f, pad, "Sırt").localEulerAngles = new(-6, 0, 0);
             }
+            Weld(c, 0);
+            var parts = new List<(Mesh, Material)>();
+            foreach (var f in c.GetComponentsInChildren<MeshFilter>()) parts.Add((f.sharedMesh, f.GetComponent<MeshRenderer>().sharedMaterial));
+            chairs[(high, cloth, wood)] = parts;
             StreetKit.Blocker(c, new(0, high * .75f, 0), new(.44f, high * 1.5f, .44f));
             return c;
         }
+        static readonly Dictionary<(float, int, int), List<(Mesh mesh, Material mat)>> chairs = new();
 
         static Mesh spindle, knob;
 

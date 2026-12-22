@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using Okey.Core;
 using Okey.Core.Career;
@@ -85,6 +86,7 @@ namespace Okey.Game
             if (Runs("isler")) yield return Errands();
             if (Runs("mudavim")) yield return RegularTables();
             if (Runs("alt")) yield return Cellar();
+            if (part == "rich") yield return RiskNight();
             ui.LeaveHouse();
             yield return new WaitForSecondsRealtime(1.5f);
             Check(!CareerMode.Active && !HouseMode.Active, "ana menüye dönüldü");
@@ -291,9 +293,11 @@ namespace Okey.Game
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = -1;
             for (int i = 0; i < 10; i++) yield return null;
-            float start = Time.realtimeSinceStartup;
-            for (int i = 0; i < 40; i++) yield return null;
-            Debug.Log($"OKEY kariyer kare {name} {(Time.realtimeSinceStartup - start) * 25:F1} ms");
+            var took = new List<float>();
+            float last = Time.realtimeSinceStartup;
+            for (int i = 0; i < 120; i++) { yield return null; float now = Time.realtimeSinceStartup; took.Add((now - last) * 1000); last = now; }
+            took.Sort();
+            Debug.Log($"OKEY kariyer kare {name} {took[60]:F1} ms, %95 {took[114]:F1}, en kötü {took[119]:F1}");
             QualitySettings.vSyncCount = sync;
             Application.targetFrameRate = cap;
         }

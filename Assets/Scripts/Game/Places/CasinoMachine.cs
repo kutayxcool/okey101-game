@@ -21,7 +21,8 @@ namespace Okey.Game
         protected static readonly System.Random Luck = new();
 
         int level;
-        internal int Bet => CareerState.MachineBets[level];
+        protected virtual int[] Bets => CareerState.MachineBets;
+        internal int Bet => Bets[level];
         internal bool Idle { get; private set; } = true;
         internal int LastWin { get; private protected set; }
         internal bool Won { get; private protected set; }     // son oyun kazandırdı, ışıklar yanıp söner
@@ -33,13 +34,45 @@ namespace Okey.Game
         protected virtual string Action => "Çevir";
 
         /// <summary>Oynamayan parçaları tek çizim grubunda toplar; verilen dallar hareketli kalır.</summary>
-        protected void Freeze(params Transform[] moving)
+        protected void Freeze(params Transform[] moving) => PlaceKit.Weld(transform, 0, moving);
+
+        // ---------- Kalıplar ----------
+
+        static readonly Dictionary<string, Transform> molds = new();
+
+        /// <summary>Aynı gövdeden çok olan makineler bir kez kurulur, kaynatılır ve çoğaltılır.</summary>
+        protected Transform Body(string key, System.Action<Transform> build)
         {
-            var still = new List<GameObject>();
-            foreach (var filter in GetComponentsInChildren<MeshFilter>())
-                if (!System.Array.Exists(moving, t => t && filter.transform.IsChildOf(t))) still.Add(filter.gameObject);
-            StaticBatchingUtility.Combine(still.ToArray(), gameObject);
+            if (!molds.TryGetValue(key, out var mold) || !mold)
+            {
+                var store = HouseMode.Root.Find("Kalıplar");
+                if (!store)
+                {
+                    store = Root(HouseMode.Root, "Kalıplar");
+                    store.gameObject.SetActive(false);
+                }
+                molds[key] = mold = Root(store, key);
+                build(mold);
+                PlaceKit.Weld(mold, 0);
+            }
+            var copy = Instantiate(mold.gameObject, transform, false).transform;
+            copy.name = "Gövde";
+            return copy;
         }
+
+        // ---------- Ekran ----------
+
+        protected MachineScreen Screen { get; set; }
+        bool seated;
+        /// <summary>Başında oyuncu oturuyor.</summary>
+        protected bool Occupied => seated;
+        /// <summary>Oturunca görüş açısı; küçük kartlar ve sayılar yakın görünsün.</summary>
+        protected virtual float Fov => 72;
+        /// <summary>Ekranı bu uzaklıktan sonra kapanır.</summary>
+        internal virtual float Sight => 6.5f;
+
+        /// <summary>Uzaktayken ekran kapanır, yerinde camın kendi rengi kalır.</summary>
+        internal virtual void Near(bool on) { if (Screen != null) Screen.On = on; }
 
         protected void Setup(CareerRunner runner, CareerVenue venue, string title, HouseLayout layout, Transform stool, Vector3 eye, Vector3 target)
         {
@@ -47,49 +80,98 @@ namespace Okey.Game
             Venue = venue;
             Title = title;
             Sound = HouseSounds.Source(transform);
+            AddSeat(layout, stool, eye, target);
+        }
+
+        /// <summary>Aynı makineye bakan bir tabure daha.</summary>
+        protected void AddSeat(HouseLayout layout, Transform stool, Vector3 eye, Vector3 target)
+        {
             // Oturulan yer taburedir; makineye ya da tabureye bakıp E'ye basılır.
             var home = HouseMode.Root;
             var from = home.InverseTransformPoint(transform.TransformPoint(eye));
             var to = home.InverseTransformPoint(transform.TransformPoint(target));
-            layout.Seats.Add(new HouseSpot
-            {
-                Prompt = title, Target = stool, Machine = this, EyePos = from, EyeEuler = Quaternion.LookRotation(to - from).eulerAngles
-            });
+            var spot = new HouseSpot { Prompt = Title, Target = stool, Machine = this, EyePos = from, EyeEuler = Quaternion.LookRotation(to - from).eulerAngles };
+            chairs.Add(spot);
+            layout.Seats.Add(spot);
+        }
+
+        /// <summary>Tabure: bakınca oturulan geniş kutusuyla. Önü makineye (+Z) bakar.</summary>
+        protected static Transform Stool(Transform p, Vector3 at, float yaw = 0, int cloth = 0xe9dcc0, int wood = 0x1d1210, float high = .64f)
+        {
+            var stool = PlaceKit.SalonChair(p, at, yaw, high, cloth, wood);
+            stool.name = "Tabure";
+            var hit = stool.gameObject.AddComponent<BoxCollider>();
+            hit.isTrigger = true;
+            hit.center = new(0, .95f, .35f);
+            hit.size = new(.7f, 1.9f, 1.3f);
+            return stool;
         }
 
         internal bool Taken { get; set; }           // başında başka bir konuk oturuyor
-        internal string Prompt => Taken ? "Bu makine dolu" : S.IsOpen(Venue) ? $"{Title} oyna" : S.ClosedReason(Venue);
-        internal bool CanSit => !Taken && S.IsOpen(Venue) && !Runner.Busy;
+        readonly HashSet<Transform> full = new();   // çok tabureli makinede konukların oturduğu tabureler
+        internal Transform StoolAt(int seat) => chairs[seat].Target;
+        internal string PromptAt(Transform stool) => Taken ? "Bu makine dolu" : full.Contains(stool) ? "Bu tabure dolu" : S.IsOpen(Venue) ? $"{Title} oyna" : S.ClosedReason(Venue);
+        internal bool CanSitAt(Transform stool) => !Taken && !full.Contains(stool) && S.IsOpen(Venue) && !Runner.Busy;
 
-        internal void SatDown()
+        /// <summary>Oturulan tabure; makineye eklenme sırasıyla.</summary>
+        protected int Chair { get; private set; }
+        readonly List<HouseSpot> chairs = new();
+
+        internal virtual void SatDown(HouseSpot spot)
         {
+            Chair = Mathf.Max(0, chairs.IndexOf(spot));
             Note = "";
             Won = false;
-            while (level > 0 && Bet > S.Money) level--;
+            while (level > 0 && Bet > S.Purse) level--;
+            seated = true;
+            HouseZoom.Seat = Fov;
+            Near(true);
             Runner.Ui.CareerMachine(this);
+            Seated();
+            Display();
         }
 
-        internal void Left() => Runner.Ui.CareerMachine(null);
+        internal void Left()
+        {
+            seated = false;
+            HouseZoom.Seat = 0;
+            Screen?.Look(null);
+            Runner.Ui.CareerMachine(null);
+            Leaving();
+        }
+
+        protected virtual void Seated() { }
+        protected virtual void Leaving() { }
 
         /// <summary>Oturan oyuncunun tuşları (HouseInteraction her karede çağırır).</summary>
         internal void Drive(Keyboard keys)
         {
-            if (keys == null || !Idle || Runner.Busy || HouseHud.Paused) return;
+            if (keys == null || Runner.Busy || HouseHud.Paused) return;
+            Screen?.Look(HouseMode.Eye.transform);
+            bool click = Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
+            if (!Idle) { During(keys, click); return; }
+            if (click && Screen != null && Screen.Press()) return;
             if (Extra(keys)) return;
             int step = keys.rightArrowKey.wasPressedThisFrame || keys.dKey.wasPressedThisFrame ? 1
                 : keys.leftArrowKey.wasPressedThisFrame || keys.aKey.wasPressedThisFrame ? -1 : 0;
-            if (step != 0)
-            {
-                int next = Mathf.Clamp(level + step, 0, CareerState.MachineBets.Length - 1);
-                if (next != level && (step < 0 || CareerState.MachineBets[next] <= S.Money))
-                {
-                    level = next;
-                    MachineSounds.Play(Sound, MachineSounds.Cue.Click);
-                    Changed();
-                }
-            }
+            if (step != 0) Step(step);
             if (keys.spaceKey.wasPressedThisFrame) TryPlay();
         }
+
+        protected void Step(int step)
+        {
+            int next = Mathf.Clamp(level + step, 0, Bets.Length - 1);
+            if (!Idle || next == level || step > 0 && Bets[next] > S.Purse) return;
+            level = next;
+            MachineSounds.Play(Sound, MachineSounds.Cue.Click);
+            Changed();
+        }
+
+        /// <summary>Oyun sürerken basılan tuşlar (uçaktan inmek, kart tutmak); click sol tıklamadır.</summary>
+        protected virtual void During(Keyboard keys, bool click) { if (click) Screen?.Press(); }
+        /// <summary>Bir oyunun saatte tuttuğu dakika.</summary>
+        protected virtual int Minutes => 1;
+        protected virtual string Broke => S.InRisk ? "Fişin bu bahse yetmiyor. Vezneden al." : "Cebindeki para bu bahse yetmiyor.";
 
         /// <summary>Makineye özgü tuşlar (katlama, kart tutma); true dönerse kare biter.</summary>
         protected virtual bool Extra(Keyboard keys) => false;
@@ -103,7 +185,8 @@ namespace Okey.Game
             if (!Idle) return;
             if (!S.IsOpen(Venue)) { Note = S.ClosedReason(Venue); Changed(); return; }
             int bet = Bet;
-            if (!S.PayMachine(bet)) { Note = "Cebindeki para bu bahse yetmiyor."; Changed(); return; }
+            if (!Ready(out var why)) { Note = why; Changed(); return; }
+            if (!S.PayMachine(bet, Minutes)) { Note = Broke; Changed(); return; }
             Idle = false;
             Won = false;
             LastWin = 0;
@@ -114,12 +197,68 @@ namespace Okey.Game
             StartCoroutine(Run(bet));
         }
 
+        /// <summary>Mekân kapanırken yarım kalan oyun biter; masadaki para masada kalır.</summary>
+        protected virtual void OnDisable()
+        {
+            StopAllCoroutines();
+            Idle = true;
+            Won = false;
+            if (Sound) { Sound.Stop(); Sound.loop = false; Sound.volume = 1; }
+        }
+
+        /// <summary>Oyun sürerken çubukta yazan.</summary>
+        internal virtual string Running => "Dönüyor…";
+        internal static string Num(long n) => n.ToString("N0", Turkish);
+        static readonly System.Globalization.CultureInfo Turkish = new("tr-TR");
+
+        /// <summary>Oyun başlayabilir mi (sayı seçilmiş mi, at seçilmiş mi)?</summary>
+        protected virtual bool Ready(out string why) { why = null; return true; }
+
         IEnumerator Run(int bet)
         {
             yield return Round(bet);
             Idle = true;
             Changed();
         }
+
+        /// <summary>Oyun sürerken ek bahis (devam bahsi, savaş).</summary>
+        protected bool PayMore(int amount)
+        {
+            if (!S.PayMachine(amount, 0)) return false;
+            MachineSounds.Play(Sound, MachineSounds.Cue.Coin);
+            Runner.MoneyChanged();
+            Changed();
+            return true;
+        }
+
+        protected void Say(string note)
+        {
+            Note = note;
+            Changed();
+        }
+
+        // ---------- Başında oturan konuk ----------
+
+        /// <summary>Taburede bir konuk oturur ve arada bir kendi kendine oynar. seat verilirse yalnızca o tabure doludur.</summary>
+        internal void Occupy(int style, int look, Transform crowd, int seat = -1)
+        {
+            var stool = seat < 0 ? transform.Find("Tabure") : chairs[seat].Target;
+            var turn = stool.localRotation;
+            var guest = Gambler.Place(transform, stool.localPosition + turn * new Vector3(0, .165f, SeatedFigure.HipDepth - .02f), stool.localEulerAngles.y, style, look, style * 13 + Mathf.RoundToInt(transform.localPosition.z * 10));
+            if (!guest) return;
+            guest.Hands(Hands.right, Hands.left);
+            guest.Plays(this);
+            guest.transform.SetParent(crowd, true);
+            if (seat < 0) Taken = true;
+            else full.Add(stool);
+            Guest = guest;
+        }
+        internal Gambler Guest { get; private set; }
+        /// <summary>Oturan konuğun elleri, oturma yerinin yerelinde.</summary>
+        protected virtual (Vector3 right, Vector3 left) Hands => (new(.20f, .76f, -1.20f), new(-.16f, .75f, -1.22f));
+
+        /// <summary>Konuk düğmeye bastı: boştaki makine parasız bir gösteri oynatır.</summary>
+        internal virtual void Demo() { }
 
         protected void Prize(int bet, int prize, string note = null)
         {
@@ -130,13 +269,14 @@ namespace Okey.Game
             if (prize > 0) MachineSounds.Play(Sound, prize >= bet * 20 ? MachineSounds.Cue.Jackpot : MachineSounds.Cue.Payout);
             Runner.MoneyChanged();
             Changed();
-            Debug.Log($"OKEY kariyer makine {Title} bahis={bet} ödeme={prize} para={S.Money}");
+            RiskLife.Treat();
+            Debug.Log($"OKEY kariyer makine {Title} bahis={bet} ödeme={prize} para={S.Purse}");
         }
 
         protected void Changed()
         {
             Display();
-            Runner.Ui.CareerMachineBar();
+            if (seated) Runner.Ui.CareerMachineBar();
         }
     }
 

@@ -38,7 +38,7 @@ namespace Okey.Game
             }
             CareerLine(p, CasinoLine(game), y, 23, 540, NotebookDeep, FontStyle.Bold);
             CareerLine(p, game == RoomRules.Poker ? $"Kör bahisler {Cash(min / 40)} ve {Cash(min / 20)}, oturmak için en az {Cash(min)}" : $"En küçük bahis {Cash(min)}, üst sınır {Cash(min * 100L)}", y - 34, 22, 540);
-            CareerLine(p, $"Cebinde {Cash(s.Money)}. İstediğin elde kalkarsın, bir el {CareerState.RoundMinutes(game)} dakika sürer.", y - 66, 20, 540, NotebookGreen);
+            CareerLine(p, $"{(s.InRisk ? "Fişin" : "Cebinde")} {Cash(s.Purse)}. İstediğin elde kalkarsın, bir el {CareerState.RoundMinutes(game)} dakika sürer.", y - 66, 20, 540, NotebookGreen);
             if (!ok)
             {
                 CareerLine(p, why, y - 112, 22, 520, NotebookRed, FontStyle.Bold);
@@ -124,7 +124,7 @@ namespace Okey.Game
             machineTitle = Label(machineBar, at.Title, -285, 16, 19, 170, HudAccent, 32, FontStyle.Bold);
             machineBet = Cell(-95, 150, "BAHİS", Cream);
             machineWin = Cell(75, 170, "KAZANÇ", "9BE3B0");
-            machineMoney = Cell(265, 190, "CEBİNDE", Cream);
+            machineMoney = Cell(265, 190, CareerMode.State.InRisk ? "FİŞİN" : "CEBİNDE", Cream);
             Box(machineBar, 0, -11, 720, 1, "E9C47E33");
             machineKeys = Label(machineBar, "", 0, -26, 14, 736, HudText, 24);
             careerFade.transform.SetAsLastSibling();
@@ -136,8 +136,8 @@ namespace Okey.Game
             if (!machineBar || !machine) return;
             machineBet.text = Cash(machine.Bet);
             machineWin.text = machine.LastWin > 0 ? "+" + Cash(machine.LastWin) : "–";
-            machineMoney.text = Cash(CareerMode.State.Money);
-            machineKeys.text = !machine.Idle ? "Dönüyor…" : (machine.Note != "" ? machine.Note + "     " : "") + machine.Keys;
+            machineMoney.text = Cash(CareerMode.State.Purse);
+            machineKeys.text = !machine.Idle ? machine.Running : (machine.Note != "" ? machine.Note + "     " : "") + machine.Keys;
         }
 
         // ---------- Baskın ----------

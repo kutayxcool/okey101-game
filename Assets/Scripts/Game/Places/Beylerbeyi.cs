@@ -254,7 +254,7 @@ namespace Okey.Game
 
         // Kıvrımlı kumaş: üstü y=0, aşağı h; oymalı ise alt kenarı dilimlidir. İki yüzü de çizilir.
         static readonly Dictionary<(int, int, int), Mesh> drapes = new();
-        static Mesh Drape(float w, float h, int folds, float depth, bool scallop)
+        internal static Mesh Drape(float w, float h, int folds, float depth, bool scallop)
         {
             var key = (Mathf.RoundToInt(w * 100), Mathf.RoundToInt(h * 100), folds);
             if (drapes.TryGetValue(key, out var m) && m) return m;

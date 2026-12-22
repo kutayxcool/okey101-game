@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
 using static Okey.Game.Shapes;
 using static Okey.Game.PlaceKit;
@@ -11,7 +12,7 @@ namespace Okey.Game
     {
         SeatedFigure figure;
         System.Random rng;
-        ReelMachine machine;
+        CasinoMachine machine;
         Vector3 restRight, restLeft, target, right, left;
         Vector2 look = new(0, -20), aim = new(0, -20);
         float nextLook, nextMove, moveUntil, lean, leanTo;
@@ -30,11 +31,13 @@ namespace Okey.Game
             float top = CardTable.Felt + .045f;
             g.Hands(new(.23f, top, -1.24f), new(-.25f, top, -1.25f));
             // Önünde duran fişler.
+            var chips = Root(g.transform, "Fişler");
             var r = new System.Random(seed * 31 + 7);
             int[] colors = { 0x7c1018, 0x1f3f7a, 0x14603c, 0x16161a, 0xb8892f };
             for (int s = 0; s < 3; s++)
                 for (int i = 0, high = 3 + r.Next(8); i < high; i++)
-                    Disc(g.transform, new(-.07f + s * .062f, CardTable.Felt + .003f + i * .0052f, -1.10f + s % 2 * .04f), .054f, .0046f, colors[(s + seed) % 5]);
+                    Disc(chips, new(-.07f + s * .062f, CardTable.Felt + .003f + i * .0052f, -1.10f + s % 2 * .04f), .054f, .0046f, colors[(s + seed) % 5]);
+            Weld(chips, 0);
             return g;
         }
 
@@ -59,7 +62,7 @@ namespace Okey.Game
             restLeft = left = l;
         }
 
-        internal void Plays(ReelMachine at) => machine = at;
+        internal void Plays(CasinoMachine at) => machine = at;
 
         float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
 
@@ -120,6 +123,28 @@ namespace Okey.Game
     internal static class SalonDress
     {
         static Mesh skirt;
+
+        /// <summary>Altındaki herkese resmî kıyafet: şeritli pantolon ve beyaz spor ayakkabı koyu kumaşa ve boyalı deriye döner.</summary>
+        internal static void Formal(Transform root)
+        {
+            foreach (var r in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                var mats = r.sharedMaterials;
+                bool any = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    if (!mats[i]) continue;
+                    string n = mats[i].name;
+                    var to = n.Contains("_Pants") ? Finish(0x17171c, .30f)
+                        : n.StartsWith("Genc_Shirt") || n.StartsWith("Delikanli_Shirt") || n.StartsWith("Genc_Trim") || n.StartsWith("Delikanli_Trim") || n.StartsWith("Abi_Trim") ? Finish(0x1c1c22, .34f)
+                        : n.Contains("_Shoes") || n.Contains("_Sole") ? Finish(0x0b0a0a, .82f) : null;
+                    if (!to) continue;
+                    mats[i] = to;
+                    any = true;
+                }
+                if (any) r.sharedMaterials = mats;
+            }
+        }
 
         internal static void Gown(Bystander who, int rgb)
         {
@@ -302,9 +327,24 @@ namespace Okey.Game
             return s;
         }
 
+        static Task<float[]> score;
+
+        /// <summary>Ezgi yol karanlığında arka planda yazılır, mekân kurulurken hazır olur.</summary>
+        internal static void Compose() { if (!clip) score ??= Task.Run(Score); }
+
         static AudioClip Tune()
         {
             if (clip) return clip;
+            Compose();
+            var data = score.Result;
+            score = null;
+            clip = AudioClip.Create("Salon tangosu", data.Length, 1, Rate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        static float[] Score()
+        {
             const float Beat = .54f;
             // Sekiz ölçülük iki bölüm, la minör; ölçü başına akor (kök, üçlü, beşli: la3'ten yarım ses).
             int[][] chords =
@@ -377,9 +417,7 @@ namespace Okey.Game
             float peak = 0;
             foreach (float s in data) peak = Mathf.Max(peak, Mathf.Abs(s));
             for (int i = 0; i < data.Length; i++) data[i] = data[i] / peak * .9f;
-            clip = AudioClip.Create("Salon tangosu", data.Length, 1, Rate, false);
-            clip.SetData(data, 0);
-            return clip;
+            return data;
         }
     }
 }

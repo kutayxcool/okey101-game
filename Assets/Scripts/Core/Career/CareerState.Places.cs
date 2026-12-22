@@ -63,7 +63,7 @@ namespace Okey.Core.Career
         /// <summary>Risk - Rich'in kapısı: takım elbise her zaman, 100.000 yalnızca ilk girişte aranır (para alınmaz).</summary>
         public bool CanEnterCasino(out string reason)
         {
-            reason = !Owns(CareerGoods.Suit) ? "Takım elbisesiz içeri alınmıyorsun. Evdeki katalogdan alabilirsin."
+            reason = !WearsSuit ? "Takım elbisesiz içeri alınmıyorsun."
                 : !Data.casinoSeen && Data.money < CasinoEntry ? $"İlk giriş için cebinde {CasinoEntry} görünmeli."
                 : !IsOpen(CareerVenue.RiskRich) ? ClosedReason(CareerVenue.RiskRich) : null;
             return reason == null;
@@ -96,6 +96,7 @@ namespace Okey.Core.Career
         {
             if (!Running || Seated || to == Place) return false;
             int minutes = RideMinutes(Place, to, OwnsCar || !BusRuns);
+            if (InRisk) EndRiskNight(); // kalan fiş veznede bozulur
             Data.money -= RideFare;
             Data.minute = Math.Min(DayEnd, Data.minute + minutes);
             Data.place = (int)to;

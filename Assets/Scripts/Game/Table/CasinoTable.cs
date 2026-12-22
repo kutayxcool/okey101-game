@@ -182,7 +182,7 @@ namespace Okey.Game
 
             if (TableLayout.HasDealer(game))
                 dealer = DealerFigure.Create(room, game == RoomRules.Roulette ? TableLayout.RouletteDealer : new Vector3(0, 0, TableLayout.HalfMoonChord + .3f), 180f,
-                    game == RoomRules.Roulette ? 6 : 4);
+                    game == RoomRules.Roulette ? 6 : CareerMode.AtTable && CareerMode.State.InRisk ? 3 : 4);
             Refresh(v);
         }
 
@@ -679,10 +679,11 @@ namespace Okey.Game
             return chips;
         }
 
-        Transform BuildStack(Transform parent, Vector3 pos, Quaternion rot, int amount, bool compact)
+        internal static Transform BuildStack(Transform parent, Vector3 pos, Quaternion rot, int amount, bool compact)
         {
             var t = Root(parent, "Fişler", pos);
             t.localRotation = rot;
+            EnsureAssets();
             var chips = Breakdown(amount);
             int col = -1, last = -1, h = 0;
             var cols = new List<int>();

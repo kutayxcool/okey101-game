@@ -28,8 +28,8 @@ namespace Okey.Game
         internal CareerPlace Current { get; private set; }
         internal CareerScene Scene => scenes[Current];
 
-        /// <summary>Şu an gidilebilen semtler. Risk - Rich açılınca buraya eklenir.</summary>
-        internal static readonly CareerPlace[] Served = { CareerPlace.Home, CareerPlace.Beylerbeyi };
+        /// <summary>Otobüsün gittiği semtler.</summary>
+        internal static readonly CareerPlace[] Served = { CareerPlace.Home, CareerPlace.Beylerbeyi, CareerPlace.RiskRich };
 
         internal CareerPlaces(CareerRunner owner, HouseLayout home)
         {
@@ -51,6 +51,7 @@ namespace Okey.Game
                 scene = scenes[place] = place switch
                 {
                     CareerPlace.Beylerbeyi => Beylerbeyi.Build(HouseMode.Root, runner),
+                    CareerPlace.RiskRich => RiskRich.Build(HouseMode.Root, runner),
                     _ => throw new System.ArgumentOutOfRangeException(nameof(place))
                 };
                 HouseInteraction.Instance.Bind(scene.Layout);

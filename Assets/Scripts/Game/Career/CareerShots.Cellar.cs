@@ -36,7 +36,7 @@ namespace Okey.Game
             if (Pick(1)) yield return WalkDown();
             if (Pick(2)) yield return PlayMachines();
             for (int i = 0; i < 3; i++)
-                if (Pick(3 + i)) yield return CellarTable(new[] { RoomRules.Blackjack, RoomRules.Roulette, RoomRules.Poker }[i]);
+                if (Pick(3 + i)) yield return CasinoTableTour(new[] { RoomRules.Blackjack, RoomRules.Roulette, RoomRules.Poker }[i], CareerVenue.Cellar, "s");
             if (Pick(6)) yield return RaidNight(true);
             if (Pick(7)) yield return RaidNight(false);
             if (Pick(8))
@@ -240,29 +240,33 @@ namespace Okey.Game
             }
         }
 
-        static IEnumerator CellarTable(int game)
+        static IEnumerator CasinoTableTour(int game, CareerVenue venue, string key)
         {
             var app = Bootstrap.Current;
             var s = CareerMode.State;
             var data = s.Data;
             int t = 0;
-            while (Runner.Tables[t].Venue != CareerVenue.Cellar || Runner.Tables[t].Game != game) t++;
+            while (Runner.Tables[t].Venue != venue || Runner.Tables[t].Game != game) t++;
             string name = RoomRules.GameNames[game];
             var at = Runner.Tables[t].At;
-            Look(at + new Vector3(0, 1.62f, -2.6f), at + new Vector3(0, .8f, 0));
+            if (venue == CareerVenue.RiskVip) data.vip = true;
+            Look(at + new Vector3(0, 1.62f, venue == CareerVenue.RiskVip && game == RoomRules.Poker ? 2.6f : -2.6f), at + new Vector3(0, .8f, 0));
             yield return new WaitForSecondsRealtime(.6f);
             Check(Prompted().Contains(name), $"masa yazısı: {Prompted()}");
-            data.money = 60000;
-            data.minute = 20 * 60;
+            int unit = s.MinStakeAt(venue);
+            bool chips = s.InRisk;
+            long Purse() => s.Purse;
+            if (chips) data.chips = unit * 60; else data.money = 60000;
+            data.minute = 21 * 60;
             app.UI.CareerSitPanel(t);
             yield return new WaitForSecondsRealtime(.4f);
-            yield return Shot($"s{game}_0_kagit");
+            yield return Shot($"{key}{game}_0_kagit");
             app.UI.CloseCareerPage();
             Runner.Sit(t, 0);
             yield return Until(() => !Runner.Busy && app.View != null && app.View.playing && app.View.casino != null, 25);
             Check(CareerMode.AtTable && app.View?.casino != null, $"{name} açıldı");
             yield return new WaitForSecondsRealtime(1);
-            yield return Shot($"s{game}_1_masa");
+            yield return Shot($"{key}{game}_1_masa");
             int fame = data.fame, rounds = 0;
             long stake = 0;
             float limit = Time.realtimeSinceStartup + 75;
@@ -276,37 +280,36 @@ namespace Okey.Game
                     int me = app.View.me;
                     if (game == RoomRules.Blackjack)
                     {
-                        if (c.stage == 0 && !c.ready[me]) { if (c.pending[me] == 0) link.Send(Intent.CasinoBet, 2000); else link.Send(Intent.CasinoReady); }
+                        if (c.stage == 0 && !c.ready[me]) { if (c.pending[me] == 0) link.Send(Intent.CasinoBet, unit * 2); else link.Send(Intent.CasinoReady); }
                         else if (c.stage == 1) link.Send(Intent.CasinoInsure, 0);
                         else if (c.turnSeat == me) link.Send(Intent.CasinoMove, (int)BlackjackBot.Move.Stand);
                     }
                     else if (game == RoomRules.Roulette)
                     {
-                        if (c.stage == 0 && !c.ready[me]) { if (c.pending[me] == 0) link.Send(Intent.RouletteBet, ids: new[] { (int)RouletteBetKind.Red, 0, 2000 }); else link.Send(Intent.CasinoReady); }
+                        if (c.stage == 0 && !c.ready[me]) { if (c.pending[me] == 0) link.Send(Intent.RouletteBet, ids: new[] { (int)RouletteBetKind.Red, 0, unit * 2 }); else link.Send(Intent.CasinoReady); }
                     }
-                    else if (c.turnSeat == me) link.Send(Intent.CasinoMove, (int)(c.toCall > 0 ? c.toCall > 3000 ? PokerMove.Fold : PokerMove.Call : PokerMove.Check));
-                    long mine = data.money + data.pendingStake;
+                    else if (c.turnSeat == me) link.Send(Intent.CasinoMove, (int)(c.toCall > 0 ? c.toCall > unit * 3 ? PokerMove.Fold : PokerMove.Call : PokerMove.Check));
                     stake = System.Math.Max(stake, data.pendingStake);
                     if (s.SessionRounds != rounds)
                     {
                         rounds = s.SessionRounds;
                         int table = app.View.casino.wallet[me]; // gönderilen hamle hemen işlenir: c eskimiş olabilir
-                        Check(data.money == table, $"{name} {rounds}. el, cep={data.money} masa={table} masadaki={data.pendingStake} saat={s.Clock}");
+                        Check(Purse() == table, $"{name} {rounds}. el, cep={Purse()} masa={table} masadaki={data.pendingStake} saat={s.Clock}");
                     }
-                    if (!shot && data.pendingStake > 0 && c.stage != 0) { shot = true; yield return new WaitForSecondsRealtime(1.5f); yield return Shot($"s{game}_2_el"); }
+                    if (!shot && data.pendingStake > 0 && c.stage != 0) { shot = true; yield return new WaitForSecondsRealtime(1.5f); yield return Shot($"{key}{game}_2_el"); }
                 }
                 yield return new WaitForSecondsRealtime(.25f);
             }
             rounds = s.SessionRounds;
             Check(rounds >= 3 && stake > 0, $"{name}: {rounds} el, en yüksek bahis {stake}, net {s.SessionNet}");
             yield return Until(() => data.pendingStake == 0, 12);
-            yield return Shot($"s{game}_3_sonuc");
-            long money = data.money, net = s.SessionNet;
+            yield return Shot($"{key}{game}_3_sonuc");
+            long money = Purse(), net = s.SessionNet;
             app.Leave();
             yield return Until(() => !CareerMode.AtTable && !Runner.Busy, 20);
-            Check(!CareerMode.AtTable && !s.AtCasino && data.money == money, $"{name} bırakıldı, para={data.money} net={net} ün {fame}→{data.fame}");
+            Check(!CareerMode.AtTable && !s.AtCasino && Purse() == money, $"{name} bırakıldı, para={Purse()} net={net} ün {fame}→{data.fame}");
             yield return new WaitForSecondsRealtime(.5f);
-            yield return Shot($"s{game}_4_kalkti");
+            yield return Shot($"{key}{game}_4_kalkti");
         }
 
         static IEnumerator RaidNight(bool escape)

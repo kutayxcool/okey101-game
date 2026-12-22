@@ -58,8 +58,8 @@ namespace Okey.Game
             var action=spot.Target.gameObject.AddComponent<HouseInteractable>();
             action.Prompt=spot.Prompt;
             var machine=spot.Machine;
-            if (machine) action.DynamicPrompt=()=>machine.Prompt;
-            action.Use=()=>{ if (!machine || machine.CanSit) Sit(spot,bed); };
+            if (machine) action.DynamicPrompt=()=>machine.PromptAt(spot.Target);
+            action.Use=()=>{ if (!machine || machine.CanSitAt(spot.Target)) Sit(spot,bed); };
         }
 
         void LateUpdate()
@@ -183,7 +183,7 @@ namespace Okey.Game
             Busy=sit;
             walker.InputEnabled=!sit;
             HouseHud.SetPrompt(sit && !current.Machine ? SeatedPrompt : "");
-            if (sit && current.Machine) current.Machine.SatDown();
+            if (sit && current.Machine) current.Machine.SatDown(current);
         }
 
         // The XZ projection of the upright capsule is a circle. Sweep the entire

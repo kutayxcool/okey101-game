@@ -64,8 +64,10 @@ namespace Okey.Core
 
         // Kumar masaları: masa limiti (en düşük bahis ya da poker büyük körü) ve poker türü.
         public static readonly int[] CasinoLimits = { 100, 500, 1000, 5000 };
+        /// <summary>Kariyerdeki VIP salonun masa limiti; oda kurarken seçilmez.</summary>
+        public const int VipLimit = 10000;
         private int casinoLimit = 100;
-        public int CasinoLimit { get => casinoLimit; set => casinoLimit = CasinoLimits.Contains(value) ? value : CasinoLimits[0]; }
+        public int CasinoLimit { get => casinoLimit; set => casinoLimit = value == VipLimit || CasinoLimits.Contains(value) ? value : CasinoLimits[0]; }
         public bool PokerTournament { get; set; }
         // Tahta oyunlarında bot gücü 0..5 (kariyerde rakibe göre değişir); -1 ise bot zorluğundan gelir.
         public int Skill { get; set; } = -1;
