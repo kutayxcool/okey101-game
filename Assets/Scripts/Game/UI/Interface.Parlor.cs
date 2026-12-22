@@ -29,7 +29,7 @@ namespace Okey.Game
         {
             RoomRules.Batak => "♥ Batak", RoomRules.King => "♛ King", RoomRules.PisYedili => "7 Pis Yedili", RoomRules.Konken => "♦ Konken",
             RoomRules.BuyukZar => "⚀ Büyük Zar", RoomRules.Barbut => "⚅ Barbut", RoomRules.Tavla => "◐ Tavla",
-            RoomRules.Satranc => "♚ Satranç", RoomRules.Dama => "● Türk Daması", _ => ""
+            RoomRules.Satranc => "♚ Satranç", _ => ""
         };
 
         // Masa kurulumu: oyuna özel seçenekler (Connection içinden).
@@ -78,9 +78,6 @@ namespace Okey.Game
                     break;
                 case RoomRules.Satranc:
                     about = "2 kişi, kişi başı 10 dakika · süresi biten kaybeder\nBeraberlikte pot paylaşılır · her yeni maçta renkler değişir";
-                    break;
-                case RoomRules.Dama:
-                    about = "Türk daması, 2 kişi, kişi başı 10 dakika\nTaşlar düz ve yana gider · en çok taş alan yol zorunlu";
                     break;
                 default:
                     about = "Klasik tavla, 2 kişi · her oyun bir maç\nMars iki kat ödenir (bahisliyse)";
@@ -139,7 +136,7 @@ namespace Okey.Game
                         $"   •   Deste: {p.stock}   •   Yön: {(p.direction > 0 ? "↻" : "↺")}" + (p.pendingDraw > 0 ? $"   •   Çekme cezası: {p.pendingDraw}" : "");
                 case RoomRules.Konken:
                     return $"Deste: {p.stock}   •   Yerde: {(p.discardTop >= 0 ? KonkenText(p.discardTop) : "—")}   •   Masada {p.meldStarts.Length} per";
-                case RoomRules.Satranc: case RoomRules.Dama: return BoardSecondLine(v);
+                case RoomRules.Satranc: return BoardSecondLine(v);
                 default:
                     return DiceSecondLine(v);
             }
@@ -163,7 +160,7 @@ namespace Okey.Game
                 case RoomRules.Konken:
                     return $"Elinde {p.hand.Length} kart    •    {(Get(p.opened, me) ? "Açtın" : "Açmadın (51 gerekli)")}    •    Cezan: {Get(p.penalties, me)} / 101" +
                         (konkenGroups.Count > 0 ? $"    •    Ayrılan: {konkenGroups.Count} per, {KonkenGroupsValue()} sayı" : "");
-                case RoomRules.Satranc: case RoomRules.Dama: return BoardMine(v);
+                case RoomRules.Satranc: return BoardMine(v);
                 default:
                     return DiceMine(v);
             }

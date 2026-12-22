@@ -107,7 +107,8 @@ namespace Okey.Game
                 action();
             }
 
-            if (k.kKey.wasPressedThisFrame && v.phase == Phase.HandEnd) net.Send(Intent.ConfirmEnd);
+            if ((k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame) && v.phase == Phase.HandEnd)
+                net.Send(Intent.ConfirmEnd);
             var chair = v.chairs[v.me];
             if (chair.prop == PropState.Rest) usingProp = false;
             if (movingMeld >= v.table.Length) movingMeld = -1;
@@ -323,6 +324,11 @@ namespace Okey.Game
                 }
             }
 
+            if (v.IsDama && v.dama != null)
+            {
+                DamaInput(v, net, hit, prop, m);
+                return;
+            }
             if (v.IsPisti && v.pisti != null)
             {
                 PistiInput(v, net, hit, prop, m);
@@ -373,6 +379,11 @@ namespace Okey.Game
             if (k.vKey.wasPressedThisFrame)
             {
                 AutoOpen();
+                return;
+            }
+            if (k.xKey.wasPressedThisFrame)
+            {
+                AutoLayoff();
                 return;
             }
 
@@ -592,19 +603,105 @@ namespace Okey.Game
             else net.Send(Intent.Drop); // geçersiz yere bırakılırsa taş yerine döner
         }
 
+        // Türk Daması: kendi taşına tıklayıp geçerli hedef kareye tıkla; zorunlu yemede yalnızca o taşlar oynar.
+        void DamaInput(Snapshot v, Session net, Hit hit, PropState? prop, Mouse m)
+        {
+            app.board.HidePreview();
+            var dama = app.board.Dama;
+            var d = v.dama;
+            if (dama == null || d == null) return;
+            if (prop.HasValue || v.chairs[v.me].prop != PropState.Rest)
+            {
+                dama.Hover(-1);
+                HoverPrompt = BuildHoverPrompt(v, v.chairs[v.me], null, prop, 0);
+                return;
+            }
+            if (app.CursorFree && app.OverHelpers(m.position.ReadValue())) { dama.Hover(-1); return; }
+
+            bool myTurn = d.stage == 0 && d.SeatOf(d.turnSide) == v.me;
+            int mySide = d.Side(v.me);
+            int sq = hit && hit.spot == Spot.DamaSquare ? hit.index : -1;
+            dama.Hover(sq);
+
+            if (!myTurn)
+            {
+                HoverPrompt = d.stage == 0 ? "Rakibin hamlesi bekleniyor…  ·  [Alt] Etrafa bak  ·  [Boşluk] Kuş bakışı" : null;
+                return;
+            }
+
+            if (m.rightButton.wasPressedThisFrame && d.chainSquare < 0 && dama.SelectedSquare >= 0)
+            {
+                dama.Select(-1);
+                return;
+            }
+
+            if (sq >= 0)
+            {
+                var piece = (Okey.Core.Dama.DamaPiece)d.board[sq];
+                bool isMine = piece != Okey.Core.Dama.DamaPiece.Empty && Okey.Core.Dama.DamaGame.Owner(piece) == mySide;
+                if (dama.SelectedSquare >= 0 && dama.IsLegalTarget(sq))
+                    HoverPrompt = $"[Sol Tık] {Okey.Core.Dama.DamaGame.SquareName(sq)} karesine {(d.mandatoryCapture ? "atla / ye" : "oyna")}";
+                else if (isMine)
+                    HoverPrompt = dama.IsMovable(sq)
+                        ? $"[Sol Tık] {(Okey.Core.Dama.DamaGame.IsDama(piece) ? "Dama" : "Taş")} seç ({Okey.Core.Dama.DamaGame.SquareName(sq)})"
+                        : (d.mandatoryCapture ? "Zorunlu yeme var: parlayan taşı seç" : "Bu taşın geçerli hamlesi yok");
+                else
+                    HoverPrompt = d.chainSquare >= 0
+                        ? "Çoklu yeme sürüyor: yeşil hedef kareye tıkla"
+                        : (d.mandatoryCapture ? "Zorunlu yeme var: turuncu halkalı taşlardan birini seç" : "Oynamak istediğin kendi taşına tıkla");
+            }
+            else
+            {
+                HoverPrompt = d.chainSquare >= 0
+                    ? "Çoklu yeme sürüyor: sonraki hedef kareye tıkla"
+                    : (d.mandatoryCapture ? "Sıra sende (Zorunlu Yeme): turuncu halkalı taşı seç" : "Sıra sende: bir taşına sol tıkla  ·  [Boşluk] Kuş bakışı  ·  [Alt] Etrafa bak");
+            }
+
+            if (!m.leftButton.wasPressedThisFrame || sq < 0) return;
+
+            if (dama.SelectedSquare >= 0 && dama.IsLegalTarget(sq))
+            {
+                net.Send(Intent.DamaMove, dama.SelectedSquare, sub: sq);
+                if (d.chainSquare < 0) dama.Select(-1);
+                return;
+            }
+
+            var clickedPiece = (Okey.Core.Dama.DamaPiece)d.board[sq];
+            if (clickedPiece != Okey.Core.Dama.DamaPiece.Empty && Okey.Core.Dama.DamaGame.Owner(clickedPiece) == mySide)
+            {
+                if (d.chainSquare >= 0 && sq != d.chainSquare)
+                {
+                    app.Toast("Çoklu yeme zincirini aynı taşla tamamlamalısın.");
+                    return;
+                }
+                if (dama.IsMovable(sq))
+                {
+                    dama.Select(dama.SelectedSquare == sq && d.chainSquare < 0 ? -1 : sq);
+                }
+                else
+                {
+                    app.Toast(d.mandatoryCapture
+                        ? (d.maxCapture ? "Zorunlu yeme var! En çok taş yiyen hamleyi yapmalısın." : "Zorunlu yeme var! Yeme yapabilen taşı seç.")
+                        : "Bu taşın geçerli hamlesi yok.");
+                }
+            }
+        }
+
         // Pişti: elindeki karta bak (ya da kuş bakışında üstüne gel) ve sol tıkla ortaya at.
         void PistiInput(Snapshot v, Session net, Hit hit, PropState? prop, Mouse m)
         {
             app.board.HidePreview();
             var cards = app.board.Cards;
-            int id = hit && hit.spot == Spot.Card && cards != null && cards.InHand(hit.index) ? hit.index : -1;
+            bool busy = cards != null && cards.IsDealing;
+            int id = !busy && hit && hit.spot == Spot.Card && cards != null && cards.InHand(hit.index) ? hit.index : -1;
             cards?.Hover(id);
             bool myTurn = v.turn == v.me && v.pisti.stage == 0;
             string name = id >= 0 ? new Okey.Core.Pisti.Card(id).ToString() : null;
             HoverPrompt = prop.HasValue || v.chairs[v.me].prop != PropState.Rest ? BuildHoverPrompt(v, v.chairs[v.me], null, prop, 0)
+                : busy ? (cards.IsShuffling ? "Deste karıştırılıyor…" : "Kartlar dağıtılıyor…")
                 : id >= 0 ? (myTurn ? $"[Sol Tık] {name} At" : $"{name}  •  Sıranı bekle")
                 : myTurn ? "Sıra sende: elindeki bir karta bakıp sol tıkla" : null;
-            if (!m.leftButton.wasPressedThisFrame || id < 0) return;
+            if (busy || !m.leftButton.wasPressedThisFrame || id < 0) return;
             if (TopDown && app.OverHelpers(m.position.ReadValue())) return;
             if (!myTurn) { app.Toast("Sıra sende değil."); return; }
             cards.Hover(-1);
@@ -747,6 +844,22 @@ namespace Okey.Game
             app.link.Send(Intent.AutoOpen);
         }
 
+        internal void AutoLayoff()
+        {
+            CancelPlacement();
+            app.link.Send(Intent.AutoLayoff);
+        }
+
+        internal void OnFocusChanged(bool hasFocus)
+        {
+            if (!hasFocus)
+            {
+                CancelPlacement();
+                activeRadioKnob = hoveredRadioKnob = null;
+                target = look;
+            }
+        }
+
         string BuildHoverPrompt(Snapshot v, Chair chair, Hit hit, PropState? prop, int selectedCount)
         {
             if (v == null || app.board == null || app.board.EndScene) return null;
@@ -825,7 +938,7 @@ namespace Okey.Game
 
                     case Spot.Meld:
                         if (singleTile)
-                            return "[Sol Tık] Pere İşle   •   [Alt + Sol Tık] Okey Değiştir";
+                            return "[Sol Tık] Pere İşle / Okey Al";
                         if (selectedCount >= 2)
                             return "[Sol Tık] Masaya Aç";
                         if (TopDown || free)

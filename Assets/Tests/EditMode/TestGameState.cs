@@ -529,16 +529,16 @@ namespace Okey.Tests
         public void UnusableTakenTileIsChargedOnceThenDiscardAllowed()
         {
             var runs = Runs(20, 46, 72);
-            var game = Deal(Flatten(runs), 100, RuleMode.Strict, 18);
+            var game = Deal(Flatten(runs), 100, RuleMode.Strict, 0);
             Ok(game.DrawFromStack(1));
             Ok(game.OpenMelds(1, runs));
             for (int i = 0; i < 3; i++) NextTurn(game);
             Ok(game.DrawFromStack(0));
-            Ok(game.Discard(0, 18));
+            Ok(game.Discard(0, 0));
             Ok(game.TakeDiscard(1));
-            Reject(game.Discard(1, 18));
+            Reject(game.Discard(1, 0));
             Assert.AreEqual(101, game.View(1).Seats[1].Penalties);
-            Ok(game.Discard(1, 18));
+            Ok(game.Discard(1, 0));
             Assert.AreEqual(101, game.View(1).Seats[1].Penalties);
             Assert.AreEqual(2, game.Turn);
         }
@@ -741,6 +741,127 @@ namespace Okey.Tests
             Assert.AreNotEqual(6, pick2.Id); // Never throw işlek Red 4!
             // Açtıktan sonra elde kalan her sayı ceza: açılıştan önceki gibi küçük taşı değil, büyüğü atar.
             Assert.GreaterOrEqual(pick2.Resolve(gIslek.Okey).Number, 10);
+        }
+
+        [Test]
+        public void PlayableDiscardPenaltyAppliesToAnyTableMeldAndEmitsNotification()
+        {
+            // Seat 1 opens Red 11-12-13 (20,22,24), Yellow 11-12-13 (46,48,50), Blue 11-12-13 (72,74,76).
+            // Seat 2 (whose next is seat 3, NOT seat 1) discards Red 10 (18), which is işlek onto seat 1's meld!
+            var runs = Runs(20, 46, 72);
+            var game = Room(new RoomRules { Penalties = true }, new[] { 100 }, Flatten(runs), new[] { 18 });
+            Ok(game.Discard(0, 100));
+            Ok(game.DrawFromStack(1));
+            Ok(game.OpenMelds(1, runs));
+            Ok(game.Discard(1, game.View(1).Hand.First(t => !t.IsJoker(game.Okey)).Id));
+            // Drain earlier events
+            while (game.TryDequeue(out _)) { }
+            Ok(game.DrawFromStack(2));
+            Ok(game.Discard(2, 18));
+            Assert.AreEqual(101, game.View(2).Seats[2].Penalties);
+            bool foundPenalty = false;
+            while (game.TryDequeue(out var e))
+                if (e.Kind == EventKind.Penalty && e.Seat == 2 && e.Message.Contains("İşlek")) foundPenalty = true;
+            Assert.True(foundPenalty, "İşlek taş atıldığında ceza olayı ve bildirimi yayınlanmalı.");
+        }
+
+        [Test]
+        public void JokerSwapWorksViaNormalLayoffAndThreeTileGroup()
+        {
+            // Meld 0: Red 11, Joker (78), Red 13 -> Red 12 (22) swaps via normal AddToMeld (swap: false)!
+            // Meld 1: Red 10 (18), Yellow 10 (44), Joker (79) -> 3-tile group; Black 10 (96) also swaps!
+            var melds = new[]
+            {
+                new[] { 20, 78, 24 },
+                new[] { 18, 44, 79 },
+                new[] { 72, 74, 76 }
+            };
+            var game = Deal(Flatten(melds).Concat(new[] { 22, 96 }).ToArray());
+            Ok(game.DrawFromStack(1));
+            Ok(game.OpenMelds(1, melds));
+            // Normal layoff (swap: false) automatically swaps Red 12 for Joker 78!
+            Ok(game.AddToMeld(1, 0, 22, swap: false));
+            Assert.True(game.View(1).Hand.Any(t => t.Id == 78));
+            // 3-tile group with Joker 79: Black 10 (96) validly swaps Joker 79 even if Blue 10 was default!
+            Ok(game.AddToMeld(1, 1, 96, swap: false));
+            Assert.True(game.View(1).Hand.Any(t => t.Id == 79));
+        }
+
+        [Test]
+        public void AutoLayoffFindsValidExtensionsAndJokerSwaps()
+        {
+            var runs = Runs(20, 46, 72);
+            runs[0][1] = 78; // Joker substituting Red 12
+            var game = Deal(Flatten(runs).Concat(new[] { 18, 22 }).ToArray());
+            Ok(game.DrawFromStack(1));
+            Assert.False(RackLayout.TryFindAutoLayoff(game.View(1), out _, out _, out _));
+            Ok(game.OpenMelds(1, runs));
+            // First auto-layoff should swap Red 12 (22) for Joker 78!
+            Assert.True(RackLayout.TryFindAutoLayoff(game.View(1), out int m1, out int t1, out bool s1));
+            Assert.AreEqual(0, m1);
+            Assert.AreEqual(22, t1);
+            Assert.True(s1);
+            Ok(game.AddToMeld(1, m1, t1, swap: s1));
+            // Second auto-layoff should extend Red 11-12-13 with Red 10 (18)!
+            Assert.True(RackLayout.TryFindAutoLayoff(game.View(1), out int m2, out int t2, out bool s2));
+            Assert.AreEqual(0, m2);
+            Assert.AreEqual(18, t2);
+            Assert.False(s2);
+            Ok(game.AddToMeld(1, m2, t2, swap: s2));
+        }
+
+        [Test]
+        public void EmptyDeckFinalDiscardEndsRoundImmediatelyWithoutBotTake()
+        {
+            var game = new GameState(77);
+            // Exhaust stack down to 1 tile
+            while (game.View(game.Turn).StackCount > 1) NextTurn(game);
+            int finalSeat = game.Turn;
+            Ok(game.DrawFromStack(finalSeat));
+            Assert.AreEqual(0, game.View(finalSeat).StackCount);
+            Assert.AreEqual(Phase.MustDiscard, game.Phase);
+            // Final player discards -> round must end IMMEDIATELY
+            int discardId = game.View(finalSeat).Hand.First(t => !t.IsJoker(game.Okey)).Id;
+            Ok(game.Discard(finalSeat, discardId));
+            Assert.AreEqual(Phase.HandEnd, game.Phase);
+            Assert.Null(game.Finisher);
+            // Next bot cannot take the discarded tile and must confirm hand end instead
+            int nextSeat = (finalSeat + 1) % 4;
+            Reject(game.TakeDiscard(nextSeat));
+            var botAction = new BotPlayer(Difficulty.Hard).DecideAction(game.View(nextSeat));
+            Assert.AreEqual(ActionKind.Confirm, botAction.Kind);
+        }
+
+        [Test]
+        public void RackSummaryComputesUnmeldedPointsForNormalAndPairs()
+        {
+            var okey = new Face(TileColor.Kirmizi, 4);
+            var rack = Enumerable.Repeat(-1, 30).ToArray();
+            // Red 8-9-10 (27 pts) on top row
+            rack[0] = 14; rack[1] = 16; rack[2] = 18;
+            // Pair of Blue 5 (60, 61) -> 10 pts total
+            rack[5] = 60; rack[6] = 61;
+            // Loose Black 7 (90) -> 7 pts
+            rack[10] = 90;
+            Scoring.RackSummary(rack, okey, out int meldPts, out int pairs, out int unmeldedNormal, out int unmeldedPairs);
+            Assert.AreEqual(27, meldPts);
+            Assert.AreEqual(1, pairs);
+            Assert.AreEqual(17, unmeldedNormal); // 5 + 5 + 7
+            Assert.AreEqual(34, unmeldedPairs);  // 8 + 9 + 10 + 7
+        }
+
+        [Test]
+        public void ArrangeBotRackAtEndSortsMeldsCleanly()
+        {
+            var game = new GameState(77);
+            while (game.Phase != Phase.HandEnd) NextTurn(game);
+            var before = game.View(1);
+            int expectedPoints = HandPlanner.PlanHand(before.Hand, before.Okey).Points;
+            game.ArrangeBotRackAtEnd(1);
+            var after = game.View(1);
+            var ids = after.Rack.Select(t => t?.Id ?? -1).ToArray();
+            Assert.AreEqual(expectedPoints, Scoring.RackMeldPoints(ids, after.Okey, out _));
+            CollectionAssert.AreEquivalent(before.Hand.Select(t => t.Id), ids.Where(id => id >= 0));
         }
     }
 }

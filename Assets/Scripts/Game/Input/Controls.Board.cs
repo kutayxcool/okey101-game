@@ -1,11 +1,10 @@
 using System.Linq;
-using Okey.Core;
 using Okey.Core.Board;
 using UnityEngine.InputSystem;
 
 namespace Okey.Game
 {
-    // Satranç ve dama: önce taşa, sonra gideceği kareye tıklanır.
+    // Satranç: önce taşa, sonra gideceği kareye tıklanır.
     public sealed partial class Controls
     {
         void BoardInput(Snapshot v, Session net, Hit hit, Mouse m)
@@ -22,7 +21,7 @@ namespace Okey.Game
                 table.ShowHints();
                 app.UI?.ParlorRefreshBar();
             }
-            if (right && table.BoardFrom >= 0 && p.chain < 0) { Select(-1); return; }
+            if (right && table.BoardFrom >= 0) { Select(-1); return; }
             if (!hit || hit.spot != Spot.Point || (uint)hit.index >= 64) return;
 
             int square = hit.index;
@@ -44,11 +43,11 @@ namespace Okey.Game
                 return;
             }
             int piece = p.board[square] * (p.white == v.me ? 1 : -1);
-            if (piece <= 0 || p.chain >= 0) return;
-            string name = v.game == RoomRules.Satranc ? ChessGame.PieceNames[piece] : piece == 2 ? "Dama" : "Taş";
+            if (piece <= 0) return;
+            string name = ChessGame.PieceNames[piece];
             if (!moves.Any(x => x.from == square))
             {
-                HoverPrompt = v.game == RoomRules.Dama && moves.Count > 0 ? $"{name}  •  bu elde oynayamaz (taş almak zorunlu olabilir)" : $"{name}  •  gidecek yeri yok";
+                HoverPrompt = $"{name}  •  gidecek yeri yok";
                 return;
             }
             HoverPrompt = square == table.BoardFrom ? "[Sağ Tık] Seçimi bırak" : $"[Sol Tık] {name}: seç";

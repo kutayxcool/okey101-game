@@ -39,9 +39,9 @@ namespace Okey.Game
         public int rollSeq, roller = -1;
         public int[] pips = new int[0];
         public bool mars;
-        // Satranç ve dama: 64 kare (artı beyaz, eksi siyah), beyazın koltuğu, kalan süreler
+        // Satranç: 64 kare (artı beyaz, eksi siyah), beyazın koltuğu, kalan süreler
         public int[] board = new int[0];
-        public int white, lastFrom = -1, lastTo = -1, plies, offer = -1, checkAt = -1, chain = -1;
+        public int white, lastFrom = -1, lastTo = -1, plies, offer = -1, checkAt = -1;
         public float[] clocks = new float[0];
         public string ending = "";
         // Masa bahsi
@@ -127,7 +127,7 @@ namespace Okey.Game
                 case RoomRules.King: king = new KingGame(random); break;
                 case RoomRules.PisYedili: pis = new PisYediliGame(random, n, null, !rules.HouseRules); break;
                 case RoomRules.Konken: konken = new KonkenGame(random, n); break;
-                case RoomRules.Satranc: case RoomRules.Dama: StartBoard(now); break;
+                case RoomRules.Satranc: StartBoard(now); break;
                 default: StartDice(now); break;
             }
             botAt = now + 2f;

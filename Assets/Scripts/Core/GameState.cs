@@ -275,6 +275,7 @@ namespace Okey.Core
             if (!Free)
             {
                 if (seat != Turn || Phase != Phase.MustDraw) return Error(seat, "Taş alma sırası sizde değil.");
+                if (stack.Count == 0) { End(null, false); return Error(seat, "Ortada taş kalmadı; el bitti."); }
                 if (returned) return Error(seat, "Geri koyduğun taşı tekrar alamazsın; ortadan çek.");
                 if (fromSeat != (seat + 3) % 4) return Error(seat, "Klasik modda yalnızca soldaki atık alınabilir.");
             }
@@ -304,16 +305,8 @@ namespace Okey.Core
             if (swappedOkey == id) swappedOkey = null;
         }
 
-        // Yaygın kural: masadaki perden alınan okey elde tutulamaz, aynı turda bir perde kullanılır.
-        // Kullanılacak yer hiç yoksa (son taşla değiş tokuş dahil) zorunluluk kalkar; el kilitlenmez.
-        private Tile? OkeyToUse(Player p)
-        {
-            if (!swappedOkey.HasValue || Free || rules.HouseRules || p.Find(swappedOkey.Value) < 0 || p.Count < 2) return null;
-            var okey = new Tile(swappedOkey.Value);
-            bool fits = table.Any(m => m.Extend(okey, Okey) != null) ||
-                (p.Count > 2 && players.Any(x => x.Opening == Opening.Pairs));
-            return fits ? okey : null;
-        }
+        // Masadaki perden alınan okeyi aynı turda kullanma zorunluluğu kaldırıldı: oyuncu okeyi elinde tutabilir.
+        private Tile? OkeyToUse(Player p) => null;
 
         private static float ClampCoord(float v) => v < -1.18f ? -1.18f : v > 1.18f ? 1.18f : v;
 
@@ -389,10 +382,12 @@ namespace Okey.Core
             if (!Free && !CanPlay(seat)) return Error(seat, "Şu anda bu pere işlenemez.");
             var p = players[seat];
             if (!Free && p.Opening == Opening.None) return Error(seat, "Önce el açın.");
-            if (p.Find(id) < 0 || (!Free && !swap && p.Count == 1)) return Error(seat, "İşlenecek taş yok.");
             var meld = table[index];
             var tile = new Tile(id);
-            if (swap)
+            bool autoSwap = !swap && meld.SwapIndex(tile, Okey) >= 0;
+            bool doSwap = swap || autoSwap;
+            if (p.Find(id) < 0 || (!Free && !doSwap && p.Count == 1)) return Error(seat, "İşlenecek taş yok.");
+            if (doSwap)
             {
                 int slot = meld.SwapIndex(tile, Okey);
                 if (slot < 0 && Free)
@@ -404,11 +399,11 @@ namespace Okey.Core
                 Remove(p, id);
                 p.Put(meld.Tiles[slot]);
                 if (seat == Turn) swappedOkey = meld.Tiles[slot].Id;
-                table[index] = meld.Replace(slot, tile);
+                table[index] = meld.Replace(slot, tile, Okey);
                 playedMeld = true;
                 Emit(EventKind.Swap, seat, id, index);
                 if (!rules.SameTeam(seat, meld.Owner))
-                    Charge(meld.Owner, 101, "Perindeki okey alındı.");
+                    Charge(meld.Owner, 101, "Perindeki okey alındı! (+101 ceza)");
                 return Success;
             }
             var next = meld.Extend(tile, Okey, preferLeft);
@@ -497,15 +492,19 @@ namespace Okey.Core
                 return Error(seat, "Masadan aldığın okeyi bu tur bir perde kullanmalısın.");
             int next = (seat + 1) % 4;
             var tile = new Tile(id);
-            if (!Free && !returnedLeft && rules.Penalties)
+            if (!Free && !returnedLeft && rules.Penalties && p.Count > 1)
             {
                 if (tile.IsJoker(Okey))
                 {
-                    if (p.Count > 1) Charge(seat, 101, "Okey atıldı.");
+                    Charge(seat, 101, "Okey atıldı! (+101 ceza)");
                 }
-                // Bitiş taşı cezasızdır; soldan alınıp kullanılmayan taşın cezası yukarıda yazıldı. Yaygın kuralda masadaki her per, ev kuralında yalnızca sıradakinin perleri sayılır.
-                else if (p.Count > 1 && taken?.Id != id && table.Any(m => (!rules.HouseRules || m.Owner == next) && m.Extend(tile, Okey) != null))
-                    Charge(seat, 101, "İşler taş atıldı.");
+                // Bitiş taşı cezasızdır; soldan alınıp kullanılmayan taşın cezası yukarıda yazıldı.
+                // Yaygın kuralda masadaki her per, ev kuralında yalnızca sıradakinin perleri sayılır.
+                else if (taken?.Id != id && table.Any(m => (!rules.HouseRules || m.Owner == next) &&
+                    (m.Extend(tile, Okey) != null || m.SwapIndex(tile, Okey) >= 0)))
+                {
+                    Charge(seat, 101, "İşlek taş atıldı! (+101 ceza)");
+                }
             }
             bool wasTaken = taken?.Id == id;
             Remove(p, id);
@@ -517,7 +516,7 @@ namespace Okey.Core
                 if (myTurn && wasTaken && targetSeat == (seat + 3) % 4 && Phase == Phase.MustDiscard)
                     Phase = Phase.MustDraw;
                 if (p.Count == 0) End(seat, tile.IsJoker(Okey));
-                else if (Phase == Phase.MustDraw && stack.Count == 0) End(null, false);
+                else if (!Free && stack.Count == 0) End(null, false);
             }
             else if (myTurn)
             {
@@ -529,8 +528,8 @@ namespace Okey.Core
                 {
                     Turn = next;
                     Phase = Phase.MustDraw;
-                    // Deste bitti: sıradaki oyuncu son atılan taşı kullanabiliyorsa bir hamlesi daha vardır.
-                    if (stack.Count == 0 && !CanUseDiscard(next)) End(null, false);
+                    // Deste boşken son oyuncu taşını attığı anda el derhâl biter; sıradaki bot/oyuncu atılan taşı alamaz.
+                    if (stack.Count == 0) End(null, false);
                 }
                 fromHand = false;
             }
@@ -612,6 +611,17 @@ namespace Okey.Core
                     Okey, p.Opening, p.Penalties, s == winner, lastOkey, fromHand, pairWinner, doubled);
             }
             Emit(EventKind.HandEnd, winner ?? -1);
+        }
+
+        public void ArrangeBotRackAtEnd(int seat)
+        {
+            if (Phase != Phase.HandEnd || (uint)seat >= 4) return;
+            var p = players[seat];
+            var v = View(seat);
+            if (!v.Hand.Any()) return;
+            var layout = p.Opening == Opening.Pairs ? RackLayout.Pairs(v) : RackLayout.BestMelds(v);
+            for (int i = 0; i < layout.Length && i < p.Rack.Length; i++)
+                p.Rack[i] = layout[i] == -1 ? (Tile?)null : new Tile(layout[i]);
         }
 
         public Result ConfirmEnd(int seat)

@@ -7,12 +7,11 @@ using static Okey.Game.Shapes;
 
 namespace Okey.Game
 {
-    // Satranç ve Türk daması: tahta, taşlar, alınanların dizisi ve masa saati. Tahta beyazın koltuğuna göre döner.
+    // Satranç: tahta, taşlar, alınanların dizisi ve masa saati. Tahta beyazın koltuğuna göre döner.
     internal sealed partial class ParlorTable
     {
         // SquaresScale: masa büyük olduğundan tahta turnuva boyundan iri kurulur, taşlar karşıdan seçilir.
         const float Sq = .1f, Rim = .05f, BoardTop = Felt + .034f, SquaresScale = 1.42f;
-        bool Chess => game == RoomRules.Satranc;
 
         Transform squares, clock;
         readonly Transform[] men = new Transform[64];
@@ -46,7 +45,7 @@ namespace Okey.Game
         {
             LoadKnocks();
             centerText.text = "";
-            squares = Root(root, Chess ? "Satranç tahtası" : "Dama tahtası", new(0, Felt * (1 - SquaresScale), 0));
+            squares = Root(root, "Satranç tahtası", new(0, Felt * (1 - SquaresScale), 0));
             squares.localScale = Vector3.one * SquaresScale;
             var walnut = RoomArt.Current ? RoomArt.Current.walnut : null;
             float side = Sq * 8, outer = side + Rim * 2;
@@ -61,7 +60,7 @@ namespace Okey.Game
             }
             var top = Part(squares, PrimitiveType.Quad, new(0, BoardTop, 0), new(side, side, 1), 0);
             top.localRotation = Quaternion.Euler(90, 0, 0);
-            top.GetComponent<Renderer>().sharedMaterial = BoardPieces.Top(Chess);
+            top.GetComponent<Renderer>().sharedMaterial = BoardPieces.Top();
             for (int s = 0; s < 64; s++) Target(squares, SquareAt(s) + Vector3.down * .005f, new(Sq, .012f, Sq), Spot.Point, s);
             // Kenardaki harf ve sayılar iki oyuncuya da düz okunur.
             for (int i = 0; i < 8; i++)
@@ -116,12 +115,12 @@ namespace Okey.Game
         {
             bool white = code > 0;
             int kind = Mathf.Abs(code);
-            var t = Chess ? BoardPieces.Chess(squares, kind, white) : BoardPieces.Stone(squares, kind, white);
+            var t = BoardPieces.Chess(squares, kind, white);
             t.localPosition = SquareAt(square);
             // At, arkadan bakınca ince görünmesin diye hafif yan durur.
-            t.localRotation = Quaternion.Euler(0, (white ? 0 : 180) + (Chess && kind == 2 ? 38 : 0), 0);
-            float h = BoardPieces.Height(kind, Chess);
-            Target(t, new(0, h / 2, 0), new(Chess ? .056f : .078f, h, Chess ? .056f : .078f), Spot.Point, square);
+            t.localRotation = Quaternion.Euler(0, (white ? 0 : 180) + (kind == 2 ? 38 : 0), 0);
+            float h = BoardPieces.Height(kind);
+            Target(t, new(0, h / 2, 0), new(.056f, h, .056f), Spot.Point, square);
             return t;
         }
 
@@ -152,7 +151,6 @@ namespace Okey.Game
             shownWhite = info.white;
 
             if (info.turnSeat != me) { BoardFrom = -1; Promoting = (-1, -1); }
-            else if (info.chain >= 0) BoardFrom = info.chain;
             ShowHints();
         }
 
@@ -206,7 +204,7 @@ namespace Okey.Game
                 }
                 men[to] = man;
                 Aim(man, to);
-                bool leaps = Chess && Mathf.Abs(info.board[to]) == 2 || from >= 0 && prev != null && prev.board.Length == 64 && (prev.board[to] != 0 || !Chess && Mathf.Abs(from % 8 - to % 8) + Mathf.Abs(from / 8 - to / 8) > 1);
+                bool leaps = Mathf.Abs(info.board[to]) == 2 || from >= 0 && prev != null && prev.board.Length == 64 && prev.board[to] != 0;
                 Slide(man, SquareAt(to), leaps ? .11f : .02f, .42f, false);
             }
         }
@@ -216,7 +214,8 @@ namespace Okey.Game
             foreach (var c in man.GetComponentsInChildren<Collider>()) c.enabled = false;
             // Alınan taşlar alanın sağında, iki sıra hâlinde durur.
             int taker = code < 0 ? 0 : 1, k = takenCount[taker]++;
-            float d = taker == 0 ? 1 : -1, step = Chess ? .062f : .086f;
+            float d = taker == 0 ? 1 : -1;
+            const float step = .062f;
             var at = new Vector3(d * (Sq * 4 + Rim + .06f + k / 8 * step), Felt, d * (-Sq * 3.6f + k % 8 * step));
             Slide(man, at, .16f, .6f, true);
         }
@@ -239,13 +238,7 @@ namespace Okey.Game
             if (info.checkAt >= 0) Edge(info.checkAt, 0xe0392e, .006f);
             if (info.turnSeat != me) return;
             var moves = info.legal.Select(BoardGame.DecodeMove).ToList();
-            if (BoardFrom < 0)
-            {
-                // Damada alma zorunluysa hangi taşların oynayabileceği gösterilir.
-                var sources = moves.Select(m => m.from).Distinct().ToList();
-                if (!Chess && moves.Any(m => IsCapture(m.from, m.to))) foreach (int s in sources) Halo(s, 0xe8b74a, 1.02f);
-                return;
-            }
+            if (BoardFrom < 0) return;
             Edge(BoardFrom, 0xf4f0e2, .005f);
             foreach (int to in moves.Where(m => m.from == BoardFrom).Select(m => m.to).Distinct())
                 if (info.board[to] != 0) Halo(to, 0xe0523a, 1.2f);
@@ -254,14 +247,6 @@ namespace Okey.Game
                     var dot = Disc(squares, SquareAt(to) + Vector3.up * .0012f, .03f, .002f, 0x49c878, true);
                     hints.Add(dot.gameObject);
                 }
-        }
-
-        bool IsCapture(int from, int to)
-        {
-            if (Chess) return info.board[to] != 0;
-            int df = System.Math.Sign(to % 8 - from % 8), dr = System.Math.Sign(to / 8 - from / 8);
-            for (int f = from % 8 + df, r = from / 8 + dr; r * 8 + f != to; f += df, r += dr) if (info.board[r * 8 + f] != 0) return true;
-            return false;
         }
 
         void Halo(int square, int color, float scale)

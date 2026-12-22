@@ -4,13 +4,13 @@ using static Okey.Game.Shapes;
 
 namespace Okey.Game
 {
-    // Satranç takımı (torna işi Staunton biçimleri), dama taşları ve iki tahtanın dokusu.
+    // Satranç takımı (torna işi Staunton biçimleri) ve tahtanın dokusu.
     // Ölçüler milimetredir; kare 100 mm'dir.
     internal static class BoardPieces
     {
         static readonly Mesh[] bodies = new Mesh[7];
-        static Mesh knightHead, ring, stone;
-        static Material light, dark, lightTrim, darkTrim, chessTop, damaTop;
+        static Mesh knightHead, ring;
+        static Material light, dark, lightTrim, darkTrim, top;
 
         static Material Wood(int rgb, float smooth)
         {
@@ -65,7 +65,7 @@ namespace Okey.Game
             return bodies[piece] = Lathe(p.ToArray());
         }
 
-        internal static float Height(int piece, bool chess) => chess ? new[] { 0, .087f, .115f, .133f, .093f, .142f, .174f }[piece] : piece == 2 ? .046f : .024f;
+        internal static float Height(int piece) => new[] { 0, .087f, .115f, .133f, .093f, .142f, .174f }[piece];
 
         /// <summary>Satranç taşı; at ileriye (+Z) bakar.</summary>
         internal static Transform Chess(Transform parent, int piece, bool white)
@@ -118,19 +118,6 @@ namespace Okey.Game
         static Transform Finish(Transform t, Material m)
         {
             t.GetComponent<Renderer>().sharedMaterial = m;
-            return t;
-        }
-
-        /// <summary>Dama taşı: 1 taş, 2 dama (üst üste iki taş ve pirinç halka).</summary>
-        internal static Transform Stone(Transform parent, int kind, bool white)
-        {
-            var t = Root(parent, white ? "Beyaz taş" : "Siyah taş");
-            // Kenarı pahlı, yüzünde iç içe iki kanal olan torna taşı.
-            if (!stone) stone = Lathe(V(0, 0), V(37, 0), V(39, 2), V(39.4f, 11), V(39, 19), V(36.5f, 21.6f), V(33, 22), V(31.5f, 20.6f), V(30, 22), V(21, 22), V(19.6f, 20.4f), V(18, 22), V(0, 22.6f));
-            Vessel(t, "Taş", stone, Body(white));
-            if (kind != 2) return t;
-            Vessel(t, "Üst taş", stone, Body(white)).transform.localPosition = new(0, .0215f, 0);
-            Vessel(t, "Halka", Ring, Wood(0xd2a13c, .7f)).transform.localPosition = new(0, .0432f, 0);
             return t;
         }
 
@@ -198,10 +185,10 @@ namespace Okey.Game
             return tris;
         }
 
-        /// <summary>Tahtanın üstü: satrançta akçaağaç ve ceviz kareler, damada çizgili tek renk ağaç.</summary>
-        internal static Material Top(bool chess)
+        /// <summary>Tahtanın üstü: akçaağaç ve ceviz kareler.</summary>
+        internal static Material Top()
         {
-            if (chess ? chessTop : damaTop) return chess ? chessTop : damaTop;
+            if (top) return top;
             const int N = 1024;
             float Noise(float x, float y) => Mathf.PerlinNoise(x + 31, y + 17);
             var tex = StreetKit.Tex(N, (x, y) =>
@@ -211,21 +198,16 @@ namespace Okey.Game
                 bool lit = (f + r) % 2 != 0;
                 float seed = f * 7.3f + r * 3.1f;
                 // Damar: karenin yönü komşusuna göre döner (kakma işi).
-                float along = chess && lit ? u : v, across = chess && lit ? v : u;
-                if (!chess) { along = x * 8f / N; across = y * 8f / N; seed = 0; }
+                float along = lit ? u : v, across = lit ? v : u;
                 float grain = Mathf.Sin((across * 21 + Noise(along * 1.6f + seed, across * 3 + seed) * 7) * 2.1f) * .5f + .5f;
                 float fine = Noise(along * 3 + seed, across * 90);
-                var c = chess ? lit ? Color.Lerp(new Color(.80f, .63f, .41f), new Color(.90f, .76f, .55f), grain) : Color.Lerp(new Color(.30f, .165f, .09f), new Color(.43f, .25f, .145f), grain)
-                    : Color.Lerp(new Color(.66f, .46f, .27f), new Color(.77f, .58f, .37f), grain);
+                var c = lit ? Color.Lerp(new Color(.80f, .63f, .41f), new Color(.90f, .76f, .55f), grain) : Color.Lerp(new Color(.30f, .165f, .09f), new Color(.43f, .25f, .145f), grain);
                 c *= .92f + .12f * fine;
                 float edge = Mathf.Min(Mathf.Min(u, 1 - u), Mathf.Min(v, 1 - v));
-                if (chess) return edge < .008f ? c * .72f : c;
-                return edge < .017f ? new Color(.17f, .09f, .05f) : c;
+                return edge < .008f ? c * .72f : c;
             });
             tex.anisoLevel = 8;
-            var m = StreetKit.Lit(tex, .42f);
-            if (chess) chessTop = m; else damaTop = m;
-            return m;
+            return top = StreetKit.Lit(tex, .42f);
         }
     }
 }

@@ -4,19 +4,19 @@ using UnityEngine;
 
 namespace Okey.Game
 {
-    // Satranç ve damanın göstergeleri ve düğmeleri.
+    // Satrancın göstergeleri ve düğmeleri.
     public sealed partial class Interface
     {
         bool resignArmed;
 
         static string BoardColor(Snapshot v, int seat) => v.parlor.white == seat ? "beyaz" : "siyah";
 
-        // Taş üstünlüğü: satrançta piyon değeriyle, damada taş sayısıyla.
+        // Taş üstünlüğü, piyon değeriyle.
         static int BoardLead(Snapshot v, int seat)
         {
             int sum = 0;
             foreach (int c in v.parlor.board)
-                sum += System.Math.Sign(c) * (v.game == RoomRules.Dama ? 1 : Mathf.Abs(c) switch { 1 => 1, 2 => 3, 3 => 3, 4 => 5, 5 => 9, _ => 0 });
+                sum += System.Math.Sign(c) * (Mathf.Abs(c) switch { 1 => 1, 2 => 3, 3 => 3, 4 => 5, 5 => 9, _ => 0 });
             return v.parlor.white == seat ? sum : -sum;
         }
 
@@ -48,7 +48,6 @@ namespace Okey.Game
             if (p.offer == 1 - v.me) return $"{v.chairs[p.offer].name} beraberlik öneriyor";
             if (p.turnSeat != v.me) return p.turnSeat >= 0 ? $"{v.chairs[p.turnSeat].name} düşünüyor" + (p.offer == v.me ? "   ·   beraberlik önerdin" : "") : "";
             if (table != null && table.Promoting.from >= 0) return "Piyonun son sıraya ulaştı: hangi taş çıksın?";
-            if (p.chain >= 0) return "Alış sürüyor: aynı taşla yeşil kareye oyna";
             if (p.checkAt >= 0) return "Şahın tehdit altında: koru, kaç ya da tehdidi al";
             return table != null && table.BoardFrom >= 0 ? "Yeşil karelerden birine tıkla (sağ tık: vazgeç)" : "Sıra sende: oynatacağın taşı seç";
         }

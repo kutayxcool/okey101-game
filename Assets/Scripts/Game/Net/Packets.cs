@@ -88,12 +88,12 @@ namespace Okey.Game
     {
         Start, Pick, DrawStack, TakeDiscard, Drop, Discard, Meld, Swap, Select, OpenMelds,
         MoveRack, Prop, ConfirmEnd, NewHand, TakeFromMeld, MoveMeld, Emote, Reach, FlipTile, Radio,
-        StubCigarette, FlickCigarette, SmokeRing, AutoArrange, NewMatch, AutoOpen, ServeTea, CemalReply, PlayCard,
+        StubCigarette, FlickCigarette, SmokeRing, AutoArrange, NewMatch, AutoOpen, AutoLayoff, ServeTea, CemalReply, PlayCard,
         Chat, ChangeSeat,
         CasinoBet, CasinoReady, CasinoInsure, CasinoMove, RouletteBet, RouletteClear, RouletteRepeat, CasinoRebuy,
-        // Kart masaları (Batak, King, Pis Yedili, Konken) ve zar masaları.
+        // Kart masaları (Batak, King, Pis Yedili, Konken), zar masaları ve Türk Daması.
         CardPlay, CardBid, CardChoose, CardBury, CardDraw, CardPass, CardTakeDiscard, CardUndo, CardOpen, CardMeld, CardLayOff, CardDiscard,
-        DiceRoll, DiceMove,
+        DiceRoll, DiceMove, DamaMove,
         BoardMove, BoardResign, BoardDraw
     }
 
@@ -158,6 +158,23 @@ namespace Okey.Game
     }
 
     [Serializable]
+    public class DamaInfo
+    {
+        public int[] board; // 64 kare: 0 boş, 1 beyaz yoz, 2 beyaz dama, -1 siyah yoz, -2 siyah dama
+        public int[] players; // { 0, 2 } -> taraf 0 Beyaz (koltuk 0), taraf 1 Siyah (koltuk 2)
+        public int[] movable; // hamle yapabilecek kareler (zorunlu yeme vurgusu için)
+        public int[] legalMoves; // paketlenmiş (from * 64 + to) geçerli tek adım hamleler
+        public int turnSide, stage, winnerSide = -1, endReason;
+        public int whiteCount, blackCount, whiteDamas, blackDamas, whiteWins, blackWins, moveCount;
+        public int chainSquare = -1, lastFrom = -1, lastTo = -1, lastCaptured = -1;
+        public bool mandatoryCapture, maxCapture, oneVsOneDraw;
+
+        public int Side(int seat) => seat == 2 ? 1 : 0;
+        public int SeatOf(int side) => side == 1 ? 2 : 0;
+        public bool Plays(int seat) => seat == 0 || seat == 2;
+    }
+
+    [Serializable]
     public class Snapshot
     {
         public const string FlipWarning = "Bu taş okey değil; yalnızca okey ters çevrilebilir.";
@@ -189,6 +206,9 @@ namespace Okey.Game
         public int batakVariant, batakHands;
         public ParlorInfo parlor;
         public bool IsParlor => RoomRules.IsParlorGame(game);
+        public bool damaMaxCapture = true, damaOneVsOneDraw = true;
+        public DamaInfo dama;
+        public bool IsDama => RoomRules.IsDamaGame(game);
         public Face Wild => new Tile(indicator).IndicatorOkey();
 
         internal void SetRules(RoomRules rules)
@@ -211,6 +231,25 @@ namespace Okey.Game
             pokerTournament = rules.PokerTournament;
             batakVariant = rules.BatakVariant;
             batakHands = rules.BatakHands;
+            damaMaxCapture = rules.DamaMaxCapture;
+            damaOneVsOneDraw = rules.DamaOneVsOneDraw;
+        }
+
+        // Türk Daması masası: oyun durumu dama içinde gider; 2 oyuncu (koltuk 0 Beyaz, koltuk 2 Siyah).
+        internal static Snapshot FromDama(DamaInfo info, int me, Chair[] chairs, int turns, int handNumber, RoomRules rules)
+        {
+            foreach (var c in chairs) c.discards ??= new int[0];
+            bool finished = info.stage != 0;
+            var state = new Snapshot
+            {
+                chairs = chairs, me = me, playing = true, turn = info.SeatOf(info.turnSide), turns = turns,
+                handNumber = handNumber, count = info.whiteCount + info.blackCount, held = -1, taken = -1,
+                winner = info.winnerSide >= 0 ? info.SeatOf(info.winnerSide) : -1,
+                phase = Phase.MustDiscard, finalized = finished, matchOver = finished,
+                rack = Enumerable.Repeat(-1, 30).ToArray(), table = new Group[0], handScoresFlat = new int[0], dama = info
+            };
+            state.SetRules(rules);
+            return state;
         }
 
         // Kart ve zar masaları: oyun durumu parlor içinde gider.

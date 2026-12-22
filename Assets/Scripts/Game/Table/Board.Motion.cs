@@ -542,11 +542,46 @@ namespace Okey.Game
         float closeWeight, closeZoom;
         Vector3 closeFocus;
 
+        // Pişti el/maç sonu: son kart ve yığın süpürmesi tamamlanırken kazanan taraf sevinir, defter hemen ardından açılır.
+        void BeginPistiEndScene(Snapshot v)
+        {
+            if (Application.isBatchMode || v.pisti == null) return;
+            endSceneFrom = Time.time;
+            closeUpUntil = Time.time;
+            endSceneUntil = Time.time + .95f;
+            int winSide = v.pisti.stage == 2 ? v.pisti.winner :
+                (v.pisti.lastCards != null && v.pisti.lastCards.Length == 2
+                    ? (v.pisti.lastCardPoints[0] + v.pisti.lastPistiPoints[0] + v.pisti.lastMajority[0] >=
+                       v.pisti.lastCardPoints[1] + v.pisti.lastPistiPoints[1] + v.pisti.lastMajority[1] ? 0 : 1)
+                    : -1);
+            for (int s = 0; s < 4; s++)
+            {
+                if (!v.pisti.Plays(s) || people[s] == null) continue;
+                if (winSide >= 0 && v.pisti.Side(s) == winSide) people[s].Cheer(.18f, 1.8f);
+                else if (winSide >= 0) people[s].Sigh(.28f, 1.4f);
+            }
+        }
+
+        void BeginDamaEndScene(Snapshot v)
+        {
+            if (Application.isBatchMode || v.dama == null) return;
+            endSceneFrom = Time.time;
+            closeUpUntil = Time.time;
+            endSceneUntil = Time.time + .95f;
+            int winSide = v.dama.winnerSide;
+            for (int s = 0; s < 4; s++)
+            {
+                if (!v.dama.Plays(s) || people[s] == null) continue;
+                if (winSide >= 0 && v.dama.Side(s) == winSide) people[s].Cheer(.15f, 1.8f);
+                else if (winSide >= 0) people[s].Sigh(.25f, 1.4f);
+            }
+        }
+
         // El sonu kamerası: önce son atılan taş, sonra kazanan, en son kalan taşları görmek için masanın ortası.
         // Kendi kazandığımızda kazanan yerine devrilen ıstaka gösterilir. Kuş bakışında karışmaz.
         float CloseUp(Vector3 eye, out Quaternion look)
         {
-            bool on = EndScene && old != null;
+            bool on = EndScene && old != null && !cardMode && !damaMode;
             closeWeight = Mathf.MoveTowards(closeWeight, on ? 1f : 0f, Time.deltaTime * 2.8f);
             look = Quaternion.identity;
             if (closeWeight <= 0f) return 0f;
@@ -626,7 +661,10 @@ namespace Okey.Game
             for (int s = 0; s < seatCount; s++)
             {
                 MoveMouth(s);
-                if (!cardMode && !casinoMode && !parlorMode && v.chairs[s].bot && s != me) BotGaze(s, v, dt);
+                if (!casinoMode && !parlorMode && v.chairs[s].bot && s != me &&
+                    (!cardMode || (v.pisti != null && v.pisti.Plays(s))) &&
+                    (!damaMode || (v.dama != null && v.dama.Plays(s))))
+                    BotGaze(s, v, dt);
             }
         }
     }

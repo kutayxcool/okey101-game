@@ -62,7 +62,7 @@ namespace Okey.Core.Bot
         public bool ShouldTakeDiscard(GameView view)
         {
             var pile = view.Seats[view.Previous].Discards;
-            if (view.MustDrawStack || pile.Length == 0) return false;
+            if (view.MustDrawStack || view.StackCount == 0 || pile.Length == 0) return false;
             var top = pile[pile.Length - 1];
             return Play(view, view.Hand.Append(top).ToArray(), top) != null;
         }
@@ -217,8 +217,8 @@ namespace Okey.Core.Bot
         }
 
         private static bool Related(Face a, Face b) =>
-            a.Number == b.Number || (a.Color == b.Color &&
-                Math.Abs(a.Number - b.Number) <= 2);
+            (a.Number == b.Number && a.Color != b.Color) ||
+            (a.Color == b.Color && a.Number != b.Number && Math.Abs(a.Number - b.Number) <= 2);
 
         private static bool StrongRelated(Face a, Face b) =>
             (a.Number == b.Number && a.Color != b.Color) ||
@@ -235,40 +235,67 @@ namespace Okey.Core.Bot
             var history = v.DiscardHistory.Where(e => e.Seat == v.Next).ToArray();
             var opening = v.Seats[v.Seat].Opening;
             bool pairsMode = opening == Opening.Pairs, opened = opening != Opening.None;
+            bool nextOpened = v.Seats[v.Next].Opening != Opening.None;
             var worth = difficulty == Difficulty.Easy ? null : Worth(v, hand, plan);
             // Zor bot sıradakini açtırmamaya çok dikkat eder, Orta bot daha az: daha çok el açılır ama daha çok ceza yer.
             double care = difficulty == Difficulty.Hard ? 1 : .35;
             bool feeds = v.Rules.Penalties && difficulty != Difficulty.Easy &&
-                v.Seats[v.Next].Opening == Opening.None && !v.Rules.SameTeam(v.Seat, v.Next);
+                !nextOpened && !v.Rules.SameTeam(v.Seat, v.Next);
             double Cost(Tile t)
             {
                 var face = t.Resolve(v.Okey);
                 // Never break a formed meld if any loose tile exists.
-                double cost = used.Contains(t.Id) && !pairsMode ? 300 : 0;
+                double cost = used.Contains(t.Id) && !pairsMode ? 320 : 0;
                 // Never throw an işlek tile (playable onto ANY open meld on the table).
-                if (v.Table.Any(m => m.Extend(t, v.Okey) != null || m.SwapIndex(t, v.Okey) >= 0))
-                    cost += 600;
+                bool islekAny = false, islekNext = false;
+                for (int i = 0; i < v.Table.Length; i++)
+                {
+                    var m = v.Table[i];
+                    if (m.Extend(t, v.Okey) != null || m.SwapIndex(t, v.Okey) >= 0)
+                    {
+                        islekAny = true;
+                        if (m.Owner == v.Next) islekNext = true;
+                    }
+                }
+                if (islekAny) cost += 650;
+                if (islekNext) cost += 150;
+
                 foreach (var other in hand)
                 {
                     if (other.Id == t.Id) continue;
                     var f = other.Resolve(v.Okey);
                     bool free = !used.Contains(other.Id);
-                    double near = StrongRelated(face, f) ? free ? 16 : 4 : Related(face, f) ? free ? 8 : 2 : 0;
-                    cost += worth == null ? near : near * K[0];
-                    if (f.Equals(face) && pairsMode) cost += 220;
+                    if (f.Equals(face))
+                    {
+                        if (pairsMode) cost += 220;
+                        else cost -= 12; // Duplicate loose tile has no meld value outside pair mode.
+                    }
+                    else
+                    {
+                        double near = StrongRelated(face, f) ? free ? 16 : 4 : Related(face, f) ? free ? 8 : 2 : 0;
+                        cost += worth == null ? near : near * K[0];
+                    }
                 }
                 foreach (var e in history)
                 {
                     var seen = new Tile(e.TileId.Value).Resolve(v.Okey);
-                    if (e.Kind == EventKind.TakeDiscard && Related(face, seen)) cost += 24;
+                    if (e.Kind == EventKind.TakeDiscard && Related(face, seen)) cost += 26;
                     if (e.Kind == EventKind.Discard && face.Equals(seen)) cost -= 14;
                 }
-                if (worth == null) return cost + face.Number * 2;
+                if (worth == null)
+                {
+                    // Easy bot: protect high tiles before opening so it doesn't recklessly discard 10..13.
+                    double easyVal = !opened
+                        ? face.Number * 3 + (face.Number >= 10 ? (face.Number - 9) * 5 : 0)
+                        : face.Number;
+                    return cost + easyVal;
+                }
                 cost += worth[t.Id];
                 // Sıradaki açmadıysa: elini açtıracak canlı bir taş bana +100 yazdırır.
                 if (feeds) cost += care * Live(v, face) * (K[1] + K[7] * face.Number / 13);
-                // Açmadan önce yüksek taş açılışa yarar; açtıktan sonra elde kalan her sayı cezadır.
-                return cost + face.Number * (opened ? -K[2] : K[3]);
+                // Açmadan önce yüksek taş (10..13) açılışa yarar ve rakibe verilmemeli; açtıktan sonra elde kalan sayı cezadır.
+                double highGuard = !opened && face.Number >= 10 ? (face.Number - 9) * 4.0 : 0.0;
+                return cost + highGuard + face.Number * (opened ? -K[2] : K[3]);
             }
             return naturals.OrderBy(Cost).First();
         }

@@ -18,6 +18,7 @@ namespace Okey.Game
         {
             public string Text;
             public int Badge;
+            public bool Danger;
             public Action Act;
         }
 
@@ -56,7 +57,8 @@ namespace Okey.Game
 
         readonly List<Item> items = new();
         Item footer, nameItem, backItem;
-        Text balanceLabel;
+        Text balanceLabel, musicIconLabel;
+        Image musicIconRing, musicSlash;
         RectTransform canvasRect, pencilShadow;
         public RectTransform ContentRoot { get; private set; }
         CanvasGroup group;
@@ -146,6 +148,33 @@ namespace Okey.Game
             if (balanceLabel) balanceLabel.text = text ?? "";
         }
 
+        // Defterin sağ üst köşesinde el çizimi nota simgesiyle müzik aç/kapa düğmesi (kapalıyken üstü çizili).
+        public void AddCornerMusicToggle(bool enabled, Func<bool> onToggle)
+        {
+            if (!canvasRect) return;
+            var root = Rect(canvasRect, "MuzikDugmesi", 304f, 412f, 68f, 68f);
+            var hit = root.gameObject.AddComponent<Image>();
+            hit.color = new Color(1, 1, 1, 0);
+            hit.raycastTarget = true;
+            musicIconRing = Img(root, "Halka", ringSprite, 0, 0, 62f, 62f, enabled ? InkGreen : InkRed);
+            musicIconLabel = Write(root, "♪", 0, 2, 38, enabled ? InkGreen : Pencil, FontStyle.Bold, TextAnchor.MiddleCenter);
+            musicIconLabel.rectTransform.sizeDelta = new Vector2(64f, 64f);
+            musicSlash = Img(root, "Cizik", whiteSprite, 0, 0, 56f, 5f, InkRed);
+            musicSlash.rectTransform.localEulerAngles = new Vector3(0f, 0f, -42f);
+            musicSlash.gameObject.SetActive(!enabled);
+            var btn = root.gameObject.AddComponent<Button>();
+            btn.targetGraphic = hit;
+            btn.transition = Selectable.Transition.None;
+            btn.onClick.AddListener(() =>
+            {
+                bool now = onToggle != null && onToggle();
+                Play(tap, .35f);
+                if (musicIconRing) musicIconRing.color = now ? InkGreen : InkRed;
+                if (musicIconLabel) musicIconLabel.color = now ? InkGreen : Pencil;
+                if (musicSlash) musicSlash.gameObject.SetActive(!now);
+            });
+        }
+
         void BuildPage(string titleText, string balanceText, Action onBack)
         {
             BuildPaperBase();
@@ -184,10 +213,12 @@ namespace Okey.Game
             Img(canvasRect, "AdÇizgisi", whiteSprite, 300 - nw * .5f, 348, nw + 8f, 2.4f, new Color(Pencil.r, Pencil.g, Pencil.b, .6f));
 
             // Menü satırları: her biri bir çizginin üstüne yazılı.
+            float step = entries.Count >= 8 ? 76f : entries.Count > 6 ? 86f : 100f;
+            int rowFont = entries.Count >= 8 ? 50 : 58;
             for (int i = 0; i < entries.Count; i++)
             {
-                float baseline = 240f - i * (entries.Count > 6 ? 88f : 100f);
-                var item = AddItem(entries[i].Text, TextLeft, baseline, 60, InkBlue, entries[i].Act, false);
+                float baseline = 246f - i * step;
+                var item = AddItem(entries[i].Text, TextLeft, baseline, rowFont, entries[i].Danger ? InkRed : InkBlue, entries[i].Act, false);
                 if (entries[i].Badge > 0) Badge(item, entries[i].Badge);
                 items.Add(item);
             }
@@ -485,6 +516,19 @@ namespace Okey.Game
             if (revealing) { age = 99f; Reveal(); }
             hover = index;
             Play(tap, .18f);
+        }
+
+        /// <summary>Sayfa değişmeden açılan onay pencereleri kapandığında defteri yeniden tıklanabilir yapar.</summary>
+        public void ResetSelection()
+        {
+            StopAllCoroutines();
+            busy = false;
+            hover = -1;
+            foreach (var it in items)
+                if (it?.Underline) it.Underline.fillAmount = 0f;
+            if (footer?.Underline) footer.Underline.fillAmount = 0f;
+            if (nameItem?.Underline) nameItem.Underline.fillAmount = 0f;
+            if (backItem?.Underline) backItem.Underline.fillAmount = 0f;
         }
 
         void Choose(Item it)

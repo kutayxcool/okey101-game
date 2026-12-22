@@ -60,13 +60,15 @@ namespace Okey.Game
         readonly Difficulty difficulty;
         float nextCasinoPublish;
         ParlorHost parlor;
+        DamaHost dama;
         // Duman testinde kart ve zar masalarındaki insanların hamlesini sunucu (bot mantığıyla) yapar.
         public static bool AutoplayHumans;
         public static bool AutoplayOkey; // hareket kaydı: Okey'de insan koltuğunu da bot oynar
-        bool Started => game != null || pisti != null || casino != null || parlor != null;
+        bool Started => game != null || pisti != null || casino != null || parlor != null || dama != null;
         bool IsPisti => rules.Game == RoomRules.Pisti;
-        // 2 kişilik piştide oyuncular karşılıklı 0 ve 2 numaralı koltuklara oturur.
-        bool SeatInPlay(int s) => s < N && (!IsPisti || rules.PistiFour || s % 2 == 0);
+        bool IsDama => rules.Game == RoomRules.Dama;
+        // 2 kişilik piştide ve Türk Damasında oyuncular karşılıklı 0 ve 2 numaralı koltuklara oturur.
+        bool SeatInPlay(int s) => s < N && ((!IsPisti || rules.PistiFour || s % 2 == 0) && (!IsDama || s % 2 == 0));
         int turns, radioChannel = -1, radioSeekSeq;
         float radioVolume = .45f, radioTime = -1f;
         BotAction pending;
@@ -87,6 +89,7 @@ namespace Okey.Game
                 Game = rules.Game, PistiTarget = rules.PistiTarget, PistiFour = rules.PistiFour,
                 CasinoLimit = rules.CasinoLimit, PokerTournament = rules.PokerTournament,
                 BatakVariant = rules.BatakVariant, BatakHands = rules.BatakHands,
+                DamaMaxCapture = rules.DamaMaxCapture, DamaOneVsOneDraw = rules.DamaOneVsOneDraw,
                 PartnerDoubling = rules.Teams && rules.Doubling && rules.PartnerDoubling
             };
             seats = Enumerable.Range(0, this.rules.SeatCount).Select(_ => new Chair()).ToArray();
@@ -194,6 +197,40 @@ namespace Okey.Game
                 Publish();
                 return;
             }
+            if (IsDama)
+            {
+                if (dama == null)
+                {
+                    SeatBots();
+                    dama = new DamaHost(rules, random, difficulty, seats, s => clients[s].HasValue,
+                        (s, m) => { if ((uint)s < N && clients[s].HasValue) session.Notify(clients[s].Value, m); },
+                        (s, code, m) => session.Animate(new GameEvent(EventKind.DamaCue, s, null, code, m ?? "")));
+                    dama.Start(brought, session.Now);
+                }
+                else
+                {
+                    dama.NewMatch(session.Now);
+                }
+                for (int s = 0; s < seats.Length; s++)
+                {
+                    seats[s].selected = 0;
+                    seats[s].cig = 0;
+                    seats[s].cigLit = true;
+                    SetProp(s, PropState.Rest);
+                    seats[s].sip = 0;
+                    nextSip[s] = 0;
+                    nextPuff[s] = smokeLoad[s] = 0;
+                    pendingCig[s] = null;
+                }
+                turns = 0;
+                drinking = -1;
+                teaAt = session.Now + 12;
+                trackedTurn = -1;
+                trackedHand = -1;
+                ResetTurnTimer();
+                Publish();
+                return;
+            }
             if (IsPisti)
             {
                 bool startingMatch = pisti == null || newMatch;
@@ -244,7 +281,7 @@ namespace Okey.Game
             pending = null;
             drinking = -1;
             teaAt = session.Now + 12;
-            next = session.Now + Delay + (IsPisti ? 1.2f : 2.4f); // karıştırma ve dağıtım gösterisi bitsin
+            next = session.Now + Delay + (IsPisti ? 3.5f : 2.4f); // karıştırma ve dağıtım gösterisi bitsin
             trackedTurn = -1;
             trackedHand = -1;
             ResetTurnTimer();
@@ -336,6 +373,24 @@ namespace Okey.Game
                     default: return;
                 }
             }
+            if (dama != null)
+            {
+                switch (cmd.kind)
+                {
+                    case Intent.DamaMove:
+                        if (dama.HandleMove(s, cmd.value, cmd.sub, session.Now)) turns++;
+                        Publish();
+                        return;
+                    case Intent.NewHand:
+                    case Intent.NewMatch:
+                        if (IsHostSeat(s) && dama.Finished) Deal(true);
+                        return;
+                    case Intent.ServeTea: case Intent.Prop: case Intent.SmokeRing: case Intent.CemalReply: case Intent.Emote:
+                    case Intent.Reach: case Intent.Radio: case Intent.StubCigarette: case Intent.FlickCigarette:
+                        break; // çay, sigara, tespih, radyo ve sözler damada da aynı
+                    default: return;
+                }
+            }
             if (pisti != null)
             {
                 switch (cmd.kind)
@@ -393,6 +448,33 @@ namespace Okey.Game
                         return;
                     }
                     if (game.OpenMelds(s, autoGroups).Ok) c.selected = 0;
+                    break;
+                }
+                case Intent.AutoLayoff:
+                {
+                    if (v.Held.HasValue) game.Drop(s);
+                    int laid = 0;
+                    bool swapped = false;
+                    for (int guard = 0; guard < 30; guard++)
+                    {
+                        var cur = game.View(s);
+                        if (!RackLayout.TryFindAutoLayoff(cur, out int mIdx, out int tId, out bool isSwap)) break;
+                        if (!game.AddToMeld(s, mIdx, tId, swap: isSwap).Ok) break;
+                        laid++;
+                        if (isSwap) swapped = true;
+                    }
+                    if (laid > 0)
+                    {
+                        c.selected = 0;
+                        if (clients[s].HasValue)
+                            session.Notify(clients[s].Value, swapped
+                                ? (laid == 1 ? "Okey değiştirildi!" : $"Okey değiştirildi ve {laid - 1} taş işlendi.")
+                                : $"{laid} taş otomatik işlendi.");
+                    }
+                    else if (clients[s].HasValue)
+                    {
+                        session.Notify(clients[s].Value, "Masaya işlenecek uygun taş yok.");
+                    }
                     break;
                 }
                 case Intent.ServeTea:
@@ -804,6 +886,19 @@ namespace Okey.Game
                 if (casino.Tick(session.Now) || session.Now >= nextCasinoPublish) Publish();
                 return;
             }
+            if (dama != null)
+            {
+                if (dama.Finished) return;
+                BotTea(dama.TurnSeat);
+                int ts = dama.TurnSeat;
+                if (!seats[ts].bot)
+                {
+                    TickTurnTimer(ts);
+                    return;
+                }
+                if (dama.Tick(session.Now)) { turns++; Publish(); }
+                return;
+            }
             if (pisti != null)
             {
                 TickPisti();
@@ -816,6 +911,7 @@ namespace Okey.Game
             }
             if (game.Phase == Phase.HandEnd)
             {
+                pending = null;
                 bool changed = false;
                 for (int i = 0; i < 4; i++)
                     if (seats[i].bot && !seats[i].confirmed) changed |= game.ConfirmEnd(i).Ok;
@@ -895,7 +991,11 @@ namespace Okey.Game
             if (turnDeadline <= 0f) ResetTurnTimer();
             if (session.Now >= turnDeadline)
             {
-                if (pisti != null)
+                if (dama != null)
+                {
+                    if (dama.PlayTimeout(activeSeat, session.Now)) turns++;
+                }
+                else if (pisti != null)
                 {
                     int card = PistiBot.Choose(pisti, activeSeat, random, easyBots);
                     pisti.Play(activeSeat, card);
@@ -941,6 +1041,7 @@ namespace Okey.Game
 
         void PublishPisti()
         {
+            bool capturedInBatch = false;
             while (pisti.TryDequeue(out var e))
             {
                 switch (e.Kind)
@@ -954,15 +1055,17 @@ namespace Okey.Game
                         session.Animate(new GameEvent(EventKind.CardPlayed, e.Seat, null, e.CardId));
                         break;
                     case PistiEventKind.Captured:
-                        next += .6f;
+                        capturedInBatch = true;
+                        next += .85f;
                         session.Animate(new GameEvent(EventKind.CardCaptured, e.Seat, null, e.Count));
                         break;
                     case PistiEventKind.Pisti:
-                        next += 1.2f;
+                        capturedInBatch = true;
+                        next += 1.4f;
                         session.Animate(new GameEvent(EventKind.CardPisti, e.Seat, null, e.Points));
                         break;
                     case PistiEventKind.Dealt:
-                        next = Math.Max(next, session.Now + 1.6f);
+                        next = Math.Max(next, session.Now + (capturedInBatch ? 2.9f : 2.1f));
                         session.Animate(new GameEvent(EventKind.CardDeal, e.Seat, null, e.Count));
                         break;
                     case PistiEventKind.HandEnd:
@@ -1014,6 +1117,11 @@ namespace Okey.Game
                         turns++;
                         next = session.Now + Delay;
                     }
+                    if (e.Kind == EventKind.HandEnd)
+                    {
+                        for (int i = 0; i < 4; i++)
+                            if (seats[i].bot) game.ArrangeBotRackAtEnd(i);
+                    }
                     if (e.Kind == EventKind.Finalized) restart = session.Now + 10;
                     if (e.Kind == EventKind.Error)
                     {
@@ -1057,9 +1165,9 @@ namespace Okey.Game
             }
             if (Started && casino == null && parlor == null)
             {
-                int curTurn = pisti != null ? pisti.Turn : game.Turn;
-                int curHand = pisti != null ? pisti.HandNumber : game.HandNumber;
-                bool activePlay = pisti != null ? pisti.Stage == PistiStage.Playing : game.Phase != Phase.HandEnd;
+                int curTurn = dama != null ? dama.TurnSeat : pisti != null ? pisti.Turn : game.Turn;
+                int curHand = dama != null ? dama.MatchNumber : pisti != null ? pisti.HandNumber : game.HandNumber;
+                bool activePlay = dama != null ? !dama.Finished : pisti != null ? pisti.Stage == PistiStage.Playing : game.Phase != Phase.HandEnd;
                 if (!activePlay) { trackedTurn = -1; turnDeadline = 0f; }
                 else if (curTurn != trackedTurn || curHand != trackedHand)
                 {
@@ -1075,6 +1183,7 @@ namespace Okey.Game
                 if (!clients[s].HasValue) continue;
                 var state = parlor != null ? Snapshot.FromParlor(parlor.View(s, session.Now), s, seats, turns, rules)
                     : casino != null ? Snapshot.FromCasino(casino.View(s, session.Now), s, seats, turns, rules)
+                    : dama != null ? Snapshot.FromDama(dama.BuildInfo(), s, seats, turns, dama.MatchNumber, rules)
                     : pisti != null ? Snapshot.FromPisti(pisti, s, seats, turns, rules)
                     : game == null ? new Snapshot { chairs = seats, me = s, mode = mode } : Snapshot.From(game.View(s), seats, turns);
                 if (!Started) state.SetRules(rules);

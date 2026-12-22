@@ -159,6 +159,45 @@ namespace Okey.Tests
             Assert.AreEqual(0.72f, latest.radioVolume, 0.01f);
         }
 
+        [TestCase(8, false)]
+        [TestCase(16, false)]
+        [TestCase(12, true)]
+        [TestCase(20, true)]
+        public void PistiDealTimingMatchesActiveDealAudioDuration(int cards, bool initialDeal)
+        {
+            CardTable.ComputeDealTiming(cards, initialDeal, out float step, out float flight, out float pitch, out float total);
+            Assert.Greater(step, 0.05f);
+            Assert.GreaterOrEqual(flight, 0.30f);
+            Assert.GreaterOrEqual(total, 1.45f, "Kart dağıtma animasyonu çok kısa olmamalı.");
+            float activeAudioLen = (CardTable.DealTrimEnd - CardTable.DealTrimStart) / pitch;
+            Assert.LessOrEqual(activeAudioLen, total + 0.05f, "Deal.wav sesi dağıtım animasyonundan uzun kalmamalı.");
+            Assert.GreaterOrEqual(activeAudioLen, total - 0.25f, "Deal.wav sesi animasyon süresini kapsamalı.");
+        }
+
+        [Test]
+        public void CardTableTrimClipExtractsExactActiveWindow()
+        {
+            const int sr = 48000;
+            var src = AudioClip.Create("MockShuffle", sr * 3, 1, sr, false);
+            try
+            {
+                var samples = new float[sr * 3];
+                for (int i = sr; i < sr * 2; i++) samples[i] = 0.5f;
+                src.SetData(samples, 0);
+
+                var trimmed = CardTable.TrimClip(src, CardTable.ShuffleTrimStart, CardTable.ShuffleTrimEnd, "MockTrim");
+                Assert.NotNull(trimmed);
+                Assert.AreNotSame(src, trimmed);
+                float expected = CardTable.ShuffleTrimEnd - CardTable.ShuffleTrimStart;
+                Assert.AreEqual(expected, trimmed.length, 0.02f);
+                Object.DestroyImmediate(trimmed);
+            }
+            finally
+            {
+                Object.DestroyImmediate(src);
+            }
+        }
+
         sealed class TestSink : IMatchOutput
         {
             readonly System.Action<Snapshot> onDeliver;

@@ -5,6 +5,7 @@ using System.Net.Sockets;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 using Okey.Core;
 using Okey.Game.Audio;
@@ -25,6 +26,7 @@ namespace Okey.Game
         [NonSerialized] public bool autoStart;
         public GameUpdateService Updater { get; private set; }
         public FriendsHub Friends { get; private set; }
+        public MessagingService Messaging { get; private set; }
         public PlayerStats Stats { get; private set; }
         public IMenuMusicController MenuMusic { get; private set; }
         public UpdateCheckResult LastUpdateCheck { get; private set; }
@@ -43,7 +45,7 @@ namespace Okey.Game
         public bool CursorFree => TopDown || EmoteOpen || RadioOpen || ChatOpen || TableCursor;
         // Kumar, kart ve zar masalarında fare imleci hep açık (düğmeler ve fişler Esc'siz tıklanır);
         // sol Alt basılıyken imleç kilitlenir ve fareyle etrafa bakılır.
-        public bool TableCursor => View != null && View.playing && (View.IsCasino || View.IsParlor) && !TopDown &&
+        public bool TableCursor => View != null && View.playing && (View.IsCasino || View.IsParlor || View.IsDama) && !TopDown &&
             UnityEngine.InputSystem.Keyboard.current?.altKey.isPressed != true;
         public float FlipProgress => controls != null ? controls.FlipProgress : 0f;
         public string HoverPrompt => controls?.HoverPrompt;
@@ -103,7 +105,10 @@ namespace Okey.Game
             Stats = new PlayerStats();
             Updater = GameUpdateService.CreateDefault(this);
             Friends = FriendsHub.Attach(this);
+            Messaging = new MessagingService(Friends);
+            Friends.IncomingChat += (senderId, fallbackName, payload) => Messaging.ReceiveIncoming(senderId, fallbackName, payload);
             Friends.FriendAlert += OnFriendAlert;
+            Messaging.MessageArrived += OnFriendMessageArrived;
             var musicObj = new GameObject("MenuMuzigi");
             musicObj.transform.SetParent(transform, false);
             var musicPlayer = musicObj.AddComponent<MenuMusicPlayer>();
@@ -365,6 +370,11 @@ namespace Okey.Game
             ui?.ShowFriendNotice(friend);
         }
 
+        void OnFriendMessageArrived(FriendMessage msg)
+        {
+            ui?.ShowIncomingMessageNotice(msg);
+        }
+
         public void ShowEmote(int seat, int phraseIndex)
         {
             board?.PlayChatPop();
@@ -536,6 +546,23 @@ namespace Okey.Game
             board?.Speak(seat, Voices.Casino(Voices.VoiceFor(View.chairs[seat].avatar), key));
         }
 
+        public void DamaCue(int seat, int code, string message)
+        {
+            board?.DamaCue(seat, code, message);
+            if (View == null) return;
+            if (code == DamaHost.CuePromote && (uint)seat < View.chairs.Length)
+            {
+                string who = seat == View.me ? "Sen" : View.chairs[seat].name;
+                Toast($"♛ {who} Dama yaptı!");
+            }
+            else if (code == DamaHost.CueEnd)
+            {
+                if (seat < 0) Toast("Oyun berabere bitti!");
+                else if ((uint)seat < View.chairs.Length)
+                    Toast(seat == View.me ? "Tebrikler! Türk Damasını kazandın!" : $"{View.chairs[seat].name} kazandı!");
+            }
+        }
+
         public void ShowPisti(int seat, int points)
         {
             if (View == null || (uint)seat >= View.chairs.Length) return;
@@ -586,6 +613,7 @@ namespace Okey.Game
 
         internal void Arrange(int layout) => controls?.Arrange(layout);
         internal void AutoOpen() => controls?.AutoOpen();
+        internal void AutoLayoff() => controls?.AutoLayoff();
         internal bool OverHelpers(Vector2 cursor) => ui != null && ui.OverHelpers(cursor);
 
         public void SetRadioOpen(bool open) => controls?.SetRadioOpen(open);
@@ -625,7 +653,8 @@ namespace Okey.Game
             }
             if (previous != null && previous.playing && !v.matchOver)
             {
-                bool activeNow = v.IsPisti ? (v.pisti != null && v.pisti.stage == 0) : v.phase != Phase.HandEnd;
+                bool activeNow = v.IsDama ? (v.dama != null && v.dama.stage == 0)
+                    : v.IsPisti ? (v.pisti != null && v.pisti.stage == 0) : v.phase != Phase.HandEnd;
                 bool becameMyTurn = activeNow && v.turn == v.me && (previous.turn != v.me || previous.handNumber != v.handNumber);
                 if (becameMyTurn) board?.PlayTurnCue();
             }
@@ -684,6 +713,18 @@ namespace Okey.Game
             {
                 recordedMatchOver = false;
                 recordedHandNo = -1;
+            }
+            if (v.IsDama)
+            {
+                if (v.dama != null && v.matchOver && !recordedMatchOver)
+                {
+                    recordedMatchOver = true;
+                    var myChair = v.chairs[v.me];
+                    bool draw = v.dama.winnerSide < 0;
+                    bool won = !draw && v.dama.winnerSide == v.dama.Side(v.me);
+                    Stats.RecordDamaMatch(won, draw, myChair.matchNet);
+                }
+                return;
             }
             if (!v.IsPisti)
             {
@@ -778,6 +819,15 @@ namespace Okey.Game
             }
             if (v.turn != v.me || Time.time < nextMove || quitAt != 0 || !link) return;
             nextMove = Time.time + .5f;
+            if (v.IsDama)
+            {
+                if (v.dama?.legalMoves?.Length > 0 && v.dama.stage == 0)
+                {
+                    int packed = v.dama.legalMoves[0];
+                    link.Send(Intent.DamaMove, packed / 64, sub: packed % 64);
+                }
+                return;
+            }
             if (v.IsPisti)
             {
                 if (v.pisti?.hand?.Length > 0 && v.pisti.stage == 0) link.Send(Intent.PlayCard, v.pisti.hand[0]);
@@ -817,6 +867,38 @@ namespace Okey.Game
         void LateUpdate() => FrameProbe.EndFrame();
 
         void OnApplicationQuit() => leaving = true;
+
+        void OnApplicationFocus(bool hasFocus) => HandleFocusOrPause(hasFocus);
+
+        void OnApplicationPause(bool pauseStatus) => HandleFocusOrPause(!pauseStatus);
+
+        void HandleFocusOrPause(bool active)
+        {
+            if (Application.isBatchMode) return;
+            if (!active)
+            {
+                controls?.OnFocusChanged(false);
+                ui?.OnFocusChanged(false);
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+                return;
+            }
+            if (Keyboard.current != null && !Keyboard.current.enabled) InputSystem.EnableDevice(Keyboard.current);
+            if (Mouse.current != null && !Mouse.current.enabled) InputSystem.EnableDevice(Mouse.current);
+            InputSystem.Update();
+            controls?.OnFocusChanged(true);
+            ui?.OnFocusChanged(true);
+            if (isActiveAndEnabled) StartCoroutine(RestoreCursorNextFrame());
+        }
+
+        System.Collections.IEnumerator RestoreCursorNextFrame()
+        {
+            yield return null;
+            if (!Application.isFocused || Application.isBatchMode) yield break;
+            if (Keyboard.current != null && !Keyboard.current.enabled) InputSystem.EnableDevice(Keyboard.current);
+            if (Mouse.current != null && !Mouse.current.enabled) InputSystem.EnableDevice(Mouse.current);
+            ui?.SyncCursorForCurrentState();
+        }
 
         // Geliştirici testi: -okeyLookShots <klasör> Karakterim sayfasını açar, birkaç karakter/aksesuar
         // birleşimini PNG olarak kaydeder ve çıkar.
@@ -935,33 +1017,37 @@ namespace Okey.Game
             }
             if (View?.IsParlor == true && RoomRules.IsBoardGame(View.game))
             {
-                // Rehber sayfalarının tahta görselleri (Resources/Rehber/g12_*, g13_*).
-                bool chess = View.game == RoomRules.Satranc;
+                // Rehber sayfalarının tahta görselleri (Resources/Rehber/g13_*).
                 int seat = View.me;
                 static int At(string s) => s.Length == 0 ? -1 : s[0] - 'a' + (s[1] - '1') * 8;
-                var pages = chess
-                    ? new (string pos, string black, string from)[]
-                    {
-                        (Okey.Core.Board.ChessBoard.Start, "", ""), ("4k3/pp3ppp/2p5/4p3/3N4/8/PPP2PPP/4K3 w - - 0 1", "", "d4"),
-                        ("4k3/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQ - 0 1", "", "e1"), ("7k/8/6Q1/8/8/8/6PP/6K1 b - - 0 1", "", "h8"),
-                        ("r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 1", "", "c4")
-                    }
-                    : new (string pos, string black, string from)[]
-                    {
-                        ("a2 b2 c2 d2 e2 f2 g2 h2 a3 b3 c3 d3 e3 f3 g3 h3", "a6 b6 c6 d6 e6 f6 g6 h6 a7 b7 c7 d7 e7 f7 g7 h7", ""),
-                        ("d3 a2 b3 g2 h3", "d4 d6 a7 f7 h6 g7", "d3"), ("D2 a3 g2", "d5 a7 h7 f6", "d2"), ("D2 b3 g2", "f7", ""),
-                        ("a2 b2 c2 d2 e2 f2 g2 h2 a3 b3 c4 d3 e3 f3 g3 h3", "a6 b6 c6 d6 e6 f6 g5 h6 a7 b7 c7 d7 e7 f7 g7 h7", "c4")
-                    };
+                var pages = new (string pos, string from)[]
+                {
+                        (Okey.Core.Board.ChessBoard.Start, ""), ("4k3/pp3ppp/2p5/4p3/3N4/8/PPP2PPP/4K3 w - - 0 1", "d4"),
+                        ("4k3/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQ - 0 1", "e1"), ("7k/8/6Q1/8/8/8/6PP/6K1 b - - 0 1", "h8"),
+                        ("r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 1", "c4")
+                };
                 foreach (var canvas in FindObjectsByType<Canvas>(FindObjectsSortMode.None)) canvas.enabled = false;
                 Match.AutoplayHumans = false;
                 for (int i = 0; i < pages.Length; i++)
                 {
-                    var (pos, black, from) = pages[i];
+                    var (pos, from) = pages[i];
                     board.ShotPose = i == 0 ? (new Vector3(-.75f, 1.75f, -1.35f), Quaternion.Euler(37, 29, 0)) : (new Vector3(0, 2.02f, -1.02f), Quaternion.Euler(55, 0, 0));
                     yield return new WaitForSeconds(.3f);
-                    board.Parlor.Pose(chess ? new Okey.Core.Board.ChessGame(pos.Contains(" b ") ? 1 - seat : seat, pos)
-                        : new Okey.Core.Board.DamaGame(seat, new Okey.Core.Board.DamaBoard(pos, black)), At(from));
+                    board.Parlor.Pose(new Okey.Core.Board.ChessGame(pos.Contains(" b ") ? 1 - seat : seat, pos), At(from));
                     yield return new WaitForEndOfFrame();
+                    ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, $"g{View.game}_{i + 1}.png"));
+                    yield return null;
+                    yield return null;
+                }
+            }
+            if (View?.IsDama == true)
+            {
+                // Dama rehberinin görselleri (Resources/Rehber/g12_*): oyun kendiliğinden ilerlerken beş an.
+                foreach (var canvas in FindObjectsByType<Canvas>(FindObjectsSortMode.None)) canvas.enabled = false;
+                for (int i = 0; i < 5; i++)
+                {
+                    board.ShotPose = i == 0 ? (new Vector3(-.75f, 1.75f, -1.35f), Quaternion.Euler(37, 29, 0)) : (new Vector3(0, 2.02f, -1.02f), Quaternion.Euler(55, 0, 0));
+                    yield return new WaitForSeconds(i == 0 ? .3f : 3.2f);
                     ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, $"g{View.game}_{i + 1}.png"));
                     yield return null;
                     yield return null;

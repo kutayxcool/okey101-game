@@ -255,6 +255,8 @@ namespace Okey.Game
             RoomRules.Batak => "4 kişi, ihaleli tekli, 5 el\nKazanan ortadaki dört bahsi alır",
             RoomRules.BuyukZar => "4 kişi, tek atış\nEn büyük atan ortadaki dört bahsi alır",
             RoomRules.Barbut => "4 kişi, 6-6 kazanır, 1-1 yanar\nKazanan ortadaki dört bahsi alır",
+            RoomRules.Satranc => "2 kişi, kişi başı 10 dakika\nKazanan iki bahsi alır, berabere biterse bahsin geri gelir",
+            RoomRules.Dama => "2 kişi, Türk daması, tek oyun\nKazanan iki bahsi alır, berabere biterse bahsin geri gelir",
             _ => "2 kişi, tek oyun\nKazanan iki bahsi alır, mars bir bahis daha götürür"
         };
 

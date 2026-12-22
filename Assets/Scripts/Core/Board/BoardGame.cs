@@ -20,7 +20,7 @@ namespace Okey.Core.Board
     }
 
     /// <summary>
-    /// İki kişilik tahta oyunu (satranç, dama). Kareler 0..63: a1 = 0, h8 = 63. Beyazı oynayan koltuk
+    /// İki kişilik tahta oyunu (satranç). Kareler 0..63: a1 = 0, h8 = 63. Beyazı oynayan koltuk
     /// kurulurken verilir; süre kişi başınadır ve sırası gelenden düşer.
     /// </summary>
     public abstract class BoardGame

@@ -1,12 +1,11 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Okey.Core.Board;
 
 namespace Okey.Game
 {
-    // Tahta masaları (Satranç, Türk daması) sunucu tarafı: hamle denetimi, kişi başı süre ve botlar.
+    // Satranç masasının sunucu tarafı: hamle denetimi, kişi başı süre ve botlar.
     // Bot konumun kopyasıyla ayrı iş parçacığında düşünür; oyun karesi beklemez.
     internal sealed partial class ParlorHost
     {
@@ -15,16 +14,14 @@ namespace Okey.Game
 
         BoardGame boardGame;
         int whiteSeat = -1; // ilk oyunda rastgele, sonraki her oyunda renkler değişir
-        Task<int[]> thinking;
-        readonly Queue<int> planned = new();
+        Task<int> thinking;
         float boardClock, answerAt;
 
         void StartBoard(float now)
         {
             whiteSeat = whiteSeat < 0 ? random.Next(2) : 1 - whiteSeat;
-            boardGame = rules.Game == Okey.Core.RoomRules.Satranc ? new ChessGame(whiteSeat) : new DamaGame(whiteSeat);
+            boardGame = new ChessGame(whiteSeat);
             thinking = null;
-            planned.Clear();
             boardClock = now;
             answerAt = 0;
         }
@@ -72,42 +69,29 @@ namespace Okey.Game
                 return true;
             }
             if (!IsBot(actor)) return false;
-            if (planned.Count == 0)
+            if (thinking == null)
             {
-                if (thinking == null)
-                {
-                    int level = rules.Skill >= 0 ? rules.Skill : ChessBot.LevelFor(difficulty), seed = random.Next();
-                    if (boardGame is ChessGame chess)
-                    {
-                        var position = chess.Position;
-                        thinking = Task.Run(() => new[] { ChessBot.Choose(position, level, new Random(seed)) });
-                    }
-                    else
-                    {
-                        var position = ((DamaGame)boardGame).Position;
-                        thinking = Task.Run(() => DamaBot.Choose(position, level, new Random(seed)));
-                    }
-                    // Açılışta hızlı, ortada düşünerek oynar.
-                    botAt = Math.Max(botAt, now + 1.1f + (float)random.NextDouble() * Math.Min(3.2f, .8f + boardGame.Plies * .12f));
-                    return false;
-                }
-                if (!thinking.IsCompleted) return false;
-                foreach (int m in thinking.Status == TaskStatus.RanToCompletion ? thinking.Result : new int[0]) planned.Enqueue(m);
-                thinking = null;
-                if (planned.Count == 0) planned.Enqueue(boardGame.Legal[random.Next(boardGame.Legal.Count)]);
+                int level = rules.Skill >= 0 ? rules.Skill : ChessBot.LevelFor(difficulty), seed = random.Next();
+                var position = ((ChessGame)boardGame).Position;
+                thinking = Task.Run(() => ChessBot.Choose(position, level, new Random(seed)));
+                // Açılışta hızlı, ortada düşünerek oynar.
+                botAt = Math.Max(botAt, now + 1.1f + (float)random.NextDouble() * Math.Min(3.2f, .8f + boardGame.Plies * .12f));
+                return false;
             }
-            if (now < botAt) return false;
-            var (f, t, p) = BoardGame.DecodeMove(planned.Dequeue());
-            if (!boardGame.Move(actor, f, t, p)) { planned.Clear(); return false; }
-            botAt = now + .55f; // çoklu alışta adımlar arası
+            if (!thinking.IsCompleted || now < botAt) return false;
+            int move = thinking.Status == TaskStatus.RanToCompletion ? thinking.Result : -1;
+            thinking = null;
+            var (f, t, p) = BoardGame.DecodeMove(boardGame.Legal.Contains(move) ? move : boardGame.Legal[random.Next(boardGame.Legal.Count)]);
+            if (!boardGame.Move(actor, f, t, p)) return false;
+            botAt = now + .55f;
             DrainBoard();
             return true;
         }
 
-        // Taş üstünlüğü, yüzde piyon/taş cinsinden.
+        // Taş üstünlüğü, piyon cinsinden.
         int Lead(int seat)
         {
-            int[] worth = boardGame is ChessGame ? new[] { 0, 1, 3, 3, 5, 9, 0 } : new[] { 0, 1, 4 };
+            int[] worth = { 0, 1, 3, 3, 5, 9, 0 };
             int sum = 0;
             for (int i = 0; i < 64; i++)
             {
@@ -136,8 +120,7 @@ namespace Okey.Game
             info.offer = boardGame.DrawOffer;
             info.ending = boardGame.Ending;
             info.legal = boardGame.Turn == me ? boardGame.Legal.ToArray() : new int[0];
-            info.checkAt = (boardGame as ChessGame)?.CheckedKing ?? -1;
-            info.chain = (boardGame as DamaGame)?.Chain ?? -1;
+            info.checkAt = ((ChessGame)boardGame).CheckedKing;
         }
     }
 }

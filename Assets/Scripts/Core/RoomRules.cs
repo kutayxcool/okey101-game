@@ -17,9 +17,9 @@ namespace Okey.Core
         public bool Doubling { get; set; }
         public bool PartnerDoubling { get; set; }
         public bool Penalties { get; set; } = true;
-        // Kural seti. Yaygın: işlek cezası masadaki her per için, okeyle/elden bitişte ötekiler iki kat yazar,
-        // masadan alınan okey aynı turda kullanılır; Pis Yedili'de As da 8 de atlatır.
-        // Ev kuralları: işlek yalnızca sıradakinin perine bakar, bitişler katlamaz, alınan okey elde tutulabilir; yalnızca 8 atlatır.
+        // Kural seti. Yaygın: işlek cezası masadaki her per için, okeyle/elden bitişte ötekiler iki kat yazar;
+        // Pis Yedili'de As da 8 de atlatır.
+        // Ev kuralları: işlek yalnızca sıradakinin perine bakar, bitişler katlamaz; yalnızca 8 atlatır.
         public static readonly string[] RuleSetNames = { "Yaygın", "Ev Kuralları" };
         public bool HouseRules { get; set; }
         public string RuleSetName => RuleSetNames[HouseRules ? 1 : 0];
@@ -38,22 +38,27 @@ namespace Okey.Core
         private int turnSeconds;
         public int TurnSeconds { get => turnSeconds; set => turnSeconds = value <= 0 ? 0 : Math.Max(15, Math.Min(120, value)); }
 
-        // Masada oynanan oyun: Okey 101 ya da Pişti. Pişti 2 kişi (karşılıklı) veya 4 kişi (eşli) oynanır.
+        // Masada oynanan oyun: Okey 101, Pişti, kumar/kart/zar masaları ve Türk Daması.
         public const int Okey = 0, Pisti = 1, Blackjack = 2, Poker = 3, Roulette = 4,
-            Batak = 5, King = 6, PisYedili = 7, Konken = 8, BuyukZar = 9, Barbut = 10, Tavla = 11, Satranc = 12, Dama = 13;
+            Batak = 5, King = 6, PisYedili = 7, Konken = 8, BuyukZar = 9, Barbut = 10, Tavla = 11, Dama = 12, Satranc = 13;
         public static readonly string[] GameNames = { "Okey 101", "Pişti", "Yirmibir", "Poker", "Rulet",
-            "Batak", "King", "Pis Yedili", "Konken", "Büyük Zar", "Barbut", "Tavla", "Satranç", "Türk Daması" };
+            "Batak", "King", "Pis Yedili", "Konken", "Büyük Zar", "Barbut", "Tavla", "Dama", "Satranç" };
         private int game, pistiTarget = 151;
         public int Game { get => game; set => game = value >= 0 && value < GameNames.Length ? value : Okey; }
         public bool IsCasino => IsCasinoGame(game);
         public static bool IsCasinoGame(int game) => game is Blackjack or Poker or Roulette;
-        // Kart (Batak, King, Pis Yedili, Konken), zar (Büyük Zar, Barbut, Tavla) ve tahta (Satranç, Dama) masaları.
+        // Kart (Batak, King, Pis Yedili, Konken), zar (Büyük Zar, Barbut, Tavla) masaları ve satranç.
         public bool IsParlor => IsParlorGame(game);
-        public static bool IsParlorGame(int game) => game >= Batak;
-        public static bool IsDiceGame(int game) => game is BuyukZar or Barbut or Tavla;
-        public static bool IsBoardGame(int game) => game is Satranc or Dama;
-        // Poker ve rulet 6 kişilik masada; tavla, satranç ve dama 2 kişilik; diğer oyunlar 4 koltuk.
-        public static int SeatsFor(int game) => game is Poker or Roulette ? 6 : game is Tavla or Satranc or Dama ? 2 : 4;
+        public static bool IsParlorGame(int game) => game >= Batak && game <= Tavla || game == Satranc;
+        public static bool IsDiceGame(int game) => game >= BuyukZar && game <= Tavla;
+        public static bool IsBoardGame(int game) => game == Satranc;
+        public bool IsDama => game == Dama;
+        public static bool IsDamaGame(int game) => game == Dama;
+        // Türk Daması kuralları: varsayılan resmi kurallar (en çok taş alma zorunlu, 1'e 1 otomatik beraberlik).
+        public bool DamaMaxCapture { get; set; } = true;
+        public bool DamaOneVsOneDraw { get; set; } = true;
+        // Poker ve rulet 6 kişilik masada, tavla ve satranç 2 kişilik; diğer oyunlar 4 koltuk (dama 0 ve 2 numaralı koltuklarda oynanır).
+        public static int SeatsFor(int game) => game is Poker or Roulette ? 6 : game is Tavla or Satranc ? 2 : 4;
         public int SeatCount => SeatsFor(game);
         public const int MaxSeats = 6;
 

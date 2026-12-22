@@ -17,6 +17,62 @@ namespace Okey.Core
 
         public static int[] Pairs(GameView v) => Layout(v, HandPlanner.BestPairs(v.Hand, v.Okey));
 
+        /// <summary>
+        /// Finds the next valid non-joker tile in the player's hand that can be laid off onto
+        /// an existing table meld (either swapping a table Joker or extending the meld).
+        /// </summary>
+        public static bool TryFindAutoLayoff(GameView v, out int meldIndex, out int tileId, out bool swap)
+        {
+            meldIndex = -1;
+            tileId = -1;
+            swap = false;
+            if (v == null || v.Phase == Phase.HandEnd || v.Table == null || v.Table.Length == 0) return false;
+            bool free = v.Mode == RuleMode.Free;
+            if (!free)
+            {
+                if (v.Seat != v.Turn || v.Phase != Phase.MustDiscard) return false;
+                if (v.Seats[v.Seat].Opening == Opening.None) return false;
+            }
+            var hand = v.Hand.ToArray();
+            if (hand.Length == 0) return false;
+            var ordered = hand.Where(t => !t.IsJoker(v.Okey))
+                .OrderByDescending(t => v.Taken.HasValue && t.Id == v.Taken.Value.Id)
+                .ThenByDescending(t => t.Resolve(v.Okey).Number)
+                .ToArray();
+
+            // 1. Prefer swapping a table Joker first (keeps hand count unchanged).
+            foreach (var tile in ordered)
+            {
+                for (int i = 0; i < v.Table.Length; i++)
+                {
+                    if (v.Table[i].SwapIndex(tile, v.Okey) >= 0)
+                    {
+                        meldIndex = i;
+                        tileId = tile.Id;
+                        swap = true;
+                        return true;
+                    }
+                }
+            }
+
+            // 2. Extend existing table melds (keep at least 1 tile in hand to discard in Strict mode).
+            if (!free && hand.Length <= 1) return false;
+            foreach (var tile in ordered)
+            {
+                for (int i = 0; i < v.Table.Length; i++)
+                {
+                    if (v.Table[i].Extend(tile, v.Okey) != null)
+                    {
+                        meldIndex = i;
+                        tileId = tile.Id;
+                        swap = false;
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
         // "Yere Ser": oyuncunun ıstakada dizdiği perleri olduğu gibi açar (en iyi perleri aramaz).
         // Her sıradaki boşluksuz taş dizileri, kapsadığı taş sayısı en çok olacak şekilde ardışık
         // geçerli perlere (çift modunda ikili çiftlere) bölünür; perin dışında kalan taşlar elde kalır.
