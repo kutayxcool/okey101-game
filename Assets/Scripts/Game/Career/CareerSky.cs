@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Okey.Game
@@ -33,33 +35,49 @@ namespace Okey.Game
             new(24, NightSky, NightRoom, NightRoom, .42f, Moon, 95),
         };
 
-        HouseLayout layout;
+        SkyPlan home, plan;
         Camera eye;
-        float inside = 1;
-        float[] power;
-        Color windowNight;
+        float inside = 1, deep;
+
+        internal SkyPlan Home => home;
 
         internal void Setup(HouseLayout house, Camera camera)
         {
-            layout = house;
             eye = camera;
-            power = new float[layout.SkyLights.Count];
-            for (int i = 0; i < power.Length; i++) power[i] = layout.SkyLights[i].intensity / layout.SkyLights[0].intensity;
-            windowNight = layout.WindowLight.color;
+            home = new SkyPlan { Suns = house.SkyLights, Lamps = house.StreetLamps, Window = house.WindowLight, Zone = HomeZone };
             // Kariyerde gece de sokakta yürünür: lambalar kaldırımı gerçekten aydınlatsın (titreyen lamba kendi hâlinde kalır).
-            foreach (var lamp in layout.StreetLamps.GetComponentsInChildren<Light>(true))
+            foreach (var lamp in home.Lamps.GetComponentsInChildren<Light>(true))
                 if (!lamp.GetComponent<HouseFlicker>()) lamp.intensity *= 5;
-            inside = Indoors() ? 1 : 0;
+            Use(home);
+        }
+
+        /// <summary>Başka mekâna geçildi: ışıklar, sis ve iç/dış ayrımı artık onundur.</summary>
+        internal void Use(SkyPlan next)
+        {
+            plan = next;
+            plan.Remember();
+            RenderSettings.fogStartDistance = 30 * plan.Clear;
+            HouseMode.Far = eye.farClipPlane = 140 * plan.Clear;
+            Settle();
         }
 
         // Evin ve kıraathanenin iç hacmi, ev kökünün yerel uzayında.
-        bool Indoors()
+        static SkyZone HomeZone(Vector3 p)
         {
-            if (CareerMode.AtTable) return true;
-            var p = eye.transform.position;
-            if (Mathf.Abs(p.x) < 6 && Mathf.Abs(p.z) < 4.5f && p.y > -1 || Apartman.Contains(p)) return true;
+            if (Mathf.Abs(p.x) < 6 && Mathf.Abs(p.z) < 4.5f && p.y > -1 || Apartman.Contains(p)) return SkyZone.Inside;
             var k = Quaternion.Euler(0, -Kiraathane.Yaw, 0) * (p - Kiraathane.Center);
-            return Mathf.Abs(k.x) < 7.4f && Mathf.Abs(k.z) < 4.75f;
+            return Mathf.Abs(k.x) < 7.4f && Mathf.Abs(k.z) < 4.75f ? SkyZone.Inside : SkyZone.Outside;
+        }
+
+        SkyZone zone = SkyZone.Inside;
+        // Masadayken ev kökü kaydırılmıştır; oturulan mekânın bölgesi geçerli kalır.
+        SkyZone Zone() => CareerMode.AtTable ? zone == SkyZone.Outside ? SkyZone.Inside : zone : zone = plan.Zone(eye.transform.position);
+
+        void Settle()
+        {
+            var at = Zone();
+            inside = at == SkyZone.Outside ? 0 : 1;
+            deep = at == SkyZone.Sealed ? 1 : 0;
         }
 
         internal void Apply(float minute)
@@ -70,33 +88,67 @@ namespace Okey.Game
             var a = Keys[i - 1];
             var b = Keys[i];
             float t = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(a.Hour, b.Hour, hour));
+            var at = Zone();
+            inside = Mathf.MoveTowards(inside, at == SkyZone.Outside ? 0 : 1, Time.deltaTime * 1.6f);
+            deep = Mathf.MoveTowards(deep, at == SkyZone.Sealed ? 1 : 0, Time.deltaTime * 1.6f);
 
             var sky = Color.Lerp(a.Sky, b.Sky, t);
-            eye.backgroundColor = sky;
-            RenderSettings.fogColor = sky;
-            RenderSettings.fogEndDistance = Mathf.Lerp(a.Far, b.Far, t);
-            inside = Mathf.MoveTowards(inside, Indoors() ? 1 : 0, Time.deltaTime * 1.6f);
-            RenderSettings.ambientLight = Color.Lerp(Color.Lerp(a.Outdoor, b.Outdoor, t), Color.Lerp(a.Indoor, b.Indoor, t), inside);
+            eye.backgroundColor = Color.Lerp(sky, plan.Buried * .5f, deep);
+            RenderSettings.fogColor = eye.backgroundColor;
+            RenderSettings.fogEndDistance = Mathf.Lerp(a.Far, b.Far, t) * plan.Clear;
+            var room = Color.Lerp(a.Indoor, b.Indoor, t) * plan.Room;
+            RenderSettings.ambientLight = Color.Lerp(Color.Lerp(Color.Lerp(a.Outdoor, b.Outdoor, t), room, inside), plan.Buried, deep);
 
             var tint = Color.Lerp(a.Light, b.Light, t);
             float sun = Mathf.Lerp(a.Sun, b.Sun, t);
-            for (int l = 0; l < power.Length; l++)
+            for (int l = 0; l < plan.Suns.Count; l++)
             {
-                layout.SkyLights[l].color = tint;
-                layout.SkyLights[l].intensity = sun * power[l];
+                plan.Suns[l].color = tint;
+                plan.Suns[l].intensity = sun * plan.Power[l];
             }
             bool dark = hour < 7.1f || hour > 17.3f;
-            if (layout.StreetLamps.gameObject.activeSelf != dark) layout.StreetLamps.gameObject.SetActive(dark);
-            // Salon penceresinden giren ışık: gece sokak lambasının turuncusu, gündüz gök ışığı.
-            layout.WindowLight.intensity = dark ? 1.5f : 4;
-            layout.WindowLight.color = dark ? windowNight : Color.Lerp(tint, Color.white, .5f);
+            if (plan.Lamps.gameObject.activeSelf != dark) plan.Lamps.gameObject.SetActive(dark);
+            if (plan.Window)
+            {
+                // Salon penceresinden giren ışık: gece sokak lambasının turuncusu, gündüz gök ışığı.
+                plan.Window.intensity = dark ? 1.5f : 4;
+                plan.Window.color = dark ? plan.WindowNight : Color.Lerp(tint, Color.white, .5f);
+            }
+            plan.Follow?.Invoke(sky, tint, dark ? 0 : Mathf.InverseLerp(.42f, 1, sun));
         }
 
         /// <summary>Ekran görüntüsü çekimi: yumuşak geçişi beklemeden iç/dış ışığı yerleştirir.</summary>
         internal void Snap(float minute)
         {
-            inside = Indoors() ? 1 : 0;
+            Settle();
             Apply(minute);
+        }
+    }
+
+    internal enum SkyZone { Outside, Inside, Sealed }
+
+    // Bir mekânın gökle ilişkisi: dış ışıkları, sokak lambaları, içerisi neresi, sis ne kadar uzak.
+    internal sealed class SkyPlan
+    {
+        public List<Light> Suns = new();
+        public Transform Lamps;              // yalnızca karanlıkta yanar
+        public Light Window;
+        public Func<Vector3, SkyZone> Zone;  // ev kökünün yerelindeki göz konumuna göre
+        public float Clear = 1;              // görüş uzaklığının çarpanı (deniz kıyısında ufuk açıktır)
+        public Color Room = Color.white;     // iç ortam ışığının tonu
+        public Color Buried = new(.12f, .075f, .06f); // penceresiz bodrumun ortam ışığı
+        public Action<Color, Color, float> Follow;    // gök rengi, ışık rengi, gündüz oranı (0 gece)
+
+        internal float[] Power { get; private set; }
+        internal Color WindowNight { get; private set; }
+
+        // Işıkların kurulurken verilen güçleri bir kez okunur; sonra günün saatiyle çarpılır.
+        internal void Remember()
+        {
+            if (Power != null) return;
+            Power = new float[Suns.Count];
+            for (int i = 0; i < Power.Length; i++) Power[i] = Suns[i].intensity / Suns[0].intensity;
+            if (Window) WindowNight = Window.color;
         }
     }
 }

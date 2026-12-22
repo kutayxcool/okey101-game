@@ -17,6 +17,7 @@ namespace Okey.Game
         public static bool Active => root != null;
         internal static Transform Root => root;
         internal static Camera Eye => camera;
+        internal static float Far = 140; // bulunulan mekânın görüş uzaklığı
         static Color skyWas;
         public static HouseLayout Layout { get; private set; }
 
@@ -38,7 +39,7 @@ namespace Okey.Game
             skyWas = camera.backgroundColor;
             previousFov = camera.fieldOfView;
             camera.fieldOfView = 72;
-            camera.farClipPlane = 140;
+            camera.farClipPlane = Far = 140;
             Walker = Shapes.Root(root,"Oyuncu",Layout.Spawn).gameObject.AddComponent<HouseWalker>();
             Walker.Setup(camera,Layout);
             HouseHud.Build(ui);
@@ -67,9 +68,16 @@ namespace Okey.Game
             MoveWorld(Vector3.zero,Quaternion.identity);
             Walker.Suspend(false);
             camera.fieldOfView = 72;
-            camera.farClipPlane = 140;
+            camera.farClipPlane = Far;
             root.GetComponent<HouseVices>().enabled = true;
             HouseHud.Show();
+        }
+
+        // Kariyerde başka semte gidilince evin eşyaları elden bırakılır, televizyon kapanır.
+        internal static void LeaveHome()
+        {
+            root.GetComponent<HouseVices>().PutAway();
+            if (tv.On) tv.Toggle();
         }
 
         static void MoveWorld(Vector3 position,Quaternion rotation)

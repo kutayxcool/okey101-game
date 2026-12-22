@@ -71,6 +71,30 @@ namespace Okey.Tests
             Assert.AreEqual(PropState.TeaMouth, output.views[1].chairs[0].prop);
         }
 
+        // Kariyer müdavimi insanın karşısına adıyla oturur; ikisi de başka bir botla karışmaz.
+        [TestCase(RoomRules.Okey, 2)]
+        [TestCase(RoomRules.Pisti, 2)]
+        [TestCase(RoomRules.Dama, 2)]
+        [TestCase(RoomRules.Tavla, 1)]
+        [TestCase(RoomRules.Satranc, 1)]
+        [TestCase(RoomRules.Barbut, 2)]
+        public void CareerRegularSitsAcross(int game, int seat)
+        {
+            var seen = new Output();
+            var table = new Match(seen, RuleMode.Strict, Difficulty.Hard, new Random(5), new RoomRules { Game = game, Stake = 1000, PistiFour = true })
+            {
+                Guest = new Chair { name = "Emekli Hoca Nazmi", avatar = 4, look = 3 }
+            };
+            Assert.True(table.Join(0, "A", 4));
+            table.Handle(0, new Command { kind = Intent.Start });
+            var chairs = seen.views[0].chairs;
+            Assert.AreEqual("Emekli Hoca Nazmi", chairs[seat].name);
+            Assert.AreEqual(4, chairs[seat].avatar);
+            Assert.AreEqual(3, chairs[seat].look);
+            Assert.True(chairs[seat].bot);
+            Assert.AreEqual(1, chairs.Count(c => c.name == "Emekli Hoca Nazmi"));
+        }
+
         [Test]
         public void PropsAreExclusiveAndOnlyValidChangesReachBothPlayers()
         {

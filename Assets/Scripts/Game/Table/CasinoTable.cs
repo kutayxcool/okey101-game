@@ -1080,6 +1080,7 @@ namespace Okey.Game
         DealerFigure(Transform model, Dictionary<string, Transform> bones)
         {
             this.model = model;
+            boneMap = bones;
             head = bones.TryGetValue("Head", out var h) ? h : null;
             if (head) headRest = head.localRotation;
             left = MakeArm(bones, "Left");
@@ -1095,7 +1096,7 @@ namespace Okey.Game
             return new Arm { upper = u, lower = l, hand = hand, a = Vector3.Distance(u.position, l.position), b = Vector3.Distance(l.position, hand.position) };
         }
 
-        public static DealerFigure Create(Transform room, Vector3 pos, float yaw, int style)
+        public static DealerFigure Create(Transform room, Vector3 pos, float yaw, int style, float bodyScale = SeatedFigure.BodyScale)
         {
             var entries = RoomArt.Current ? RoomArt.Current.characters : null;
             if (entries == null || entries.Length == 0) return null;
@@ -1105,11 +1106,22 @@ namespace Okey.Game
             go.name = "Krupiye";
             go.transform.localPosition = pos;
             go.transform.localRotation = Quaternion.Euler(0, yaw, 0);
-            go.transform.localScale = Vector3.one * SeatedFigure.BodyScale;
+            go.transform.localScale = Vector3.one * bodyScale;
             foreach (var anim in go.GetComponentsInChildren<Animator>()) anim.enabled = false;
             var bones = new Dictionary<string, Transform>();
             foreach (var t in go.GetComponentsInChildren<Transform>(true)) bones[t.name] = t;
             return new DealerFigure(go.transform, bones);
+        }
+
+        readonly Dictionary<string, Transform> boneMap;
+        internal Transform Body => model;
+        internal void Dress(int look) => Cosmetics.Apply(model, boneMap, look);
+
+        /// <summary>Ellerin duruşu; sağ el için verilir, sol el aynasıdır (gövdenin yerelinde).</summary>
+        internal void Rest(Vector3 hand)
+        {
+            if (right != null) right.rest = model.TransformPoint(hand);
+            if (left != null) left.rest = model.TransformPoint(new Vector3(-hand.x, hand.y, hand.z));
         }
 
         public void Reach(Vector3 roomPoint, float seconds)

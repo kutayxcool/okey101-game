@@ -386,6 +386,30 @@ namespace Okey.Tests
         }
 
         [Test]
+        public void MorningAlwaysStartsAtHome()
+        {
+            var c = With(1000);
+            Assert.IsTrue(c.Ride(CareerPlace.Beylerbeyi));
+            Assert.AreEqual(CareerPlace.Beylerbeyi, c.Place);
+            c.Morning(false);
+            Assert.AreEqual(CareerPlace.Home, c.Place);
+        }
+
+        [Test]
+        public void ChessOpponentStrengthFollowsThePerson()
+        {
+            var c = With(1000);
+            Assert.AreEqual(-1, c.OpponentSkill(RoomRules.Dama, 1, false), "Yalnızca satrançta");
+            Assert.AreEqual(4, c.OpponentSkill(RoomRules.Satranc, 0, false));
+            Assert.AreEqual(5, c.OpponentSkill(RoomRules.Satranc, 0, true), "Rövanşa çalışıp gelir");
+            var seen = new System.Collections.Generic.HashSet<int>();
+            for (c.Data.day = 0; c.Data.day < 6; c.Data.day++) seen.Add(c.OpponentSkill(RoomRules.Satranc, -1, false));
+            CollectionAssert.AreEquivalent(new[] { 1, 2, 3 }, seen);
+            Assert.AreEqual(4, CareerState.RulesFor(RoomRules.Satranc, 500, 4).Skill);
+            Assert.AreEqual(-1, CareerState.RulesFor(RoomRules.Okey, 500).Skill);
+        }
+
+        [Test]
         public void GoodBedWakesAnHourEarlierOnlyAfterSleep()
         {
             var c = With(6000);

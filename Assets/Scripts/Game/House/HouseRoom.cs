@@ -333,13 +333,14 @@ namespace Okey.Game
     internal sealed class HouseFlicker : MonoBehaviour
     {
         internal Transform Tube;
+        internal float Power=2;
         Light source;
         void Awake() => source=GetComponent<Light>();
         void Update()
         {
             float t=Time.time%11.3f;
             bool dim=t<.06f || t>.14f && t<.19f;
-            source.intensity=dim ? .44f : 2;
+            source.intensity=dim ? Power*.22f : Power;
             if (Tube.gameObject.activeSelf==dim) Tube.gameObject.SetActive(!dim);
         }
     }

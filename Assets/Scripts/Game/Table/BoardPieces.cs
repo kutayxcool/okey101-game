@@ -164,7 +164,7 @@ namespace Okey.Game
         }
 
         // Kulak kesme: saat yönünün tersine verilen içbükey çokgeni üçgenlere ayırır.
-        static List<(int, int, int)> Ears(Vector2[] p)
+        internal static List<(int, int, int)> Ears(Vector2[] p)
         {
             float Cross(Vector2 a, Vector2 b, Vector2 c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
             var left = new List<int>();

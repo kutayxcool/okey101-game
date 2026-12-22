@@ -139,12 +139,17 @@ namespace Okey.Core.Career
         };
 
         /// <summary>Kariyer masasının kuralları. Oyuncunun kayıtlı oda ayarlarına dokunmaz.</summary>
-        public static RoomRules RulesFor(int game, int stake) => new RoomRules
+        public static RoomRules RulesFor(int game, int stake, int skill = -1) => new RoomRules
         {
-            Game = game, Stake = stake, Rounds = 3, Assisted = true, Penalties = true,
+            Game = game, Stake = stake, Skill = skill, Rounds = 3, Assisted = true, Penalties = true,
             PistiFour = true, PistiTarget = 101, BatakVariant = 0, BatakHands = 5, TurnSeconds = 0
         };
 
+        public static readonly string[] SkillNames = { "Yeni öğreniyor", "Acemi", "Orta", "İyi", "Usta", "Çok usta" };
+
+        /// <summary>Satranç rakibinin gücü (ChessBot): boş masaya her gün başka biri oturur, müdavim rövanşa çalışıp gelir.</summary>
+        public int OpponentSkill(int game, int regular, bool asRematch) =>
+            game != RoomRules.Satranc ? -1 : regular >= 0 ? asRematch ? 5 : 4 : 1 + (Data.day * 5 + 1) % 3;
 
         /// <summary>Bu bahisle masaya oturulabilir mi? Oturulamıyorsa sebebini söyler.</summary>
         public bool CanPlay(int game, int stake, out string reason, CareerVenue venue = CareerVenue.Cicek)
@@ -242,6 +247,7 @@ namespace Okey.Core.Career
         {
             if (!Running) return new MorningReport(0, false, 0, 0, Phase);
             Forfeit();
+            Data.place = (int)CareerPlace.Home; // nerede sabahlarsa sabahlasın evinde uyanır
             Data.day++;
             Data.minute = slept && Owns(CareerGoods.Bed) ? RestedMinute : WakeMinute;
             Data.money += DailyMoney;

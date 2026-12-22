@@ -25,24 +25,31 @@ namespace Okey.Game
             foreach (var (table, chair, style, outfit) in Regulars)
             {
                 var t = d.TeaTables[table];
-                Transform at = null;
-                int n = 0;
-                foreach (Transform c in t)
-                    if (c.name == "Sandalye" && n++ == chair) { at = c; break; }
-                if (!at) continue;
-                // Oturan figürün kökü masanın içindedir; kalçası sandalyenin üstüne gelir.
-                var seat = Root(t, "Müşteri", at.localPosition + at.localRotation * new Vector3(0, 0, SeatedFigure.HipDepth - .05f));
-                seat.localRotation = at.localRotation;
-                var figure = SeatedFigure.Create(seat, style, false, 1);
-                if (figure == null) { Object.Destroy(seat.gameObject); continue; }
-                figure.Dress(Cosmetics.Set(0, Cosmetics.Slot.Outfit, outfit));
-                var guest = seat.gameObject.AddComponent<Patron>();
-                guest.Init(figure, table, guests.Count, Kiraathane.Tables[table].game == RoomRules.Okey);
-                guests.Add(guest);
+                var guest = Seat(t, chair, style, outfit, table, guests.Count, Kiraathane.Tables[table].game == RoomRules.Okey);
+                if (guest) guests.Add(guest);
             }
             var cemal = new CemalBody(live, TeaMan.Stove, 90, 1);
             d.TeaMan = cemal.Frame.gameObject.AddComponent<TeaMan>();
             d.TeaMan.Init(cemal, guests);
+        }
+
+        /// <summary>Masanın verilen sandalyesine bir müşteri oturtur.</summary>
+        internal static Patron Seat(Transform table, int chair, int style, int outfit, int tableIndex, int index, bool okey)
+        {
+            Transform at = null;
+            int n = 0;
+            foreach (Transform c in table)
+                if (c.name == "Sandalye" && n++ == chair) { at = c; break; }
+            if (!at) return null;
+            // Oturan figürün kökü masanın içindedir; kalçası sandalyenin üstüne gelir.
+            var seat = Root(table, "Müşteri", at.localPosition + at.localRotation * new Vector3(0, 0, SeatedFigure.HipDepth - .05f));
+            seat.localRotation = at.localRotation;
+            var figure = SeatedFigure.Create(seat, style, false, 1);
+            if (figure == null) { Object.Destroy(seat.gameObject); return null; }
+            figure.Dress(Cosmetics.Set(0, Cosmetics.Slot.Outfit, outfit));
+            var guest = seat.gameObject.AddComponent<Patron>();
+            guest.Init(figure, tableIndex, index, okey);
+            return guest;
         }
 
         // Kıraathane sesleri: ayarlardan kapatılabilir; oyuncu okey dışında bir masadayken susar.
@@ -280,6 +287,10 @@ namespace Okey.Game
             timer = 7;
         }
 
+        float attendUntil;
+        /// <summary>Oyuncu konuşuyor: durup yüzünü ona döner.</summary>
+        internal void Attend(float seconds) => attendUntil = Time.time + seconds;
+
         // Oyuncu masaya oturunca ocağa döner. Koridoru kapatan masalarda (2, 4, 5) ocaktan ayrılmaz.
         internal void TableTaken(int seated)
         {
@@ -302,6 +313,12 @@ namespace Okey.Game
             var player = transform.parent.InverseTransformPoint(eye.transform.position);
             if (!KiraathanePeople.Near(player, this, ref shown)) return;
             float dt = Time.deltaTime;
+            if (Time.time < attendUntil && !CareerMode.AtTable)
+            {
+                body.TurnTo(new Vector3(player.x, 0, player.z), dt);
+                body.Idle(dt);
+                return;
+            }
             if (step < path.Count && InTheWay(player))
             {
                 body.Idle(dt);

@@ -152,13 +152,22 @@ namespace Okey.Game
             Publish();
         }
 
+        /// <summary>Kariyerde masanın müdavimi: insanın karşısındaki koltuğa adıyla oturur.</summary>
+        internal Chair Guest;
+
         void SeatBots()
         {
+            int host = Array.FindIndex(clients, c => c.HasValue), across = (Math.Max(0, host) + N / 2) % N;
             for (int s = 0; s < N; s++)
             {
                 if (clients[s].HasValue) continue;
                 if (!SeatInPlay(s)) { seats[s] = new Chair { discards = new int[0] }; continue; }
-                int avatar = Enumerable.Range(0, Avatars.Count).Where(a => !seats.Any(c => c.name != null && c.avatar == a)).DefaultIfEmpty(s % Avatars.Count).First();
+                if (Guest != null && s == across)
+                {
+                    seats[s] = new Chair { name = Guest.name, bot = true, avatar = Guest.avatar, look = Guest.look };
+                    continue;
+                }
+                int avatar = Enumerable.Range(0, Avatars.Count).Where(a => a != Guest?.avatar && !seats.Any(c => c.name != null && c.avatar == a)).DefaultIfEmpty(s % Avatars.Count).First();
                 seats[s] = new Chair { name = "Bot · " + Avatars.BotNames[avatar],
                     bot = true, avatar = avatar, look = Cosmetics.Random(new Random(avatar * 7919 + s)) }; // Ayrı kaynak: dağıtımın rastgele akışını değiştirmez.
             }

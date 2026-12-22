@@ -42,5 +42,7 @@ namespace Okey.Game
         public readonly List<Light> SkyLights = new();
         public Transform StreetLamps;
         public Light WindowLight;
+        // Kendi sözü olan kapılar: (açarken, kapatırken).
+        public readonly Dictionary<Transform, (string open, string close)> DoorPrompts = new();
     }
 }

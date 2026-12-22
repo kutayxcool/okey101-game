@@ -24,11 +24,7 @@ namespace Okey.Game
             Instance=this;
             walker=player;
             eye=camera.transform;
-            foreach (var seat in layout.Seats) BindSpot(seat,false);
-            foreach (var bed in layout.Beds) BindSpot(bed,true);
-            for (int i=0;i<layout.RoomDoors.Count;i++)
-                Hinge(layout.RoomDoors[i],layout.RoomDoorOpenAngles[i],"Kapıyı",true);
-            foreach (var door in layout.SwingDoors) DoubleDoor(door);
+            Bind(layout);
             for (int i=0;i<layout.CabinetDoors.Count;i++)
                 Hinge(layout.CabinetDoors[i],layout.CabinetOpenAngles[i],"Dolabı",false);
             Hinge(layout.FridgeDoor,-105,"Buzdolabını",false,layout.FridgeLight);
@@ -37,6 +33,19 @@ namespace Okey.Game
             var power=layout.TvBody.gameObject.AddComponent<HouseInteractable>();
             power.DynamicPrompt=()=>tv.On ? "Televizyonu kapat" : "Televizyonu aç";
             power.Use=tv.Toggle;
+        }
+
+        /// <summary>Bir mekânın oturma yerlerini ve kapılarını çalışır hâle getirir (ev ve kariyerin diğer mekânları).</summary>
+        internal void Bind(HouseLayout layout)
+        {
+            foreach (var seat in layout.Seats) BindSpot(seat,false);
+            foreach (var bed in layout.Beds) BindSpot(bed,true);
+            for (int i=0;i<layout.RoomDoors.Count;i++)
+            {
+                var door=layout.RoomDoors[i];
+                Hinge(door,layout.RoomDoorOpenAngles[i],"Kapıyı",true,null,layout.DoorPrompts.TryGetValue(door,out var say) ? say : null);
+            }
+            foreach (var door in layout.SwingDoors) DoubleDoor(door);
         }
 
         void OnDisable()
@@ -92,10 +101,14 @@ namespace Okey.Game
                 return;
             }
             var target=FindTarget();
+            Seen=target ? target.CurrentPrompt : null;
             HouseHud.Focus(target);
             HouseHud.SetPrompt(target ? "[E] "+target.CurrentPrompt : "");
             if (use && target) target.Use?.Invoke();
         }
+
+        /// <summary>Şu an bakılan nesnenin yazısı (denemeler için).</summary>
+        internal string Seen { get; private set; }
 
         HouseInteractable FindTarget()
         {
@@ -173,7 +186,7 @@ namespace Okey.Game
             return false;
         }
 
-        void Hinge(Transform pivot,float angle,string label,bool room,Light fridge=null)
+        void Hinge(Transform pivot,float angle,string label,bool room,Light fridge=null,(string open,string close)? say=null)
         {
             var action=pivot.gameObject.AddComponent<HouseInteractable>();
             var source=HouseSounds.Source(pivot);
@@ -183,7 +196,7 @@ namespace Okey.Game
             float side=-Mathf.Sign(angle);
             bool open=Mathf.Abs(yawNow)>1, running=false;
             action.Available=()=>!running;
-            action.DynamicPrompt=()=>label+(open ? " kapat" : " aç");
+            action.DynamicPrompt=()=>say is { } own ? open ? own.close : own.open : label+(open ? " kapat" : " aç");
             action.Use=()=>
             {
                 if (running) return;

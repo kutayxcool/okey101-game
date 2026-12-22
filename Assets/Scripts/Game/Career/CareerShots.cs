@@ -80,6 +80,9 @@ namespace Okey.Game
             if (Runs("oyun")) yield return Games();
             if (Runs("gece")) yield return Nights();
             if (Runs("un")) yield return Fame();
+            if (Runs("beyler")) yield return Beyler();
+            if (Runs("isler")) yield return Errands();
+            if (Runs("mudavim")) yield return RegularTables();
             ui.LeaveHouse();
             yield return new WaitForSecondsRealtime(1.5f);
             Check(!CareerMode.Active && !HouseMode.Active, "ana menüye dönüldü");
@@ -218,6 +221,224 @@ namespace Okey.Game
             yield return Go("daireye giriş", -4.6f, .9f, 0, true);
             Check(Mathf.Abs(walker.transform.position.y) < .05f && walker.transform.position.x > -5, "koşarak daireye dönüldü");
             Debug.Log($"OKEY kariyer en uzun adım {slowest:F1} sn");
+        }
+
+        static Vector3 B(float x, float y, float z) => Beylerbeyi.Offset + new Vector3(x, y, z);
+
+        static IEnumerator Arrive(CareerPlace place)
+        {
+            Runner.Travel(place);
+            for (float until = Time.realtimeSinceStartup + 25; Runner.Busy && Time.realtimeSinceStartup < until;) yield return null;
+            Check(CareerMode.State.Place == place && Runner.Places.Current == place, $"varış {place}, saat {CareerMode.State.Clock}, para {CareerMode.State.Money}");
+            yield return Shot("yol_" + place);
+            yield return new WaitForSeconds(4.1f); // varış yazısı kaybolsun
+        }
+
+        // Otobüs durağı, yolculuk ve Beylerbeyi'nin üst katı.
+        static IEnumerator Beyler()
+        {
+            var ui = Bootstrap.Current.UI;
+            var data = CareerMode.State.Data;
+            data.minute = 11 * 60;
+            data.money = 5000;
+            bool Pick(int n) => picks == null || System.Array.IndexOf(picks, n) >= 0; // 0 yol, 1 öğle, 2 akşam, 3 gece, 4 ayrıntı
+            var stop = StreetBuilder.Offset + BusStop.Home;
+            if (Pick(0)) yield return View("a0_durak", stop + new Vector3(4.6f, 1.7f, 2.6f), stop + new Vector3(0, 1.2f, 0));
+            if (Pick(0))
+            {
+                ui.CareerBusPanel();
+                yield return new WaitForSecondsRealtime(.4f);
+                yield return Shot("a1_durak_sayfa");
+                ui.CloseCareerPage();
+            }
+            float from = Time.realtimeSinceStartup;
+            yield return Arrive(CareerPlace.Beylerbeyi);
+            Debug.Log($"OKEY kariyer ilk varış {Time.realtimeSinceStartup - from:F1} sn");
+            Check(data.money == 4950, $"bilet alındı, para={data.money}");
+            yield return Shot("a2_varis");
+            foreach (float hour in new[] { 12f, 17.6f, 22f })
+            {
+                if (!Pick(hour < 13 ? 1 : hour < 18 ? 2 : 3)) continue;
+                data.minute = hour * 60;
+                string h = $"{hour:00}";
+                yield return View($"b{h}_cephe", B(4.5f, 1.7f, -8.2f), B(9.4f, 2.9f, 0));
+                yield return View($"b{h}_giristen", B(9, 1.65f, 1.3f), B(8.6f, 1.25f, 9));
+                yield return View($"b{h}_teras", B(5.5f, 1.65f, 13.9f), B(-1, 1.8f, 30));
+                if (hour == 17.6f) continue;
+                yield return View($"b{h}_kose", B(17.3f, 1.75f, 4.0f), B(6, .9f, 9.5f));
+                yield return View($"b{h}_deniz", B(10.3f, 1.65f, 9.6f), B(10.6f, 1.45f, 13));
+                yield return View($"b{h}_ocak", B(12.7f, 1.65f, 2.2f), B(16.2f, 1.2f, 1.9f));
+                yield return View($"b{h}_wc", B(3.5f, 1.65f, 1.5f), B(1.2f, 1.15f, 4.4f));
+            }
+            if (Pick(4)) yield return BeylerDetails();
+            if (!Pick(0)) yield break;
+            // Kare süresi.
+            foreach (var (name, pos, at) in new[] { ("salon", B(17.3f, 1.75f, 4.0f), B(6, .9f, 9.5f)), ("cephe", B(4.5f, 1.7f, -8.2f), B(9.4f, 2.9f, 0)), ("teras", B(5.5f, 1.65f, 13.9f), B(-1, 1.8f, 30)) })
+            {
+                Look(pos, at);
+                yield return FrameTime("beylerbeyi " + name);
+            }
+            yield return Arrive(CareerPlace.Home);
+            yield return Shot("e1_eve_donus");
+        }
+
+        // Eşitleme ve sınır kapalıyken 40 karenin ortalaması.
+        static IEnumerator FrameTime(string name)
+        {
+            int sync = QualitySettings.vSyncCount, cap = Application.targetFrameRate;
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = -1;
+            for (int i = 0; i < 10; i++) yield return null;
+            float start = Time.realtimeSinceStartup;
+            for (int i = 0; i < 40; i++) yield return null;
+            Debug.Log($"OKEY kariyer kare {name} {(Time.realtimeSinceStartup - start) * 25:F1} ms");
+            QualitySettings.vSyncCount = sync;
+            Application.targetFrameRate = cap;
+        }
+
+        // Cemal Dayı'nın üç işi: çay, paket, "şunu yen". Konuşma, elde taşınan ve ödül.
+        static IEnumerator Errands()
+        {
+            var ui = Bootstrap.Current.UI;
+            var s = CareerMode.State;
+            var data = s.Data;
+            var errands = Runner.Errands;
+            data.money = 1000;
+            data.minute = 14 * 60;
+            var cemal = HouseMode.Layout.TeaMan;
+            Vector3 At(Vector3 local) => HouseMode.Root.InverseTransformPoint(cemal.transform.parent.TransformPoint(local));
+            data.day = 0;
+            Look(At(new(4.6f, 1.65f, 1.6f)), At(cemal.transform.localPosition + Vector3.up * 1.4f));
+            yield return new WaitForSecondsRealtime(.4f);
+            cemal.Attend(6);
+            yield return new WaitForSecondsRealtime(1.2f);
+            yield return Shot("g0_cemal");
+            ui.CareerCemal();
+            yield return new WaitForSecondsRealtime(.4f);
+            yield return Shot("g1_cay_isi");
+            ui.CloseCareerPage();
+            errands.Take();
+            yield return null;
+            Check(s.Quest == CareerQuest.Tea && !s.QuestReady, "çay işi alındı");
+            var guests = HouseMode.Root.GetComponentsInChildren<Patron>();
+            int given = 0;
+            foreach (var g in guests)
+            {
+                var give = g.GetComponent<HouseInteractable>();
+                if (!give.Available()) continue;
+                var face = g.transform.TransformPoint(new Vector3(.75f, 1.5f, .35f));
+                Look(HouseMode.Root.InverseTransformPoint(face), HouseMode.Root.InverseTransformPoint(g.transform.TransformPoint(new(0, 1.05f, -SeatedFigure.HipDepth))));
+                yield return new WaitForSecondsRealtime(.25f);
+                if (given == 1) yield return Shot("g2_cay_ver");
+                Check(Prompted().Contains("Çayını ver"), $"müşteri {given + 1} seçildi: {Prompted()}");
+                give.Use();
+                given++;
+            }
+            Check(given == CareerState.TeaCups && s.QuestReady, $"çay dağıtıldı, {given} bardak");
+            errands.Finish();
+            Check(data.money == 1300 && data.fame == 8 && !s.QuestOffered, $"çay ödülü, para={data.money} ün={data.fame}");
+            ui.CareerCemal();
+            yield return new WaitForSecondsRealtime(.3f);
+            yield return Shot("g3_is_yok");
+            ui.CloseCareerPage();
+
+            data.day = 1;
+            errands.Take();
+            Check(s.Quest == CareerQuest.Parcel, "paket işi alındı");
+            yield return Arrive(CareerPlace.Beylerbeyi);
+            Look(B(13.2f, 1.62f, 1.75f), B(15.6f, 1.35f, 1.75f));
+            yield return new WaitForSecondsRealtime(.4f);
+            yield return Shot("g4_paket");
+            Check(Prompted().Contains("paket"), "Hamdi seçildi: " + Prompted());
+            Runner.TalkToKeeper(Beylerbeyi.Keeper);
+            Check(s.QuestReady, "paket teslim edildi");
+            errands.Finish();
+            data.day = 2;
+            errands.Take();
+            Check(s.Quest == CareerQuest.Beat, $"yenme işi: {CareerRegulars.All[data.questTarget].Name}");
+            ui.CareerCemal();
+            yield return new WaitForSecondsRealtime(.3f);
+            yield return Shot("g5_yen");
+            ui.CloseCareerPage();
+            data.beaten[1] = 1;
+            data.rematch[1] = data.day + 1;
+            data.rematchStake[1] = 2000;
+            data.money = 40000;
+            ui.ToggleCareerBook();
+            yield return new WaitForSecondsRealtime(.3f);
+            yield return Shot("g6_defter");
+            ui.CloseCareerPage();
+            ui.CareerSitPanel(TableOf(1));
+            yield return new WaitForSecondsRealtime(.3f);
+            yield return Shot("g7_rovans");
+            ui.CloseCareerPage();
+            ui.CareerSitPanel(TableOf(0));
+            yield return new WaitForSecondsRealtime(.3f);
+            yield return Shot("g8_nazmi");
+            ui.CloseCareerPage();
+        }
+
+        static string Prompted() => HouseInteraction.Instance.Seen ?? "";
+        static int TableOf(int regular)
+        {
+            for (int i = 0; i < Runner.Tables.Count; i++) if (Runner.Tables[i].Regular == regular) return i;
+            return -1;
+        }
+
+        // Beylerbeyi masaları: müdavim karşıya adıyla oturur; galibiyet, ün ve rövanş işler.
+        static IEnumerator RegularTables()
+        {
+            var app = Bootstrap.Current;
+            var s = CareerMode.State;
+            var data = s.Data;
+            yield return Arrive(CareerPlace.Beylerbeyi);
+            for (int t = 0; t < Runner.Tables.Count; t++)
+            {
+                var spot = Runner.Tables[t];
+                if (spot.Venue != CareerVenue.Beylerbeyi || picks != null && System.Array.IndexOf(picks, t) < 0) continue;
+                data.money = 30000;
+                data.minute = 15 * 60;
+                data.diceToday = 0;
+                string game = RoomRules.GameNames[spot.Game];
+                Runner.Sit(t, 1000);
+                for (float until = Time.realtimeSinceStartup + 25; (Runner.Busy || app.View == null || !app.View.playing) && Time.realtimeSinceStartup < until;) yield return null;
+                Check(CareerMode.AtTable && app.View != null && app.View.playing, $"masa {t} {game} açıldı");
+                yield return new WaitForSecondsRealtime(1.2f);
+                yield return Shot($"h{t:00}_masa");
+                if (spot.Regular >= 0)
+                {
+                    string name = CareerRegulars.All[spot.Regular].Name, seated = "";
+                    foreach (var c in app.View.chairs) seated += c.name + " | ";
+                    Check(seated.Contains(name), $"masa {t}: {seated}");
+                    int fame = data.fame;
+                    long before = data.money;
+                    Runner.Settle(1000);
+                    Check(data.beaten[spot.Regular] == 1 && data.fame >= fame + CareerState.RegularFame && data.rematchStake[spot.Regular] == 2000,
+                        $"{name} yenildi, ün {fame}→{data.fame}, para {before}→{data.money}, rövanş {data.rematchStake[spot.Regular]}");
+                    yield return new WaitForSecondsRealtime(3);
+                    yield return Shot($"h{t:00}_sonuc");
+                }
+                app.Leave();
+                for (float until = Time.realtimeSinceStartup + 20; (CareerMode.AtTable || Runner.Busy) && Time.realtimeSinceStartup < until;) yield return null;
+                Check(!CareerMode.AtTable, $"masa {t} bırakıldı, para={data.money}");
+            }
+        }
+
+        static IEnumerator BeylerDetails()
+        {
+            CareerMode.State.Data.minute = 14 * 60;
+            yield return View("c1_satranc", B(5.2f, 1.6f, 10.4f), B(3.6f, .8f, 11.5f));
+            yield return View("c2_okey", B(6.1f, 1.65f, 5.9f), B(4.2f, .8f, 7.5f));
+            yield return View("c3_soba", B(8.6f, 1.6f, 3.6f), B(10.3f, 1.0f, 5.1f));
+            yield return View("c4_akvaryum", B(15.4f, 1.6f, 5.0f), B(17.6f, 1.15f, 5.3f));
+            yield return View("c5_gazetelik", B(4.0f, 1.6f, 9.6f), B(1.8f, 1.3f, 8.6f));
+            yield return View("c6_lavabo", B(3.4f, 1.65f, 2.6f), B(1.2f, 1.2f, .1f));
+            yield return View("c7_teras_masa", B(17.8f, 1.6f, 13.8f), B(12.4f, .5f, 15.3f));
+            yield return View("c8_cephe_yakin", B(6.4f, 1.6f, -3.6f), B(9.6f, 1.7f, 0));
+            yield return View("c9_pano", B(14.6f, 1.6f, 5.9f), B(16.1f, 1.8f, 3.7f));
+            yield return View("d1_hamdi", B(13.4f, 1.62f, 1.75f), B(15.6f, 1.45f, 1.75f));
+            yield return View("d2_yali_yolu", B(-9, 1.65f, -3.6f), B(9, 2.6f, -1.5f));
+            yield return View("d3_ust", B(9, 3.3f, .6f), B(9, 0, 8));
         }
 
         // Kıraathanenin yerelindeki nokta, ev uzayında.
