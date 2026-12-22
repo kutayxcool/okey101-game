@@ -321,15 +321,6 @@ namespace Okey.Game
             return (pos + Vector3.up * .05f, rot);
         }
 
-        void PlayDealSound(float vol = .85f)
-        {
-            if (!audio) return;
-            var clip = dealClip ? dealClip : flick;
-            if (!clip) return;
-            audio.pitch = Random.Range(.93f, 1.08f);
-            audio.PlayOneShot(clip, vol);
-        }
-
         public void Animate(EventKind kind, int seat, int value)
         {
             if (kind == EventKind.CardPlayed)
@@ -340,14 +331,18 @@ namespace Okey.Game
                     lastPlayedCard = value;
                     lastPlayedSeat = seat;
                 }
-                PlayDealSound(.9f);
+                if (audio && flick)
+                {
+                    audio.pitch = Random.Range(.93f, 1.08f);
+                    audio.PlayOneShot(flick, .9f);
+                }
             }
             else if (kind is EventKind.CardCaptured or EventKind.CardPisti)
             {
-                if (audio)
+                if (audio && sweep)
                 {
-                    audio.pitch = kind == EventKind.CardPisti ? 1.12f : Random.Range(.96f, 1.05f);
-                    audio.PlayOneShot(dealClip ? dealClip : sweep, .85f);
+                    audio.pitch = kind == EventKind.CardPisti ? 1.15f : 1f;
+                    audio.PlayOneShot(sweep, .85f);
                 }
             }
             else if (kind == EventKind.CardDeal)
@@ -355,8 +350,17 @@ namespace Okey.Game
                 pendingDealAnim = true;
                 if (audio)
                 {
-                    audio.pitch = Random.Range(.97f, 1.03f);
-                    audio.PlayOneShot(shuffleClip ? shuffleClip : sweep, .85f);
+                    bool initialShuffle = info == null || info.deck >= 36;
+                    if (initialShuffle && shuffleClip)
+                    {
+                        audio.pitch = Random.Range(.97f, 1.03f);
+                        audio.PlayOneShot(shuffleClip, .85f);
+                    }
+                    else
+                    {
+                        audio.pitch = Random.Range(.96f, 1.05f);
+                        audio.PlayOneShot(dealClip ? dealClip : sweep, .9f);
+                    }
                 }
             }
         }
@@ -384,7 +388,7 @@ namespace Okey.Game
                     float delay = dealing ? .22f + dealIndex * .075f : dealIndex * .045f;
                     dealIndex++;
                     var pose = HandPose(me, k, hand.Length);
-                    faces[id].MoveDelayed(pose.Item1, pose.Item2, Mathf.Lerp(HandScale, 1.55f, topDownBlend), delay, .07f, () => PlayDealSound(.65f));
+                    faces[id].MoveDelayed(pose.Item1, pose.Item2, Mathf.Lerp(HandScale, 1.55f, topDownBlend), delay, .07f);
                 }
             }
             var pile = info.pile ?? new int[0];
@@ -407,7 +411,7 @@ namespace Okey.Game
                 {
                     float delay = .22f + dealIndex * .075f;
                     dealIndex++;
-                    m.MoveDelayed(pPose.Item1, pPose.Item2, PileScale, delay, .06f, () => PlayDealSound(.65f));
+                    m.MoveDelayed(pPose.Item1, pPose.Item2, PileScale, delay, .06f);
                 }
                 else
                 {
@@ -483,7 +487,7 @@ namespace Okey.Game
                 if (i >= prevCount && dealing)
                 {
                     float delay = .22f + (dealIndex++) * .065f;
-                    list[i].MoveDelayed(targetPose.Item1, targetPose.Item2, size, delay, .065f, () => PlayDealSound(.5f));
+                    list[i].MoveDelayed(targetPose.Item1, targetPose.Item2, size, delay, .065f);
                 }
                 else
                 {

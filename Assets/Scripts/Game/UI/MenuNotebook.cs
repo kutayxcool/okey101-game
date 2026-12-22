@@ -58,7 +58,7 @@ namespace Okey.Game
         readonly List<Item> items = new();
         Item footer, nameItem, backItem;
         Text balanceLabel, musicIconLabel;
-        Image musicIconRing;
+        Image musicIconRing, musicSlash;
         RectTransform canvasRect, pencilShadow;
         public RectTransform ContentRoot { get; private set; }
         CanvasGroup group;
@@ -148,7 +148,7 @@ namespace Okey.Game
             if (balanceLabel) balanceLabel.text = text ?? "";
         }
 
-        // Defterin sağ üst köşesinde el çizimi nota simgesiyle müzik aç/kapa düğmesi.
+        // Defterin sağ üst köşesinde el çizimi nota simgesiyle müzik aç/kapa düğmesi (kapalıyken üstü çizili).
         public void AddCornerMusicToggle(bool enabled, Func<bool> onToggle)
         {
             if (!canvasRect) return;
@@ -156,9 +156,12 @@ namespace Okey.Game
             var hit = root.gameObject.AddComponent<Image>();
             hit.color = new Color(1, 1, 1, 0);
             hit.raycastTarget = true;
-            musicIconRing = Img(root, "Halka", ringSprite, 0, 0, 62f, 62f, enabled ? InkGreen : Pencil);
+            musicIconRing = Img(root, "Halka", ringSprite, 0, 0, 62f, 62f, enabled ? InkGreen : InkRed);
             musicIconLabel = Write(root, "♪", 0, 2, 38, enabled ? InkGreen : Pencil, FontStyle.Bold, TextAnchor.MiddleCenter);
             musicIconLabel.rectTransform.sizeDelta = new Vector2(64f, 64f);
+            musicSlash = Img(root, "Cizik", whiteSprite, 0, 0, 56f, 5f, InkRed);
+            musicSlash.rectTransform.localEulerAngles = new Vector3(0f, 0f, -42f);
+            musicSlash.gameObject.SetActive(!enabled);
             var btn = root.gameObject.AddComponent<Button>();
             btn.targetGraphic = hit;
             btn.transition = Selectable.Transition.None;
@@ -166,8 +169,9 @@ namespace Okey.Game
             {
                 bool now = onToggle != null && onToggle();
                 Play(tap, .35f);
-                if (musicIconRing) musicIconRing.color = now ? InkGreen : Pencil;
+                if (musicIconRing) musicIconRing.color = now ? InkGreen : InkRed;
                 if (musicIconLabel) musicIconLabel.color = now ? InkGreen : Pencil;
+                if (musicSlash) musicSlash.gameObject.SetActive(!now);
             });
         }
 

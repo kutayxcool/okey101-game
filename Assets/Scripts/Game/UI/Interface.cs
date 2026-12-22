@@ -949,16 +949,19 @@ namespace Okey.Game
 
         void BuildExitConfirmPopover()
         {
-            var pop = Surface(page, 0, 0, 224, 102, "16100DF5", radius: 14, rimHex: "F5C47899", shadow: true, gradient: 0.10f);
-            pop.anchorMin = pop.anchorMax = new Vector2(1f, 0f);
-            pop.pivot = new Vector2(1f, 0f);
-            pop.anchoredPosition = new Vector2(-22f, 96f);
+            var dim = Box(page, 0, 0, 0, 0, "0A070599");
+            dim.anchorMin = Vector2.zero;
+            dim.anchorMax = Vector2.one;
+            dim.GetComponent<Image>().raycastTarget = true;
+
+            var pop = Surface(dim, 0, 0, 300, 146, "16100DF8", radius: 16, rimHex: "F5C478AA", shadow: true, gradient: 0.10f);
             pop.GetComponent<Image>().raycastTarget = true;
-            Label(pop, "Emin misiniz?", 0, 24, 16, 200, Cream, 26, FontStyle.Bold);
-            Action(pop, "Evet", -22, () => Application.Quit(), x: -52, w: 92, bg: Crimson, h: 34, accentHex: "FF9E94", fontSize: 14);
-            Action(pop, "Hayır", -22, () => { if (exitConfirmPopup) exitConfirmPopup.SetActive(false); }, x: 52, w: 92, bg: Walnut, h: 34, accentHex: SoftGold, fontSize: 14);
-            pop.gameObject.SetActive(false);
-            exitConfirmPopup = pop.gameObject;
+            Label(pop, "Oyundan Ayrıl", 0, 42, 18, 260, Gold, 28, FontStyle.Bold);
+            Label(pop, "Emin misiniz?", 0, 12, 15, 260, Cream, 24);
+            Action(pop, "Evet", -36, () => Application.Quit(), x: -64, w: 112, bg: Crimson, h: 38, accentHex: "FF9E94", fontSize: 15);
+            Action(pop, "Hayır", -36, () => { if (exitConfirmPopup) exitConfirmPopup.SetActive(false); }, x: 64, w: 112, bg: Walnut, h: 38, accentHex: SoftGold, fontSize: 15);
+            dim.gameObject.SetActive(false);
+            exitConfirmPopup = dim.gameObject;
         }
 
         void ToggleExitConfirm()
