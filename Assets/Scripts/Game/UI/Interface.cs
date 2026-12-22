@@ -2172,6 +2172,7 @@ namespace Okey.Game
             controlsText.resizeTextMinSize = 10;
             controlsText.resizeTextMaxSize = 12;
             controlsText.lineSpacing = 1.32f;
+            Action(menuCard, "Nasıl Oynanır?", 196, () => OpenBooklet(app.View?.game ?? 0, true), 214, 136, Teal, 30, accentHex: null, fontSize: 12);
             Action(menuCard, "Devam Et", -184, Lock, -207, 130, Pine, 38, accentHex: null, fontSize: 14);
             Action(menuCard, "Ayarlar", -184, () =>
             {
@@ -3062,6 +3063,7 @@ namespace Okey.Game
         public bool Tick(Snapshot v)
         {
             TableOverlays(v); // her kare: zar durunca ve sonuç süresi bitince hemen tepki versin
+            if (BookletTick(v)) return false; // ilk oturuşta oyun rehberi açık: masa girdisi işlenmez
             if (v.IsCasino) CasinoKeys(v);
             bool showScores = v.phase == Phase.HandEnd || (v.IsPisti && v.finalized) || Keyboard.current?.tabKey.isPressed == true;
             bool showYazBoz = v.phase == Phase.HandEnd && yazBoz;

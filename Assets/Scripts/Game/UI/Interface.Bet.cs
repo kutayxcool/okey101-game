@@ -11,7 +11,7 @@ namespace Okey.Game
         int betEditFrame = -10;
 
         // Bahis kutusuna yazarken oyun tuşları (1-5, Y, T…) çalışmasın.
-        public bool Typing => ChatOpen || (betField && betField.isFocused);
+        public bool Typing => ChatOpen || (betField && betField.isFocused) || BookletOpen;
 
         // Çubuk logaritmik: küçük tutarlarda ince, büyüklerde hızlı artar.
         static int BetFromSlider(float t, int min, int max) =>

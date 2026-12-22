@@ -141,7 +141,9 @@ namespace Okey.Game
             var hall = Root(root,"Hol",new(0,0,.3f));
             var rooms = Root(root,"Odalar",new(0,0,1.5f));
             var divide = Group(root,"Bölme",new(1.2f,0,0),-90);
-            Wall(Group(root,"Batı",new(-6,0,0),-90),-4.5f,4.5f);
+            // Batı duvarı sokağa bakar: koridorun ucunda dış kapı (z .40–1.40).
+            var west = Group(root,"Batı",new(-6,0,0),-90);
+            Wall(west,-4.5f,.4f); Frame(west,.4f,1.4f); Wall(west,1.4f,4.5f);
             Wall(Group(root,"Doğu",new(6,0,0),-90),-4.5f,4.5f);
             Wall(Group(root,"Ara",Vector3.zero,-90),1.5f,4.5f);
             Wall(divide,-4.5f,-1.7f); Frame(divide,-1.7f,-.7f); Wall(divide,-.7f,.3f);
@@ -150,19 +152,11 @@ namespace Okey.Game
             Wall(rooms,-6,-1.6f); Frame(rooms,-1.6f,-.7f); Wall(rooms,-.7f,1);
             Frame(rooms,1,1.9f); Wall(rooms,1.9f,6);
             Door(rooms,d,-.73f,false); Door(rooms,d,1.03f,true);
+            FrontDoor(root,d);
             Wall(south,-6,-4.6f); Wall(south,-2.6f,3); Wall(south,4.4f,6);
             Wall(north,-6,-4.2f); Wall(north,-2.6f,2.4f); Wall(north,3.8f,6);
             Window(south,-3.6f,2,0); Window(south,3.7f,1.4f,1);
             Window(north,-3.4f,1.6f,2); Window(north,3.1f,1.4f,3);
-            for (int side=-1;side<=1;side+=2)
-            {
-                Box(root,new(0,2,side*14),new(52,34,.2f),0x111728,true);
-                for (int i=-16;i<=16;i++)
-                for (int j=-4;j<=5;j++)
-                    if (rand.Next(4)==0)
-                        Box(root,new(i*1.44f,j*1.77f,side*13.85f),new(.61f,.83f,.05f),
-                            rand.Next(2)==0 ? 0xc49354 : 0x586786,true);
-            }
             Damage(south,-5.27f,0,rand);
             Damage(north,4.83f,180,rand);
             Damage(north,-1.76f,180,rand);
@@ -171,6 +165,7 @@ namespace Okey.Game
             Lighting(root,d.CeilingRoot);
             HouseFurniture.Build(root,d);
             HouseClutter.Build(root);
+            StreetBuilder.Build(root,d);
             return d;
         }
 
@@ -231,6 +226,28 @@ namespace Okey.Game
             }
             Box(leaf,new(.32f*s,1,0),new(.1f,.035f,.16f),Iron);
             Box(leaf,new(0,1.52f,0),new(.61f,.81f,.052f),0x917451);
+        }
+
+        // Apartman dairesinin eski dış kapısı: içeri, koridora doğru açılır.
+        // Menteşe tarafı z=.44; kapı grubu dünya +X'e (içeri) bakar ki kapı yerel +Z'ye açılsın.
+        static void FrontDoor(Transform root,HouseLayout d)
+        {
+            var pivot=Group(root,"Dış kapı",new(-6.02f,0,.44f),90);
+            d.RoomDoors.Add(pivot);
+            d.RoomDoorOpenAngles.Add(92);
+            var leaf=Root(pivot,"Kanat",new(-.47f,0,0));
+            Solid(leaf,new(0,1.04f,0),new(.94f,2.06f,.05f),0x5b3a24);
+            for (int i=0;i<2;i++)
+            {
+                Box(leaf,new(0,.6f+i*.92f,.03f),new(.7f,.7f,.012f),0x4e3220);
+                Box(leaf,new(0,.6f+i*.92f,-.03f),new(.7f,.7f,.012f),0x4e3220);
+            }
+            Box(leaf,new(-.38f,1.02f,.05f),new(.12f,.035f,.05f),0xb89a50);
+            Box(leaf,new(-.38f,1.02f,-.05f),new(.12f,.035f,.05f),0xb89a50);
+            Disc(leaf,new(0,1.5f,-.03f),.03f,.012f,0xb89a50).localEulerAngles=new(90,0,0); // dürbün
+            Box(leaf,new(.1f,1.25f,-.032f),new(.2f,.08f,.005f),0xd8d0b8); // isimlik
+            Box(leaf,new(-.2f,.25f,.03f),new(.3f,.2f,.004f),0x3a2a1a); // tekme izi
+            Box(root,new(-5.9f,.01f,.9f),new(.12f,.02f,1.0f),0x6e5a46); // eşik
         }
 
         static void Window(Transform p,float x,float w,int id)

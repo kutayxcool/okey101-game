@@ -11,6 +11,7 @@ namespace Okey.Game
         static Camera camera;
         static float previousFov;
         static HouseTv tv;
+        static (bool on, FogMode mode, Color color, float start, float end) fogWas;
         internal static System.Action<string> BeforeShot = null;
         internal static HouseWalker Walker { get; private set; }
         public static bool Active => root != null;
@@ -22,12 +23,18 @@ namespace Okey.Game
             root = new GameObject("HarapEv").transform;
             RenderSettings.ambientMode = AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(.15f,.14f,.13f);
-            RenderSettings.fog = false;
+            fogWas = (RenderSettings.fog, RenderSettings.fogMode, RenderSettings.fogColor, RenderSettings.fogStartDistance, RenderSettings.fogEndDistance);
+            // Gece mahallesi: uzak binalar sise karışır.
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogColor = new Color(.05f,.06f,.08f);
+            RenderSettings.fogStartDistance = 30;
+            RenderSettings.fogEndDistance = 95;
             Layout = HouseRoom.Build(root);
             camera = ui.Camera;
             previousFov = camera.fieldOfView;
             camera.fieldOfView = 72;
-            camera.farClipPlane = 60;
+            camera.farClipPlane = 140;
             Walker = Shapes.Root(root,"Oyuncu",Layout.Spawn).gameObject.AddComponent<HouseWalker>();
             Walker.Setup(camera,Layout);
             HouseHud.Build(ui);
@@ -46,6 +53,7 @@ namespace Okey.Game
             camera.transform.SetParent(null,true);
             camera.fieldOfView = previousFov;
             camera.farClipPlane = 40;
+            (RenderSettings.fog, RenderSettings.fogMode, RenderSettings.fogColor, RenderSettings.fogStartDistance, RenderSettings.fogEndDistance) = fogWas;
             HouseHud.Clear();
             root.gameObject.SetActive(false);
             Object.Destroy(root.gameObject);
@@ -77,12 +85,15 @@ namespace Okey.Game
             HouseHud.Hide();
             foreach (var shot in Layout.Shots)
             {
-                bool plan = shot.name == "kat_plani";
+                bool plan = shot.name.EndsWith("_plani");
                 Layout.CeilingRoot.gameObject.SetActive(!plan);
+                if (StreetBuilder.KiraathaneTop) StreetBuilder.KiraathaneTop.gameObject.SetActive(shot.name != "kiraathane_plani");
+                RenderSettings.fog = !plan;
+                RenderSettings.ambientLight = shot.name == "mahalle_plani" ? new Color(.55f,.55f,.6f) : new Color(.15f,.14f,.13f);
                 bool seated = shot.name == "salon_oturma";
                 bool kitchen = shot.name == "mutfak";
                 bool bedroom = shot.name == "yatak_odasi";
-                camera.fieldOfView = plan ? 60 : seated ? 52 : bedroom ? 84 : 76;
+                camera.fieldOfView = shot.name == "mahalle_plani" ? 70 : plan ? 60 : seated ? 52 : bedroom ? 84 : 76;
                 if (seated) Layout.Seats[0].Target.GetComponent<HouseInteractable>().Use();
                 else camera.transform.SetPositionAndRotation(shot.pos,Quaternion.Euler(shot.euler));
                 if (kitchen) Layout.FridgeDoor.GetComponent<HouseInteractable>().Use();
@@ -97,6 +108,8 @@ namespace Okey.Game
                 yield return null;
                 yield return new WaitForEndOfFrame();
                 Layout.CeilingRoot.gameObject.SetActive(true);
+                if (StreetBuilder.KiraathaneTop) StreetBuilder.KiraathaneTop.gameObject.SetActive(true);
+                RenderSettings.fog = true;
                 if (kitchen) Layout.FridgeDoor.GetComponent<HouseInteractable>().Use();
                 if (bedroom) Layout.RoomDoors[0].GetComponent<HouseInteractable>().Use();
                 if (seated)

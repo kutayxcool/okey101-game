@@ -157,6 +157,7 @@ namespace Okey.Game
                 }
                 if (shots.Length > 0) { shotAuto = true; Match.AutoplayHumans = true; StartCoroutine(TakeShots(shots)); }
                 if (menuShot.Length > 0) StartCoroutine(TakeMenuShots(menuShot));
+                if (args.Contains("-okeyBookShots") && shots.Length == 0) StartCoroutine(StartForGuide());
                 if (looks.Length > 0) StartCoroutine(TakeLookShots(looks));
                 if (args.Contains("-okeyHost") || args.Contains("-okeyJoin"))
                     Connect(args.Contains("-okeyHost"), settings.address, Arg("-okeyPort", "7777"));
@@ -786,6 +787,15 @@ namespace Okey.Game
             }
             yield return new WaitForSeconds(.5f);
             Application.Quit();
+        }
+
+        // Geliştirici testi: -okeyHost -okeyBookShots <klasör> masayı başlatır; oyun rehberi sayfalarını Interface kaydeder.
+        System.Collections.IEnumerator StartForGuide()
+        {
+            float until = Time.time + 30f;
+            while (!link && Time.time < until) yield return null;
+            yield return new WaitForSeconds(1f);
+            if (link) link.Send(Intent.Start);
         }
 
         // Geliştirici testi: -okeyHost -okeyShots <klasör> masayı kurar, birkaç sabit açıdan PNG kaydeder ve çıkar.
