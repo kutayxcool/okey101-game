@@ -18,9 +18,24 @@ namespace Okey.Core
         // If an extra non-fitting tile touches a meld with no gap, that whole block becomes invalid (0 pts).
         public static int RackMeldPoints(int[] rack, Face okey, out int pairs, int ignoreSlot = -1)
         {
-            int total = 0;
+            RackSummary(rack, okey, out int meldPts, out pairs, out _, out _, ignoreSlot);
+            return meldPts;
+        }
+
+        // Computes both melded/paired stats AND remaining unmelded hand penalty points
+        // for series/group opening (unmeldedNormal) and pairs opening (unmeldedPairs).
+        public static void RackSummary(int[] rack, Face okey, out int meldPoints, out int pairs,
+            out int unmeldedNormal, out int unmeldedPairs, int ignoreSlot = -1)
+        {
+            meldPoints = 0;
             pairs = 0;
-            if (rack == null || rack.Length < 30) return 0;
+            unmeldedNormal = 0;
+            unmeldedPairs = 0;
+            if (rack == null || rack.Length < 30) return;
+
+            int totalPenalty = 0;
+            int meldedPenalty = 0;
+            int pairedPenalty = 0;
             var block = new List<Tile>(15);
             for (int row = 0; row < 2; row++)
             {
@@ -31,25 +46,34 @@ namespace Okey.Core
                     int id = col < 15 && slot != ignoreSlot ? rack[slot] : -1;
                     if (id >= 0)
                     {
-                        block.Add(new Tile(id));
+                        var tile = new Tile(id);
+                        block.Add(tile);
+                        totalPenalty += tile.Penalty(okey);
                         continue;
                     }
                     if (block.Count >= 3)
                     {
                         var meld = Meld.Validate(block, okey);
                         if (meld != null && (meld.Kind == MeldKind.Run || meld.Kind == MeldKind.Group))
-                            total += meld.Points;
+                        {
+                            meldPoints += meld.Points;
+                            foreach (var t in block) meldedPenalty += t.Penalty(okey);
+                        }
                     }
                     else if (block.Count == 2)
                     {
                         var pair = Meld.Validate(block, okey);
                         if (pair != null && pair.Kind == MeldKind.Pair)
+                        {
                             pairs++;
+                            foreach (var t in block) pairedPenalty += t.Penalty(okey);
+                        }
                     }
                     block.Clear();
                 }
             }
-            return total;
+            unmeldedNormal = totalPenalty - meldedPenalty;
+            unmeldedPairs = totalPenalty - pairedPenalty;
         }
     }
 }

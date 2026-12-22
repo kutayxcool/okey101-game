@@ -138,7 +138,15 @@ namespace Okey.Game
                 }
                 return;
             }
-            if (!string.IsNullOrEmpty(message)) app.Toast(message);
+            if (!string.IsNullOrEmpty(message))
+            {
+                if (kind == EventKind.Penalty && app.View != null && (uint)seat < app.View.chairs.Length)
+                {
+                    string who = seat == app.View.me ? "Sen" : app.View.chairs[seat].name;
+                    app.Toast($"⚠ {who}: {message}");
+                }
+                else app.Toast(message);
+            }
             app.board?.Animate(kind, seat, meld);
         }
 

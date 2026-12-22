@@ -23,7 +23,7 @@ namespace Okey.Game
         readonly Text toast;
         readonly MenuCameraDrift cameraDrift;
         Transform page, card, scores, preview, emoteWheel, radioPanel;
-        GameObject resume, pauseCard, inGameSettingsCard, exitConfirmPopup, hintBox, dot;
+        GameObject resume, pauseCard, inGameSettingsCard, inGameControlsCard, exitConfirmPopup, hintBox, dot;
         Button menuUpdateBtn;
         Text menuUpdateText;
         MenuNotebook notebook;
@@ -60,11 +60,12 @@ namespace Okey.Game
         readonly Text[] yazBozScoreCols = new Text[4];
         readonly Text[] yazBozSummaryCols = new Text[4];
         Button[] radioChannelBtns = Array.Empty<Button>();
-        Button next, yazBozNext, sortRunsBtn, sortPairsBtn, autoOpenBtn;
+        Button next, yazBozNext, yazBozConfirm, sortRunsBtn, sortPairsBtn, autoOpenBtn, autoLayoffBtn;
         RectTransform helpers;
         float hide;
         string rackKey;
-        int points, rackPairs;
+        int points, rackPairs, unmeldedNormal, unmeldedPairs;
+        bool tabPeeking;
 
         const string Cream = "FFF2DC", MutedCream = "D7C3A5", Gold = "F5C478", SoftGold = "C89F62";
         // Oyun içi HUD paleti: koyu cam, ince açık kenar, kırık beyaz yazı ve yumuşak altın vurgu.
@@ -439,6 +440,10 @@ namespace Okey.Game
             menuUpdateText = null;
             exitConfirmPopup = null;
             inGameSettingsCard = null;
+            inGameControlsCard = null;
+            autoLayoffBtn = null;
+            yazBozConfirm = null;
+            tabPeeking = false;
             if (notebook) { UnityEngine.Object.Destroy(notebook.gameObject); notebook = null; }
             if (page) { page.gameObject.SetActive(false); UnityEngine.Object.Destroy(page.gameObject); }
             page = Rect(canvas, 0, 0, 1280, 720);
@@ -1975,36 +1980,37 @@ namespace Okey.Game
             reticle.texture = Crosshair();
             dot = reticle.gameObject;
             dot.SetActive(false);
-            // Modern oyun içi göstergeler: köşede ince, yarı saydam cam paneller ve küçük yazı.
-            var info = Surface(page, 0, 0, 360, 42, HudGlass, radius: 10, rimHex: HudRim, gradient: .04f);
+            // Şık ve kompakt sol üst oyun içi HUD: kahvehane ceviz/cam kartı + sarı pirinç kenar.
+            var info = Surface(page, 0, 0, 376, 74, "120C08DE", radius: 11, rimHex: "E9C47E44", shadow: true, gradient: .06f);
             info.anchorMin = info.anchorMax = info.pivot = new Vector2(0, 1);
             info.anchoredPosition = new Vector2(12, -12);
-            Surface(info, -177, 0, 3, 26, HudAccent, radius: 1, rimHex: null, gradient: 0f);
-            top = Label(info, "", 6, 0, 13, 330, HudText, 38);
+            Surface(info, -184, 0, 3, 56, HudAccent, radius: 1, rimHex: null, gradient: 0f);
+            top = Label(info, "", 6, 15, 13, 348, HudText, 38);
             top.alignment = TextAnchor.MiddleLeft;
-            top.lineSpacing = 1.05f;
+            top.lineSpacing = 1.08f;
             top.resizeTextForBestFit = true;
             top.resizeTextMinSize = 10;
             top.resizeTextMaxSize = 13;
 
-            // Dedicated top-left hand points badge (El Puanı + Per Puanı + Seçili Taş Puanı).
-            var scoreBox = Surface(page, 0, 0, 360, 26, HudGlassSoft, radius: 8, rimHex: HudRim, gradient: .03f);
-            scoreBox.anchorMin = scoreBox.anchorMax = scoreBox.pivot = new Vector2(0, 1);
-            scoreBox.anchoredPosition = new Vector2(12, -58);
-            handScoreLabel = Label(scoreBox, "", 0, 0, 12, 340, HudAccent, 24);
+            Box(info, 4, -8, 346, 1f, "E9C47E26");
+
+            // Kalan el puanı, per/çift durumu ve seçili taş özeti aynı kartın alt şeridinde.
+            handScoreLabel = Label(info, "", 6, -22, 12, 348, HudAccent, 24, FontStyle.Bold);
             handScoreLabel.alignment = TextAnchor.MiddleLeft;
             handScoreLabel.resizeTextForBestFit = true;
             handScoreLabel.resizeTextMinSize = 9;
             handScoreLabel.resizeTextMaxSize = 12;
-            helpers = Rect(scoreBox, 0, -32, 360, 28);
-            sortRunsBtn = Action(helpers, "Perleri Diz  G", 0, () => app.Arrange(0), -122, 116, "143B2DD9", 28, accentHex: null, fontSize: 12);
-            sortPairsBtn = Action(helpers, "Çiftleri Diz  H", 0, () => app.Arrange(1), 0, 116, "15343BD9", 28, accentHex: null, fontSize: 12);
-            autoOpenBtn = Action(helpers, "Yere Ser  V", 0, () => app.AutoOpen(), 122, 116, "4A3412D9", 28, accentHex: null, fontSize: 12);
+
+            helpers = Rect(info, 0, -54, 376, 28);
+            sortRunsBtn = Action(helpers, "Perleri Diz  G", 0, () => app.Arrange(0), -142, 90, "183A2EE0", 26, accentHex: null, fontSize: 11);
+            sortPairsBtn = Action(helpers, "Çiftleri Diz  H", 0, () => app.Arrange(1), -48, 90, "183540E0", 26, accentHex: null, fontSize: 11);
+            autoOpenBtn = Action(helpers, "Yere Ser  V", 0, () => app.AutoOpen(), 46, 90, "4E3614E0", 26, accentHex: null, fontSize: 11);
+            autoLayoffBtn = Action(helpers, "Otomatik İşle  X", 0, () => app.AutoLayoff(), 141, 94, "1A1E1C99", 26, accentHex: null, fontSize: 11);
 
             // Opsiyonel Sıra Süresi çubuğu (sol üst HUD'un hemen sağında)
-            turnTimerBox = Surface(page, 0, 0, 148, 42, HudGlass, radius: 10, rimHex: HudRim, gradient: .04f);
+            turnTimerBox = Surface(page, 0, 0, 148, 42, "120C08DE", radius: 10, rimHex: "E9C47E44", gradient: .04f);
             turnTimerBox.anchorMin = turnTimerBox.anchorMax = turnTimerBox.pivot = new Vector2(0, 1);
-            turnTimerBox.anchoredPosition = new Vector2(380, -12);
+            turnTimerBox.anchoredPosition = new Vector2(396, -12);
             turnTimerLabel = Label(turnTimerBox, "⏱ 30 sn", 0, 7, 13, 134, HudAccent, 20, FontStyle.Bold);
             var track = Surface(turnTimerBox, 0, -11, 128, 6, "050807CC", radius: 3, rimHex: null, gradient: 0f);
             turnTimerFill = Surface(track, 0, 0, 128, 6, Pine, radius: 3, rimHex: null, gradient: 0f);
@@ -2049,40 +2055,32 @@ namespace Okey.Game
             resumeButton.onClick.AddListener(Lock);
             resume = overlay.gameObject;
 
-            var menuCard = Surface(overlay, 0, 0, 600, 460, "0C100EEE", radius: 14, rimHex: HudRim, shadow: true, gradient: .04f);
+            var menuCard = Surface(overlay, 0, 0, 356, 396, "120C09F5", radius: 16, rimHex: "E9C47E55", shadow: true, gradient: .08f);
             menuCard.GetComponent<Image>().raycastTarget = true;
-            Label(menuCard, "OYUN MENÜSÜ", 0, 196, 20, 560, HudText, 30, FontStyle.Bold);
-            pauseModeLabel = Label(menuCard, "", 0, 170, 12, 560, HudAccent, 22);
-            Box(menuCard, 0, 152, 540, 1f, "FFFFFF1E");
-            var controlsPanel = Surface(menuCard, 0, 12, 548, 282, "070A0988", radius: 10, rimHex: "FFFFFF14", gradient: 0f);
-            var controlsText = Label(controlsPanel,
-                "Sol Tık  ·  Al / bırak / at / işle   |   2 sn basılı tut  ·  Ters çevir\n" +
-                "V  ·  Yere Ser (dizili perler)   |   Alt/Shift + Sol Tık  ·  Okey değiştir\n" +
-                "Ctrl + Sol Tık  ·  Çoklu taş seç   |   F  ·  Seçili taşları indir / işle\n" +
-                "Space  ·  Kuş görünümü   |   R  ·  90° çevir   |   Ctrl + Tık  ·  Per taşı\n" +
-                "Shift  ·  Yakınlaş / atıkları aç   |   G / H  ·  Perleri / çiftleri diz\n" +
-                "E  ·  Sehpa & Radyo (Çay, Sigara, Paket, Çakmak, Tespih)\n" +
-                "B  ·  Çay iç / Sigara çek / Tespih çek   |   O  ·  Duman halkası\n" +
-                "Q  ·  Sigara söndür / fırlat   |   Y / M / N  ·  Radyo / Kanal / +1 dk\n" +
-                "Enter  ·  Sohbet   |   T  ·  Sözler   |   C  ·  Ortala   |   Tab  ·  Puan",
-                0, 0, 12, 516, Cream, 258);
-            pauseControls = controlsText;
-            controlsText.alignment = TextAnchor.MiddleLeft;
-            controlsText.resizeTextForBestFit = true;
-            controlsText.resizeTextMinSize = 10;
-            controlsText.resizeTextMaxSize = 12;
-            controlsText.lineSpacing = 1.32f;
-            Action(menuCard, "Devam Et", -184, Lock, -207, 130, Pine, 38, accentHex: null, fontSize: 14);
-            Action(menuCard, "Ayarlar", -184, () =>
+            Surface(menuCard, 0, 184, 96, 3, Gold, radius: 2, rimHex: null, gradient: 0f);
+            Label(menuCard, "OYUN MENÜSÜ", 0, 154, 22, 320, Cream, 32, FontStyle.Bold);
+            pauseModeLabel = Label(menuCard, "", 0, 126, 12, 320, HudAccent, 22);
+            Box(menuCard, 0, 108, 296, 1f, "E9C47E33");
+
+            Action(menuCard, "Devam Et", 66, Lock, 0, 276, Pine, 44, accentHex: Gold, fontSize: 16);
+            Action(menuCard, "Ayarlar", 12, () =>
             {
                 if (pauseCard) pauseCard.SetActive(false);
+                if (inGameControlsCard) inGameControlsCard.SetActive(false);
                 if (inGameSettingsCard) inGameSettingsCard.SetActive(true);
-            }, -69, 130, Teal, 38, accentHex: null, fontSize: 14);
-            Action(menuCard, "Radyo (Y)", -184, OpenRadioFromPause, 69, 130, "4A3412EE", 38, accentHex: null, fontSize: 14);
-            Action(menuCard, "Masadan Ayrıl", -184, () => app.Leave(), 207, 130, Crimson, 38, accentHex: null, fontSize: 14);
+            }, 0, 276, Teal, 42, accentHex: SoftGold, fontSize: 15);
+            Action(menuCard, "Kontroller / Bilgi", -40, () =>
+            {
+                if (pauseCard) pauseCard.SetActive(false);
+                if (inGameSettingsCard) inGameSettingsCard.SetActive(false);
+                if (inGameControlsCard) inGameControlsCard.SetActive(true);
+            }, 0, 276, Walnut, 42, accentHex: SoftGold, fontSize: 15);
+            Action(menuCard, "Radyo (Y)", -92, OpenRadioFromPause, 0, 276, Amber, 42, accentHex: SoftGold, fontSize: 15);
+            Action(menuCard, "Ana Menü / Ayrıl", -150, () => app.Leave(), 0, 276, Crimson, 42, accentHex: "FF9E94", fontSize: 15);
             pauseCard = menuCard.gameObject;
 
             BuildInGameSettingsCard(overlay);
+            BuildInGameControlsCard(overlay);
 
             scores = Surface(page, 0, 0, 560, 400, "0C100EEE", radius: 14, rimHex: HudRim, shadow: true, gradient: .04f);
             scores.GetComponent<Image>().raycastTarget = true;
@@ -2117,10 +2115,17 @@ namespace Okey.Game
             cemalBubbleText.resizeTextMaxSize = 13;
             cemalBubble.gameObject.SetActive(false);
             cemalBubbleUntil = 0f;
-            // Cemal Dayı konuşunca altta çıkan cevap seçenekleri (1/2/3).
-            cemalReplies = Surface(page, 0, -150, 520, 30, HudGlass, radius: 15, rimHex: HudRim, gradient: .03f);
-            Label(cemalReplies, "Cemal Dayı'ya cevap:   " + string.Join("     ",
-                    Emotes.CemalReplies.Select((r, i) => $"[{i + 1}] {Emotes.Lines[r]}")), 0, 0, 12, 500, HudText, 26);
+            // Cemal Dayı konuşunca sağ üst köşede beliren kompakt, engel olmayan cevap kartı (1/2/3).
+            cemalReplies = Surface(page, 0, 0, 214, 86, "120C08DC", radius: 11, rimHex: "E9C47E55", shadow: true, gradient: .05f);
+            cemalReplies.anchorMin = cemalReplies.anchorMax = cemalReplies.pivot = new Vector2(1f, 1f);
+            cemalReplies.anchoredPosition = new Vector2(-14f, -14f);
+            var cTitle = Label(cemalReplies, "☕ Cemal Dayı'ya Cevap", 0, 28, 11, 194, HudAccent, 18, FontStyle.Bold);
+            cTitle.alignment = TextAnchor.MiddleLeft;
+            Box(cemalReplies, 0, 17, 192, 1f, "E9C47E28");
+            var cLines = Label(cemalReplies, string.Join("\n",
+                    Emotes.CemalReplies.Select((r, i) => $"[{i + 1}]  {Emotes.Lines[r]}")), 0, -14, 11, 194, HudText, 54);
+            cLines.alignment = TextAnchor.MiddleLeft;
+            cLines.lineSpacing = 1.18f;
             cemalReplies.gameObject.SetActive(false);
 
             // Kahvehane söz paneli (T): 4 sütunlu ızgara. Pişti masasında Pişti'ye özel 6 söz de eklenir.
@@ -2246,6 +2251,46 @@ namespace Okey.Game
 
             sc.gameObject.SetActive(false);
             inGameSettingsCard = sc.gameObject;
+        }
+
+        void BuildInGameControlsCard(Transform overlay)
+        {
+            var cc = Surface(overlay, 0, 0, 588, 466, "120C09F5", radius: 16, rimHex: "E9C47E55", shadow: true, gradient: .06f);
+            cc.GetComponent<Image>().raycastTarget = true;
+            Surface(cc, 0, 221, 110, 3, Gold, radius: 2, rimHex: null, gradient: 0f);
+            Label(cc, "KONTROLLER VE BİLGİ", 0, 192, 20, 540, Cream, 30, FontStyle.Bold);
+            Box(cc, 0, 168, 520, 1f, "E9C47E33");
+
+            var panel = Surface(cc, 0, 8, 536, 302, "090604A8", radius: 11, rimHex: "E9C47E22", gradient: 0f);
+            var txt = Label(panel,
+                "TAŞ VE MASA\n" +
+                "  Sol Tık  ·  Taş al / bırak / at / pere işle / okey al\n" +
+                "  2 sn Basılı Tut  ·  Taşı ters çevir    |    Ctrl + Sol Tık  ·  Çoklu seç\n" +
+                "  V  ·  Yere Ser (dizili perler)    |    X  ·  Otomatik İşle\n" +
+                "  F  ·  Seçili taşları indir / işle    |    G / H  ·  Perleri / çiftleri diz\n\n" +
+                "GÖRÜNÜM VE DÜZEN\n" +
+                "  Space  ·  Kuş görünümü    |    R  ·  90° çevir    |    Ctrl + Tık  ·  Per taşı\n" +
+                "  Shift  ·  Yakınlaş / atık yığınını aç    |    C  ·  Kamerayı ortala\n\n" +
+                "KAHVEHANE VE SOHBET\n" +
+                "  E  ·  Sehpa & Eşya    |    B  ·  Çay / Sigara / Tespih    |    O  ·  Halka\n" +
+                "  Q  ·  Sigara söndür / fırlat    |    Y / M / N  ·  Radyo / Kanal / +1 dk\n" +
+                "  Enter  ·  Sohbet / El Sonu Onayı    |    T  ·  Sözler    |    Tab  ·  Defter",
+                0, 0, 12, 504, Cream, 282);
+            txt.alignment = TextAnchor.MiddleLeft;
+            txt.resizeTextForBestFit = true;
+            txt.resizeTextMinSize = 10;
+            txt.resizeTextMaxSize = 12;
+            txt.lineSpacing = 1.24f;
+            pauseControls = txt;
+
+            Action(cc, "← Geri", -186, () =>
+            {
+                cc.gameObject.SetActive(false);
+                if (pauseCard) pauseCard.SetActive(true);
+            }, 0, 220, Pine, 40, accentHex: Gold, fontSize: 15);
+
+            cc.gameObject.SetActive(false);
+            inGameControlsCard = cc.gameObject;
         }
 
         void BuildChatPanel()
@@ -2520,6 +2565,44 @@ namespace Okey.Game
         internal bool OverHelpers(Vector2 cursor) => helpers && helpers.gameObject.activeInHierarchy &&
             RectTransformUtility.RectangleContainsScreenPoint(helpers, cursor);
 
+        static bool CanAutoLayoffClient(Snapshot v)
+        {
+            if (v == null || v.IsPisti || v.phase == Phase.HandEnd || v.table == null || v.table.Length == 0) return false;
+            bool free = v.mode == RuleMode.Free;
+            if (!free)
+            {
+                if (v.turn != v.me || v.phase != Phase.MustDiscard) return false;
+                if (v.chairs[v.me].opening == Opening.None) return false;
+            }
+            var wild = v.Wild;
+            int handCount = 0;
+            for (int i = 0; i < v.rack.Length; i++) if (v.rack[i] >= 0) handCount++;
+            if (handCount == 0) return false;
+
+            var tableMelds = new List<Meld>(v.table.Length);
+            foreach (var g in v.table)
+            {
+                if (g?.ids == null || g.ids.Length < 3) continue;
+                var m = Meld.Validate(g.ids.Select(x => new Tile(x)), wild, g.owner);
+                if (m != null && m.Kind != MeldKind.Pair) tableMelds.Add(m);
+            }
+            if (tableMelds.Count == 0) return false;
+
+            for (int i = 0; i < v.rack.Length; i++)
+            {
+                int id = v.rack[i];
+                if (id < 0) continue;
+                var tile = new Tile(id);
+                if (tile.IsJoker(wild)) continue;
+                foreach (var m in tableMelds)
+                {
+                    if (m.SwapIndex(tile, wild) >= 0) return true;
+                    if ((free || handCount > 1) && m.Extend(tile, wild) != null) return true;
+                }
+            }
+            return false;
+        }
+
         public void Hud(Snapshot v)
         {
             if (v.IsPisti && v.pisti != null)
@@ -2532,25 +2615,51 @@ namespace Okey.Game
             if (key != rackKey)
             {
                 rackKey = key;
-                points = Scoring.RackMeldPoints(v.rack, v.Wild, out rackPairs, heldSlot);
+                Scoring.RackSummary(v.rack, v.Wild, out points, out rackPairs, out unmeldedNormal, out unmeldedPairs, heldSlot);
             }
             string modeTag = v.mode == RuleMode.Free ? "Serbest" : "Klasik";
-            string walletTag = v.stake > 0 ? $"   •   Kasa: {FormatMoney(v.chairs[v.me].wallet)}" : "";
-            top.text = $"El {v.handNumber}/{v.rounds}   •   Sıra: {v.chairs[v.turn].name}   •   Deste: {v.count}   •   {modeTag}{walletTag}\n" +
-                $"Gösterge: {FaceName(new Tile(v.indicator).Printed.Value)}    •    Okey: {FaceName(v.Wild)}";
+            string walletTag = v.stake > 0 ? $"  •  {FormatMoney(v.chairs[v.me].wallet)}" : "";
+            string turnName = v.turn == v.me ? "SENDE" : v.chairs[v.turn].name;
+            top.text = $"El {v.handNumber}/{v.rounds}  •  Sıra: {turnName}  •  Deste: {v.count}  •  {modeTag}{walletTag}\n" +
+                $"Gösterge: {FaceName(new Tile(v.indicator).Printed.Value)}   •   Okey: {FaceName(v.Wild)}";
             int selMask = v.chairs[v.me].selected;
             var selTiles = new System.Collections.Generic.List<Tile>();
             for (int j = 0; j < 30; j++)
                 if ((selMask & (1 << j)) != 0 && v.rack[j] >= 0) selTiles.Add(new Tile(v.rack[j]));
             int selPts = selTiles.Count >= 3 ? (Meld.Validate(selTiles, v.Wild)?.Points ?? 0) : 0;
             if (handScoreLabel)
-                handScoreLabel.text = $"Açmaya: {points}/{v.openThreshold}" +
-                    (rackPairs > 0 ? $"    •    Çift: {rackPairs}/5" : "") +
-                    (selTiles.Count > 0 ? $"    •    Seçili: {selPts}" : "");
+            {
+                var opening = v.chairs[v.me].opening;
+                string ptsText;
+                if (opening == Opening.Pairs)
+                {
+                    ptsText = rackPairs > 0
+                        ? $"Çift Açık ({rackPairs} çift)   •   Kalan: {unmeldedPairs}"
+                        : $"Çift Açık   •   Kalan: {unmeldedPairs}";
+                }
+                else if (opening == Opening.Normal)
+                {
+                    ptsText = points > 0
+                        ? $"El Açık   •   Per: {points}   •   Kalan: {unmeldedNormal}"
+                        : $"El Açık   •   Kalan: {unmeldedNormal}";
+                }
+                else if (rackPairs >= 5 && points < v.openThreshold)
+                {
+                    ptsText = $"Çift Hazır: {rackPairs}/5   •   Kalan: {unmeldedPairs}";
+                }
+                else
+                {
+                    ptsText = $"Açmaya: {points}/{v.openThreshold}" +
+                        (rackPairs > 0 ? $"   •   Çift: {rackPairs}/5" : "") +
+                        $"   •   Kalan: {unmeldedNormal}";
+                }
+                if (selTiles.Count > 0) ptsText += $"   •   Seçili: {selPts}";
+                handScoreLabel.text = ptsText;
+            }
             if (pauseModeLabel)
                 pauseModeLabel.text = v.mode == RuleMode.Free
-                    ? "Serbest Mod  •  İstediğin zaman aç, çek, at veya Shift ile atıktan seç"
-                    : "Klasik Mod  •  " + (v.penalties ? "Cezalı" : "Cezasız");
+                    ? "Serbest Mod  •  Kuralsız Kahvehane Masası"
+                    : "Klasik 101  •  " + (v.penalties ? "Cezalı" : "Cezasız");
             UpdateHint(v);
             bool end = v.phase == Phase.HandEnd;
             if (helpers)
@@ -2558,17 +2667,30 @@ namespace Okey.Game
                 helpers.gameObject.SetActive(!end);
                 if (sortRunsBtn) sortRunsBtn.gameObject.SetActive(v.assisted);
                 if (sortPairsBtn) sortPairsBtn.gameObject.SetActive(v.assisted);
-                if (autoOpenBtn)
+                bool canLayoff = CanAutoLayoffClient(v);
+                if (autoLayoffBtn)
                 {
-                    var rt = autoOpenBtn.GetComponent<RectTransform>();
-                    if (rt) rt.anchoredPosition = new Vector2(v.assisted ? 122f : 0f, 0f);
+                    autoLayoffBtn.interactable = canLayoff;
+                    SetButtonStyle(autoLayoffBtn, canLayoff ? "186B4EF0" : "1A1E1C99", canLayoff ? "FFD166" : "6E7570");
                 }
-                helpers.anchoredPosition = new Vector2(v.assisted ? 0f : -122f, -32f);
-                helpers.sizeDelta = new Vector2(v.assisted ? 360f : 116f, 28f);
+                if (v.assisted)
+                {
+                    if (autoOpenBtn) autoOpenBtn.GetComponent<RectTransform>().anchoredPosition = new Vector2(46f, 0f);
+                    if (autoLayoffBtn) autoLayoffBtn.GetComponent<RectTransform>().anchoredPosition = new Vector2(141f, 0f);
+                    helpers.anchoredPosition = new Vector2(0f, -54f);
+                    helpers.sizeDelta = new Vector2(376f, 28f);
+                }
+                else
+                {
+                    if (autoOpenBtn) autoOpenBtn.GetComponent<RectTransform>().anchoredPosition = new Vector2(-50f, 0f);
+                    if (autoLayoffBtn) autoLayoffBtn.GetComponent<RectTransform>().anchoredPosition = new Vector2(50f, 0f);
+                    helpers.anchoredPosition = new Vector2(-88f, -54f);
+                    helpers.sizeDelta = new Vector2(200f, 28f);
+                }
             }
             string title = end ? (v.winner < 0 ? "Deste bitti" : v.chairs[v.winner].name + " bitirdi") +
                 (v.finalized ? "   /   Kesin" : "   /   Geçici") : "PUAN TABLOSU";
-            string footer = end ? (v.finalized ? "Yeni el 10 saniye içinde" : "Onaylamak için K") : "";
+            string footer = end ? (v.finalized ? "Yeni el 10 saniye içinde" : "Onaylamak için Enter") : "";
             string Team(int i) => i == 0 ? "Takım A" : "Takım B";
             if (v.matchOver)
             {
@@ -2696,20 +2818,18 @@ namespace Okey.Game
             paperImg.raycastTarget = false;
 
             const string PenDark = "1B2438", PenBlue = "1E3A68", PenRed = "962920";
-            yazBozTitle = Label(paper, "KAHVEHANE YAZ-BOZ DEFTERİ", 24, 222, 24, 620, PenDark, 34, FontStyle.Bold);
-            yazBozSub = Label(paper, "", 24, 194, 14, 620, PenRed, 24, FontStyle.Bold);
+            yazBozTitle = NoteLabel(paper, "KAHVEHANE YAZ-BOZ DEFTERİ", 24, 222, 26, 620, PenDark, 36, FontStyle.Bold);
+            yazBozSub = NoteLabel(paper, "", 24, 192, 15, 620, PenRed, 24, FontStyle.Bold);
 
             // Left margin column for hand rows ("1. El", "2. El", ...) aligned directly with yazBozScoreCols
-            yazBozRowLabels = Label(paper, "", -306, 26, 15, 74, PenRed, 212, FontStyle.Bold);
-            yazBozRowLabels.alignment = TextAnchor.UpperRight;
+            yazBozRowLabels = NoteLabel(paper, "", -306, 26, 15, 76, PenRed, 212, FontStyle.Bold, TextAnchor.UpperRight);
             yazBozRowLabels.lineSpacing = 1.24f;
             yazBozRowLabels.resizeTextForBestFit = true;
-            yazBozRowLabels.resizeTextMinSize = 7;
+            yazBozRowLabels.resizeTextMinSize = 8;
             yazBozRowLabels.resizeTextMaxSize = 15;
 
             // Left margin column for summary rows ("TOPLAM", "SIRA", "ÖDEME", "KASA") aligned directly with yazBozSummaryCols
-            yazBozSummaryLabels = Label(paper, "", -306, -124, 14, 74, PenRed, 96, FontStyle.Bold);
-            yazBozSummaryLabels.alignment = TextAnchor.UpperRight;
+            yazBozSummaryLabels = NoteLabel(paper, "", -306, -124, 14, 76, PenRed, 96, FontStyle.Bold, TextAnchor.UpperRight);
             yazBozSummaryLabels.lineSpacing = 1.22f;
             yazBozSummaryLabels.resizeTextForBestFit = true;
             yazBozSummaryLabels.resizeTextMinSize = 10;
@@ -2721,20 +2841,18 @@ namespace Okey.Game
             for (int i = 0; i < 4; i++)
             {
                 float cx = firstColX + i * colW;
-                yazBozNameCols[i] = Label(paper, "", cx, 152, 16, colW - 8, PenDark, 30, FontStyle.Bold);
+                yazBozNameCols[i] = NoteLabel(paper, "", cx, 152, 17, colW - 8, PenDark, 32, FontStyle.Bold);
                 yazBozNameCols[i].resizeTextForBestFit = true;
                 yazBozNameCols[i].resizeTextMinSize = 11;
-                yazBozNameCols[i].resizeTextMaxSize = 16;
+                yazBozNameCols[i].resizeTextMaxSize = 17;
 
-                yazBozScoreCols[i] = Label(paper, "", cx, 26, 15, colW - 10, PenBlue, 212, FontStyle.Italic);
-                yazBozScoreCols[i].alignment = TextAnchor.UpperCenter;
+                yazBozScoreCols[i] = NoteLabel(paper, "", cx, 26, 15, colW - 10, PenBlue, 212, FontStyle.Bold, TextAnchor.UpperCenter);
                 yazBozScoreCols[i].lineSpacing = 1.24f;
                 yazBozScoreCols[i].resizeTextForBestFit = true;
-                yazBozScoreCols[i].resizeTextMinSize = 7;
+                yazBozScoreCols[i].resizeTextMinSize = 8;
                 yazBozScoreCols[i].resizeTextMaxSize = 15;
 
-                yazBozSummaryCols[i] = Label(paper, "", cx, -124, 14, colW - 6, PenDark, 96, FontStyle.Bold);
-                yazBozSummaryCols[i].alignment = TextAnchor.UpperCenter;
+                yazBozSummaryCols[i] = NoteLabel(paper, "", cx, -124, 14, colW - 6, PenDark, 96, FontStyle.Bold, TextAnchor.UpperCenter);
                 yazBozSummaryCols[i].lineSpacing = 1.22f;
                 yazBozSummaryCols[i].resizeTextForBestFit = true;
                 yazBozSummaryCols[i].resizeTextMinSize = 10;
@@ -2744,14 +2862,19 @@ namespace Okey.Game
             // Ink divider line above totals & payouts
             Box(paper, 44, -74, 594, 2f, "1B2438AA");
 
-            yazBozFooter = Label(paper, "", 24, -186, 15, 636, PenDark, 36, FontStyle.Bold);
+            yazBozFooter = NoteLabel(paper, "", 24, -186, 16, 636, PenDark, 36, FontStyle.Bold);
             yazBozFooter.resizeTextForBestFit = true;
             yazBozFooter.resizeTextMinSize = 12;
-            yazBozFooter.resizeTextMaxSize = 15;
+            yazBozFooter.resizeTextMaxSize = 16;
 
-            yazBozNext = Action(paper, "Yeni Maç Başlat", -230,
-                () => app.link.Send(app.View != null && app.View.matchOver ? Intent.NewMatch : Intent.NewHand),
-                x: 24, w: 264, bg: Pine, h: 42, accentHex: Gold, fontSize: 17);
+            yazBozConfirm = NoteButton(paper, "✓  Onayla (Enter)", -228,
+                () => app.link?.Send(Intent.ConfirmEnd),
+                x: 24, w: 264, h: 42, inkHex: NotebookGreen, fontSize: 20, stamped: true, rimHex: "175C36AA");
+            yazBozConfirm.gameObject.SetActive(false);
+
+            yazBozNext = NoteButton(paper, "◆  Yeni El", -228,
+                () => app.link?.Send(app.View != null && app.View.matchOver ? Intent.NewMatch : Intent.NewHand),
+                x: 24, w: 264, h: 42, inkHex: NotebookGreen, fontSize: 20, stamped: true, rimHex: "175C36AA");
 
             boardBack.gameObject.SetActive(false);
             yazBoz = boardBack;
@@ -2759,21 +2882,26 @@ namespace Okey.Game
 
         void UpdateYazBoz(Snapshot v)
         {
-            if (!yazBoz || v == null) return;
-            // Defter her el sonunda açılır. Maç bitmeden sıra/ödeme satırları gösterilmez;
-            // henüz K ile onaylanmamış el "geçici" satır olarak eklenir.
+            if (!yazBoz || v == null || v.IsPisti) return;
+            // Defter hem Tab canlı puan tablosu olarak hem de her el sonunda açılır.
+            bool liveTab = v.phase != Phase.HandEnd;
             bool over = v.matchOver;
 
             string stakeNote = v.stake > 0
-                ? $"Masa Bahsi: {FormatMoney(v.stake)}   •   Toplam Pot: {FormatMoney(v.stake * 4)}"
+                ? $"Masa Bahsi: {FormatMoney(v.stake)}   •   Pot: {FormatMoney(v.stake * 4)}"
                 : "Bahissiz Dostluk Maçı";
             int completedHands = v.handScoresFlat != null ? v.handScoresFlat.Length / 4 : 0;
-            bool pending = !v.finalized && v.phase == Phase.HandEnd;
+            bool pending = !liveTab && !v.finalized && v.phase == Phase.HandEnd;
             int handNo = completedHands + (pending ? 1 : 0);
             int left = Math.Max(0, v.rounds - handNo);
-            yazBozSub.text = over
-                ? $"{v.rounds} EL TAMAMLANDI   •   {stakeNote}"
-                : $"{handNo}. EL TAMAMLANDI   •   {(left > 0 ? left + " el kaldı" : "Son el")}   •   {stakeNote}";
+
+            if (yazBozTitle)
+                yazBozTitle.text = liveTab ? "YAZ-BOZ DEFTERİ  ·  CANLI" : "KAHVEHANE YAZ-BOZ DEFTERİ";
+            yazBozSub.text = liveTab
+                ? $"EL {v.handNumber}/{v.rounds} DEVAM EDİYOR   •   {stakeNote}"
+                : over
+                    ? $"{v.rounds} EL TAMAMLANDI   •   {stakeNote}"
+                    : $"{handNo}. EL TAMAMLANDI   •   {(left > 0 ? left + " el kaldı" : "Son el")}   •   {stakeNote}";
 
             int shownHands = Math.Min(completedHands, 20);
             int startHand = completedHands - shownHands;
@@ -2781,7 +2909,8 @@ namespace Okey.Game
             var rowSb = new System.Text.StringBuilder();
             for (int h = startHand; h < completedHands; h++)
                 rowSb.AppendLine($"{h + 1}. El");
-            if (pending || completedHands == 0) rowSb.AppendLine($"{completedHands + 1}. El" + (pending ? "*" : ""));
+            if (liveTab) rowSb.AppendLine($"{v.handNumber}. El (Ceza)");
+            else if (pending || completedHands == 0) rowSb.AppendLine($"{completedHands + 1}. El" + (pending ? "*" : ""));
             yazBozRowLabels.text = rowSb.ToString().TrimEnd();
 
             var sumLabelSb = new System.Text.StringBuilder();
@@ -2792,19 +2921,27 @@ namespace Okey.Game
                 sumLabelSb.AppendLine("ÖDEME");
                 sumLabelSb.AppendLine("KASA");
             }
+            else if (liveTab && v.stake > 0)
+            {
+                sumLabelSb.AppendLine("KASA");
+            }
             if (yazBozSummaryLabels) yazBozSummaryLabels.text = sumLabelSb.ToString().TrimEnd();
 
             for (int s = 0; s < 4; s++)
             {
                 var c = v.chairs[s];
                 string crown = over && c.matchRank == 1 ? "★ " : "";
-                yazBozNameCols[s].text = crown + c.name + (!over && v.finalized == false && c.confirmed ? " (onay)" : "");
-                yazBozNameCols[s].color = ColorOf(over && c.matchRank == 1 ? "962920" : "1B2438");
+                string mark = liveTab
+                    ? (s == v.turn ? " ▸" : "")
+                    : (!over && !v.finalized && c.confirmed ? " ✓" : "");
+                yazBozNameCols[s].text = crown + c.name + mark;
+                yazBozNameCols[s].color = ColorOf(over && c.matchRank == 1 ? "962920" : (liveTab && s == v.turn) ? NotebookGreen : "1B2438");
 
                 var colSb = new System.Text.StringBuilder();
                 for (int h = startHand; h < completedHands; h++)
                     colSb.AppendLine(v.handScoresFlat[h * 4 + s].ToString());
-                if (pending || completedHands == 0) colSb.AppendLine(c.score.ToString());
+                if (liveTab) colSb.AppendLine(c.penalty > 0 ? $"+{c.penalty}" : "—");
+                else if (pending || completedHands == 0) colSb.AppendLine(c.score.ToString());
                 yazBozScoreCols[s].text = colSb.ToString().TrimEnd();
 
                 string rankLabel = c.matchRank switch
@@ -2829,11 +2966,22 @@ namespace Okey.Game
                     sumSb.AppendLine(netStr);
                     sumSb.AppendLine(FormatMoney(c.wallet));
                 }
+                else if (liveTab && v.stake > 0)
+                {
+                    sumSb.AppendLine(FormatMoney(c.wallet));
+                }
                 yazBozSummaryCols[s].text = sumSb.ToString().TrimEnd();
                 yazBozSummaryCols[s].color = ColorOf(!over ? "1B2438" : c.matchRank == 1 ? "146636" : c.matchNet < 0 ? "962920" : "1B2438");
             }
 
-            if (over)
+            if (liveTab)
+            {
+                string teamLine = v.teams
+                    ? $"Takım A: {v.chairs[0].teamTotal}   •   Takım B: {v.chairs[1].teamTotal}   •   Tab bırakınca masaya dön"
+                    : "Tab tuşunu bırakınca masaya dönersin";
+                yazBozFooter.text = teamLine;
+            }
+            else if (over)
             {
                 var winners = v.chairs.Where(c => c.matchRank == 1).Select(c => c.name).ToArray();
                 string winLine = winners.Length > 0 ? "Şampiyon: " + string.Join(" & ", winners) : "Maç Tamamlandı";
@@ -2844,13 +2992,15 @@ namespace Okey.Game
             {
                 string who = v.winner >= 0 ? v.chairs[v.winner].name + " bitirdi" : "Deste bitti";
                 yazBozFooter.text = !v.finalized
-                    ? $"{who}   •   * Geçici puan   •   Onaylamak için K"
+                    ? $"{who}   •   * Geçici puan   •   Onaylamak için Enter"
                     : $"{who}   •   " + (app.Host ? "Yeni el 10 saniye içinde başlar" : "Kurucunun yeni eli başlatması bekleniyor");
             }
+            if (yazBozConfirm)
+                yazBozConfirm.gameObject.SetActive(!liveTab && !v.finalized && !v.chairs[v.me].confirmed);
             if (yazBozNext)
             {
-                yazBozNext.gameObject.SetActive(app.Host && v.finalized);
-                yazBozNext.GetComponentInChildren<Text>(true).text = over ? "Yeni Maç Başlat" : "Yeni El";
+                yazBozNext.gameObject.SetActive(!liveTab && app.Host && v.finalized);
+                yazBozNext.GetComponentInChildren<Text>(true).text = over ? "◆  Yeni Maç Başlat" : "◆  Yeni El";
             }
         }
 
@@ -2935,6 +3085,8 @@ namespace Okey.Game
             if (Application.isBatchMode || app.View?.phase == Phase.HandEnd || Keyboard.current?.tabKey.isPressed == true) return;
             EventSystem.current?.SetSelectedGameObject(null);
             if (inGameSettingsCard) inGameSettingsCard.SetActive(false);
+            if (inGameControlsCard) inGameControlsCard.SetActive(false);
+            tabPeeking = false;
             resume.SetActive(false);
             dot.SetActive(!app.CursorFree);
             Cursor.lockState = app.CursorFree ? CursorLockMode.None : CursorLockMode.Locked;
@@ -2942,15 +3094,67 @@ namespace Okey.Game
             lockedAt = Time.frameCount;
         }
 
+        public void OnFocusChanged(bool hasFocus)
+        {
+            if (Application.isBatchMode) return;
+            if (!hasFocus)
+            {
+                if (app.View?.playing == true && resume && !resume.activeSelf && !app.CursorFree && !ChatOpen)
+                {
+                    if (app.RadioOpen) app.SetRadioOpen(false);
+                    if (emoteWheel) emoteWheel.gameObject.SetActive(false);
+                    if (radioPanel) radioPanel.gameObject.SetActive(false);
+                    tabPeeking = false;
+                    resume.SetActive(true);
+                    if (pauseCard) pauseCard.SetActive(true);
+                    if (inGameSettingsCard) inGameSettingsCard.SetActive(false);
+                    if (inGameControlsCard) inGameControlsCard.SetActive(false);
+                    if (dot) dot.SetActive(false);
+                    app.board?.ClearHover();
+                }
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+                return;
+            }
+            if (!ChatOpen) EventSystem.current?.SetSelectedGameObject(null);
+            SyncCursorForCurrentState();
+        }
+
+        public void SyncCursorForCurrentState()
+        {
+            if (Application.isBatchMode) return;
+            var v = app.View;
+            if (v == null || !v.playing)
+            {
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+                return;
+            }
+            bool overlayOpen = (resume && resume.activeSelf) || ChatOpen || app.CursorFree ||
+                v.phase == Phase.HandEnd || (v.IsPisti && v.finalized);
+            Cursor.lockState = overlayOpen ? CursorLockMode.None : CursorLockMode.Locked;
+            Cursor.visible = overlayOpen;
+            if (dot) dot.SetActive(!overlayOpen);
+        }
+
         public bool Tick(Snapshot v)
         {
-            bool showScores = v.phase == Phase.HandEnd || (v.IsPisti && v.finalized) || Keyboard.current?.tabKey.isPressed == true;
-            bool showYazBoz = v.phase == Phase.HandEnd && yazBoz;
+            bool tabHeld = Keyboard.current?.tabKey.isPressed == true;
+            bool handEnded = v.phase == Phase.HandEnd || (v.IsPisti && v.finalized);
+            bool showScores = handEnded || tabHeld;
+            if (tabPeeking && !tabHeld && !handEnded)
+            {
+                tabPeeking = false;
+                if (resume && resume.activeSelf) Lock();
+            }
+            bool showYazBoz = !v.IsPisti && showScores && yazBoz;
             scores.gameObject.SetActive(showScores && !showYazBoz);
             if (yazBoz) yazBoz.gameObject.SetActive(showYazBoz);
             bool showSettings = inGameSettingsCard && inGameSettingsCard.activeSelf && !showScores;
+            bool showControls = inGameControlsCard && inGameControlsCard.activeSelf && !showScores;
             if (inGameSettingsCard && showScores) inGameSettingsCard.SetActive(false);
-            if (pauseCard) pauseCard.SetActive(!showScores && !showSettings);
+            if (inGameControlsCard && showScores) inGameControlsCard.SetActive(false);
+            if (pauseCard) pauseCard.SetActive(!showScores && !showSettings && !showControls);
             if (emoteWheel) emoteWheel.gameObject.SetActive(!resume.activeSelf && !showScores && app.EmoteOpen);
             bool yPressed = Keyboard.current?.yKey.wasPressedThisFrame == true;
             if (resume.activeSelf && yPressed && !showScores)
@@ -3028,6 +3232,12 @@ namespace Okey.Game
                     if (pauseCard) pauseCard.SetActive(true);
                     return false;
                 }
+                if (inGameControlsCard && inGameControlsCard.activeSelf)
+                {
+                    inGameControlsCard.SetActive(false);
+                    if (pauseCard) pauseCard.SetActive(true);
+                    return false;
+                }
                 Lock();
                 return false;
             }
@@ -3035,6 +3245,7 @@ namespace Okey.Game
             if (!resume.activeSelf && (showScores || escPressed || (!app.RadioOpen && !Application.isFocused) || lostLock))
             {
                 if (app.RadioOpen) app.SetRadioOpen(false);
+                tabPeeking = tabHeld && !handEnded && !escPressed;
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
                 dot.SetActive(false);

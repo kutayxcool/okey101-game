@@ -65,7 +65,7 @@ namespace Okey.Core.Bot
         public bool ShouldTakeDiscard(GameView view)
         {
             var pile = view.Seats[view.Previous].Discards;
-            if (view.MustDrawStack || pile.Length == 0) return false;
+            if (view.MustDrawStack || view.StackCount == 0 || pile.Length == 0) return false;
             var top = pile[pile.Length - 1];
             return Play(view, view.Hand.Append(top).ToArray(), top) != null;
         }
@@ -136,8 +136,8 @@ namespace Okey.Core.Bot
         }
 
         private static bool Related(Face a, Face b) =>
-            a.Number == b.Number || (a.Color == b.Color &&
-                Math.Abs(a.Number - b.Number) <= 2);
+            (a.Number == b.Number && a.Color != b.Color) ||
+            (a.Color == b.Color && a.Number != b.Number && Math.Abs(a.Number - b.Number) <= 2);
 
         private static bool StrongRelated(Face a, Face b) =>
             (a.Number == b.Number && a.Color != b.Color) ||
@@ -148,33 +148,68 @@ namespace Okey.Core.Bot
             var hand = v.Hand.ToArray();
             var used = new HashSet<int>(HandPlanner.PlanHand(hand, v.Okey).Groups.SelectMany(g => g));
             var history = v.DiscardHistory.Where(e => e.Seat == v.Next).ToArray();
-            bool pairsMode = v.Seats[v.Seat].Opening == Opening.Pairs;
+            var myOpening = v.Seats[v.Seat].Opening;
+            bool opened = myOpening != Opening.None;
+            bool pairsMode = myOpening == Opening.Pairs;
+            bool nextOpened = v.Seats[v.Next].Opening != Opening.None;
+            bool considerPairs = pairsMode || (!opened && difficulty == Difficulty.Hard &&
+                HandPlanner.BestPairs(hand, v.Okey).Length >= 3);
+
             int Cost(Tile t)
             {
                 var face = t.Resolve(v.Okey);
                 // Never break a formed meld if any loose tile exists.
-                int cost = used.Contains(t.Id) ? 300 : 0;
+                int cost = used.Contains(t.Id) ? 320 : 0;
+
                 // Never throw an işlek tile (playable onto ANY open meld on the table).
-                if (v.Table.Any(m => m.Extend(t, v.Okey) != null || m.SwapIndex(t, v.Okey) >= 0))
-                    cost += 600;
+                bool islekAny = false, islekNext = false;
+                for (int i = 0; i < v.Table.Length; i++)
+                {
+                    var m = v.Table[i];
+                    if (m.Extend(t, v.Okey) != null || m.SwapIndex(t, v.Okey) >= 0)
+                    {
+                        islekAny = true;
+                        if (m.Owner == v.Next) islekNext = true;
+                    }
+                }
+                if (islekAny) cost += 650;
+                if (islekNext) cost += 150;
+
                 foreach (var other in hand)
                 {
                     if (other.Id == t.Id) continue;
                     var f = other.Resolve(v.Okey);
                     bool free = !used.Contains(other.Id);
-                    if (StrongRelated(face, f)) cost += free ? 16 : 4;
+                    if (f.Equals(face))
+                    {
+                        if (considerPairs) cost += pairsMode ? 220 : 34;
+                        else cost -= 12; // Duplicate loose tile has no meld value outside pair mode.
+                    }
+                    else if (StrongRelated(face, f)) cost += free ? 18 : 5;
                     else if (Related(face, f)) cost += free ? 8 : 2;
-                    if (f.Equals(face) && pairsMode) cost += 220;
                 }
                 foreach (var e in history)
                 {
                     var seen = new Tile(e.TileId.Value).Resolve(v.Okey);
-                    if (e.Kind == EventKind.TakeDiscard && Related(face, seen)) cost += 24;
+                    if (e.Kind == EventKind.TakeDiscard && Related(face, seen)) cost += 26;
                     if (e.Kind == EventKind.Discard && face.Equals(seen)) cost -= 14;
                 }
-                // Keep high-value tiles (10..13) for 101 points and avoid feeding high tiles to the next player;
-                // discard low dead non-işlek tiles (1..5) first!
-                return cost + face.Number * 2;
+
+                // Value curve:
+                // - Before opening: strongly protect high tiles (10..13) needed for 101+ and avoid feeding them.
+                // - After opening: still avoid recklessly throwing high tiles when next player hasn't opened yet,
+                //   while gently preferring to shed low/medium isolated deadwood.
+                if (!opened)
+                {
+                    cost += face.Number * 4;
+                    if (face.Number >= 10) cost += (face.Number - 9) * 6;
+                }
+                else
+                {
+                    cost += face.Number;
+                    if (!nextOpened && face.Number >= 10) cost += (face.Number - 9) * 4;
+                }
+                return cost;
             }
             return hand.Where(t => !t.IsJoker(v.Okey)).OrderBy(Cost).First();
         }
