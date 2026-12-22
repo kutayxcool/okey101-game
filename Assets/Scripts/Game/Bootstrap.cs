@@ -44,7 +44,7 @@ namespace Okey.Game
         public bool CursorFree => TopDown || EmoteOpen || RadioOpen || ChatOpen || TableCursor;
         // Kumar, kart ve zar masalarında fare imleci hep açık (düğmeler ve fişler Esc'siz tıklanır);
         // sol Alt basılıyken imleç kilitlenir ve fareyle etrafa bakılır.
-        public bool TableCursor => View != null && View.playing && (View.IsCasino || View.IsParlor) && !TopDown &&
+        public bool TableCursor => View != null && View.playing && (View.IsCasino || View.IsParlor || View.IsDama) && !TopDown &&
             UnityEngine.InputSystem.Keyboard.current?.altKey.isPressed != true;
         public float FlipProgress => controls != null ? controls.FlipProgress : 0f;
         public string HoverPrompt => controls?.HoverPrompt;
@@ -528,6 +528,23 @@ namespace Okey.Game
             board?.Speak(seat, Voices.Casino(Voices.VoiceFor(View.chairs[seat].avatar), key));
         }
 
+        public void DamaCue(int seat, int code, string message)
+        {
+            board?.DamaCue(seat, code, message);
+            if (View == null) return;
+            if (code == DamaHost.CuePromote && (uint)seat < View.chairs.Length)
+            {
+                string who = seat == View.me ? "Sen" : View.chairs[seat].name;
+                Toast($"♛ {who} Dama yaptı!");
+            }
+            else if (code == DamaHost.CueEnd)
+            {
+                if (seat < 0) Toast("Oyun berabere bitti!");
+                else if ((uint)seat < View.chairs.Length)
+                    Toast(seat == View.me ? "Tebrikler! Türk Damasını kazandın!" : $"{View.chairs[seat].name} kazandı!");
+            }
+        }
+
         public void ShowPisti(int seat, int points)
         {
             if (View == null || (uint)seat >= View.chairs.Length) return;
@@ -618,7 +635,8 @@ namespace Okey.Game
             }
             if (previous != null && previous.playing && !v.matchOver)
             {
-                bool activeNow = v.IsPisti ? (v.pisti != null && v.pisti.stage == 0) : v.phase != Phase.HandEnd;
+                bool activeNow = v.IsDama ? (v.dama != null && v.dama.stage == 0)
+                    : v.IsPisti ? (v.pisti != null && v.pisti.stage == 0) : v.phase != Phase.HandEnd;
                 bool becameMyTurn = activeNow && v.turn == v.me && (previous.turn != v.me || previous.handNumber != v.handNumber);
                 if (becameMyTurn) board?.PlayTurnCue();
             }
@@ -677,6 +695,18 @@ namespace Okey.Game
             {
                 recordedMatchOver = false;
                 recordedHandNo = -1;
+            }
+            if (v.IsDama)
+            {
+                if (v.dama != null && v.matchOver && !recordedMatchOver)
+                {
+                    recordedMatchOver = true;
+                    var myChair = v.chairs[v.me];
+                    bool draw = v.dama.winnerSide < 0;
+                    bool won = !draw && v.dama.winnerSide == v.dama.Side(v.me);
+                    Stats.RecordDamaMatch(won, draw, myChair.matchNet);
+                }
+                return;
             }
             if (!v.IsPisti)
             {
@@ -771,6 +801,15 @@ namespace Okey.Game
             }
             if (v.turn != v.me || Time.time < nextMove || quitAt != 0 || !link) return;
             nextMove = Time.time + .5f;
+            if (v.IsDama)
+            {
+                if (v.dama?.legalMoves?.Length > 0 && v.dama.stage == 0)
+                {
+                    int packed = v.dama.legalMoves[0];
+                    link.Send(Intent.DamaMove, packed / 64, sub: packed % 64);
+                }
+                return;
+            }
             if (v.IsPisti)
             {
                 if (v.pisti?.hand?.Length > 0 && v.pisti.stage == 0) link.Send(Intent.PlayCard, v.pisti.hand[0]);

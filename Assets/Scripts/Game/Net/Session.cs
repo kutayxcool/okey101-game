@@ -113,6 +113,11 @@ namespace Okey.Game
                 app.CasinoCue(seat, meld, message);
                 return;
             }
+            if (kind == EventKind.DamaCue)
+            {
+                app.DamaCue(seat, meld, message);
+                return;
+            }
             if (kind == EventKind.TeaServed)
             {
                 app.ShowCemalRemark(meld);

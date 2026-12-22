@@ -324,6 +324,11 @@ namespace Okey.Game
                 }
             }
 
+            if (v.IsDama && v.dama != null)
+            {
+                DamaInput(v, net, hit, prop, m);
+                return;
+            }
             if (v.IsPisti && v.pisti != null)
             {
                 PistiInput(v, net, hit, prop, m);
@@ -596,6 +601,90 @@ namespace Okey.Game
             else if ((hit.spot is Spot.Center or Spot.Stack) && (free || TopDown))
                 PlaceAt(ids, v, point);
             else net.Send(Intent.Drop); // geçersiz yere bırakılırsa taş yerine döner
+        }
+
+        // Türk Daması: kendi taşına tıklayıp geçerli hedef kareye tıkla; zorunlu yemede yalnızca o taşlar oynar.
+        void DamaInput(Snapshot v, Session net, Hit hit, PropState? prop, Mouse m)
+        {
+            app.board.HidePreview();
+            var dama = app.board.Dama;
+            var d = v.dama;
+            if (dama == null || d == null) return;
+            if (prop.HasValue || v.chairs[v.me].prop != PropState.Rest)
+            {
+                dama.Hover(-1);
+                HoverPrompt = BuildHoverPrompt(v, v.chairs[v.me], null, prop, 0);
+                return;
+            }
+            if (app.CursorFree && app.OverHelpers(m.position.ReadValue())) { dama.Hover(-1); return; }
+
+            bool myTurn = d.stage == 0 && d.SeatOf(d.turnSide) == v.me;
+            int mySide = d.Side(v.me);
+            int sq = hit && hit.spot == Spot.DamaSquare ? hit.index : -1;
+            dama.Hover(sq);
+
+            if (!myTurn)
+            {
+                HoverPrompt = d.stage == 0 ? "Rakibin hamlesi bekleniyor…  ·  [Alt] Etrafa bak  ·  [Boşluk] Kuş bakışı" : null;
+                return;
+            }
+
+            if (m.rightButton.wasPressedThisFrame && d.chainSquare < 0 && dama.SelectedSquare >= 0)
+            {
+                dama.Select(-1);
+                return;
+            }
+
+            if (sq >= 0)
+            {
+                var piece = (Okey.Core.Dama.DamaPiece)d.board[sq];
+                bool isMine = piece != Okey.Core.Dama.DamaPiece.Empty && Okey.Core.Dama.DamaGame.Owner(piece) == mySide;
+                if (dama.SelectedSquare >= 0 && dama.IsLegalTarget(sq))
+                    HoverPrompt = $"[Sol Tık] {Okey.Core.Dama.DamaGame.SquareName(sq)} karesine {(d.mandatoryCapture ? "atla / ye" : "oyna")}";
+                else if (isMine)
+                    HoverPrompt = dama.IsMovable(sq)
+                        ? $"[Sol Tık] {(Okey.Core.Dama.DamaGame.IsDama(piece) ? "Dama" : "Taş")} seç ({Okey.Core.Dama.DamaGame.SquareName(sq)})"
+                        : (d.mandatoryCapture ? "Zorunlu yeme var: parlayan taşı seç" : "Bu taşın geçerli hamlesi yok");
+                else
+                    HoverPrompt = d.chainSquare >= 0
+                        ? "Çoklu yeme sürüyor: yeşil hedef kareye tıkla"
+                        : (d.mandatoryCapture ? "Zorunlu yeme var: turuncu halkalı taşlardan birini seç" : "Oynamak istediğin kendi taşına tıkla");
+            }
+            else
+            {
+                HoverPrompt = d.chainSquare >= 0
+                    ? "Çoklu yeme sürüyor: sonraki hedef kareye tıkla"
+                    : (d.mandatoryCapture ? "Sıra sende (Zorunlu Yeme): turuncu halkalı taşı seç" : "Sıra sende: bir taşına sol tıkla  ·  [Boşluk] Kuş bakışı  ·  [Alt] Etrafa bak");
+            }
+
+            if (!m.leftButton.wasPressedThisFrame || sq < 0) return;
+
+            if (dama.SelectedSquare >= 0 && dama.IsLegalTarget(sq))
+            {
+                net.Send(Intent.DamaMove, dama.SelectedSquare, sub: sq);
+                if (d.chainSquare < 0) dama.Select(-1);
+                return;
+            }
+
+            var clickedPiece = (Okey.Core.Dama.DamaPiece)d.board[sq];
+            if (clickedPiece != Okey.Core.Dama.DamaPiece.Empty && Okey.Core.Dama.DamaGame.Owner(clickedPiece) == mySide)
+            {
+                if (d.chainSquare >= 0 && sq != d.chainSquare)
+                {
+                    app.Toast("Çoklu yeme zincirini aynı taşla tamamlamalısın.");
+                    return;
+                }
+                if (dama.IsMovable(sq))
+                {
+                    dama.Select(dama.SelectedSquare == sq && d.chainSquare < 0 ? -1 : sq);
+                }
+                else
+                {
+                    app.Toast(d.mandatoryCapture
+                        ? (d.maxCapture ? "Zorunlu yeme var! En çok taş yiyen hamleyi yapmalısın." : "Zorunlu yeme var! Yeme yapabilen taşı seç.")
+                        : "Bu taşın geçerli hamlesi yok.");
+                }
+            }
         }
 
         // Pişti: elindeki karta bak (ya da kuş bakışında üstüne gel) ve sol tıkla ortaya at.

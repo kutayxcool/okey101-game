@@ -305,16 +305,8 @@ namespace Okey.Core
             if (swappedOkey == id) swappedOkey = null;
         }
 
-        // Yaygın kural: masadaki perden alınan okey elde tutulamaz, aynı turda bir perde kullanılır.
-        // Kullanılacak yer hiç yoksa (son taşla değiş tokuş dahil) zorunluluk kalkar; el kilitlenmez.
-        private Tile? OkeyToUse(Player p)
-        {
-            if (!swappedOkey.HasValue || Free || rules.HouseRules || p.Find(swappedOkey.Value) < 0 || p.Count < 2) return null;
-            var okey = new Tile(swappedOkey.Value);
-            bool fits = table.Any(m => m.Extend(okey, Okey) != null) ||
-                (p.Count > 2 && players.Any(x => x.Opening == Opening.Pairs));
-            return fits ? okey : null;
-        }
+        // Masadaki perden alınan okeyi aynı turda kullanma zorunluluğu kaldırıldı: oyuncu okeyi elinde tutabilir.
+        private Tile? OkeyToUse(Player p) => null;
 
         private static float ClampCoord(float v) => v < -1.18f ? -1.18f : v > 1.18f ? 1.18f : v;
 
