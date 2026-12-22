@@ -175,8 +175,8 @@ namespace Okey.Game
             sound = room.gameObject.AddComponent<AudioSource>();
             tileAudio = new TileAudio(app);
             ambience = new Ambience(room, v.map);
-            // Çaycı Cemal Dayı yalnızca Okey masasında dolaşır.
-            if (!casinoMode && !parlorMode && !cardMode)
+            // Çaycı Cemal Dayı yalnızca Okey masasında dolaşır (kariyerdeki kıraathanede yolu sobayla kesişir, orada yoktur).
+            if (!casinoMode && !parlorMode && !cardMode && !CareerMode.AtTable)
                 cemalDayi = new CemalDayiNpc(room, (servedSeat, remarkIdx) =>
                 {
                     if (app.Host && app.link)

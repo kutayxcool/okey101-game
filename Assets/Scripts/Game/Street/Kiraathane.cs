@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Okey.Core;
 using static Okey.Game.Shapes;
 using static Okey.Game.HouseRoom;
 using static Okey.Game.StreetKit;
@@ -16,14 +17,30 @@ namespace Okey.Game
         const float HalfX = 7.4f, HalfZ = 4.75f;
         const int Cream = 0xcdbf98, OilGreen = 0x3e5a48, Smoke = 0xa8996e, Plank = 0x7a5232;
 
-        // Kariyer modunda oturulacak masalar: (oyun, yerel konum, dönüş).
-        internal static readonly (string game, Vector2 at, float yaw)[] Tables =
+        // Kariyer modunda oturulan masalar: (oyun, dekor masasının yeri ve dönüşü, oyun masasının yeri ve dönüşü).
+        // Oyun masası (2,72 m) dekor masasından büyüktür; duvara taşmayacak bir yere kurulur. Oyuncu yerel -Z
+        // tarafında oturur: playYaw sırtı duvara, yüzü salona gelecek şekilde seçildi.
+        internal static readonly (int game, Vector2 at, float yaw, Vector2 play, float playYaw)[] Tables =
         {
-            ("Okey 101", new(-5.52f, 2.58f), -6), ("Okey 101", new(-2.28f, 2.82f), 5),
-            ("Batak", new(1.44f, 2.46f), -4), ("Pişti", new(-5.52f, -.66f), 7),
-            ("Tavla", new(1.68f, -.54f), -8), ("Tavla", new(3.84f, -1.14f), 10),
-            ("Büyük Zar", new(-5.40f, -3.18f), 3), ("Barbut", new(-2.04f, -3.18f), -5),
+            (RoomRules.Okey, new(-5.52f, 2.58f), -6, new(-5.2f, 2.55f), 180),
+            (RoomRules.Okey, new(-2.28f, 2.82f), 5, new(-2.7f, 2.55f), 180),
+            (RoomRules.Batak, new(1.44f, 2.46f), -4, new(1.44f, 2.46f), 180),
+            (RoomRules.Pisti, new(-5.52f, -.66f), 7, new(-5.2f, -.66f), 90),
+            (RoomRules.Tavla, new(1.68f, -.54f), -8, new(1.68f, -.54f), -90),
+            (RoomRules.Tavla, new(3.84f, -1.14f), 10, new(3.6f, -.9f), -90),
+            (RoomRules.BuyukZar, new(-5.40f, -3.18f), 3, new(-5.2f, -2.55f), 0),
+            (RoomRules.Barbut, new(-2.04f, -3.18f), -5, new(-3.6f, -2.55f), 0),
         };
+
+        // Oyun masası kurulunca yerini boşaltan dekor masaları ve ıvır zıvır.
+        internal static void ClearFor(HouseLayout d, int table, bool seated)
+        {
+            var play = Tables[table].play;
+            for (int i = 0; i < d.TeaTables.Count; i++)
+                d.TeaTables[i].gameObject.SetActive(!seated || (Tables[i].at - play).magnitude > 3.1f);
+            foreach (var t in d.TeaClutter)
+                t.gameObject.SetActive(!seated || (new Vector2(t.localPosition.x, t.localPosition.z) - play).magnitude > 2.6f);
+        }
 
         public static Transform Build(Transform world, Transform statik, Transform lights, HouseLayout d)
         {
@@ -34,12 +51,12 @@ namespace Okey.Game
 
             Shell(k, top, live, d, r);
             Facade(k, live, r);
-            foreach (var (game, at, yaw) in Tables) Table(k, game, at, yaw, r);
+            foreach (var t in Tables) d.TeaTables.Add(Table(k, RoomRules.GameNames[t.game], t.at, t.yaw, r));
             Stove(k, live, r);
             Ocak(k, live, r);
             Rooms(k, live, d, r);
             Walls(k, live, r);
-            Mess(k, r);
+            Mess(k, d, r);
             Lights(k, live);
             return top;
         }
@@ -192,7 +209,7 @@ namespace Okey.Game
 
         // ---------- Masalar ----------
 
-        static void Table(Transform k, string game, Vector2 at, float yaw, System.Random r)
+        static Transform Table(Transform k, string game, Vector2 at, float yaw, System.Random r)
         {
             var t = Group(k, game + " masası", P(at.x, 0, at.y), yaw);
             bool tavla = game == "Tavla", dice = game == "Büyük Zar" || game == "Barbut";
@@ -269,6 +286,7 @@ namespace Okey.Game
             }
             Ashtray(t, P(-size * .3f, Y, -size * .32f), r);
             if (r.Next(2) == 0) Box(t, P(size * .32f, Y + .007f, -size * .3f), P(.035f, .013f, .05f), 0xb83a2a);
+            return t;
         }
 
         static void Glass(Transform p, Vector3 at, bool full)
@@ -522,7 +540,7 @@ namespace Okey.Game
 
         // ---------- Dağınıklık ----------
 
-        static void Mess(Transform k, System.Random r)
+        static void Mess(Transform k, HouseLayout d, System.Random r)
         {
             Litter(k, P(0, 0, 0), new(14, 9), 140, r, 0);
             // Gazete sayfaları (masalarda ve yerde), devrik sandalye, üst üste plastik sandalyeler, süpürge.
@@ -531,19 +549,23 @@ namespace Okey.Game
                     .localEulerAngles = new(0, (float)r.NextDouble() * 180, 0);
             var down = Group(k, "Devrik sandalye", P(-.3f, .2f, .9f), 30);
             down.localEulerAngles = new(0, 30, 85);
+            d.TeaClutter.Add(down);
             Box(down, P(0, .2f, 0), P(.4f, .04f, .4f), 0xb8954f);
             foreach (var (x, z) in new[] { (1, 1), (1, -1), (-1, 1), (-1, -1) })
                 Box(down, P(x * .18f, 0, z * .18f), P(.035f, .44f, .035f), 0x5a3a22);
             for (int i = 0; i < 5; i++)
             {
                 var c = Group(k, "Plastik sandalye yığını", P(-6.8f, .02f + i * .09f, -1.9f), 80);
+                d.TeaClutter.Add(c);
                 Box(c, P(0, .44f, 0), P(.44f, .04f, .42f), 0xdedbd0);
                 Box(c, P(0, .72f, -.2f), P(.44f, .48f, .04f), 0xdedbd0).localEulerAngles = new(-10, 0, 0);
             }
             Blocker(k, P(-6.8f, .6f, -1.9f), P(.6f, 1.2f, .6f));
-            Line(k, P(5.3f, 0, -2.2f), P(5.4f, 1.4f, -2.4f), .03f, 0x8a6a3a);
-            Box(k, P(5.29f, .1f, -2.18f), P(.3f, .2f, .08f), 0xc8a85a);
-            Disc(k, P(4.9f, .15f, -2.1f), .32f, .3f, 0x3a6a9a); // paspas kovası
+            var broom = Group(k, "Süpürge ve kova", P(5.1f, 0, -2.2f), 0);
+            d.TeaClutter.Add(broom);
+            Line(broom, P(.2f, 0, 0), P(.3f, 1.4f, -.2f), .03f, 0x8a6a3a);
+            Box(broom, P(.19f, .1f, .02f), P(.3f, .2f, .08f), 0xc8a85a);
+            Disc(broom, P(-.2f, .15f, .1f), .32f, .3f, 0x3a6a9a); // paspas kovası
             // Gazoz kasaları, boş şişeler, karton kutular, köşede kirli paspas.
             for (int i = 0; i < 4; i++)
             {

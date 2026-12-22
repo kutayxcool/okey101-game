@@ -7,7 +7,11 @@ namespace Okey.Game
     {
         static RectTransform root, panel, dot;
         static Text prompt, hint, marker;
-        public static bool Paused { get; private set; }
+        static bool paused;
+        static System.Action cancelModal;
+        static bool modal;
+        // Duraklatma ya da açık bir kariyer sayfası (masa, defter, sabah kartı): yürüme ve etkileşim durur.
+        public static bool Paused => paused || modal;
 
         static RectTransform Rect(Transform parent, string name, float w, float h, float y)
         {
@@ -73,24 +77,51 @@ namespace Okey.Game
             marker.fontSize = active ? 28 : 19;
             marker.color = active ? Color.white : new Color(1,1,1,.62f);
         }
-        internal static void Toggle() => Pause(!Paused);
-        static void Pause(bool paused)
+        internal static void Toggle()
         {
-            Paused = paused;
+            if (modal) cancelModal?.Invoke();
+            else Pause(!paused);
+        }
+        static void Pause(bool value)
+        {
+            paused = value;
             panel.gameObject.SetActive(paused);
-            dot.gameObject.SetActive(!paused);
-            prompt.gameObject.SetActive(!paused);
-            hint.enabled = !paused && !string.IsNullOrEmpty(hint.text);
-            Cursor.lockState = paused ? CursorLockMode.None : CursorLockMode.Locked;
-            Cursor.visible = paused;
+            Refresh();
         }
 
+        // Kariyer sayfası açıkken Esc sayfayı kapatır (cancel null ise sayfa yalnızca düğmesiyle kapanır).
+        internal static void OpenModal(System.Action cancel)
+        {
+            modal = true;
+            cancelModal = cancel;
+            Refresh();
+        }
+
+        internal static void CloseModal()
+        {
+            modal = false;
+            cancelModal = null;
+            if (root) Refresh();
+        }
+
+        static void Refresh()
+        {
+            bool stop = Paused;
+            dot.gameObject.SetActive(!stop);
+            prompt.gameObject.SetActive(!stop);
+            hint.enabled = !stop && !string.IsNullOrEmpty(hint.text);
+            Cursor.lockState = stop ? CursorLockMode.None : CursorLockMode.Locked;
+            Cursor.visible = stop;
+        }
+
+        internal static void Show() { root.gameObject.SetActive(true); Refresh(); }
         internal static void Hide() => root.gameObject.SetActive(false);
         internal static void Clear()
         {
             Hide();
             Object.Destroy(root.gameObject);
-            Paused = false;
+            paused = modal = false;
+            cancelModal = null;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
         }

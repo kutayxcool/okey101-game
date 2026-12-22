@@ -29,15 +29,18 @@ namespace Okey.Game
             return Mathf.Clamp((int)Math.Round(v / (double)step) * step, min, max);
         }
 
-        void AmountPicker(Transform bar, float x, float y, float width, int min, int max)
+        void AmountPicker(Transform bar, float x, float y, float width, int min, int max,
+            string title = "Bahis", string source = "cüzdan", Func<long, string> money = null)
         {
             min = Mathf.Max(1, min);
             max = Mathf.Max(min, max);
+            string limitMin = money != null ? money(min) : ShortMoney(min), limitMax = money != null ? money(max) : ShortMoney(max);
+            money ??= M;
             app.casinoChip = Mathf.Clamp(app.casinoChip, min, max);
 
             var row = Surface(bar, x, y, width, 44, "111815EE", radius: 9, rimHex: "E9C47E40", gradient: .04f);
             float sliderW = width - 150;
-            var minLbl = Label(row, "Bahis", -width * .5f + 30, 0, 12, 56, HudMuted, 30, FontStyle.Bold);
+            var minLbl = Label(row, title, -width * .5f + 30, 0, 12, 56, HudMuted, 30, FontStyle.Bold);
             minLbl.alignment = TextAnchor.MiddleCenter;
 
             // Çubuk
@@ -76,7 +79,7 @@ namespace Okey.Game
             betField.characterLimit = 9;
             betField.SetTextWithoutNotify(app.casinoChip.ToString());
 
-            var limits = Label(row, $"en az {ShortMoney(min)}  ·  en çok {ShortMoney(max)} (cüzdan)", -width * .5f + 62 + sliderW * .5f, -13, 10, sliderW, HudMuted, 14);
+            var limits = Label(row, $"en az {limitMin}  ·  en çok {limitMax} ({source})", -width * .5f + 62 + sliderW * .5f, -13, 10, sliderW, HudMuted, 14);
             limits.alignment = TextAnchor.MiddleCenter;
 
             slider.onValueChanged.AddListener(t =>
@@ -89,8 +92,8 @@ namespace Okey.Game
                 betEditFrame = Time.frameCount;
                 if (!long.TryParse(text, out long typed)) typed = app.casinoChip;
                 int bet = (int)Math.Max(min, Math.Min(max, typed));
-                if (typed < min) Toast($"En az bahis {M(min)}.");
-                else if (typed > max) Toast($"Cüzdanın {M(max)}; bahis en çok bu kadar olabilir.");
+                if (typed < min) Toast($"En az {money(min)}.");
+                else if (typed > max) Toast($"En çok {money(max)} olabilir.");
                 app.casinoChip = bet;
                 betField.SetTextWithoutNotify(bet.ToString());
                 slider.SetValueWithoutNotify(SliderFromBet(bet, min, max));

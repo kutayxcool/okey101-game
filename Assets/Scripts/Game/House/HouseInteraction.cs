@@ -67,7 +67,15 @@ namespace Okey.Game
                     return;
                 }
                 HouseHud.Focus(reach);
-                HouseHud.SetPrompt(reach ? "[E] "+reach.CurrentPrompt+"   ·   [Boşluk] Kalk" : SeatedPrompt);
+                // Kariyerde yatakta F ile sabaha kadar uyunur.
+                bool canSleep=lying && CareerMode.Active;
+                HouseHud.SetPrompt(reach ? "[E] "+reach.CurrentPrompt+"   ·   [Boşluk] Kalk"
+                    : canSleep ? "[F] Sabaha kadar uyu   ·   "+SeatedPrompt : SeatedPrompt);
+                if (canSleep && keys!=null && keys.fKey.wasPressedThisFrame)
+                {
+                    CareerMode.Sleep();
+                    return;
+                }
                 if (use && reach)
                 {
                     reach.Use?.Invoke();

@@ -251,6 +251,17 @@ namespace Okey.Game
             DropCigModel();
         }
 
+        // Masaya otururken eldekiler bırakılır (kıraathane masasının kendi çayı ve sigarası vardır).
+        internal void PutAway()
+        {
+            DropCigModel();
+            if (beerRoot) Destroy(beerRoot.gameObject);
+            beerRoot = null;
+            holdingBeer = false;
+            lastHint = null;
+            HouseHud.SetHint("");
+        }
+
         void DropCigModel()
         {
             if (cigRoot) Destroy(cigRoot.gameObject);

@@ -162,7 +162,7 @@ namespace Okey.Game
             Damage(north,-1.76f,180,rand);
             Damage(hall,2.14f,180,rand);
             Damage(hall,-4.22f,0,rand);
-            Lighting(root,d.CeilingRoot);
+            d.WindowLight=Lighting(root,d.CeilingRoot);
             HouseFurniture.Build(root,d);
             HouseClutter.Build(root);
             StreetBuilder.Build(root,d);
@@ -295,7 +295,7 @@ namespace Okey.Game
                 Box(t,new(j*.078f,.44f,.21f),new(.058f,.6f,.075f),j%4==0 ? 0x915031 : 0xb39e82);
         }
 
-        static void Lighting(Transform root,Transform ceiling)
+        static Light Lighting(Transform root,Transform ceiling)
         {
             var warm=new Color(1,.78f,.5f);
             void Bulb(float x,float z,float power,bool shadow=false)
@@ -316,11 +316,12 @@ namespace Okey.Game
                 Lamp(root,new(4.23f*side,2.29f,.91f),.91f,warm,3.9f);
             Bulb(-2.8f,3,1.6f);
             Bulb(3,3,0);
-            Lamp(root,new(-3.6f,1.55f,-5.2f),2.3f,new Color(1,.45f,.12f));
+            var window=Lamp(root,new(-3.6f,1.55f,-5.2f),2.3f,new Color(1,.45f,.12f));
             Box(ceiling,new(3.6f,2.63f,-2),new(1.32f,.11f,.22f),Iron);
             var tube=Box(ceiling,new(3.6f,2.55f,-2),new(1.22f,.06f,.12f),0xe8ffe7,true);
             var light=Lamp(root,new(3.6f,2.39f,-2),2,new Color(.86f,1,.9f));
             light.gameObject.AddComponent<HouseFlicker>().Tube=tube;
+            return window;
         }
     }
 

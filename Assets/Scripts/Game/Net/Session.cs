@@ -16,11 +16,15 @@ namespace Okey.Game
             app.link = this;
             if (IsServer)
             {
-                match = new Match(this, app.settings.mode, app.settings.difficulty, new System.Random(), app.settings.rules);
+                bool career = CareerMode.AtTable;
+                match = new Match(this, career ? RuleMode.Strict : app.settings.mode,
+                    career ? Okey.Core.Bot.Difficulty.Normal : app.settings.difficulty,
+                    new System.Random(), app.CareerRules ?? app.settings.rules);
                 NetworkManager.OnClientDisconnectCallback += Lost;
             }
             HelloRpc(app.settings.name.Trim(), app.settings.avatar, app.settings.finishMove, app.settings.look,
-                (int)System.Math.Min(int.MaxValue, app.Stats?.CurrentBalance ?? StakeLedger.DefaultStartingWallet));
+                CareerMode.AtTable ? CareerMode.PocketAtTable
+                    : (int)System.Math.Min(int.MaxValue, app.Stats?.CurrentBalance ?? StakeLedger.DefaultStartingWallet));
         }
 
         public override void OnNetworkDespawn()

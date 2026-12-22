@@ -276,7 +276,9 @@ namespace Okey.Game
 
             if (p.winners.Length > 0)
             {
-                if (app.Host) Action(parlorBar, "Yeni Maç", -20, () => { konkenGroups.Clear(); net.Send(Intent.NewMatch); }, 0, 220, Go, 42, null, 17);
+                // Kariyerde maç sonunu kariyerin kendi sonuç çubuğu gösterir.
+                if (CareerMode.AtTable) { parlorBar.gameObject.SetActive(false); return; }
+                if (app.Host) Action(parlorBar, "Yeni Maç", -20, () => { konkenGroups.Clear(); app.NewMatch(); }, 0, 220, Go, 42, null, 17);
                 return;
             }
             if (RoomRules.IsDiceGame(v.game)) { BuildDiceBar(v); return; }

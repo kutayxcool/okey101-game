@@ -14,6 +14,13 @@ namespace Okey.Game
         // Ana masa, oyuncu lambaları, çay ocağı ve tavan lambası her haritada aynı yerdedir; Cemal Dayı'nın yolu değişmez.
         public static void Build(Transform root, int map = 0, int tableSpot = 0, float[] casinoYaws = null, Vector3[] casinoShifts = null, int casinoShape = 0)
         {
+            if (CareerMode.AtTable)
+            {
+                // Kariyer: mekân zaten Çiçek Kıraathanesi'nin kendisidir (HouseMode.Suspend); yalnızca masa kurulur.
+                Lamp(root, true);
+                MainTable(root, casinoYaws, casinoShifts, casinoShape);
+                return;
+            }
             var venue = Root(root, "Mekan");
             ApplyTableSpot(venue, tableSpot);
             if (map == 1)

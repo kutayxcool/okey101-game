@@ -448,6 +448,7 @@ namespace Okey.Game
             screen.sizeDelta = Vector2.zero;
             if (friendNotice) friendNotice.SetAsLastSibling();
             toast.transform.parent.SetAsLastSibling();
+            CareerOrder();
         }
 
         string PlayerBalanceText =>
@@ -919,6 +920,7 @@ namespace Okey.Game
                 new() { Text = "Karakterim", Act = CharacterPage },
                 new() { Text = "Profilim", Act = ProfilePage },
                 new() { Text = "Evim", Act = EnterHouse },
+                new() { Text = "Kariyer", Act = CareerPage },
             };
             notebook = MenuNotebook.Create(preview, Camera, prefs.name, ProfilePage, entries, PlayerBalanceText);
             RefreshNotebookFooter();
@@ -2180,7 +2182,9 @@ namespace Okey.Game
                 if (inGameSettingsCard) inGameSettingsCard.SetActive(true);
             }, -69, 130, Teal, 38, accentHex: null, fontSize: 14);
             Action(menuCard, "Radyo (Y)", -184, OpenRadioFromPause, 69, 130, "4A3412EE", 38, accentHex: null, fontSize: 14);
-            Action(menuCard, "Masadan Ayrıl", -184, () => app.Leave(), 207, 130, Crimson, 38, accentHex: null, fontSize: 14);
+            Action(menuCard, CareerMode.AtTable ? "Masadan Kalk" : "Masadan Ayrıl", -184, () => app.Leave(), 207, 130, Crimson, 38, accentHex: null, fontSize: 14);
+            if (CareerMode.AtTable)
+                Label(menuCard, "Maç bitmeden kalkarsan bahsin masada kalır.", 0, -147, 13, 540, "FF9E94", 20);
             pauseCard = menuCard.gameObject;
 
             BuildInGameSettingsCard(overlay);
@@ -2192,7 +2196,7 @@ namespace Okey.Game
             scoreboard.resizeTextMinSize = 10;
             scoreboard.resizeTextMaxSize = 15;
             next = Action(scores, "Yeni El", -162,
-                () => app.link.Send(app.View.matchOver ? Intent.NewMatch : Intent.NewHand), w: 220, bg: Pine, h: 38, accentHex: null, fontSize: 15);
+                () => { if (app.View.matchOver) app.NewMatch(); else app.link.Send(Intent.NewHand); }, w: 220, bg: Pine, h: 38, accentHex: null, fontSize: 15);
             scores.gameObject.SetActive(false);
 
             BuildYazBozNotebook();
@@ -2703,7 +2707,7 @@ namespace Okey.Game
                     (v.stake > 0 ? $"     {FormatMoney(c.wallet)}" : "") +
                     (c.confirmed ? "    Onayladı" : ""))) + teams + (footer.Length > 0 ? "\n\n" + footer : "");
             next.GetComponentInChildren<Text>(true).text = v.matchOver ? "Yeni Maç" : "Yeni El";
-            next.gameObject.SetActive(app.Host && v.finalized);
+            next.gameObject.SetActive(app.Host && v.finalized && !(v.matchOver && CareerMode.AtTable));
             UpdateYazBoz(v);
             UpdateTurnTimerHud(v);
         }
@@ -2791,7 +2795,7 @@ namespace Okey.Game
                 : p.stage == 1 ? "Yeni el birkaç saniye içinde" : "Tab'ı bırakınca masaya dönersin");
             scoreboard.text = string.Join("\n", lines);
             next.GetComponentInChildren<Text>(true).text = v.matchOver ? "Yeni Maç" : "Yeni El";
-            next.gameObject.SetActive(app.Host && v.finalized);
+            next.gameObject.SetActive(app.Host && v.finalized && !(v.matchOver && CareerMode.AtTable));
             UpdateTurnTimerHud(v);
         }
 
@@ -2866,7 +2870,7 @@ namespace Okey.Game
             yazBozFooter.resizeTextMaxSize = 15;
 
             yazBozNext = Action(paper, "Yeni Maç Başlat", -230,
-                () => app.link.Send(app.View != null && app.View.matchOver ? Intent.NewMatch : Intent.NewHand),
+                () => { if (app.View != null && app.View.matchOver) app.NewMatch(); else app.link.Send(Intent.NewHand); },
                 x: 24, w: 264, bg: Pine, h: 42, accentHex: Gold, fontSize: 17);
 
             boardBack.gameObject.SetActive(false);
@@ -2965,7 +2969,7 @@ namespace Okey.Game
             }
             if (yazBozNext)
             {
-                yazBozNext.gameObject.SetActive(app.Host && v.finalized);
+                yazBozNext.gameObject.SetActive(app.Host && v.finalized && !(v.matchOver && CareerMode.AtTable));
                 yazBozNext.GetComponentInChildren<Text>(true).text = over ? "Yeni Maç Başlat" : "Yeni El";
             }
         }
@@ -3060,6 +3064,7 @@ namespace Okey.Game
             lockedAt = Time.frameCount;
         }
 
+        internal static bool IgnoreFocus; // ekran görüntüsü çalıştırması: pencere önde değilken oyun menüsü açılmasın
         public bool Tick(Snapshot v)
         {
             TableOverlays(v); // her kare: zar durunca ve sonuç süresi bitince hemen tepki versin
@@ -3155,7 +3160,8 @@ namespace Okey.Game
                 return false;
             }
             bool lostLock = !freeCursor && Cursor.lockState != CursorLockMode.Locked;
-            if (!resume.activeSelf && (showScores || escPressed || (!app.RadioOpen && !Application.isFocused) || lostLock))
+            bool away = !app.RadioOpen && !Application.isFocused || lostLock;
+            if (!resume.activeSelf && (showScores || escPressed || away && !IgnoreFocus))
             {
                 if (app.RadioOpen) app.SetRadioOpen(false);
                 Cursor.lockState = CursorLockMode.None;

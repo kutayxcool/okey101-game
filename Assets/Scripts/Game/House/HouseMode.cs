@@ -15,6 +15,9 @@ namespace Okey.Game
         internal static System.Action<string> BeforeShot = null;
         internal static HouseWalker Walker { get; private set; }
         public static bool Active => root != null;
+        internal static Transform Root => root;
+        internal static Camera Eye => camera;
+        static Color skyWas;
         public static HouseLayout Layout { get; private set; }
 
         public static void Enter(Interface ui)
@@ -32,6 +35,7 @@ namespace Okey.Game
             RenderSettings.fogEndDistance = 95;
             Layout = HouseRoom.Build(root);
             camera = ui.Camera;
+            skyWas = camera.backgroundColor;
             previousFov = camera.fieldOfView;
             camera.fieldOfView = 72;
             camera.farClipPlane = 140;
@@ -45,6 +49,43 @@ namespace Okey.Game
             root.gameObject.AddComponent<HouseZoom>().Setup(camera,72);
         }
 
+        // Kariyer: oyun masası dünya merkezine kurulur (Board). Ev ve sokak, kıraathanedeki masa merkeze gelecek
+        // şekilde kaydırılır; masadan kalkınca eski yerine döner. (at, yaw) ev kökünün yerel uzayındadır.
+        internal static void Suspend(Vector3 at, float yaw)
+        {
+            var turn = Quaternion.Inverse(Quaternion.Euler(0,yaw,0));
+            root.GetComponent<HouseVices>().PutAway();
+            root.GetComponent<HouseVices>().enabled = false;
+            HouseHud.SetPrompt("");
+            HouseHud.Hide();
+            Walker.Suspend(true);
+            MoveWorld(turn * -at,turn);
+        }
+
+        internal static void Resume()
+        {
+            MoveWorld(Vector3.zero,Quaternion.identity);
+            Walker.Suspend(false);
+            camera.fieldOfView = 72;
+            camera.farClipPlane = 140;
+            root.GetComponent<HouseVices>().enabled = true;
+            HouseHud.Show();
+        }
+
+        static void MoveWorld(Vector3 position,Quaternion rotation)
+        {
+            root.SetPositionAndRotation(position,rotation);
+            Physics.SyncTransforms();
+            // Dünya uzayındaki duman bulutları eski yerde kalmasın.
+            foreach (var smoke in root.GetComponentsInChildren<ParticleSystem>())
+            {
+                if (!smoke.main.loop || !smoke.isPlaying) continue;
+                smoke.Clear();
+                smoke.Simulate(smoke.main.startLifetime.constantMax,true,true);
+                smoke.Play();
+            }
+        }
+
         public static void Exit()
         {
             if (!Active) return;
@@ -53,6 +94,7 @@ namespace Okey.Game
             camera.transform.SetParent(null,true);
             camera.fieldOfView = previousFov;
             camera.farClipPlane = 40;
+            camera.backgroundColor = skyWas;
             (RenderSettings.fog, RenderSettings.fogMode, RenderSettings.fogColor, RenderSettings.fogStartDistance, RenderSettings.fogEndDistance) = fogWas;
             HouseHud.Clear();
             root.gameObject.SetActive(false);

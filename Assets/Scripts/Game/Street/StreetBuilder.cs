@@ -19,6 +19,7 @@ namespace Okey.Game
             var world = Root(root, "Mahalle");
             var statik = Root(world, "Statik");
             var lights = Root(world, "Sokak ışıkları");
+            d.StreetLamps = lights;
             var r = new System.Random(1907);
 
             Roads(statik);
@@ -57,6 +58,7 @@ namespace Okey.Game
                 moon.intensity = power;
                 moon.shadows = LightShadows.None;
                 moon.cullingMask = 1 << Outside;
+                d.SkyLights.Add(moon);
             }
             StaticBatchingUtility.Combine(statik.gameObject);
         }

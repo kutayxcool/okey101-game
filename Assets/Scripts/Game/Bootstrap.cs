@@ -235,6 +235,41 @@ namespace Okey.Game
             if (host) Instantiate(sessionPrefab).GetComponent<NetworkObject>().Spawn();
         }
 
+        // Kariyer masasının kuralları; oyuncunun kayıtlı oda ayarlarına karışmaz. Kariyer masası yokken null.
+        internal RoomRules CareerRules { get; private set; }
+        internal bool TableReady => !leaving && !waiting && !manager.IsListening && !manager.ShutdownInProgress;
+
+        // Kıraathanedeki masa: yalnızca bu bilgisayarda (127.0.0.1) ve boş bir bağlantı noktasında açılır.
+        internal void OpenCareerTable(RoomRules rules)
+        {
+            CareerRules = rules;
+            Online = false;
+            TableCode = null;
+            if (!TableReady)
+            {
+                // Önceki masa hâlâ kapanıyor (Leave bu durumda çalışmaz): bahis geri verilir, kıraathanede kalınır.
+                CareerRules = null;
+                CareerMode.TableClosed(false);
+                Toast("Masa açılamadı, yeniden dene.");
+                return;
+            }
+            ushort free;
+            using (var probe = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0)))
+                free = (ushort)((IPEndPoint)probe.Client.LocalEndPoint).Port;
+            GetComponent<UnityTransport>().SetConnectionData("127.0.0.1", free, "127.0.0.1");
+            waiting = true;
+            deadline = Time.time + 18;
+            if (!manager.StartHost()) { Failed(); return; }
+            Instantiate(sessionPrefab).GetComponent<NetworkObject>().Spawn();
+        }
+
+        /// <summary>Kurucunun "Yeni Maç" düğmeleri: kariyerde önce yeni bahis cepten çıkar.</summary>
+        internal void NewMatch()
+        {
+            if (!link || CareerMode.AtTable && !CareerMode.Rematch()) return;
+            link.Send(Intent.NewMatch);
+        }
+
         /// <summary>Online (Masa Kodu) via Unity Relay. Reuses the same NGO host/client + Session flow as LAN.</summary>
         public async void ConnectOnline(bool host, string code = null)
         {
@@ -293,11 +328,14 @@ namespace Okey.Game
             if (!manager.ShutdownInProgress && manager.IsListening) manager.Shutdown();
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
+            bool played = View?.playing == true;
             board?.Dispose();
             board = null;
             controls = null;
             View = null;
-            if (wasOnline) ui?.OnlineMenu(); else ui?.Menu();
+            CareerRules = null;
+            if (CareerMode.AtTable) CareerMode.TableClosed(played);
+            else if (wasOnline) ui?.OnlineMenu(); else ui?.Menu();
             if (!string.IsNullOrEmpty(reason)) Toast(reason);
         }
 
@@ -395,10 +433,10 @@ namespace Okey.Game
                     }
                     delay = 1.9f;
                     break;
-                case Okey.Core.Dice.DiceEventKind.Won: toast = $"{who} kazandı" + (message == "Mars!" ? " · Mars! (iki kat)" : ""); voice = message == "Mars!" ? "zar_mars" : "zar_geldi"; delay = 2f; break;
-                case Okey.Core.Dice.DiceEventKind.Lost: toast = $"{who}: yandı"; voice = "zar_yandim"; delay = 2f; break;
+                case Okey.Core.Dice.DiceEventKind.Won: toast = (seat == View.me ? "Kazandın" : $"{who} kazandı") + (message == "Mars!" ? " · Mars! (iki kat)" : ""); voice = message == "Mars!" ? "zar_mars" : "zar_geldi"; delay = 2f; break;
+                case Okey.Core.Dice.DiceEventKind.Lost: toast = seat == View.me ? "Yandın" : $"{who}: yandı"; voice = "zar_yandim"; delay = 2f; break;
                 case Okey.Core.Dice.DiceEventKind.Tie: toast = "Berabere, berabere kalanlar yeniden atacak"; delay = 2f; break;
-                case Okey.Core.Dice.DiceEventKind.NoMoves: toast = $"{who}: oynayacak hamle yok"; delay = 2f; break;
+                case Okey.Core.Dice.DiceEventKind.NoMoves: toast = seat == View.me ? "Oynayacak hamlen yok" : $"{who}: oynayacak hamle yok"; delay = 2f; break;
                 case Okey.Core.Dice.DiceEventKind.Hit: voice = UnityEngine.Random.value < .6f ? "zar_kirdim" : null; break;
             }
             if (toast == null && voice == null) return;
@@ -552,11 +590,14 @@ namespace Okey.Game
             var previous = View;
             View = v;
             if (previous == null) Debug.Log($"OKEY joined name={settings.name} seat={v.me}");
+            if (CareerMode.AtTable) CareerMode.ShowPocket(v);
             if (!v.playing)
             {
                 recordedHandNo = -1;
                 recordedMatchOver = false;
-                ui?.Lobby(v);
+                // Kariyerde bekleme odası yoktur: boş koltuklara botlar oturur, oyun hemen başlar.
+                if (!CareerMode.AtTable) ui?.Lobby(v);
+                else if (previous == null && link) link.Send(Intent.Start);
                 return;
             }
             if (previous == null || !previous.playing)
@@ -612,6 +653,8 @@ namespace Okey.Game
 
         void TrackStats(Snapshot v, Snapshot previous)
         {
+            // Kariyer parası ayrıdır; masadaki kazanç oyuncunun genel kasasına yazılmaz.
+            if (CareerMode.AtTable) { CareerMode.Watch(v); return; }
             if (Stats == null || v == null || !v.playing) return;
             if (v.IsParlor)
             {
@@ -683,7 +726,7 @@ namespace Okey.Game
             Debug.Log("OKEY end shot " + file);
         }
 
-        void SmokeMove()
+        internal void SmokeMove()
         {
             var v = View;
             if (v.IsParlor) return; // Kart/zar duman testinde hamleleri sunucu yapar (Match.AutoplayHumans).

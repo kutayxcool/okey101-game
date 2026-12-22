@@ -19,6 +19,7 @@ namespace Okey.Game
 
         public void LeaveHouse()
         {
+            CareerMode.End();
             HouseMode.Exit();
             RebuildMenuPreview();
             Menu();

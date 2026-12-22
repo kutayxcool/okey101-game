@@ -39,6 +39,17 @@ namespace Okey.Game
             view.SetPositionAndRotation(eye, Quaternion.Euler(euler));
         }
 
+        // Kariyer: masada otururken gövde çarpışmaz, kamera serbest kalır; kalkınca aynı yerde devam eder.
+        internal void Suspend(bool seated)
+        {
+            enabled = !seated;
+            body.enabled = !seated;
+            view.SetParent(seated ? null : transform, seated);
+            if (seated) return;
+            vertical = 0;
+            Look(0);
+        }
+
         void Look(float bob)
         {
             view.localPosition = Vector3.up * (1.62f + bob);

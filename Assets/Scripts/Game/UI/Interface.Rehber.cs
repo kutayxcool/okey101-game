@@ -323,7 +323,7 @@ namespace Okey.Game
             if (!BookletOpen && bookAsked.Add(v.game))
             {
                 bookShots ??= GuideShotsFolder();
-                bool auto = !Application.isBatchMode && !GuideArg("-okeySmoke") && !GuideArg("-okeyShots")
+                bool auto = !Application.isBatchMode && !GuideArg("-okeySmoke") && !GuideArg("-okeyShots") && !GuideArg("-okeyCareerShots")
                     && PlayerPrefs.GetInt(GuideKey(v.game), 0) == 0;
                 if (auto || bookShots != null) OpenBooklet(v.game, false);
             }
