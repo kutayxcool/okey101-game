@@ -8,7 +8,7 @@ namespace Okey.Game
 {
     // Geliştirici testi: -okeyCareerShots <klasör> kariyeri (kayda dokunmadan) baştan sona gezer, görüntü alır,
     // altı oyunun her birinde bir maçı bitirtip cepteki parayı denetler ve çıkar.
-    // -okeyCareerPart gez | merdiven | masa:0,1.. | oyun:7,6.. | gece  yalnızca o bölümü çalıştırır (bölümler aynı anda koşabilir).
+    // -okeyCareerPart gez | merdiven | kapi | kalabalik | cemal | masa:0,1.. | oyun:7,6.. | gece  yalnızca o bölümü çalıştırır (bölümler aynı anda koşabilir).
     internal static class CareerShots
     {
         static string folder;
@@ -73,6 +73,9 @@ namespace Okey.Game
             yield return new WaitForSecondsRealtime(.5f);
             if (Runs("gez")) yield return Tour();
             if (Runs("merdiven")) yield return Stairs();
+            if (Runs("kapi")) yield return ParlorDoor();
+            if (Runs("kalabalik")) yield return Crowd();
+            if (Runs("cemal")) yield return TeaRound();
             if (Runs("masa")) yield return Tables();
             if (Runs("oyun")) yield return Games();
             if (Runs("gece")) yield return Nights();
@@ -208,6 +211,164 @@ namespace Okey.Game
             yield return Go("daireye giriş", -4.6f, .9f, 0, true);
             Check(Mathf.Abs(walker.transform.position.y) < .05f && walker.transform.position.x > -5, "koşarak daireye dönüldü");
             Debug.Log($"OKEY kariyer en uzun adım {slowest:F1} sn");
+        }
+
+        // Kıraathanenin yerelindeki nokta, ev uzayında.
+        static Vector3 In(float x, float y, float z) => Kiraathane.Center + Quaternion.Euler(0, Kiraathane.Yaw, 0) * new Vector3(x, y, z);
+
+        static void Look(Vector3 from, Vector3 to) =>
+            HouseMode.Walker.TeleportView(from, Quaternion.LookRotation(to - from).eulerAngles);
+
+        static IEnumerator View(string name, Vector3 from, Vector3 to)
+        {
+            Look(from, to);
+            HouseMode.Walker.enabled = false;
+            yield return null;
+            Runner.Sky.Snap(CareerMode.State.Data.minute);
+            yield return Shot(name);
+            HouseMode.Walker.enabled = true;
+        }
+
+        static IEnumerator WalkTo(float x, float z, float limit = 4)
+        {
+            var walker = HouseMode.Walker;
+            var goal = In(x, 0, z);
+            float start = Time.time;
+            walker.Drive = new Vector2(goal.x, goal.z);
+            while (walker.Drive != null && Time.time < start + limit) yield return null;
+            walker.Drive = null;
+            yield return new WaitForSeconds(.1f);
+        }
+
+        // Kıraathane kapısı: iki kanat birlikte ve oyuncudan uzağa açılır, kapalıyken geçilmez, açıkken geçilir.
+        static IEnumerator ParlorDoor()
+        {
+            var walker = HouseMode.Walker;
+            var frame = HouseMode.Layout.SwingDoors[0];
+            var door = frame.GetComponent<HouseInteractable>();
+            float Yaw(string leaf) => Mathf.DeltaAngle(0, frame.Find(leaf).localEulerAngles.y);
+            float Depth() => (Quaternion.Euler(0, -Kiraathane.Yaw, 0) * (walker.transform.position - Kiraathane.Center)).z;
+            bool Aimed()
+            {
+                var eye = HouseMode.Eye.transform;
+                bool any = Physics.Raycast(eye.position, eye.forward, out var hit, 2.3f, ~0, QueryTriggerInteraction.Ignore);
+                if (any && hit.collider.GetComponentInParent<HouseInteractable>() == door) return true;
+                Debug.Log($"OKEY kariyer bakış: {(any ? hit.collider.transform.parent.name + "/" + hit.collider.name : "boş")} göz={eye.position} yön={eye.forward}");
+                return false;
+            }
+            CareerMode.State.Data.minute = 14 * 60;
+            yield return View("80_kapi_kapali", In(4.9f, 1.63f, 6.9f), In(3.9f, 1.2f, 4.8f));
+            Look(In(4, 1.63f, 6.2f), In(4.3f, 1.3f, 4.85f));
+            yield return null;
+            Check(Aimed(), "dışarıdan kapıya bakınca kullanılabiliyor");
+            yield return WalkTo(4, 3.2f, 2);
+            Check(Depth() > 5.1f, $"kapalı kapı geçirmiyor, derinlik={Depth():F2}");
+            door.Use(); // kapıya yapışıkken
+            yield return new WaitForSeconds(.9f);
+            Check(Mathf.Abs(Yaw("Sol menteşe") + 88) < 1 && Mathf.Abs(Yaw("Sağ menteşe") - 88) < 1,
+                $"dışarıdan içeri açıldı: {Yaw("Sol menteşe"):F0}/{Yaw("Sağ menteşe"):F0}");
+            yield return View("81_kapi_acik", In(4.9f, 1.63f, 6.9f), In(3.9f, 1.2f, 4.8f));
+            Look(In(4, 1.63f, 6.2f), In(4, 1.4f, 3));
+            yield return WalkTo(4, 3.2f);
+            Check(Depth() < 3.4f, $"açık kapıdan girildi, derinlik={Depth():F2}");
+            door.Use();
+            yield return new WaitForSeconds(.9f);
+            Check(Mathf.Abs(Yaw("Sol menteşe")) < 1 && door.CurrentPrompt.EndsWith("aç"), "içeriden kapandı");
+            yield return View("82_kapi_iceriden", In(3.7f, 1.63f, 2.5f), In(4.05f, 1.25f, 4.85f));
+            Look(In(4, 1.63f, 3.2f), In(4.3f, 1.3f, 4.85f));
+            yield return WalkTo(4, 6.3f, 2);
+            Check(Depth() < 4.6f, $"içeriden kapalı kapıda duruldu, derinlik={Depth():F2}");
+            Check(Aimed(), "içeriden kapıya bakınca kullanılabiliyor");
+            door.Use();
+            yield return new WaitForSeconds(.9f);
+            Check(Mathf.Abs(Yaw("Sol menteşe") - 88) < 1, $"içeriden dışarı açıldı: {Yaw("Sol menteşe"):F0}");
+            yield return View("83_kapi_disari", In(4.4f, 1.63f, 2.3f), In(3.9f, 1.2f, 4.9f));
+            Look(In(4, 1.63f, 3.6f), In(4, 1.4f, 6));
+            yield return WalkTo(4, 6.3f);
+            Check(Depth() > 6.1f, $"dışarı çıkıldı, derinlik={Depth():F2}");
+        }
+
+        // Müşteriler ve Cemal Dayı yerlerinde mi, çay içiliyor mu.
+        static IEnumerator Crowd()
+        {
+            var layout = HouseMode.Layout;
+            var cemal = layout.TeaMan;
+            var guests = Object.FindObjectsByType<Patron>(FindObjectsSortMode.None);
+            Check(guests.Length == 5 && cemal, $"müşteri={guests.Length}, Cemal={(bool)cemal}");
+            CareerMode.State.Data.minute = 14 * 60;
+            HouseMode.Walker.TeleportView(In(4, 1.63f, 3.2f), new(8, 215, 0));
+            yield return new WaitForSeconds(2);
+            yield return View("90_kapidan", In(4.1f, 1.65f, 4.2f), In(-.6f, .7f, .9f));
+            yield return View("91_okey", In(-.2f, 1.6f, 1.3f), In(-2.4f, .85f, 2.85f));
+            yield return View("92_okey_yakin", In(-1.2f, 1.45f, 3.3f), In(-2.9f, .95f, 2.8f));
+            yield return View("93_tavla", In(3.1f, 1.6f, .75f), In(1.6f, .85f, -.6f));
+            yield return View("94_cemal_ocak", In(4.5f, 1.6f, 3.3f), In(6.3f, 1.05f, 2.0f));
+            // Yudum anı.
+            float until = Time.time + 25;
+            Patron sipper = null;
+            Look(In(.2f, 1.6f, 1.2f), In(-2.4f, .85f, 2.85f));
+            while (!sipper && Time.time < until)
+            {
+                foreach (var g in guests) if (g.SipAge is > 1.55f and < 2) sipper = g;
+                yield return null;
+            }
+            Check(sipper, "bir müşteri çayını yudumladı");
+            if (sipper)
+            {
+                var face = HouseMode.Root.InverseTransformPoint(sipper.transform.TransformPoint(new(0, 1.2f, -SeatedFigure.HipDepth + .1f)));
+                var side = HouseMode.Root.InverseTransformPoint(sipper.transform.TransformPoint(new(-.25f, 1.55f, -SeatedFigure.HipDepth + 1.2f)));
+                yield return View("95_yudum", side, face);
+            }
+        }
+
+        // Cemal'in çay turu.
+        static IEnumerator TeaRound()
+        {
+            var cemal = HouseMode.Layout.TeaMan;
+            float until;
+            CareerMode.State.Data.minute = 14 * 60;
+            // Yol boyunca mobilyaya girmemeli.
+            HouseMode.Walker.TeleportView(In(4.6f, 1.63f, -2.3f), new(10, 300, 0));
+            Time.timeScale = 3;
+            bool shotWalk = false, shotServe = false;
+            string bump = null;
+            until = Time.realtimeSinceStartup + 75;
+            var hits = new Collider[16];
+            while ((cemal.Served < 2 || cemal.Doing != TeaMan.Job.Hearth) && Time.realtimeSinceStartup < until)
+            {
+                int n = Physics.OverlapCapsuleNonAlloc(cemal.transform.position + Vector3.up * .3f, cemal.transform.position + Vector3.up * 1.4f, .2f, hits, ~0, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < n; i++)
+                    if (!hits[i].transform.IsChildOf(cemal.transform) && !hits[i].GetComponentInParent<HouseWalker>())
+                        bump ??= $"{hits[i].transform.parent.name}/{hits[i].name} yer={cemal.transform.localPosition}";
+                if (cemal.Doing == TeaMan.Job.Going && !shotWalk && cemal.transform.localPosition.x < 4)
+                {
+                    shotWalk = true;
+                    yield return View("96_cemal_yolda", In(.6f, 1.6f, .1f), In(3.4f, .95f, .95f));
+                    HouseMode.Walker.TeleportView(In(4.6f, 1.63f, -2.3f), new(10, 300, 0));
+                }
+                if (cemal.Doing == TeaMan.Job.Serving && !shotServe)
+                {
+                    shotServe = true;
+                    yield return new WaitForSeconds(1);
+                    var at = cemal.transform.localPosition;
+                    yield return View("97_cemal_servis", In(at.x + 1.5f, 1.6f, at.z + .9f), In(at.x - .25f, .95f, at.z));
+                    HouseMode.Walker.TeleportView(In(4.6f, 1.63f, -2.3f), new(10, 300, 0));
+                }
+                yield return null;
+            }
+            Time.timeScale = 1;
+            Check(cemal.Served >= 2 && cemal.Doing == TeaMan.Job.Hearth, $"iki masaya çay gitti, servis={cemal.Served} iş={cemal.Doing}");
+            Check(bump == null, "Cemal yolda bir şeye değmedi " + bump);
+            // Oyuncu yolunu kesince durur.
+            HouseMode.Walker.TeleportView(In(4.2f, 1.63f, .95f), new(5, 90, 0));
+            until = Time.realtimeSinceStartup + 45;
+            Time.timeScale = 3;
+            while (cemal.Doing != TeaMan.Job.Going && Time.realtimeSinceStartup < until) yield return null;
+            yield return new WaitForSeconds(5);
+            Time.timeScale = 1;
+            var gap = HouseMode.Walker.transform.position - cemal.transform.position;
+            gap.y = 0;
+            Check(cemal.Doing == TeaMan.Job.Going && gap.magnitude is > .55f and < 1.1f, $"Cemal oyuncunun önünde bekledi, ara={gap.magnitude:F2}");
         }
 
         static IEnumerator Tables()

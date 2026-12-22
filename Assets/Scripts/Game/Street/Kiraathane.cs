@@ -41,6 +41,7 @@ namespace Okey.Game
                 d.TeaTables[i].gameObject.SetActive(!seated || (Tables[i].at - play).magnitude > 3.1f);
             foreach (var t in d.TeaClutter)
                 t.gameObject.SetActive(!seated || (new Vector2(t.localPosition.x, t.localPosition.z) - play).magnitude > 2.6f);
+            if (d.TeaMan) d.TeaMan.TableTaken(seated ? table : -1);
         }
 
         public static Transform Build(Transform world, Transform statik, Transform lights, HouseLayout d)
@@ -112,15 +113,14 @@ namespace Okey.Game
                 ShopWindow(k, P((a + b) / 2, 1.6f, front), b - a, 1.8f, 0);
             }
             Panel(P(4, 2.8f, front), P(1.4f, .8f, T), true);
-            // Kapı kasası ve kanatları (sağ kanat açılır).
+            // Kapı kasası ve iki kanat. Kasanın yerel +Z yönü salona bakar; kanatlar oyuncudan uzağa açılır.
             foreach (float x in new[] { 3.3f, 4.7f }) Solid(k, P(x, 1.2f, front), P(.08f, 2.4f, .24f), 0x6b4a2e);
             Solid(k, P(4, 2.42f, front), P(1.48f, .08f, .24f), 0x6b4a2e);
-            Box(k, P(4, .005f, front), P(1.4f, .03f, .3f), 0x6e6658);
-            DoorLeaf(k, P(3.34f, 0, front), 1, false);
-            var pivot = Group(live, "Kıraathane kapısı", P(4.66f, 0, front), 0);
-            DoorLeaf(pivot, Vector3.zero, -1, true);
-            d.RoomDoors.Add(pivot);
-            d.RoomDoorOpenAngles.Add(95); // kapılar yerel +Z yönüne (dışarı) açılır
+            Box(k, P(4, .005f, front), P(1.32f, .03f, .3f), 0x6e6658);
+            var frame = Group(live, "Kıraathane kapısı", P(4, 0, front), 180);
+            DoorLeaf(Root(frame, "Sol menteşe", P(-.655f, 0, 0)), 1);
+            DoorLeaf(Root(frame, "Sağ menteşe", P(.655f, 0, 0)), -1);
+            d.SwingDoors.Add(frame);
             // Tavan: sigara dumanından sararmış; çatı ile birlikte plan görüntüsünde gizlenir.
             Slab(top, P(0, H + .06f, 0), P(2 * HalfX + .4f, .12f, 2 * HalfZ + .4f), Plaster(Smoke), 2, true, "Tavan");
             for (int i = 0; i < 9; i++)
@@ -141,7 +141,9 @@ namespace Okey.Game
             Slab(k, P(north - .115f, H / 2 + .06f, 0), P(.03f, H + .12f, 2 * HalfZ + .4f), skin, 3, false, "Dış sıva");
             Slab(k, P(0, H / 2, back - .115f), P(2 * HalfX + .4f, H, .03f), skin, 3, false, "Dış sıva");
             Slab(k, P(south + .115f, H / 2, 0), P(.03f, H, 2 * HalfZ + .4f), skin, 3, false, "Dış sıva");
-            Box(k, P(.4f, .3f, front + .14f), P(15.2f, .6f, .04f), 0x5a5048); // su basman
+            // Su basman kapı boşluğunda kesilir.
+            foreach (var (a, b) in new[] { (-7.2f, 3.26f), (4.74f, 8.0f) })
+                Box(k, P((a + b) / 2, .3f, front + .14f), P(b - a, .6f, .04f), 0x5a5048);
         }
 
         static void ShopWindow(Transform k, Vector3 c, float w, float h, float yaw)
@@ -160,17 +162,26 @@ namespace Okey.Game
             Box(g, P(w * .26f, h * .1f, .016f), P(.3f, .05f, .002f), 0xd9cfa0).localEulerAngles = new(0, 0, 35);
         }
 
-        static void DoorLeaf(Transform p, Vector3 hinge, int s, bool live)
+        // Kanat menteşeden yerel s·X yönüne uzanır; kol, iki kanadın buluştuğu kenardadır.
+        static void DoorLeaf(Transform hinge, int s)
         {
-            var leaf = Root(p, "Kanat", hinge + P(.33f * s, 0, 0));
-            Solid(leaf, P(0, .2f, 0), P(.64f, .4f, .05f), 0x6b4a2e);
-            Solid(leaf, P(0, 2.25f, 0), P(.64f, .3f, .05f), 0x6b4a2e);
-            foreach (int e in new[] { -1, 1 }) Solid(leaf, P(e * .29f, 1.2f, 0), P(.06f, 1.8f, .05f), 0x6b4a2e);
+            const int Wood = 0x6b4a2e, Brass = 0xb8a060;
+            var leaf = Root(hinge, "Kanat", P(.33f * s, 0, 0));
+            Solid(leaf, P(0, .215f, 0), P(.645f, .37f, .05f), Wood);
+            Solid(leaf, P(0, 2.22f, 0), P(.645f, .3f, .05f), Wood);
+            foreach (int e in new[] { -1, 1 }) Solid(leaf, P(e * .29f, 1.23f, 0), P(.065f, 1.7f, .05f), Wood);
             var glass = Bootstrap.Current.glass;
-            if (glass) Block(leaf, P(0, 1.22f, 0), P(.52f, 1.6f, .01f), glass, 0x2d3440);
-            Box(leaf, P(-.22f * s, 1.05f, .05f), P(.04f, .3f, .04f), 0xb8b0a0);
-            Box(leaf, P(-.22f * s, 1.05f, -.05f), P(.04f, .3f, .04f), 0xb8b0a0);
-            if (live) Box(leaf, P(0, 1.6f, .03f), P(.34f, .14f, .005f), 0xe6e0cc); // "İTİNİZ" çıkartması
+            if (glass) Block(leaf, P(0, 1.23f, 0), P(.515f, 1.68f, .01f), glass, 0x2d3440);
+            Blocker(leaf, P(0, 1.23f, 0), P(.515f, 1.68f, .03f));
+            Blocker(leaf, P(.322f * s, 1.2f, 0), P(.03f, 2.3f, .03f)); // iki kanadın arasındaki ince aralığa bakınca da kapı seçilsin
+            foreach (int z in new[] { -1, 1 })
+            {
+                Box(leaf, P(.288f * s, 1.08f, z * .055f), P(.026f, .34f, .02f), Brass);
+                foreach (int y in new[] { -1, 1 }) Box(leaf, P(.288f * s, 1.08f + y * .14f, z * .035f), P(.02f, .02f, .03f), Brass);
+            }
+            // Dış yüzde, cama yapıştırılmış "İTİNİZ".
+            Box(leaf, P(0, 1.62f, -.0075f), P(.3f, .11f, .004f), 0xe6e0cc);
+            Sign(leaf, "İTİNİZ", P(0, 1.62f, -.011f), .075f, new Color(.55f, .12f, .1f));
         }
 
         // ---------- Cephe: tabela, çıkma lamba, önündeki sandalyeler ----------
@@ -292,8 +303,9 @@ namespace Okey.Game
 
         static void Glass(Transform p, Vector3 at, bool full)
         {
-            Disc(p, at + P(0, .04f, 0), .045f, .08f, 0xd6dcd8);
-            if (full) Disc(p, at + P(0, .035f, 0), .041f, .062f, 0x8a2a10);
+            if (!full) { Disc(p, at + P(0, .04f, 0), .045f, .08f, 0xd6dcd8); return; }
+            Disc(p, at + P(0, .03f, 0), .044f, .06f, 0x8a2a10); // dolu bardak: altı demli çay, ağzı cam
+            Disc(p, at + P(0, .07f, 0), .046f, .02f, 0xd6dcd8);
         }
 
         static void Ashtray(Transform p, Vector3 at, System.Random r)
@@ -549,7 +561,7 @@ namespace Okey.Game
             for (int i = 0; i < 6; i++)
                 Box(k, P(((float)r.NextDouble() - .5f) * 12, .004f, ((float)r.NextDouble() - .5f) * 8), P(.42f, .003f, .58f), 0xd8d2bc)
                     .localEulerAngles = new(0, (float)r.NextDouble() * 180, 0);
-            var down = Group(k, "Devrik sandalye", P(-.3f, .2f, .9f), 30);
+            var down = Group(k, "Devrik sandalye", P(-3.85f, .2f, .7f), 30); // orta koridor Cemal Dayı'nın yolu
             down.localEulerAngles = new(0, 30, 85);
             d.TeaClutter.Add(down);
             Box(down, P(0, .2f, 0), P(.4f, .04f, .4f), 0xb8954f);
@@ -576,7 +588,7 @@ namespace Okey.Game
             }
             Blocker(k, P(5.2f, .3f, 3.9f), P(.95f, .6f, .4f));
             for (int i = 0; i < 6; i++)
-                Disc(k, P(4.7f + i * .07f, .12f, 4.3f), .06f, .24f, 0x2a6a2a);
+                Disc(k, P(4.8f + i * .07f, .12f, 4.3f), .06f, .24f, 0x2a6a2a);
             Box(k, P(-6.9f, .2f, 4.2f), P(.5f, .4f, .4f), 0xb89a6a).localEulerAngles = new(0, 15, 0);
             Box(k, P(-6.85f, .55f, 4.25f), P(.4f, .3f, .35f), 0xa88a5a).localEulerAngles = new(0, -8, 0);
             // Duman bulutu: tavana yakın, ağır asılı sigara dumanı.

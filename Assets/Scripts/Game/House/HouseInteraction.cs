@@ -28,6 +28,7 @@ namespace Okey.Game
             foreach (var bed in layout.Beds) BindSpot(bed,true);
             for (int i=0;i<layout.RoomDoors.Count;i++)
                 Hinge(layout.RoomDoors[i],layout.RoomDoorOpenAngles[i],"Kapıyı",true);
+            foreach (var door in layout.SwingDoors) DoubleDoor(door);
             for (int i=0;i<layout.CabinetDoors.Count;i++)
                 Hinge(layout.CabinetDoors[i],layout.CabinetOpenAngles[i],"Dolabı",false);
             Hinge(layout.FridgeDoor,-105,"Buzdolabını",false,layout.FridgeLight);
@@ -157,16 +158,17 @@ namespace Okey.Game
 
         // The XZ projection of the upright capsule is a circle. Sweep the entire
         // leaf, including the broken panels, with a margin for angular sampling.
-        bool Blocked(Transform door,float from,float to,float side)
+        bool Blocked(Transform door,float from,float to,float side,float width=.83f)
         {
-            var point=door.InverseTransformPoint(transform.position);
+            // Oyuncunun yeri kanadın değil kasanın uzayında ölçülür; kanat dönerken açı iki kez sayılmasın.
+            var point=door.parent.InverseTransformPoint(transform.position)-door.localPosition;
             point.y=0;
             int steps=Mathf.Max(1,Mathf.CeilToInt(Mathf.Abs(to-from)/3));
             for (int i=0;i<=steps;i++)
             {
                 var local=Quaternion.Euler(0,-Mathf.Lerp(from,to,(float)i/steps),0)*point;
-                local.x-=side*Mathf.Clamp(local.x*side,0,.83f);
-                if (local.sqrMagnitude<.33f*.33f) return true;
+                local.x-=side*Mathf.Clamp(local.x*side,0,width);
+                if (local.sqrMagnitude<.31f*.31f) return true;
             }
             return false;
         }
@@ -216,6 +218,46 @@ namespace Okey.Game
                     fridge.enabled=false;
                     motor.Stop();
                     HouseSounds.Play(source,Cue.Seal,.6f);
+                }
+                running=false;
+            }
+        }
+
+        // İki yana da açılan çift kanatlı kapı: iki kanat birlikte, oyuncudan uzağa doğru açılır.
+        void DoubleDoor(Transform frame)
+        {
+            const float Angle=88, Width=.655f;
+            Transform left=frame.Find("Sol menteşe"), right=frame.Find("Sağ menteşe");
+            var action=frame.gameObject.AddComponent<HouseInteractable>();
+            var source=HouseSounds.Source(frame);
+            float yawNow=0; // artı: yerel +Z'ye (içeri), eksi: dışarı
+            bool running=false;
+            bool Open()=>Mathf.Abs(yawNow)>1;
+            bool Hit(float from,float to)=>Blocked(left,-from,-to,1,Width) || Blocked(right,from,to,-1,Width);
+            action.Available=()=>!running;
+            action.DynamicPrompt=()=>Open() ? "Kapıyı kapat" : "Kapıyı aç";
+            action.Use=()=>
+            {
+                if (running) return;
+                float goal=Open() ? 0 : frame.InverseTransformPoint(transform.position).z<0 ? Angle : -Angle;
+                if (!Hit(yawNow,goal)) StartCoroutine(Swing(goal));
+            };
+
+            IEnumerator Swing(float goal)
+            {
+                running=true;
+                float start=yawNow;
+                HouseSounds.Play(source,Cue.Creak,.33f);
+                for (float t=0;t<1;)
+                {
+                    yield return null;
+                    if (HouseHud.Paused) continue;
+                    t=Mathf.Min(1,t+Time.deltaTime/.55f);
+                    float next=Mathf.Lerp(start,goal,Mathf.SmoothStep(0,1,t));
+                    if (Hit(yawNow,next)) break;
+                    yawNow=next;
+                    left.localRotation=Quaternion.Euler(0,-yawNow,0);
+                    right.localRotation=Quaternion.Euler(0,yawNow,0);
                 }
                 running=false;
             }

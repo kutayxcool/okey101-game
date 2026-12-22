@@ -34,7 +34,7 @@ namespace Okey.Game
             "LeftHand", "RightUpperArm", "RightLowerArm", "RightHand"
         };
 
-        public static SeatedFigure Create(Transform seat, int style, bool local)
+        public static SeatedFigure Create(Transform seat, int style, bool local, float bodyScale = BodyScale)
         {
             var catalog = RoomArt.Current;
             var entries = catalog ? catalog.characters : null;
@@ -55,7 +55,7 @@ namespace Okey.Game
                     if (part.name.Contains("_Portrait") ||
                         (part is SkinnedMeshRenderer skin && skin.sharedMesh && skin.sharedMesh.name.Contains("_Portrait")))
                         part.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
-            return new SeatedFigure(seat, model.transform, bones);
+            return new SeatedFigure(seat, model.transform, bones, bodyScale);
         }
 
         readonly Transform body;
@@ -64,7 +64,7 @@ namespace Okey.Game
         // Karakterim aksesuarlarını kemiklere takar ve kıyafet rengini uygular.
         public void Dress(int look) => Cosmetics.Apply(body, boneMap, look);
 
-        SeatedFigure(Transform seat, Transform model, Dictionary<string, Transform> bones)
+        SeatedFigure(Transform seat, Transform model, Dictionary<string, Transform> bones, float bodyScale)
         {
             body = model;
             boneMap = bones;
@@ -77,7 +77,7 @@ namespace Okey.Game
             float yaw = Vector3.SignedAngle(forward, seat.forward, seat.up);
             model.rotation = Quaternion.AngleAxis(yaw, seat.up) * model.rotation;
             // Masa gerçekte olduğundan büyük (2,56 m); karakterleri ona oranlı göstermek için büyüt.
-            model.localScale *= BodyScale;
+            model.localScale *= bodyScale;
             scale = Vector3.Distance(head.position, hips.position) / .65f;
             phase = seat.eulerAngles.y * Mathf.Deg2Rad;
             float ankleHeight = seat.InverseTransformPoint(bones["LeftFoot"].position).y;

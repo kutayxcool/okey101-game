@@ -33,10 +33,12 @@ namespace Okey.Game
             Drawers = new(), RoomDoors = new();
         public readonly List<float> CabinetOpenAngles = new(), RoomDoorOpenAngles = new();
         public readonly List<Vector3> DrawerOpenOffsets = new();
+        public readonly List<Transform> SwingDoors = new(); // çift kanatlı kapı kasaları ("Sol menteşe", "Sağ menteşe")
         public Transform Remote, SeedBowl, SnackBox;
         // Kariyer modu: kıraathanedeki masalar (Kiraathane.Tables sırasıyla), masaya yer açarken kalkan ıvır zıvır,
         // gün ışığıyla değişen ışıklar.
         public readonly List<Transform> TeaTables = new(), TeaClutter = new();
+        public TeaMan TeaMan;
         public readonly List<Light> SkyLights = new();
         public Transform StreetLamps;
         public Light WindowLight;

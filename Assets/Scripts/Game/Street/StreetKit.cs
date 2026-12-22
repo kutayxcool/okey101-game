@@ -104,13 +104,21 @@ namespace Okey.Game
             Puddle.SetFloat("_Smoothness", .95f);
             plasterTex = Tex(256, (x, y) =>
             {
-                float u = x / 256f, v = y / 256f;
-                float g = .86f + .07f * Mathf.PerlinNoise(10 * u, 10 * v) + .04f * Hash(x, y);
-                g *= 1 - .18f * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.58f, .72f, Mathf.PerlinNoise(2.4f * u, 2.4f * v + 9)));
-                float streak = Mathf.PerlinNoise(18 * u, .7f * v + 3);
-                g *= 1 - .14f * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.62f, .76f, streak));
+                float g = Seamless((u, v) =>
+                {
+                    float n = .86f + .07f * Mathf.PerlinNoise(10 * u + 20, 10 * v + 20);
+                    n *= 1 - .18f * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.58f, .72f, Mathf.PerlinNoise(2.4f * u + 20, 2.4f * v + 29)));
+                    return n * (1 - .14f * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.62f, .76f, Mathf.PerlinNoise(18 * u + 20, .7f * v + 23))));
+                }, x / 256f, y / 256f) + .04f * Hash(x, y);
                 return new Color(g, g, g);
             });
+        }
+
+        // Dokunun son çeyreği başlangıcına karışır: duvarda yan yana döşenince kesik kenar görünmez.
+        static float Seamless(System.Func<float, float, float> f, float u, float v)
+        {
+            float a = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.75f, 1, u)), b = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.75f, 1, v));
+            return Mathf.Lerp(Mathf.Lerp(f(u, v), f(u - 1, v), a), Mathf.Lerp(f(u, v - 1), f(u - 1, v - 1), a), b);
         }
 
         // Sıva: aynı gri dokuyu renkle boyar (bina başına ayrı renk, malzeme önbellekte).

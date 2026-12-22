@@ -67,6 +67,7 @@ namespace Okey.Game
             }
             if (SceneAudit.Enabled) SceneAudit.Run(root);
             StaticBatchingUtility.Combine(statik.gameObject);
+            KiraathanePeople.Build(world.Find("Kıraathane canlı"), d); // hareketli, birleştirmenin dışında
         }
 
         internal const int Outside = 8;
@@ -275,7 +276,7 @@ namespace Okey.Game
             foreach (float z in new[] { -2f, -30f, -78f }) StreetLamp(s, lights, new(-15.45f, Walk, z), 0, z == -30f);
             StreetLamp(s, lights, new(-36, Walk, -44.55f), 90, false);
             foreach (float z in new[] { -9f, -30f, -60f }) Tree(s, new(-7.25f, Walk, z), r);
-            foreach (float z in new[] { 10f, -12f, -66f }) Tree(s, new(-15.75f, Walk, z), r);
+            foreach (float z in new[] { 10f, -12f, -68.1f }) Tree(s, new(-15.75f, Walk, z), r);
             float[] poles = { 14, -16, -42, -72 };
             for (int i = 0; i < poles.Length; i++)
             {
