@@ -17,7 +17,7 @@ namespace Okey.Game
 
         // ---------- Dokular ----------
 
-        static Texture2D Tex(int n, System.Func<int, int, Color> f)
+        internal static Texture2D Tex(int n, System.Func<int, int, Color> f)
         {
             var tex = new Texture2D(n, n, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat };
             var px = new Color[n * n];
@@ -33,7 +33,7 @@ namespace Okey.Game
             return tex;
         }
 
-        static Material Lit(Texture2D tex, float smooth = .12f)
+        internal static Material Lit(Texture2D tex, float smooth = .12f)
         {
             var m = new Material(Bootstrap.Current.lit);
             m.SetTexture("_BaseMap", tex);
@@ -106,9 +106,9 @@ namespace Okey.Game
             {
                 float u = x / 256f, v = y / 256f;
                 float g = .86f + .07f * Mathf.PerlinNoise(10 * u, 10 * v) + .04f * Hash(x, y);
-                if (Mathf.PerlinNoise(2.4f * u, 2.4f * v + 9) > .64f) g *= .82f;
+                g *= 1 - .18f * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.58f, .72f, Mathf.PerlinNoise(2.4f * u, 2.4f * v + 9)));
                 float streak = Mathf.PerlinNoise(18 * u, .7f * v + 3);
-                if (streak > .7f) g *= .86f;
+                g *= 1 - .14f * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.62f, .76f, streak));
                 return new Color(g, g, g);
             });
         }
@@ -129,6 +129,12 @@ namespace Okey.Game
             long key = (long)Mathf.RoundToInt(s.x * 100) * 73856093L ^ (long)Mathf.RoundToInt(s.y * 100) * 19349663L
                 ^ (long)Mathf.RoundToInt(s.z * 100) * 83492791L ^ (long)Mathf.RoundToInt(tile * 100) * 2654435761L;
             if (meshes.TryGetValue(key, out var cached) && cached) return cached;
+            return meshes[key] = BoxMesh(s, tile, Vector3.zero);
+        }
+
+        // origin: dokunun başlangıcı; yan yana parçalar aynı kökten ölçülürse ek yeri görünmez.
+        static Mesh BoxMesh(Vector3 s, float tile, Vector3 origin)
+        {
             var h = s / 2;
             var verts = new List<Vector3>();
             var uvs = new List<Vector2>();
@@ -143,7 +149,7 @@ namespace Okey.Game
                 {
                     var p = c + a * (sa * ha) + b * (sb * hb);
                     verts.Add(p);
-                    uvs.Add(new Vector2(Vector3.Dot(p, a) / tile, Vector3.Dot(p, b) / tile));
+                    uvs.Add(new Vector2(Vector3.Dot(p + origin, a) / tile, Vector3.Dot(p + origin, b) / tile));
                 }
                 tris.AddRange(new[] { i, i + 1, i + 2, i, i + 2, i + 3 });
             }
@@ -156,7 +162,52 @@ namespace Okey.Game
             mesh.SetTriangles(tris, 0);
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
-            return meshes[key] = mesh;
+            return mesh;
+        }
+
+        // Köşeleriyle verilen kutu: dokusu üst nesnenin uzayına göre döşenir, komşu parçalarla kesintisiz sürer.
+        internal static Transform Piece(Transform p, Vector3 min, Vector3 max, Material m, float tile, bool solid, string name)
+        {
+            var t = Root(p, name, (min + max) / 2);
+            t.gameObject.AddComponent<MeshFilter>().sharedMesh = BoxMesh(max - min, tile, (min + max) / 2);
+            t.gameObject.AddComponent<MeshRenderer>().sharedMaterial = m;
+            if (solid) t.gameObject.AddComponent<BoxCollider>();
+            return t;
+        }
+
+        // Z boyunca eğimli, yan yüzleri dik kalan levha: (z0,y0)-(z1,y1) alt kenardır, h dikey kalınlık.
+        internal static Transform Slant(Transform p, float x0, float x1, float z0, float y0, float z1, float y1, float h, Material m)
+        {
+            var c = new Vector3((x0 + x1) / 2, (y0 + y1 + h) / 2, (z0 + z1) / 2);
+            var v = new Vector3[8];
+            for (int i = 0; i < 8; i++)
+                v[i] = new Vector3((i & 1) == 0 ? x0 : x1, ((i & 2) == 0 ? y0 : y1) + ((i & 4) == 0 ? 0 : h), (i & 2) == 0 ? z0 : z1) - c;
+            var verts = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            var tris = new List<int>();
+            foreach (var q in new[] { new[] { 0, 2, 6, 4 }, new[] { 1, 3, 7, 5 }, new[] { 4, 5, 7, 6 }, new[] { 0, 1, 3, 2 }, new[] { 0, 1, 5, 4 }, new[] { 2, 3, 7, 6 } })
+            {
+                Vector3 a = v[q[0]], b = v[q[1]], d = v[q[2]];
+                bool flip = Vector3.Dot(Vector3.Cross(b - a, d - a), a + b + d + v[q[3]]) < 0;
+                int n = verts.Count;
+                foreach (int k in q)
+                {
+                    verts.Add(v[k]);
+                    var w = v[k] + c;
+                    uvs.Add(new Vector2(q[0] == 0 && q[1] == 2 || q[0] == 1 ? w.z : w.x, q[0] == 4 || q[1] == 1 && q[2] == 3 ? w.z : w.y) / 3.2f);
+                }
+                tris.AddRange(flip ? new[] { n, n + 2, n + 1, n, n + 3, n + 2 } : new[] { n, n + 1, n + 2, n, n + 2, n + 3 });
+            }
+            var mesh = new Mesh { name = "Eğik" };
+            mesh.SetVertices(verts);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            var t = Root(p, "Eğik", c);
+            t.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+            t.gameObject.AddComponent<MeshRenderer>().sharedMaterial = m;
+            return t;
         }
 
         internal static Transform Slab(Transform p, Vector3 pos, Vector3 size, Material m, float tile = 2, bool solid = false, string name = "Yüzey")
@@ -222,7 +273,7 @@ namespace Okey.Game
             for (int i = 0; i < 4 + (int)(width / 3); i++)
             {
                 float w = .4f + Next() * 1.6f;
-                Box(b, new((Next() - .5f) * (width - w), baseY + .6f + Next() * (top - baseY - .4f), .006f), new(w, w * (.4f + Next()), .01f),
+                Box(b, new((Next() - .5f) * (width - w), baseY + .6f + Next() * (top - baseY - .4f), .005f + i * .001f), new(w, w * (.4f + Next()), .01f),
                     Next() < .6f ? Darker(color, .74f) : Darker(color, 1.12f));
             }
             int cols = Mathf.Max(1, Mathf.FloorToInt(width / 2.6f));
@@ -251,7 +302,7 @@ namespace Okey.Game
                 Box(b, new(0, 2.62f, .1f), new(w + .1f, .24f, .2f), 0x5a5652);
                 int[] spray = { 0x2d6fb5, 0xd64a2b, 0x37a14a, 0xe8d23a, 0x202020 };
                 for (int i = 0; i < 7; i++)
-                    Box(b, new((Next() - .5f) * (w - .6f), .5f + Next() * 1.4f, .076f), new(.3f + Next() * .9f, .12f + Next() * .4f, .005f), spray[r.Next(spray.Length)])
+                    Box(b, new((Next() - .5f) * (w - .6f), .5f + Next() * 1.4f, .076f + i * .001f), new(.3f + Next() * .9f, .12f + Next() * .4f, .005f), spray[r.Next(spray.Length)])
                         .localEulerAngles = new(0, 0, (Next() - .5f) * 40);
                 Entrance(b, new(width / 2 - .5f, 0, 0), color, r, true);
             }
@@ -269,25 +320,30 @@ namespace Okey.Game
             return Ch(16) << 16 | Ch(8) << 8 | Ch(0);
         }
 
-        static void Window(Transform b, Vector3 c, System.Random r, bool groundFloor)
+        // Doğrama dört ayrı çıtadır, cam çıtaların arkasında kalır: hiçbir yüz aynı düzlemde üst üste binmez.
+        internal static void Window(Transform b, Vector3 c, System.Random r, bool groundFloor)
         {
             float roll = (float)r.NextDouble();
-            Box(b, c + new Vector3(0, 0, .03f), new(1.22f, 1.42f, .06f), 0xcfc8b8);
+            foreach (int i in new[] { -1, 1 })
+            {
+                Box(b, c + new Vector3(i * .57f, 0, .035f), new(.08f, 1.42f, .07f), 0xcfc8b8);
+                Box(b, c + new Vector3(0, i * .67f, .035f), new(1.06f, .08f, .07f), 0xcfc8b8);
+            }
             if (roll < .05f)
             {
                 // Tahta çakılmış pencere.
-                Box(b, c + new Vector3(0, 0, .06f), new(1.06f, 1.26f, .02f), 0x2a2520);
+                Box(b, c + new Vector3(0, 0, .02f), new(1.06f, 1.26f, .02f), 0x2a2520);
                 for (int i = -1; i <= 1; i++)
-                    Box(b, c + new Vector3(0, i * .38f, .08f), new(1.25f, .18f, .03f), 0x8a6a45).localEulerAngles = new(0, 0, i * 7);
+                    Box(b, c + new Vector3(0, i * .38f, .087f), new(1.25f, .18f, .03f), 0x8a6a45).localEulerAngles = new(0, 0, i * 7);
             }
             else if (roll < .33f)
             {
-                Box(b, c + new Vector3(0, 0, .05f), new(1.06f, 1.26f, .02f), r.Next(3) == 0 ? 0xffc98a : 0xf6dfa8, true);
+                Box(b, c + new Vector3(0, 0, .02f), new(1.06f, 1.26f, .02f), r.Next(3) == 0 ? 0xffc98a : 0xf6dfa8, true);
                 if (r.Next(2) == 0)
-                    Box(b, c + new Vector3(-.28f, 0, .062f), new(.5f, 1.24f, .01f), r.Next(2) == 0 ? 0x8a3b32 : 0xb99a6a);
+                    Box(b, c + new Vector3(-.28f, 0, .036f), new(.5f, 1.25f, .006f), r.Next(2) == 0 ? 0x8a3b32 : 0xb99a6a);
             }
-            else Box(b, c + new Vector3(0, 0, .05f), new(1.06f, 1.26f, .02f), 0x1d2129);
-            Box(b, c + new Vector3(0, .02f, .065f), new(.05f, 1.26f, .03f), 0xcfc8b8);
+            else Box(b, c + new Vector3(0, 0, .02f), new(1.06f, 1.26f, .02f), 0x1d2129);
+            Box(b, c + new Vector3(0, 0, .046f), new(.05f, 1.26f, .034f), 0xcfc8b8);
             Box(b, c + new Vector3(0, -.78f, .1f), new(1.36f, .06f, .2f), 0xbab3a3);
             if (groundFloor) for (int i = -2; i <= 2; i++) // demir parmaklık
                 Box(b, c + new Vector3(i * .24f, 0, .14f), new(.025f, 1.35f, .025f), Iron);
@@ -304,7 +360,7 @@ namespace Okey.Game
             if (!narrow) Box(b, c + new Vector3(w * .5f + .25f, 1.6f, .06f), new(.22f, .3f, .03f), 0xd8d2c4); // zil paneli
         }
 
-        static void Balcony(Transform b, Vector3 baseAt, float width, System.Random r)
+        internal static void Balcony(Transform b, Vector3 baseAt, float width, System.Random r)
         {
             var slab = baseAt + new Vector3(0, 0, .55f);
             Box(b, slab, new(width, .14f, 1.1f), 0xb6b0a4);
@@ -339,7 +395,7 @@ namespace Okey.Game
             Line(g, new(0, 5.8f, 0), new(1.3f, 6.0f, 0), .07f, 0x5b5e60);
             Box(g, new(1.45f, 5.95f, 0), new(.55f, .14f, .26f), 0x3c3e40);
             var bulb = Box(g, new(1.45f, 5.86f, 0), new(.45f, .05f, .2f), 0xffd59a, true);
-            var light = Lamp(lights, g.TransformPoint(new Vector3(1.45f, 5.6f, 0)), 2.6f, new Color(1, .72f, .42f), 15);
+            var light = Lamp(lights, lights.InverseTransformPoint(g.TransformPoint(new Vector3(1.45f, 5.6f, 0))), 2.6f, new Color(1, .72f, .42f), 15);
             if (flicker) light.gameObject.AddComponent<HouseFlicker>().Tube = bulb;
             return light;
         }

@@ -232,7 +232,8 @@ namespace Okey.Game
         // Menteşe tarafı z=.44; kapı grubu dünya +X'e (içeri) bakar ki kapı yerel +Z'ye açılsın.
         static void FrontDoor(Transform root,HouseLayout d)
         {
-            var pivot=Group(root,"Dış kapı",new(-6.02f,0,.44f),90);
+            var frame=Group(root,"Dış kapı",new(-6.02f,0,.44f),90);
+            var pivot=Root(frame,"Menteşe");
             d.RoomDoors.Add(pivot);
             d.RoomDoorOpenAngles.Add(92);
             var leaf=Root(pivot,"Kanat",new(-.47f,0,0));
@@ -245,9 +246,13 @@ namespace Okey.Game
             Box(leaf,new(-.38f,1.02f,.05f),new(.12f,.035f,.05f),0xb89a50);
             Box(leaf,new(-.38f,1.02f,-.05f),new(.12f,.035f,.05f),0xb89a50);
             Disc(leaf,new(0,1.5f,-.03f),.03f,.012f,0xb89a50).localEulerAngles=new(90,0,0); // dürbün
-            Box(leaf,new(.1f,1.25f,-.032f),new(.2f,.08f,.005f),0xd8d0b8); // isimlik
+            Box(leaf,new(0,1.72f,-.032f),new(.2f,.08f,.005f),0xd8d0b8); // isimlik
             Box(leaf,new(-.2f,.25f,.03f),new(.3f,.2f,.004f),0x3a2a1a); // tekme izi
-            Box(root,new(-5.9f,.01f,.9f),new(.12f,.02f,1.0f),0x6e5a46); // eşik
+            // Kapının dış yüzüne yapıştırılmış borç ihtarı.
+            Box(leaf,new(.02f,1.32f,-.0395f),new(.21f,.28f,.005f),0xe8e1cc).localEulerAngles=new(0,0,4);
+            Box(leaf,new(.02f,1.4f,-.0425f),new(.15f,.035f,.004f),0xa8281e).localEulerAngles=new(0,0,4);
+            for (int i=0;i<4;i++) Box(leaf,new(.02f,1.34f-i*.032f,-.0425f),new(.15f-i%2*.03f,.008f,.004f),0x4a4640).localEulerAngles=new(0,0,4);
+            Box(root,new(-5.99f,.008f,.9f),new(.2f,.02f,.94f),0x6e5a46); // eşik
         }
 
         static void Window(Transform p,float x,float w,int id)
@@ -316,7 +321,7 @@ namespace Okey.Game
                 Lamp(root,new(4.23f*side,2.29f,.91f),.91f,warm,3.9f);
             Bulb(-2.8f,3,1.6f);
             Bulb(3,3,0);
-            var window=Lamp(root,new(-3.6f,1.55f,-5.2f),2.3f,new Color(1,.45f,.12f));
+            var window=Lamp(root,new(-3.6f,1.55f,-5.2f),1.5f,new Color(1,.62f,.34f));
             Box(ceiling,new(3.6f,2.63f,-2),new(1.32f,.11f,.22f),Iron);
             var tube=Box(ceiling,new(3.6f,2.55f,-2),new(1.22f,.06f,.12f),0xe8ffe7,true);
             var light=Lamp(root,new(3.6f,2.39f,-2),2,new Color(.86f,1,.9f));

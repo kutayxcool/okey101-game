@@ -1,0 +1,107 @@
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace Okey.Game
+{
+    // Geliştirici denetimi (-okeyHouseShots ile çalışır): aynı düzlemde üst üste binen, farklı boyalı ve görünen
+    // yüzleri bulur. Böyle yüzler ekranda titrer ya da çapraz kesik görünür (pencerelerdeki bozulmanın nedeni).
+    internal static class SceneAudit
+    {
+        internal static bool Enabled => System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-okeyHouseShots") >= 0;
+
+        sealed class Part
+        {
+            public Transform T;
+            public Material M;
+            public Vector3 C, X, Y, Z, H; // merkez, birim eksenler, yarım boylar
+            public bool Round;
+            public bool Holds(Vector3 p)
+            {
+                p -= C;
+                float x = Mathf.Abs(Vector3.Dot(p, X)), y = Mathf.Abs(Vector3.Dot(p, Y)), z = Mathf.Abs(Vector3.Dot(p, Z));
+                return x < H.x && y < H.y && z < H.z && (!Round || x * x / (H.x * H.x) + z * z / (H.z * H.z) < 1);
+            }
+        }
+
+        struct Face
+        {
+            public Part P;
+            public Vector3 C, U, V, N;
+            public float Hu, Hv, D;
+        }
+
+        internal static void Run(Transform root)
+        {
+            var parts = new List<Part>();
+            foreach (var f in root.GetComponentsInChildren<MeshFilter>())
+            {
+                var mesh = f.sharedMesh;
+                var render = f.GetComponent<MeshRenderer>();
+                if (!mesh || !render || !render.enabled) continue;
+                bool round = mesh.name.StartsWith("Cylinder");
+                if (!round && !mesh.name.StartsWith("Cube") && mesh.name != "Döşeme") continue;
+                var t = f.transform;
+                var m = render.sharedMaterial;
+                if (m == Bootstrap.Current.glass) continue;
+                parts.Add(new Part
+                {
+                    T = t, M = m, C = t.TransformPoint(mesh.bounds.center), Round = round,
+                    X = t.right, Y = t.up, Z = t.forward,
+                    H = Vector3.Scale(mesh.bounds.extents, Abs(t.lossyScale))
+                });
+            }
+            var buckets = new Dictionary<Vector3Int, List<Face>>();
+            foreach (var p in parts)
+                for (int axis = p.Round ? 1 : 0; axis < (p.Round ? 2 : 3); axis++)
+                foreach (int sign in new[] { -1, 1 })
+                {
+                    var n = (axis == 0 ? p.X : axis == 1 ? p.Y : p.Z) * sign;
+                    var face = new Face
+                    {
+                        P = p, N = n, C = p.C + n * p.H[axis],
+                        U = axis == 0 ? p.Y : p.X, V = axis == 2 ? p.Y : p.Z,
+                        Hu = axis == 0 ? p.H.y : p.H.x, Hv = axis == 2 ? p.H.y : p.H.z
+                    };
+                    if (p.Round) { face.Hu *= .7f; face.Hv *= .7f; }
+                    face.D = Vector3.Dot(face.C, n);
+                    var key = Vector3Int.RoundToInt(n * 500);
+                    if (!buckets.TryGetValue(key, out var list)) buckets[key] = list = new();
+                    list.Add(face);
+                }
+            var found = new List<(float area, string text)>();
+            foreach (var list in buckets.Values)
+            {
+                list.Sort((a, b) => a.D.CompareTo(b.D));
+                for (int i = 0; i < list.Count; i++)
+                for (int j = i + 1; j < list.Count && list[j].D - list[i].D < .0009f; j++)
+                {
+                    var a = list[i];
+                    var b = list[j];
+                    if (a.P.M == b.P.M || a.N.y < -.9f && (a.C.y < StreetBuilder.Offset.y + .02f || Mathf.Abs(a.C.y) < .02f)) continue; // yere oturan tabanlar
+                    if (a.Hu * a.Hv > b.Hu * b.Hv) (a, b) = (b, a); // a küçük yüz
+                    if ((a.C - b.C).magnitude > a.Hu + a.Hv + b.Hu + b.Hv) continue;
+                    int seen = 0;
+                    const int G = 6;
+                    for (int u = 0; u < G; u++)
+                    for (int v = 0; v < G; v++)
+                    {
+                        var q = a.C + a.U * (a.Hu * ((u + .5f) / G * 2 - 1)) + a.V * (a.Hv * ((v + .5f) / G * 2 - 1));
+                        var w = q - b.C;
+                        if (Mathf.Abs(Vector3.Dot(w, b.U)) > b.Hu - .001f || Mathf.Abs(Vector3.Dot(w, b.V)) > b.Hv - .001f) continue;
+                        // Önünde 3 cm içinde başka bir yüzey varsa (yere oturan tabanlar gibi) göz o yüzü göremez.
+                        if (!parts.Any(o => o != a.P && o != b.P && (o.Holds(q + a.N * .002f) || o.Holds(q + a.N * .03f)))) seen++;
+                    }
+                    float area = 4 * a.Hu * a.Hv * seen / (G * G);
+                    if (area > .0006f)
+                        found.Add((area, $"{Name(a.P.T)} × {Name(b.P.T)} yer={a.C:F2} yön={a.N:F1} boy={a.Hu * 2:F2}x{a.Hv * 2:F2}/{b.Hu * 2:F2}x{b.Hv * 2:F2}"));
+                }
+            }
+            Debug.Log($"OKEY çakışan yüz sayısı={found.Count} parça={parts.Count}");
+            foreach (var (area, text) in found.OrderByDescending(f => f.area).Take(80)) Debug.Log($"OKEY çakışan yüz {area:F4} m²: {text}");
+        }
+
+        static Vector3 Abs(Vector3 v) => new(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
+        static string Name(Transform t) => (t.parent && t.parent.parent ? t.parent.parent.name + "/" : "") + (t.parent ? t.parent.name + "/" : "") + t.name;
+    }
+}

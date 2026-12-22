@@ -237,7 +237,7 @@ namespace Okey.Game
             Lamp(stand,new(0,1.08f,0),.69f,new Color(1,.58f,.26f),2.5f);
             HouseClutter.Bottle(stand,new(.21f,.57f,.16f));
             var dresser=Group(p,"Şifonyer",new(-.37f,0,3.57f),-90);
-            Solid(dresser,new(0,.48f,-.19f),new(1.16f,.96f,.16f),Wood);
+            Solid(dresser,new(0,.47f,-.185f),new(1.16f,.94f,.16f),Wood);
             Solid(dresser,new(0,.96f,0),new(1.2f,.06f,.54f),Trim);
             for (int i=-1;i<=1;i+=2)
                 Solid(dresser,new(.55f*i,.46f,0),new(.06f,.92f,.53f),Wood);

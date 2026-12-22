@@ -57,7 +57,7 @@ namespace Okey.Game
         {
             if (CareerMode.AtTable) return true;
             var p = eye.transform.position;
-            if (Mathf.Abs(p.x) < 6 && Mathf.Abs(p.z) < 4.5f) return true;
+            if (Mathf.Abs(p.x) < 6 && Mathf.Abs(p.z) < 4.5f && p.y > -1 || Apartman.Contains(p)) return true;
             var k = Quaternion.Euler(0, -Kiraathane.Yaw, 0) * (p - Kiraathane.Center);
             return Mathf.Abs(k.x) < 7.4f && Mathf.Abs(k.z) < 4.75f;
         }
@@ -88,7 +88,7 @@ namespace Okey.Game
             bool dark = hour < 7.1f || hour > 17.3f;
             if (layout.StreetLamps.gameObject.activeSelf != dark) layout.StreetLamps.gameObject.SetActive(dark);
             // Salon penceresinden giren ışık: gece sokak lambasının turuncusu, gündüz gök ışığı.
-            layout.WindowLight.intensity = dark ? 2.3f : 4;
+            layout.WindowLight.intensity = dark ? 1.5f : 4;
             layout.WindowLight.color = dark ? windowNight : Color.Lerp(tint, Color.white, .5f);
         }
 

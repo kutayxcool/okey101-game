@@ -79,7 +79,7 @@ namespace Okey.Game
             Laundry(p,new(-2.59f,0,1.97f));
             Laundry(p,new(4.21f,0,3.02f));
             for (int i=0;i<8;i++)
-                Box(p,new(-3.72f+Next(),.015f,1.69f+Next()*.53f),new(.074f,.026f,.22f),i%2==0?Iron:Bone)
+                Box(p,new(-3.72f+Next(),.015f+i*.0012f,1.69f+Next()*.53f),new(.074f,.026f,.22f),i%2==0?Iron:Bone)
                     .localEulerAngles=new(0,Next()*180,0);
             for (int i=0;i<16;i++)
             {

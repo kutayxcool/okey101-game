@@ -12,6 +12,8 @@ namespace Okey.Game
         float pitch, vertical, phase;
         float stride;
         AudioSource feet;
+        internal Vector2? Drive;  // geliştirici sınaması: klavye yerine bu noktaya (x, z) gerçek hareketle yürür
+        internal bool DriveFast;
 
         internal void Setup(Camera camera, HouseLayout layout)
         {
@@ -74,7 +76,18 @@ namespace Okey.Game
                 if (keys.aKey.isPressed) move -= transform.right;
                 move = move.normalized * (keys.shiftKey.isPressed ? 4.2f : 2.6f);
             }
-            vertical = body.isGrounded ? -2 : vertical - 18 * Time.deltaTime;
+            if (Drive is Vector2 goal)
+            {
+                var way = new Vector3(goal.x - transform.position.x, 0, goal.y - transform.position.z);
+                if (way.magnitude < .08f) Drive = null;
+                else
+                {
+                    move = Vector3.ClampMagnitude(way.normalized * (DriveFast ? 4.2f : 2.6f), way.magnitude / Mathf.Max(Time.deltaTime, .001f));
+                    transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(way), 540 * Time.deltaTime);
+                }
+            }
+            // Merdivenden koşarak inerken yerden kopmasın: aşağı bastırma yürüyüş hızıyla artar.
+            vertical = body.isGrounded ? -Mathf.Max(2, move.magnitude * .75f) : vertical - 18 * Time.deltaTime;
             var before = transform.position;
             body.Move((move + Vector3.up * vertical) * Time.deltaTime);
             var travel = transform.position - before;

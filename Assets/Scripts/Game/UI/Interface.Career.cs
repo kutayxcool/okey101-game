@@ -220,8 +220,8 @@ namespace Okey.Game
                 $"Pazartesi sabahına kadar {Cash(CareerState.WeeklyDebt)} bulmalısın.",
                 "Bulamazsan oyun biter. Bu böyle dört hafta sürer.",
                 "",
-                "Dış kapı koridorun ucunda. Çıkınca sola dön.",
-                "Sokağın sonunda, sağ köşede Çiçek Kıraathanesi var.",
+                "Koridorun ucundaki kapıdan çık, merdivenle sokağa in.",
+                "Sola dön: sokağın sonunda sağda Çiçek Kıraathanesi.",
                 "Bir masaya bakıp E'ye bas. Gece yatağında F ile uyu."
             };
             for (int i = 0; i < lines.Length; i++)

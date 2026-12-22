@@ -8,7 +8,7 @@ namespace Okey.Game
 {
     // Geliştirici testi: -okeyCareerShots <klasör> kariyeri (kayda dokunmadan) baştan sona gezer, görüntü alır,
     // altı oyunun her birinde bir maçı bitirtip cepteki parayı denetler ve çıkar.
-    // -okeyCareerPart gez | masa:0,1.. | oyun:7,6.. | gece  yalnızca o bölümü çalıştırır (bölümler aynı anda koşabilir).
+    // -okeyCareerPart gez | merdiven | masa:0,1.. | oyun:7,6.. | gece  yalnızca o bölümü çalıştırır (bölümler aynı anda koşabilir).
     internal static class CareerShots
     {
         static string folder;
@@ -72,6 +72,7 @@ namespace Okey.Game
             ui.CloseCareerPage();
             yield return new WaitForSecondsRealtime(.5f);
             if (Runs("gez")) yield return Tour();
+            if (Runs("merdiven")) yield return Stairs();
             if (Runs("masa")) yield return Tables();
             if (Runs("oyun")) yield return Games();
             if (Runs("gece")) yield return Nights();
@@ -99,10 +100,13 @@ namespace Okey.Game
             foreach (float hour in new[] { 8f, 12f, 17.5f, 22f })
                 foreach (var (name, pos, euler) in new (string, Vector3, Vector3)[]
                 {
-                    ("sokak", new(-7.3f, 1.75f, 3.2f), new(4, 186, 0)),
-                    ("kiraathane", new(-9.2f, 1.75f, -55.5f), new(0, 258, 0)),
-                    ("ic", new(-17.9f, 1.85f, -56.9f), new(15, 226, 0)),
+                    ("sokak", StreetBuilder.Offset + new Vector3(-7.3f, 1.75f, 3.2f), new(4, 186, 0)),
+                    ("kiraathane", StreetBuilder.Offset + new Vector3(-9.2f, 1.75f, -55.5f), new(0, 258, 0)),
+                    ("ic", StreetBuilder.Offset + new Vector3(-17.9f, 1.85f, -56.9f), new(15, 226, 0)),
                     ("salon", new(.84f, 1.6f, -3.94f), new(14, 286, 0)),
+                    ("merdiven", new(-8.05f, 1.65f, 1.5f), new(20, 128, 0)),
+                    ("manzara", new(-3.35f, 1.62f, -3.75f), new(13, 196, 0)),
+                    ("apartman", new(-16.2f, Apartman.StreetY + 1.75f, -5.4f), new(-19, 62, 0)),
                 })
                 {
                     data.minute = hour * 60;
@@ -111,19 +115,99 @@ namespace Okey.Game
                     yield return null;
                     Runner.Sky.Snap(data.minute);
                     yield return Shot($"10_{hour:00}_{name}");
+                    if (hour is 12f or 22f)
+                    {
+                        // Kare süresi: eşitleme ve sınır kapalıyken 40 kare.
+                        int sync = QualitySettings.vSyncCount, cap = Application.targetFrameRate;
+                        QualitySettings.vSyncCount = 0;
+                        Application.targetFrameRate = -1;
+                        for (int i = 0; i < 10; i++) yield return null;
+                        float from = Time.realtimeSinceStartup;
+                        for (int i = 0; i < 40; i++) yield return null;
+                        Debug.Log($"OKEY kariyer kare {hour:00}:00 {name} {(Time.realtimeSinceStartup - from) * 25:F1} ms");
+                        QualitySettings.vSyncCount = sync;
+                        Application.targetFrameRate = cap;
+                    }
                     walker.enabled = true;
                 }
 
             // Masaya bakış, oturma kâğıdı.
             data.minute = 14 * 60;
             data.money = 6000;
-            walker.TeleportView(new(-20.6f, 1.74f, -61.9f), new(32, 330, 0));
+            walker.TeleportView(StreetBuilder.Offset + new Vector3(-20.6f, 1.74f, -61.9f), new(32, 330, 0));
             yield return new WaitForSecondsRealtime(.5f);
             yield return Shot("20_kiraathane_yuruyus");
             ui.CareerSitPanel(0);
             yield return new WaitForSecondsRealtime(.3f);
             yield return Shot("21_oturma");
             ui.CloseCareerPage();
+        }
+
+        // Daireden sokağa gerçekten yürüyerek iner, sonra koşarak geri çıkar.
+        static IEnumerator Stairs()
+        {
+            var walker = HouseMode.Walker;
+            var doors = HouseMode.Layout.RoomDoors;
+            var flat = doors.Find(t => t.parent.name == "Dış kapı");
+            var street = doors.Find(t => t.parent.name == "Apartman kapısı");
+            const float W = -7.81f, E = -6.63f, Low = -2.55f, Hi = .95f;
+            float slowest = 0;
+            IEnumerator Go(string what, float x, float z, float y, bool run)
+            {
+                float start = Time.time;
+                walker.Drive = new Vector2(x, z);
+                walker.DriveFast = run;
+                while (walker.Drive != null && Time.time < start + 7) yield return null;
+                float took = Time.time - start;
+                slowest = Mathf.Max(slowest, took);
+                bool there = walker.Drive == null;
+                walker.Drive = null;
+                yield return new WaitForSeconds(.15f);
+                float at = walker.transform.position.y;
+                if (!there || Mathf.Abs(at - y) > .09f) Check(false, $"{what}: varış={there} y={at:F2} beklenen={y:F2}");
+            }
+            IEnumerator Open(Transform door, string name)
+            {
+                var hinge = door.GetComponent<HouseInteractable>();
+                Check(hinge.CurrentPrompt.EndsWith("aç"), $"{name} kapalı başlıyor ({hinge.CurrentPrompt})");
+                hinge.Use();
+                yield return new WaitForSeconds(.9f);
+                Check(hinge.CurrentPrompt.EndsWith("kapat"), $"{name} açıldı");
+            }
+            walker.TeleportView(new(-4.6f, 1.63f, .9f), new(8, 270, 0));
+            yield return Open(flat, "daire kapısı");
+            yield return Shot("70_kapidan");
+            yield return Go("sahanlık", W, Hi, 0, false);
+            for (int k = Apartman.Below; k > 0; k--)
+            {
+                float top = Apartman.Level(k), mid = top - Apartman.Pitch / 2;
+                yield return Go($"{k}. kat batı kolu", W, Low, mid, false);
+                if (k == 2) yield return Shot("71_ara_sahanlik");
+                yield return Go($"{k}. kat dönüş", E, Low, mid, false);
+                yield return Go($"{k}. kat doğu kolu", E, Hi, Apartman.Level(k - 1), false);
+                if (k == 3) yield return Shot("72_ikinci_kat");
+                if (k > 1) yield return Go("sahanlık", W, Hi, Apartman.Level(k - 1), false);
+            }
+            yield return Shot("73_zemin");
+            walker.TeleportView(new(-7.1f, Apartman.Ground + 1.63f, .9f), new(4, 270, 0));
+            yield return Open(street, "apartman kapısı");
+            yield return Shot("74_sokak_kapisi");
+            float pavement = Apartman.StreetY + .12f;
+            yield return Go("kaldırım", -9.4f, .9f, pavement, false);
+            Check(Mathf.Abs(walker.transform.position.y - pavement) < .1f, $"sokağa inildi, y={walker.transform.position.y:F2}");
+            yield return Shot("75_kaldirim");
+            yield return Go("eşik", -7.9f, .9f, Apartman.Ground, true);
+            for (int k = 0; k < Apartman.Below; k++)
+            {
+                float mid = Apartman.Level(k) + Apartman.Pitch / 2;
+                yield return Go($"{k}. kat doğu başı", E, Hi, Apartman.Level(k), true);
+                yield return Go($"{k}. kat doğu çıkış", E, Low, mid, true);
+                yield return Go($"{k}. kat dönüş çıkış", W, Low, mid, true);
+                yield return Go($"{k}. kat batı çıkış", W, Hi, Apartman.Level(k + 1), true);
+            }
+            yield return Go("daireye giriş", -4.6f, .9f, 0, true);
+            Check(Mathf.Abs(walker.transform.position.y) < .05f && walker.transform.position.x > -5, "koşarak daireye dönüldü");
+            Debug.Log($"OKEY kariyer en uzun adım {slowest:F1} sn");
         }
 
         static IEnumerator Tables()

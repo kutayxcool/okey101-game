@@ -5,18 +5,20 @@ using static Okey.Game.StreetKit;
 
 namespace Okey.Game
 {
-    // Evin dışındaki mahalle. Dünya = evin yerel uzayı: ev x[-6,6] z[-4.5,4.5], ön kapı batı duvarında (x=-6).
+    // Evin dışındaki mahalle, kendi uzayında kurulur (yol yüzeyi y=0, evimizin cephesi x=-6.1) ve Offset kadar
+    // kaydırılır: daire apartmanın en üst katındadır, sokak üç kat aşağıda kalır (bkz. Apartman).
     // Sokak Z boyunca uzanır: doğu kaldırımı x[-8,-6.1], yol x[-15,-8], batı kaldırımı x[-17,-15].
     // Kıraathane sokağın güney ucunda, ara sokağın köşesinde (batı sıra, z[-69,-54]).
     internal static class StreetBuilder
     {
         internal static Transform KiraathaneTop { get; private set; }
         const float Walk = .12f; // kaldırım üstü
+        internal static readonly Vector3 Offset = new(Apartman.Front + 6.1f, Apartman.StreetY, 0);
 
         public static void Build(Transform root, HouseLayout d)
         {
             Materials();
-            var world = Root(root, "Mahalle");
+            var world = Root(root, "Mahalle", Offset);
             var statik = Root(world, "Statik");
             var lights = Root(world, "Sokak ışıkları");
             d.StreetLamps = lights;
@@ -24,30 +26,33 @@ namespace Okey.Game
 
             Roads(statik);
             var live = Root(world, "Canlı");
-            HouseShell(statik, live, d, r);
+            Apartman.Build(statik, world, d, r);
+            Yards(statik, live, lights, r);
             EastRow(statik, r);
             WestRow(statik, r);
             Lot(statik, live, r);
             SideStreet(statik, r);
             Furniture(statik, lights, r);
+            // Sokak lambaları cephenin arkasındaki merdivene vurmasın.
+            foreach (var lamp in lights.GetComponentsInChildren<Light>()) lamp.cullingMask &= ~(1 << Apartman.Inside);
             KiraathaneTop = Kiraathane.Build(world, statik, lights, d);
 
-            d.Shots.Add(("sokak_evin_onu", new(-7.3f, 1.75f, 3.2f), new(4, 186, 0)));
-            d.Shots.Add(("sokak_genel", new(-11.5f, 15, 16), new(24, 184, 0)));
-            d.Shots.Add(("kiraathane_onu", new(-9.2f, 1.75f, -55.5f), new(0, 258, 0)));
-            d.Shots.Add(("kiraathane_ic", new(-17.9f, 1.85f, -56.9f), new(15, 226, 0)));
-            d.Shots.Add(("kiraathane_soba", new(-20.1f, 1.8f, -61.2f), new(22, 306, 0)));
-            d.Shots.Add(("kiraathane_ocak", new(-19.9f, 1.8f, -64.2f), new(10, 183, 0)));
-            d.Shots.Add(("mahalle_plani", new(-11.5f, 96, -32), new(90, 0, 0)));
-            d.Shots.Add(("kiraathane_plani", new(-21.95f, 13.5f, -61.5f), new(90, 90, 0)));
+            d.Shots.Add(("sokak_evin_onu", Offset + new Vector3(-7.3f, 1.75f, 3.2f), new(4, 186, 0)));
+            d.Shots.Add(("sokak_genel", Offset + new Vector3(-11.5f, 15, 16), new(24, 184, 0)));
+            d.Shots.Add(("kiraathane_onu", Offset + new Vector3(-9.2f, 1.75f, -55.5f), new(0, 258, 0)));
+            d.Shots.Add(("kiraathane_ic", Offset + new Vector3(-17.9f, 1.85f, -56.9f), new(15, 226, 0)));
+            d.Shots.Add(("kiraathane_soba", Offset + new Vector3(-20.1f, 1.8f, -61.2f), new(22, 306, 0)));
+            d.Shots.Add(("kiraathane_ocak", Offset + new Vector3(-19.9f, 1.8f, -64.2f), new(10, 183, 0)));
+            d.Shots.Add(("mahalle_plani", Offset + new Vector3(-11.5f, 96, -32), new(90, 0, 0)));
+            d.Shots.Add(("kiraathane_plani", Offset + new Vector3(-21.95f, 13.5f, -61.5f), new(90, 90, 0)));
 
             // Ay ışığı yalnızca dış katmana vurur; evin ve kıraathanenin içi etkilenmez.
             SetLayer(statik, Outside);
+            Apartman.Layers(statik);
             SetLayer(statik.Find("Çiçek Kıraathanesi"), 0);
             foreach (Transform t in statik.Find("Çiçek Kıraathanesi"))
                 if (t.name == "Dış sıva") t.gameObject.layer = Outside;
             SetLayer(KiraathaneTop.Find("Kıraathane binası"), Outside);
-            SetLayer(d.CeilingRoot.Find("Evimizin binası"), Outside);
             // Ay batıdan doğu sırasının cephelerine, gök ışığı doğudan batı sırasına ve kıraathaneye vurur.
             foreach (var (euler, power) in new[] { (new Vector3(40, 100, 0), .42f), (new Vector3(52, 284, 0), .26f) })
             {
@@ -60,11 +65,12 @@ namespace Okey.Game
                 moon.cullingMask = 1 << Outside;
                 d.SkyLights.Add(moon);
             }
+            if (SceneAudit.Enabled) SceneAudit.Run(root);
             StaticBatchingUtility.Combine(statik.gameObject);
         }
 
         internal const int Outside = 8;
-        static void SetLayer(Transform t, int layer)
+        internal static void SetLayer(Transform t, int layer)
         {
             if (!t) return;
             t.gameObject.layer = layer;
@@ -100,8 +106,8 @@ namespace Okey.Game
             RunX(-53, Walk / 2, Walk, 2, -50, -17, Pavers, 1.2f, "Ara sokak kaldırımı");
             // Bordür taşları.
             Box(s, new(-8.02f, .061f, -32), new(.16f, .122f, 100), 0x9a968e);
-            Box(s, new(-14.98f, .061f, -14), new(.16f, .122f, 64), 0x9a968e);
-            Box(s, new(-14.98f, .061f, -67), new(.16f, .122f, 30), 0x9a968e);
+            Box(s, new(-14.98f, .061f, -14), new(.16f, .122f, 64.01f), 0x9a968e);
+            Box(s, new(-14.98f, .061f, -67), new(.16f, .122f, 30.01f), 0x9a968e);
             Box(s, new(-33.5f, .061f, -46.02f), new(33, .122f, .16f), 0x9a968e);
             Box(s, new(-33.5f, .061f, -51.98f), new(33, .122f, .16f), 0x9a968e);
             // Orta şerit ve yaya geçidi.
@@ -124,62 +130,22 @@ namespace Okey.Game
                 Box(s, new(x, .007f, z), new(w, .004f, w * .7f), 0x111214).GetComponent<Renderer>().sharedMaterial = Puddle;
             }
             for (int i = 0; i < 6; i++)
-                Box(s, new(-9.5f - i * 1.1f, .004f, -20 - i * 9.3f), new(1.4f, .006f, .9f + i % 3 * .4f), 0x2e2f30).localEulerAngles = new(0, i * 23, 0);
-        }
-
-        // ---------- Evimizin binası: zemin katın dış sıvası, üst katlar, ışık boşlukları ----------
-
-        static void HouseShell(Transform s, Transform live, HouseLayout d, System.Random r)
-        {
-            var skin = Plaster(0xb8936e);
-            void Strip(Vector3 at, Vector3 size) => Slab(s, at, size, skin, 3.2f, false, "Dış sıva");
-            void Run(float wall, bool alongX, float a, float b, float lo, float hi)
-            {
-                var size = alongX ? new Vector3(b - a, hi - lo, .03f) : new Vector3(.03f, hi - lo, b - a);
-                var at = alongX ? new Vector3((a + b) / 2, (lo + hi) / 2, wall) : new Vector3(wall, (lo + hi) / 2, (a + b) / 2);
-                Strip(at, size);
-            }
-            const float H = 2.82f;
-            // Batı (sokak) cephesi, kapı z[0.40,1.40].
-            Run(-6.075f, false, -4.6f, .4f, 0, H); Run(-6.075f, false, .4f, 1.4f, 2.1f, H); Run(-6.075f, false, 1.4f, 4.6f, 0, H);
-            Run(6.075f, false, -4.6f, 4.6f, 0, H);
-            foreach (var (z, wins) in new[] { (-4.575f, new[] { (-3.6f, 2f), (3.7f, 1.4f) }), (4.575f, new[] { (-3.4f, 1.6f), (3.1f, 1.4f) }) })
-            {
-                float x = -6.1f;
-                foreach (var (c, w) in wins)
-                {
-                    Run(z, true, x, c - w / 2, 0, H);
-                    Run(z, true, c - w / 2, c + w / 2, 0, .9f);
-                    Run(z, true, c - w / 2, c + w / 2, 2.2f, H);
-                    Box(s, new(c, .86f, z + Mathf.Sign(z) * .1f), new(w + .14f, .06f, .2f), 0xbab3a3);
-                    x = c + w / 2;
-                }
-                Run(z, true, x, 6.1f, 0, H);
-            }
-            // Kapının dış çerçevesi, saçak, kapı numarası, rutubet.
-            Box(s, new(-6.11f, 2.17f, .9f), new(.08f, .12f, 1.24f), 0x6b5a48);
-            Box(s, new(-6.5f, 2.45f, .9f), new(.8f, .06f, 1.5f), 0x8e8a84);
-            Box(s, new(-6.11f, 1.6f, 1.72f), new(.02f, .2f, .16f), 0x2a5aa8);
-            Sign(live, "7", new(-6.125f, 1.6f, 1.72f), .12f, Color.white, 90);
-            Box(s, new(-6.1f, .2f, 0), new(.06f, .4f, 9.2f), 0x6e5a46);
-            for (int i = 0; i < 5; i++)
-                Box(s, new(-6.095f, .5f + (float)r.NextDouble() * 1.8f, -4 + i * 1.9f), new(.01f, .4f + (float)r.NextDouble() * .6f, .5f + (float)r.NextDouble() * .8f), 0x8c6c4f);
-            // Üst iki kat ve çatı: tavanla birlikte kat planında gizlenir.
-            Building(d.CeilingRoot, "Evimizin binası", new(-6.1f, 0, 0), -90, 9.2f, 12.2f, 3, 0xb8936e, r, Ground.Skip, H);
-            // Komşu binalarla aradaki ışık boşlukları: sokaktan ve arkadan duvarla kapalı.
-            foreach (float z in new[] { 5.2f, -5.2f })
-            {
-                Slab(s, new(-6.1f, 1.1f, z), new(.25f, 2.2f, 1.25f), Brick, 1.5f, true, "Bahçe duvarı");
-                Wall(s, new(6.1f, 1.5f, z), new(.25f, 3, 1.25f), 0x6e6a62);
-            }
+                Box(s, new(-9.5f - i * 1.1f, .002f, -20 - i * 9.3f), new(1.4f, .006f, .9f + i % 3 * .4f), 0x2e2f30).localEulerAngles = new(0, i * 23, 0);
         }
 
         // ---------- Doğu sıra (evin olduğu taraf), cepheler x=-6.1 ----------
 
         static void EastRow(Transform s, System.Random r)
         {
-            Building(s, "Apartman", new(-6.1f, 0, 11.9f), -90, 12.2f, 12, 5, 0xe2d3b0, r);
-            Building(s, "Apartman", new(-6.1f, 0, -10.9f), -90, 10.2f, 12, 4, 0xd9b1a3, r);
+            // Bitişiğimizdekiler bizden alçak: üst kattaki dairenin pencereleri damların üstünden mahalleye bakar.
+            Building(s, "Apartman", new(-6.1f, 0, 11.9f), -90, 12.2f, 14.6f, 3, 0xe2d3b0, r);
+            Building(s, "Ev", new(-6.1f, 0, -10.9f), -90, 10.2f, 14.6f, 2, 0xd9b1a3, r);
+            // Binalar arasındaki ışık boşlukları sokaktan ve arkadan duvarla kapalı.
+            foreach (float z in new[] { 5.2f, -5.2f })
+            {
+                Slab(s, new(-6.1f, 1.1f, z), new(.25f, 2.2f, 1.25f), Brick, 1.5f, true, "Bahçe duvarı");
+                Wall(s, new(8.4f, 1.5f, z), new(.25f, 3, 1.25f), 0x6e6a62);
+            }
             // Bahçeli iki katlı ev: alçak bahçe duvarının arkasında.
             Building(s, "Bahçeli ev", new(-3.1f, 0, -21), -90, 10, 9, 2, 0xd7c7b0, r);
             Slab(s, new(-4.6f, .03f, -21), new(3, .06f, 10), Dirt, 2, true, "Bahçe");
@@ -197,6 +163,33 @@ namespace Okey.Game
             Building(s, "Apartman", new(-12, 0, -82), 0, 36, 10, 5, 0xc2b59b, r);
         }
 
+        // ---------- Arka bahçeler ve arka sokağın binaları: yalnız üst kat pencerelerinden görünür ----------
+
+        static void Yards(Transform s, Transform live, Transform lights, System.Random r)
+        {
+            // Beş katlı apartmanın bize bakan kalkan duvarında solmuş duvar reklamı.
+            Box(s, new(-.2f, 10.6f, -25.98f), new(7.4f, 3.4f, .05f), 0x7d3a30);
+            Box(s, new(-.2f, 10.6f, -25.965f), new(7.0f, 3.0f, .05f), 0x92483a);
+            Sign(live, "ÇİÇEK ÇAYI", new(-.2f, 11.05f, -25.92f), 1.05f, new Color(.70f, .60f, .42f), 180);
+            Sign(live, "her bardakta mahalle", new(-.2f, 9.75f, -25.92f), .5f, new Color(.62f, .53f, .38f), 180);
+            foreach (float x in new[] { -2.2f, 1.8f })
+            {
+                Line(s, new(x, 12.6f, -26), new(x, 12.9f, -25), .04f, Iron);
+                Box(s, new(x, 12.86f, -24.96f), new(.5f, .1f, .16f), 0x3c3e40);
+                Lamp(lights, new(x, 12.4f, -24.6f), 1.1f, new Color(1, .86f, .64f), 5.5f);
+            }
+            foreach (var (z, w, floors, color) in new[] { (17f, 13f, 4, 0xc9b8a3), (2f, 13f, 3, 0xb9b7b0), (-13f, 14f, 5, 0xd7c7b0), (-29f, 14f, 3, 0xcfb79a), (-45f, 14f, 4, 0xbfc4c9), (-61f, 14f, 5, 0xd9c2a7), (-78f, 14f, 3, 0xc9b8a3) })
+                Building(s, "Arka apartman", new(25, 0, z), -90, w, 9, floors, color, r);
+            Slab(s, new(16.5f, .9f, -6), new(.2f, 1.8f, 62), Brick, 1.5f, false, "Arka bahçe duvarı");
+            foreach (var (x, z) in new[] { (13f, 6f), (19.5f, -3f), (12.5f, -12f), (20f, -20f), (13.5f, -27f) }) Tree(s, new(x, 0, z), r);
+            foreach (float z in new[] { -4f, -17f })
+            {
+                Line(s, new(10, 2, z), new(15.8f, 1.9f, z + 1), .012f, 0xd8d8d0);
+                for (int i = 0; i < 5; i++)
+                    Box(s, new(10.8f + i, 1.66f, z + .14f + i * .17f), new(.5f, .62f, .015f), new[] { 0xe6e6e0, 0xb8483a, 0x4a6f9a, 0xe0c878, 0x6a7a5a }[i]).localEulerAngles = new(0, -10, 0);
+            }
+        }
+
         // ---------- Batı sıra, cepheler x=-17 ----------
 
         static void WestRow(Transform s, System.Random r)
@@ -205,7 +198,7 @@ namespace Okey.Game
             Building(s, "Ev", new(-17, 0, 0), 90, 10, 10, 2, 0xcfb79a, r);
             Building(s, "Apartman", new(-17, 0, -11), 90, 12, 10, 4, 0xbfc4c9, r);
             Building(s, "Ev", new(-17, 0, -22.5f), 90, 11, 10, 3, 0xd7c7b0, r);
-            Building(s, "Apartman", new(-17, 0, -75.5f), 90, 13, 10, 4, 0xc9b8a3, r);
+            Building(s, "Apartman", new(-17.02f, 0, -75.5f), 90, 13, 10, 4, 0xc9b8a3, r);
         }
 
         // ---------- Boş arsa x[-30,-17] z[-44,-28] ----------
@@ -248,8 +241,8 @@ namespace Okey.Game
             }
             var sofa = Group(s, "Eski kanepe", new(-24.5f, 0, -38.5f), 24);
             Solid(sofa, new(0, .22f, 0), new(1.9f, .36f, .8f), 0x5e4a3a);
-            Box(sofa, new(0, .6f, -.32f), new(1.9f, .6f, .18f), 0x6a5240).localEulerAngles = new(-14, 0, 0);
-            Box(sofa, new(-.86f, .5f, 0), new(.18f, .3f, .8f), 0x5e4a3a);
+            Box(sofa, new(0, .6f, -.32f), new(1.86f, .6f, .18f), 0x6a5240).localEulerAngles = new(-14, 0, 0);
+            Box(sofa, new(-.87f, .5f, 0), new(.18f, .3f, .81f), 0x5e4a3a);
             Box(sofa, new(.3f, .42f, .1f), new(.5f, .06f, .4f), 0xc9b898);
             for (int i = 0; i < 4; i++)
             {

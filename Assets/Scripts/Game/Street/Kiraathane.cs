@@ -12,7 +12,8 @@ namespace Okey.Game
     // Kuzey (x=-7.4) ara sokağa bakar. Zemin kaldırım yüksekliğinde.
     internal static class Kiraathane
     {
-        internal static readonly Vector3 Center = new(-21.95f, .12f, -61.5f);
+        static readonly Vector3 Spot = new(-21.95f, .12f, -61.5f); // mahallenin uzayında
+        internal static readonly Vector3 Center = StreetBuilder.Offset + Spot; // evin uzayında
         internal const float Yaw = 90, Height = 3.2f;
         const float HalfX = 7.4f, HalfZ = 4.75f;
         const int Cream = 0xcdbf98, OilGreen = 0x3e5a48, Smoke = 0xa8996e, Plank = 0x7a5232;
@@ -44,9 +45,9 @@ namespace Okey.Game
 
         public static Transform Build(Transform world, Transform statik, Transform lights, HouseLayout d)
         {
-            var k = Group(statik, "Çiçek Kıraathanesi", Center, Yaw);
-            var live = Group(world, "Kıraathane canlı", Center, Yaw);
-            var top = Group(world, "Kıraathane çatısı", Center, Yaw);
+            var k = Group(statik, "Çiçek Kıraathanesi", Spot, Yaw);
+            var live = Group(world, "Kıraathane canlı", Spot, Yaw);
+            var top = Group(world, "Kıraathane çatısı", Spot, Yaw);
             var r = new System.Random(1923);
 
             Shell(k, top, live, d, r);
@@ -530,9 +531,10 @@ namespace Okey.Game
             {
                 float w = .2f + (float)r.NextDouble() * .7f;
                 int side = r.Next(3);
-                var at = side == 0 ? P(((float)r.NextDouble() - .5f) * 13, .3f + (float)r.NextDouble() * 2.6f, back + .005f)
-                    : side == 1 ? P(-HalfX + .005f, .3f + (float)r.NextDouble() * 2.6f, ((float)r.NextDouble() - .5f) * 8)
-                    : P(HalfX - .005f, .3f + (float)r.NextDouble() * 2.6f, -2.4f + (float)r.NextDouble() * 2);
+                float lift = .004f + i % 6 * .0012f; // üst üste binen lekeler ayrı düzlemde
+                var at = side == 0 ? P(((float)r.NextDouble() - .5f) * 13, .3f + (float)r.NextDouble() * 2.6f, back + lift)
+                    : side == 1 ? P(-HalfX + lift, .3f + (float)r.NextDouble() * 2.6f, ((float)r.NextDouble() - .5f) * 8)
+                    : P(HalfX - lift, .3f + (float)r.NextDouble() * 2.6f, -2.4f + (float)r.NextDouble() * 2);
                 var size = side == 0 ? P(w, w * .7f, .004f) : P(.004f, w * .7f, w);
                 Box(k, at, size, i % 3 == 0 ? 0x6a5a3a : at.y < 1.25f ? 0x2e4436 : 0x9a8a60);
             }
