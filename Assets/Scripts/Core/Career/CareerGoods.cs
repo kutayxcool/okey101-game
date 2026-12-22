@@ -46,8 +46,8 @@ namespace Okey.Core.Career
             new Goods("Takım elbise", GoodsKind.Wear, 10000, 1, "Risk - Rich kapısında aranır"),
             new Goods(WatchName, GoodsKind.Wear, 15000, 2, "Masada herkes fark eder"),
             new Goods("İkinci el araba", GoodsKind.Car, 60000, 3, "Otobüs ve taksi beklemezsin"),
-            new Goods("Sokak kedisi", GoodsKind.Pet, 1000, 0, "Kanepenin yeni sahibi"),
-            new Goods("Köpek", GoodsKind.Pet, 1500, 0, "Kapıda karşılar"),
+            new Goods("Sokak kedisi", GoodsKind.Pet, 1000, 0, "Kanepenin yeni sahibi. Günün ilk sevgisi +1 ün"),
+            new Goods("Köpek", GoodsKind.Pet, 1500, 0, "Kapıda karşılar. Günün ilk sevgisi +1 ün"),
         };
 
         public static int SeizeValue(int id) => (uint)id < All.Length && All[id].Seizable ? All[id].Price / 2 : 0;
@@ -77,11 +77,7 @@ namespace Okey.Core.Career
 
         public bool Buy(int id, out string reason)
         {
-            reason = (uint)id >= CareerGoods.All.Length ? "Böyle bir eşya yok."
-                : !Running ? "Kariyer bitti."
-                : Owns(id) ? "Bu zaten sende var."
-                : Data.money < CareerGoods.All[id].Price ? "Cebinde o kadar para yok." : null;
-            if (reason != null) return false;
+            if (!CanBuy(id, out reason)) return false;
             Data.money -= CareerGoods.All[id].Price;
             Data.goods.Add(id);
             return true;

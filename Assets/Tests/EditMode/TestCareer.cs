@@ -422,5 +422,62 @@ namespace Okey.Tests
             c.Morning(false);
             Assert.AreEqual("08:00", c.Clock);
         }
+
+        [Test]
+        public void OrdersComeFromTheHomePhoneUntilTenAndTakeTime()
+        {
+            var c = With(30000);
+            Assert.IsTrue(c.Order(CareerGoods.Walls, out _));
+            Assert.AreEqual(26000, c.Money);
+            Assert.AreEqual("10:00", c.Clock, "Tamirat iki saat sürer");
+            Assert.IsTrue(c.Order(CareerGoods.Sofa, out _));
+            Assert.AreEqual("11:00", c.Clock);
+            Assert.IsFalse(c.Order(CareerGoods.Sofa, out _), "Aynı eşya iki kez alınmaz");
+            Assert.IsFalse(c.Order(CareerGoods.Car, out _), "Para yetmez");
+            Assert.IsFalse(c.CanOrder(-1, out _));
+            Assert.IsFalse(c.CanOrder(CareerGoods.All.Length, out _));
+            Assert.AreEqual("11:00", c.Clock, "Olmayan sipariş vakit almaz");
+            Assert.AreEqual(20000, c.Money);
+
+            c.Data.minute = CareerState.OrderUntil - 1;
+            Assert.IsTrue(c.CanOrder(CareerGoods.Tv, out _));
+            c.Data.minute = CareerState.OrderUntil;
+            Assert.IsFalse(c.CanOrder(CareerGoods.Tv, out _), "22:00'de dükkânlar kapanır");
+            c.Data.minute = 25 * 60;
+            Assert.IsFalse(c.CanOrder(CareerGoods.Tv, out _), "Gece yarısından sonra da kapalıdır");
+        }
+
+        [Test]
+        public void GoodsAreOrderedOnlyFromHome()
+        {
+            var c = With(30000);
+            Assert.IsTrue(c.Ride(CareerPlace.Beylerbeyi));
+            Assert.IsFalse(c.CanOrder(CareerGoods.Tv, out var why));
+            Assert.IsNotEmpty(why);
+        }
+
+        [Test]
+        public void FirstStrokeOfTheDayGivesOneFame()
+        {
+            var c = With(5000);
+            Assert.AreEqual(0, c.StrokePet(), "Hayvan yokken sevilmez");
+            Assert.IsTrue(c.Buy(CareerGoods.Cat, out _));
+            Assert.AreEqual(1, c.StrokePet());
+            Assert.AreEqual(0, c.StrokePet(), "Aynı gün ikinci kez ün vermez");
+            Assert.IsTrue(c.Buy(CareerGoods.Dog, out _));
+            Assert.AreEqual(0, c.StrokePet(), "Hak iki hayvana ortaktır");
+            Assert.AreEqual(1, c.Fame);
+            c.Morning();
+            Assert.AreEqual(1, c.StrokePet());
+        }
+
+        [Test]
+        public void PetsAndClothesAndRepairsAreNeverSeized()
+        {
+            foreach (int id in new[] { CareerGoods.Cat, CareerGoods.Dog, CareerGoods.Suit, CareerGoods.Walls, CareerGoods.Glass })
+                Assert.AreEqual(0, CareerGoods.SeizeValue(id), CareerGoods.All[id].Name);
+            foreach (int id in new[] { CareerGoods.Sofa, CareerGoods.Tv, CareerGoods.Watch, CareerGoods.Car })
+                Assert.AreEqual(CareerGoods.All[id].Price / 2, CareerGoods.SeizeValue(id), CareerGoods.All[id].Name);
+        }
     }
 }

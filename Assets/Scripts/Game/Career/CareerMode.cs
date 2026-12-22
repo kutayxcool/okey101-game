@@ -129,6 +129,7 @@ namespace Okey.Game
         CareerPlaces places;
         internal CareerPlaces Places => places;
         internal CareerErrands Errands { get; private set; }
+        internal CareerHome Home { get; private set; }
         bool rematch; // masadaki maç müdavimin rövanşı
         internal Interface Ui => ui;
 
@@ -154,6 +155,8 @@ namespace Okey.Game
             places = new CareerPlaces(this, layout);
             Errands = gameObject.AddComponent<CareerErrands>();
             Errands.Init(this, layout);
+            Home = gameObject.AddComponent<CareerHome>();
+            Home.Init(this, layout);
             if (S.Place != CareerPlace.Home) places.Enter(S.Place); // kayıt başka semtte kalmış
             sky.Snap(S.Data.minute);
             Refresh();
@@ -194,6 +197,7 @@ namespace Okey.Game
         void Refresh()
         {
             shownMinute = (int)S.Data.minute;
+            Home.Refresh();
             ui.CareerHud();
         }
 
@@ -275,6 +279,48 @@ namespace Okey.Game
             yield return ui.CareerFade(0, .8f);
             busy = false;
             ui.Toast($"{CareerState.PlaceNames[(int)to]}, saat {S.Clock}" + (fare > 0 ? $". Yol parası {Interface.Cash(fare)}." : "."));
+        }
+
+        // ---------- Katalog siparişi ----------
+
+        internal void Deliver(int id)
+        {
+            if (Busy || Table >= 0) return;
+            if (!S.CanOrder(id, out var why)) { ui.Toast(why); return; }
+            StartCoroutine(Deliver());
+
+            IEnumerator Deliver()
+            {
+                busy = true;
+                var item = CareerGoods.All[id];
+                HouseHud.SetPrompt("");
+                HouseInteraction.Instance?.Stand();
+                yield return ui.CareerFade(1, .7f, item.Kind switch
+                {
+                    GoodsKind.Repair => "Ustalar çalışıyor…",
+                    GoodsKind.Furniture => "Nakliyeciler merdivende…",
+                    GoodsKind.Car => "Noterde imzalar atılıyor…",
+                    GoodsKind.Pet => "Kapıda bir misafir var…",
+                    _ => "Paketin yolda…"
+                } + "\n" + item.Name);
+                S.Order(id, out _);
+                CareerMode.Save();
+                sky.Snap(S.Data.minute);
+                Refresh();
+                Debug.Log($"OKEY kariyer sipariş {item.Name} para={S.Money} saat={S.Clock}");
+                yield return new WaitForSecondsRealtime(.9f);
+                yield return ui.CareerFade(0, .8f);
+                busy = false;
+                ui.Toast(id switch
+                {
+                    CareerGoods.Car => "Araban durağın yanında duruyor. Artık yol parası yok.",
+                    CareerGoods.Cat => "Kedi içeri girdi, evi kokluyor.",
+                    CareerGoods.Dog => "Köpek kuyruğunu sallıyor. Kapıda seni karşılayacak.",
+                    CareerGoods.Suit => "Takım elbise yatak odasındaki askıda.",
+                    CareerGoods.Watch => "Saat şifonyerin üstünde, kutusunda.",
+                    _ => $"{item.Name}: tamam. Saat {S.Clock}."
+                });
+            }
         }
 
         // ---------- Ocakçı Hamdi ----------
@@ -548,6 +594,7 @@ namespace Okey.Game
             {
                 HouseInteraction.Instance?.Stand();
                 places.Enter(CareerPlace.Home, true);
+                Home.Refresh(true);
                 sky.Snap(S.Data.minute);
             }
             Debug.Log($"OKEY kariyer sabah gün={S.Data.day} para={S.Money} borç={S.Owed} durum={report.Phase}");

@@ -55,6 +55,7 @@ namespace Okey.Game
                     _ => throw new System.ArgumentOutOfRangeException(nameof(place))
                 };
                 HouseInteraction.Instance.Bind(scene.Layout);
+                runner.Home.Park(place, scene.Root);
             }
             if (Current != place)
             {

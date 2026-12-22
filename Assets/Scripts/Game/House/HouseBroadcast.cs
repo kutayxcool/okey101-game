@@ -17,6 +17,9 @@ namespace Okey.Game
         readonly Sprite circle;
         RectTransform mouth,ball,wipe;
         Text headline;
+        RectTransform snow;
+        /// <summary>Yeni televizyonda görüntü karlanmaz.</summary>
+        internal bool Clear { set { snow.gameObject.SetActive(!value); } }
         int last=-1;
         float change;
         static readonly string[] Headlines={
@@ -62,11 +65,12 @@ namespace Okey.Game
             return t;
         }
 
-        static void Layer(Transform parent,Texture texture)
+        static RectTransform Layer(Transform parent,Texture texture)
         {
             var layer=Rect(parent,256,192,512,384).gameObject.AddComponent<RawImage>();
             layer.texture=texture;
             layer.raycastTarget=false;
+            return (RectTransform)layer.transform;
         }
 
         internal HouseBroadcast(Transform canvas)
@@ -110,7 +114,7 @@ namespace Okey.Game
             ticker.rectTransform.sizeDelta=new Vector2(ticker.preferredWidth+10,38);
             Shape(picture,69,361,145,46,Red);
             Label(picture,"SON DAKİKA",70,360,137,37,18);
-            Layer(canvas,grain);
+            snow=Layer(canvas,grain);
         }
 
         void Studio(Transform p)

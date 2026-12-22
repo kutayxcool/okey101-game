@@ -87,6 +87,7 @@ namespace Okey.Game
             if (Runs("mudavim")) yield return RegularTables();
             if (Runs("alt")) yield return Cellar();
             if (part == "rich") yield return RiskNight();
+            if (part == "ev") yield return Evim();
             ui.LeaveHouse();
             yield return new WaitForSecondsRealtime(1.5f);
             Check(!CareerMode.Active && !HouseMode.Active, "ana menüye dönüldü");

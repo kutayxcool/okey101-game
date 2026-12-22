@@ -332,7 +332,7 @@ namespace Okey.Game
         /// <summary>Ezgi yol karanlığında arka planda yazılır, mekân kurulurken hazır olur.</summary>
         internal static void Compose() { if (!clip) score ??= Task.Run(Score); }
 
-        static AudioClip Tune()
+        internal static AudioClip Tune()
         {
             if (clip) return clip;
             Compose();

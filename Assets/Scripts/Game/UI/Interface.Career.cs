@@ -127,7 +127,7 @@ namespace Okey.Game
             Stretch(shade);
             shade.GetComponent<Image>().raycastTarget = true;
             careerFade = shade.gameObject.AddComponent<CanvasGroup>();
-            careerFadeText = NoteLabel(shade, "", 0, 0, 30, 900, Cream, 60, FontStyle.Bold);
+            careerFadeText = NoteLabel(shade, "", 0, 0, 30, 900, Cream, 130, FontStyle.Bold);
             SetFade(0);
             CareerOrder();
         }
@@ -235,7 +235,7 @@ namespace Okey.Game
 
         internal void CareerIntro()
         {
-            var p = CareerPaper(660, 480, "Yeni Bir Pazartesi", CloseCareerPage);
+            var p = CareerPaper(660, 520, "Yeni Bir Pazartesi", CloseCareerPage);
             string[] lines =
             {
                 $"Cebinde {Cash(CareerState.StartMoney)} var. Her sabah {Cash(CareerState.DailyMoney)} daha gelir.",
@@ -244,11 +244,12 @@ namespace Okey.Game
                 "",
                 "Koridorun ucundaki kapıdan çık, merdivenle sokağa in.",
                 "Sola dön: sokağın sonunda sağda Çiçek Kıraathanesi.",
-                "Bir masaya bakıp E'ye bas. Gece yatağında F ile uyu."
+                "Bir masaya bakıp E'ye bas. Gece yatağında F ile uyu.",
+                "Paran olunca salondaki telefondan evini onar, döşe."
             };
             for (int i = 0; i < lines.Length; i++)
-                CareerLine(p, lines[i], 116 - i * 34, 23, 520, style: i < 3 ? FontStyle.Bold : FontStyle.Normal);
-            Action(p, "Haydi Bakalım", -176, CloseCareerPage, x: 20, w: 240, bg: Pine, h: 44, fontSize: 18);
+                CareerLine(p, lines[i], 134 - i * 34, 23, 520, style: i < 3 ? FontStyle.Bold : FontStyle.Normal);
+            Action(p, "Haydi Bakalım", -194, CloseCareerPage, x: 20, w: 240, bg: Pine, h: 44, fontSize: 18);
         }
 
         static string CareerStakes(int game) => game switch

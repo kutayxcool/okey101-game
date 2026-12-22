@@ -40,6 +40,7 @@ namespace Okey.Core.Career
         public int raidDay = -1, raidMinute;               // alt katın o geceki baskını (0: yok, -1: yapıldı, mühürlü)
         public long chips, riskNight;                      // Risk - Rich'te eldeki fiş ve bu geceki net kazanç
         public int suitNight, treats;                      // kiralık takımın gecesi (gün + 1), bu gece yapılan ikram
+        public int petDay;                                 // kedi ya da köpeğin son sevildiği gün + 1
         public bool vip;                                   // VIP odaya davetli
         public int jackpot;                                // kulenin ikramiyesi ve son sayıldığı an (toplam dakika)
         public float jackpotAt;

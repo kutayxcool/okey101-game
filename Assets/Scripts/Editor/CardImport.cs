@@ -10,8 +10,17 @@ namespace Okey.EditorTools
 
         void OnPreprocessTexture()
         {
-            if (!assetPath.StartsWith(Folder)) return;
             var t = (TextureImporter)assetImporter;
+            if (assetPath.StartsWith("Assets/Resources/Katalog/"))
+            {
+                // Katalog resimleri arayüzde kendi oranında, bulanıklaşmadan durur.
+                t.npotScale = TextureImporterNPOTScale.None;
+                t.wrapMode = TextureWrapMode.Clamp;
+                t.mipmapEnabled = true;
+                t.textureCompression = TextureImporterCompression.CompressedHQ;
+                return;
+            }
+            if (!assetPath.StartsWith(Folder)) return;
             t.textureType = TextureImporterType.Default;
             t.sRGBTexture = true;
             t.mipmapEnabled = true;

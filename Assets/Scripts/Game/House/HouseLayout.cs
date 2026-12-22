@@ -43,6 +43,25 @@ namespace Okey.Game
         public readonly List<Light> SkyLights = new();
         public Transform StreetLamps;
         public Light WindowLight;
+        // Kariyerde satın alınan eşya evi değiştirir: (CareerGoods sırası, eşya evde mi). Kariyersiz evde hiçbiri çağrılmaz.
+        public readonly List<(int id, System.Action<bool> set)> Goods = new();
+        public readonly List<(Transform at, float width)> Windows = new();
+        public readonly List<Transform> Bulbs = new();
+
+        /// <summary>Eşya alınınca kalkan eski parça.</summary>
+        public Transform Worn(int id, Transform part)
+        {
+            Goods.Add((id, own => { if (part) part.gameObject.SetActive(!own); }));
+            return part;
+        }
+
+        /// <summary>Eşya alınınca görünen yeni parça.</summary>
+        public Transform Fresh(int id, Transform part)
+        {
+            part.gameObject.SetActive(false);
+            Goods.Add((id, own => { if (part) part.gameObject.SetActive(own); }));
+            return part;
+        }
         // Kendi sözü olan kapılar: (açarken, kapatırken).
         public readonly Dictionary<Transform, (string open, string close)> DoorPrompts = new();
     }

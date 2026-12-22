@@ -1,3 +1,4 @@
+using Okey.Core.Career;
 using UnityEngine;
 using static Okey.Game.Shapes;
 
@@ -6,7 +7,10 @@ namespace Okey.Game
     internal static class HouseRoom
     {
         internal const int Wood = 0x684331, Trim = 0xa38b65, Iron = 0x393636, Bone = 0xd1c6a6;
+        const int Paint2 = 0xf1ebdc; // tamirattan sonraki süpürgelik ve kartonpiyer
         static Material paper, parquet, lino, cloth, rug;
+        static Texture wallpaper, plaster;
+        static HouseLayout made; // kurulmakta olan daire
         internal static Material Upholstery => cloth;
         internal static Material Rug => rug;
 
@@ -105,6 +109,7 @@ namespace Okey.Game
         {
             if (paper) return;
             paper = Surface(Pattern.Flowers);
+            wallpaper = paper.GetTexture("_BaseMap");
             lino = Surface(Pattern.Tiles);
             cloth = Surface(Pattern.Fabric);
             rug = Surface(Pattern.Carpet);
@@ -112,10 +117,29 @@ namespace Okey.Game
             parquet.SetTextureScale("_BaseMap",new Vector2(3,2));
         }
 
+        // Duvar kâğıdı sökülüp duvarlar kırık beyaza boyanır.
+        static void Repaint(bool done)
+        {
+            if (done && !plaster)
+            {
+                var tex = new Texture2D(128,128,TextureFormat.RGBA32,true){wrapMode=TextureWrapMode.Repeat};
+                for (int y=0;y<128;y++)
+                for (int x=0;x<128;x++)
+                    tex.SetPixel(x,y,new Color(.86f,.80f,.68f)*(.965f+.035f*Mathf.PerlinNoise(x*.21f,y*.21f)+.02f*Mathf.PerlinNoise(x*.9f,y*.9f)));
+                tex.Apply(true,true);
+                plaster=tex;
+            }
+            paper.SetTexture("_BaseMap",done ? plaster : wallpaper);
+        }
+
         public static HouseLayout Build(Transform root)
         {
             Materials();
-            var d = new HouseLayout { CeilingRoot = Root(root,"Tavan") };
+            Repaint(false);
+            var d = made = new HouseLayout { CeilingRoot = Root(root,"Tavan") };
+            d.Goods.Add((CareerGoods.Walls,Repaint));
+            var stain = d.Worn(CareerGoods.Walls,Root(d.CeilingRoot,"Tavan lekesi"));
+            d.Fresh(CareerGoods.Walls,Box(d.CeilingRoot,new(0,2.697f,0),new(11.9f,.006f,8.9f),0xeee8da));
             Solid(root,new(-2.4f,-.06f,-2.1f),new(7.2f,.12f,4.8f),Wood,parquet);
             Solid(root,new(3.6f,-.06f,-2.1f),new(4.8f,.12f,4.8f),Wood,lino);
             Solid(root,new(0,-.06f,2.4f),new(12,.12f,4.2f),Wood,parquet);
@@ -128,12 +152,12 @@ namespace Okey.Game
                 float width=Mathf.Sqrt(1-u*u)*(.99f+.19f*Mathf.PerlinNoise(i*.23f+6,4));
                 float x=-2.55f+.075f*Mathf.Sin(i*.39f);
                 float z=-2.5f+i*.02f;
-                Box(d.CeilingRoot,new(x,2.696f,z),new(width,.002f,.02f),0x51483e);
+                Box(stain,new(x,2.696f,z),new(width,.002f,.02f),0x51483e);
                 if (Mathf.Abs(i)<21)
-                    Box(d.CeilingRoot,new(x,2.694f,z),new(width-.104f,.002f,.02f),0x74695a);
+                    Box(stain,new(x,2.694f,z),new(width-.104f,.002f,.02f),0x74695a);
             }
-            Line(d.CeilingRoot,new(-2,2.697f,-2),new(-1,2.697f,-3),.009f,Iron);
-            Line(d.CeilingRoot,new(-1,2.697f,-3),new(.4f,2.697f,-3.3f),.009f,Iron);
+            Line(stain,new(-2,2.697f,-2),new(-1,2.697f,-3),.009f,Iron);
+            Line(stain,new(-1,2.697f,-3),new(.4f,2.697f,-3.3f),.009f,Iron);
 
             // All wall intervals use local X. A -90 degree rotation maps X to world Z.
             var south = Root(root,"Güney",new(0,0,-4.5f));
@@ -164,14 +188,14 @@ namespace Okey.Game
             Damage(hall,-4.22f,0,rand);
             d.WindowLight=Lighting(root,d.CeilingRoot);
             HouseFurniture.Build(root,d);
-            HouseClutter.Build(root);
+            HouseClutter.Build(root,d);
             StreetBuilder.Build(root,d);
             return d;
         }
 
         static void Damage(Transform wall,float x,float yaw,System.Random random)
         {
-            var patch=Group(wall,"Rutubet",new(x,0,0),yaw);
+            var patch=made.Worn(CareerGoods.Walls,Group(wall,"Rutubet",new(x,0,0),yaw));
             float Next() => (float)random.NextDouble();
             for (int i=0;i<19;i++)
             {
@@ -195,7 +219,12 @@ namespace Okey.Game
             float w=(b-a)/count;
             for (int i=0;i<count;i++)
                 Solid(p,new(a+w*(i+.5f),(top+bottom)/2,0),new(w,top-bottom,.12f),Bone,paper);
-            if (bottom==0) Box(p,new((a+b)/2,.05f,0),new(b-a,.1f,.15f),Wood);
+            if (bottom==0)
+            {
+                Box(p,new((a+b)/2,.05f,0),new(b-a,.1f,.15f),Wood);
+                made.Fresh(CareerGoods.Walls,Box(p,new((a+b)/2,.065f,0),new(b-a,.13f,.158f),Paint2));
+            }
+            if (top>2.6f) made.Fresh(CareerGoods.Walls,Box(p,new((a+b)/2,2.665f,0),new(b-a,.07f,.17f),Paint2));
         }
 
         static void Frame(Transform p,float a,float b)
@@ -221,8 +250,9 @@ namespace Okey.Game
                 {
                     Solid(leaf,new(i*.28f,.68f,0),new(.27f,.4f,.045f),Trim);
                     for (int j=0;j<6;j++)
-                        Box(leaf,new(i*.12f,.51f+j*.065f,0),new(.12f,.055f,.037f),Wood).localEulerAngles=new(0,0,j*31);
+                        d.Worn(CareerGoods.Walls,Box(leaf,new(i*.12f,.51f+j*.065f,0),new(.12f,.055f,.037f),Wood)).localEulerAngles=new(0,0,j*31);
                 }
+                d.Fresh(CareerGoods.Walls,Solid(leaf,new(0,.68f,0),new(.83f,.42f,.046f),Trim));
             }
             Box(leaf,new(.32f*s,1,0),new(.1f,.035f,.16f),Iron);
             Box(leaf,new(0,1.52f,0),new(.61f,.81f,.052f),0x917451);
@@ -260,20 +290,26 @@ namespace Okey.Game
             Wall(p,x-w/2,x+w/2,0,.9f);
             Wall(p,x-w/2,x+w/2,2.2f);
             var t=Group(p,"Pencere",new(x,0,0),id<2 ? 0 : 180);
+            made.Windows.Add((t,w));
+            var rags=made.Worn(CareerGoods.Rug,Root(t,"Eski perde"));
+            var peel=made.Worn(CareerGoods.Glass,Root(t,"Dökülen boya"));
             foreach (float h in new[]{.9f,2.2f})
                 Solid(t,new(0,h,0),new(w,.07f,.21f),Bone);
             for (int i=-1;i<=1;i++)
             {
                 Solid(t,new(i*w*.48f,1.55f,0),new(.056f,1.3f,.1f),Bone);
                 for (int j=0;j<4;j++)
-                    Box(t,new(i*w*.48f,1.03f+j*.31f,.051f),new(.032f,.087f,.003f),Trim);
+                    Box(peel,new(i*w*.48f,1.03f+j*.31f,.051f),new(.032f,.087f,.003f),Trim);
                 if (i==0) continue;
                 var pane=Root(t,"Cam",new(i*w*.24f,1.55f,0));
                 if (id==3 && i==1)
                 {
-                    Box(pane,Vector3.zero,new(w*.46f,1.24f,.023f),0x896340);
+                    var boards=made.Worn(CareerGoods.Glass,Root(pane,"Tahta"));
+                    Box(boards,Vector3.zero,new(w*.46f,1.24f,.023f),0x896340);
+                    if (Bootstrap.Current.glass)
+                        made.Fresh(CareerGoods.Glass,Block(pane,Vector3.zero,new(w*.46f,1.24f,.008f),Bootstrap.Current.glass,0x293246));
                     for (int k=-1;k<=1;k+=2)
-                        Box(pane,new(0,k*.42f,.021f),new(w*.51f,.065f,.01f),Bone).localEulerAngles=new(0,0,k*12);
+                        Box(boards,new(0,k*.42f,.021f),new(w*.51f,.065f,.01f),Bone).localEulerAngles=new(0,0,k*12);
                 }
                 else if (Bootstrap.Current.glass)
                     Block(pane,Vector3.zero,new(w*.46f,1.24f,.008f),Bootstrap.Current.glass,0x293246);
@@ -285,15 +321,15 @@ namespace Okey.Game
                 }
                 if (id==0 && i==-1)
                     for (int j=0;j<5;j++)
-                        Line(pane,new(0,0,.012f),new(.35f*Mathf.Sin(5*j),.48f*Mathf.Cos(5*j),.012f),.006f,Iron);
+                        Line(peel,new(i*w*.24f,1.55f,.012f),new(i*w*.24f+.35f*Mathf.Sin(5*j),1.55f+.48f*Mathf.Cos(5*j),.012f),.006f,Iron);
                 for (int k=0;k<6;k++)
                 {
                     float h=1.65f-.09f*((k+id)%3)-(k==4 ? .41f : 0);
-                    Box(t,new(i*(w*.55f-k*.063f),2.34f-h/2,.145f+k%2*.03f),new(.084f,h,.048f),
+                    Box(rags,new(i*(w*.55f-k*.063f),2.34f-h/2,.145f+k%2*.03f),new(.084f,h,.048f),
                         k%2==0 ? 0x947963 : 0xb69878).localEulerAngles=new(0,0,i*4);
                 }
             }
-            Line(t,new(-w*.63f,2.4f,.15f),new(w*.63f,2.32f,.15f),.028f,Wood);
+            Line(rags,new(-w*.63f,2.4f,.15f),new(w*.63f,2.32f,.15f),.028f,Wood);
             if (id!=0) return;
             Solid(t,new(0,.44f,.14f),new(1.51f,.58f,.13f),Trim);
             for (int j=-9;j<=9;j++)
@@ -308,7 +344,15 @@ namespace Okey.Game
                 var p=Root(ceiling,"Ampul",new(x,2.7f,z));
                 Disc(p,new(0,-.17f,0),.012f,.34f,Iron);
                 Disc(p,new(0,-.35f,0),.076f,.086f,Wood);
-                Ball(p,new(0,-.43f,0),new(.106f,.13f,.106f),power>0 ? 0xffdda0 : Trim,power>0);
+                var glow=Ball(p,new(0,-.43f,0),new(.106f,.13f,.106f),power>0 ? 0xffdda0 : Trim,power>0);
+                made.Bulbs.Add(p);
+                if (power<=0)
+                {
+                    // Yanık ampul: tesisat yenilenince bu oda da aydınlanır.
+                    made.Worn(CareerGoods.Wiring,glow);
+                    made.Fresh(CareerGoods.Wiring,Ball(p,new(0,-.43f,0),new(.106f,.13f,.106f),0xffdda0,true));
+                    made.Fresh(CareerGoods.Wiring,Lamp(root,new(x,2.16f,z),1.7f,warm).transform);
+                }
                 if (power>0)
                 {
                     var l=Lamp(root,new(x,2.16f,z),power,warm);
@@ -325,7 +369,15 @@ namespace Okey.Game
             Box(ceiling,new(3.6f,2.63f,-2),new(1.32f,.11f,.22f),Iron);
             var tube=Box(ceiling,new(3.6f,2.55f,-2),new(1.22f,.06f,.12f),0xe8ffe7,true);
             var light=Lamp(root,new(3.6f,2.39f,-2),2,new Color(.86f,1,.9f));
-            light.gameObject.AddComponent<HouseFlicker>().Tube=tube;
+            var flicker=light.gameObject.AddComponent<HouseFlicker>();
+            flicker.Tube=tube;
+            made.Goods.Add((CareerGoods.Wiring,own =>
+            {
+                flicker.enabled=!own;
+                tube.gameObject.SetActive(true);
+                light.intensity=own ? 2.7f : 2;
+                light.color=own ? new Color(1,.97f,.9f) : new Color(.86f,1,.9f);
+            }));
             return window;
         }
     }

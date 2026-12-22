@@ -25,14 +25,18 @@ namespace Okey.Game
             walker=player;
             eye=camera.transform;
             Bind(layout);
-            for (int i=0;i<layout.CabinetDoors.Count;i++)
-                Hinge(layout.CabinetDoors[i],layout.CabinetOpenAngles[i],"Dolabı",false);
             Hinge(layout.FridgeDoor,-105,"Buzdolabını",false,layout.FridgeLight);
-            for (int i=0;i<layout.Drawers.Count;i++)
-                Drawer(layout.Drawers[i],layout.DrawerOpenOffsets[i]);
-            var power=layout.TvBody.gameObject.AddComponent<HouseInteractable>();
-            power.DynamicPrompt=()=>tv.On ? "Televizyonu kapat" : "Televizyonu aç";
-            power.Use=tv.Toggle;
+            screen=tv;
+            BindTv(layout.TvBody);
+        }
+
+        HouseTv screen;
+        /// <summary>Televizyonun gövdesine bakıp E ile açılır, kapanır.</summary>
+        internal void BindTv(Transform body)
+        {
+            var power=body.gameObject.AddComponent<HouseInteractable>();
+            power.DynamicPrompt=()=>screen.On ? "Televizyonu kapat" : "Televizyonu aç";
+            power.Use=screen.Toggle;
         }
 
         /// <summary>Bir mekânın oturma yerlerini ve kapılarını çalışır hâle getirir (ev ve kariyerin diğer mekânları).</summary>
@@ -40,6 +44,10 @@ namespace Okey.Game
         {
             foreach (var seat in layout.Seats) BindSpot(seat,false);
             foreach (var bed in layout.Beds) BindSpot(bed,true);
+            for (int i=0;i<layout.CabinetDoors.Count;i++)
+                Hinge(layout.CabinetDoors[i],layout.CabinetOpenAngles[i],"Dolabı",false);
+            for (int i=0;i<layout.Drawers.Count;i++)
+                Drawer(layout.Drawers[i],layout.DrawerOpenOffsets[i]);
             for (int i=0;i<layout.RoomDoors.Count;i++)
             {
                 var door=layout.RoomDoors[i];

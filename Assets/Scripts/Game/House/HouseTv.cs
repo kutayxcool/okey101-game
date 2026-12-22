@@ -59,6 +59,18 @@ namespace Okey.Game
             Toggle();
         }
 
+        /// <summary>Görüntüyü başka bir televizyonun camına taşır; at boşsa eski televizyona döner. Yenisi karlanmaz.</summary>
+        internal void Fit(Vector3? at,Vector2 glass)
+        {
+            place ??= transform.localPosition;
+            if (at is { } spot) transform.position=HouseMode.Root.TransformPoint(spot);
+            else transform.localPosition=place.Value;
+            size=new Vector3(glass.x,glass.y,1);
+            screen.localScale=size;
+            programme.Clear=at!=null;
+        }
+        Vector3? place;
+
         internal void Toggle()
         {
             On=!On;
