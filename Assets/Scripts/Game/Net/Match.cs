@@ -244,7 +244,7 @@ namespace Okey.Game
             pending = null;
             drinking = -1;
             teaAt = session.Now + 12;
-            next = session.Now + Delay + (IsPisti ? 1.2f : 2.4f); // karıştırma ve dağıtım gösterisi bitsin
+            next = session.Now + Delay + (IsPisti ? 3.5f : 2.4f); // karıştırma ve dağıtım gösterisi bitsin
             trackedTurn = -1;
             trackedHand = -1;
             ResetTurnTimer();
@@ -968,6 +968,7 @@ namespace Okey.Game
 
         void PublishPisti()
         {
+            bool capturedInBatch = false;
             while (pisti.TryDequeue(out var e))
             {
                 switch (e.Kind)
@@ -981,15 +982,17 @@ namespace Okey.Game
                         session.Animate(new GameEvent(EventKind.CardPlayed, e.Seat, null, e.CardId));
                         break;
                     case PistiEventKind.Captured:
-                        next += .6f;
+                        capturedInBatch = true;
+                        next += .85f;
                         session.Animate(new GameEvent(EventKind.CardCaptured, e.Seat, null, e.Count));
                         break;
                     case PistiEventKind.Pisti:
-                        next += 1.2f;
+                        capturedInBatch = true;
+                        next += 1.4f;
                         session.Animate(new GameEvent(EventKind.CardPisti, e.Seat, null, e.Points));
                         break;
                     case PistiEventKind.Dealt:
-                        next = Math.Max(next, session.Now + 1.6f);
+                        next = Math.Max(next, session.Now + (capturedInBatch ? 2.9f : 2.1f));
                         session.Animate(new GameEvent(EventKind.CardDeal, e.Seat, null, e.Count));
                         break;
                     case PistiEventKind.HandEnd:

@@ -169,7 +169,7 @@ namespace Okey.Game
             }
             if (!casinoMode && !parlorMode) Target(room, new(0, .756f, 0), new(2.48f, .01f, 2.48f), Spot.Center);
             if (parlorMode) Parlor = new ParlorTable(app, room, seats, seatCount, me, v);
-            if (cardMode) Cards = new CardTable(room, seats, me);
+            if (cardMode) Cards = new CardTable(room, seats, me, app, people, s => shake = Mathf.Max(shake, s));
             if (casinoMode) Casino = new CasinoTable(app, room, seats, seatCount, me, v);
             sound = room.gameObject.AddComponent<AudioSource>();
             tileAudio = new TileAudio(app);
@@ -321,7 +321,12 @@ namespace Okey.Game
                     if (casinoMode || parlorMode) people[i].RootObject.gameObject.SetActive(c.name != null);
                     people[i].SyncProp(c, old?.chairs[i]);
                 }
-                if (cardMode) Cards.Refresh(v);
+                if (cardMode)
+                {
+                    bool endedNow = old?.pisti != null && old.pisti.stage == 0 && v.pisti != null && v.pisti.stage > 0;
+                    Cards.Refresh(v);
+                    if (endedNow) BeginPistiEndScene(v);
+                }
                 else if (parlorMode) Parlor.Refresh(v);
                 else Casino.Refresh(v);
                 if (me != 0 && Radio != null)
@@ -1245,14 +1250,37 @@ namespace Okey.Game
             SetCamera(lastLook);
         }
 
-        // Pişti olayları: kart sesi ve oyuncunun ortadaki yığına uzanması.
+        // Pişti olayları: kart sesi, oyuncu kol uzanma/süpürme animasyonu ve bot bakışı.
         public void CardEvent(EventKind kind, int s, int value)
         {
             Cards?.Animate(kind, s, value);
-            if ((uint)s >= 4 || kind is not (EventKind.CardPlayed or EventKind.CardCaptured or EventKind.CardPisti)) return;
+            if (kind == EventKind.CardDeal && (uint)s < 4 && people[s] != null)
+            {
+                Attention(people[s].HeadWorld + Vector3.down * .45f, 2.2f);
+                return;
+            }
+            if ((uint)s >= 4 || people[s] == null || kind is not (EventKind.CardPlayed or EventKind.CardCaptured or EventKind.CardPisti)) return;
             var p = people[s];
-            p.Reach = seats[s].InverseTransformPoint(room.TransformPoint(new Vector3(0, .84f, 0)));
-            p.Until = Time.time + (kind == EventKind.CardPlayed ? .6f : .8f);
+            Attention(room.TransformPoint(new Vector3(0, .82f, 0)), kind == EventKind.CardPisti ? 1.8f : 1.0f);
+            if (kind == EventKind.CardPlayed)
+            {
+                p.Reach = seats[s].InverseTransformPoint(room.TransformPoint(new Vector3(0, .86f, 0)));
+                p.Until = Time.time + .55f;
+            }
+            else
+            {
+                // Toplama / Pişti: önce ortaya uzan, sonra yığını kendi önüne doğru süpür.
+                p.Reach = seats[s].InverseTransformPoint(room.TransformPoint(new Vector3(0, .85f, 0)));
+                p.Until = Time.time + .85f;
+                if (kind == EventKind.CardPisti)
+                {
+                    p.Cheer(.22f, 1.55f);
+                    for (int i = 0; i < 4; i++)
+                        if (i != s && people[i] != null && people[i].RootObject.gameObject.activeSelf &&
+                            (old?.pisti == null || old.pisti.Side(i) != old.pisti.Side(s)))
+                            people[i].Sigh(.35f, 1.15f);
+                }
+            }
         }
 
         public void Dispose()

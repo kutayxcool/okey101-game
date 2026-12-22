@@ -603,14 +603,16 @@ namespace Okey.Game
         {
             app.board.HidePreview();
             var cards = app.board.Cards;
-            int id = hit && hit.spot == Spot.Card && cards != null && cards.InHand(hit.index) ? hit.index : -1;
+            bool busy = cards != null && cards.IsDealing;
+            int id = !busy && hit && hit.spot == Spot.Card && cards != null && cards.InHand(hit.index) ? hit.index : -1;
             cards?.Hover(id);
             bool myTurn = v.turn == v.me && v.pisti.stage == 0;
             string name = id >= 0 ? new Okey.Core.Pisti.Card(id).ToString() : null;
             HoverPrompt = prop.HasValue || v.chairs[v.me].prop != PropState.Rest ? BuildHoverPrompt(v, v.chairs[v.me], null, prop, 0)
+                : busy ? (cards.IsShuffling ? "Deste karıştırılıyor…" : "Kartlar dağıtılıyor…")
                 : id >= 0 ? (myTurn ? $"[Sol Tık] {name} At" : $"{name}  •  Sıranı bekle")
                 : myTurn ? "Sıra sende: elindeki bir karta bakıp sol tıkla" : null;
-            if (!m.leftButton.wasPressedThisFrame || id < 0) return;
+            if (busy || !m.leftButton.wasPressedThisFrame || id < 0) return;
             if (TopDown && app.OverHelpers(m.position.ReadValue())) return;
             if (!myTurn) { app.Toast("Sıra sende değil."); return; }
             cards.Hover(-1);

@@ -3485,8 +3485,8 @@ namespace Okey.Game
             TableOverlays(v); // her kare: zar durunca ve sonuç süresi bitince hemen tepki versin
             if (BookletTick(v)) return false; // ilk oturuşta oyun rehberi açık: masa girdisi işlenmez
             if (v.IsCasino) CasinoKeys(v);
-            // El sonu sahnesi (son taş, kazanan, çevrilen ıstakalar) bitince defter açılır; tıklayan sahneyi geçer.
-            bool endScene = v.phase == Phase.HandEnd && app.board?.EndScene == true;
+            // El sonu sahnesi (son taş/kart, kazanan, süpürme/çevrilen ıstakalar) bitince defter açılır; tıklayan sahneyi geçer.
+            bool endScene = (v.phase == Phase.HandEnd || (v.IsPisti && v.finalized)) && app.board?.EndScene == true;
             if (endScene && Mouse.current?.leftButton.wasPressedThisFrame == true)
             {
                 app.board.SkipEndScene();
@@ -3497,7 +3497,7 @@ namespace Okey.Game
             if (inspectingTable && (tabHeld || Keyboard.current?.escapeKey.wasPressedThisFrame == true))
                 inspectingTable = false;
             if (returnToScoreBtn) returnToScoreBtn.gameObject.SetActive(inspectingTable && v.phase == Phase.HandEnd);
-            bool handEnded = (v.phase == Phase.HandEnd && !endScene && !inspectingTable) || (v.IsPisti && v.finalized);
+            bool handEnded = (v.phase == Phase.HandEnd && !endScene && !inspectingTable) || (v.IsPisti && v.finalized && !endScene);
             bool showScores = handEnded || tabHeld;
             if (tabPeeking && !tabHeld && !handEnded)
             {
