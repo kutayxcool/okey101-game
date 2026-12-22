@@ -10,7 +10,7 @@ using Object = UnityEngine.Object;
 
 namespace Okey.Game
 {
-    public sealed class Board
+    public sealed partial class Board
     {
         readonly Bootstrap app;
         readonly Transform room;
@@ -61,7 +61,6 @@ namespace Okey.Game
         Snapshot old;
         int hoveredPile = -1;
         float topDownBlend;
-        float dealAnim = 1f;
         Vector2 lastLook = new(0, -32);
         static Material rackWood, rackFelt, rackCap;
         static Mesh rackWedge;
@@ -330,6 +329,7 @@ namespace Okey.Game
                 old = v;
                 return;
             }
+            BeforeRefresh(v);
             for (int i = 0; i < 4; i++)
             {
                 var c = v.chairs[i];
@@ -342,23 +342,27 @@ namespace Okey.Game
                 people[i].SyncProp(c, prev);
                 if (prev != null && prev.occupied == c.occupied && prev.selected == c.selected &&
                     prev.flippedMask == c.flippedMask && prev.heldSlot == c.heldSlot && c.discards.SequenceEqual(prev.discards) &&
+                    (c.remains?.Length ?? 0) == (prev.remains?.Length ?? 0) &&
                     (me != i || (v.rack.SequenceEqual(old.rack) && old.table.Length == v.table.Length && !TableChanged(old.table, v.table))) && prev.avatar == c.avatar) continue;
                 Tiles.ReleaseList(seatTilesPool[i]);
                 if (tiles[i]) Object.Destroy(tiles[i].gameObject);
                 grips[i] = null;
                 discardHolders[i].Clear();
+                discardTiles[i].Clear();
+                bool shown = c.remains != null && c.remains.Length == 30;
                 var row = tiles[i] = Root(seats[i], "Taşlar");
                 var rack = Root(row, "Sıralar", racks[i].localPosition);
                 rack.localRotation = racks[i].localRotation;
                 for (int j = 0; j < 30; j++)
                 {
+                    rackTile[i, j] = null;
                     bool present = (c.occupied & (1 << j)) != 0 && c.heldSlot != j;
                     bool selected = present && (c.selected & (1 << j)) != 0;
                     bool flipped = present && (c.flippedMask & (1 << j)) != 0;
                     var pos = Slot(j) + (selected ? new Vector3(0, .026f, -.027f) : default);
                     if (i == me) slots[j].localPosition = pos;
                     if (!present) continue;
-                    var tileObj = Tiles.Make(rack, pos, (i == me && !flipped) ? v.rack[j] : -1, .074f, selected: selected);
+                    var tileObj = rackTile[i, j] = Tiles.Make(rack, pos, flipped ? -1 : i == me ? v.rack[j] : shown ? c.remains[j] : -1, .074f, selected: selected);
                     if (flipped) tileObj.localRotation = Quaternion.Euler(0, 180, 0);
                     seatTilesPool[i].Add(tileObj);
                     // Klasik modda masadaki bir pere işlenebilen (işlek) taşın altına yeşil çizgi.
@@ -385,7 +389,10 @@ namespace Okey.Game
                 {
                     var startPos = Vector3.Lerp(DiscardStackedPos(k), DiscardFannedPos(k), fanBlend[i]);
                     var holder = Target(row, startPos, new(.090f, .022f, .120f), Spot.Pile, i, k).transform;
-                    seatTilesPool[i].Add(Tiles.Make(holder, Vector3.zero, c.discards[k], .088f, true));
+                    holder.localRotation = Quaternion.Euler(0, DiscardYaw(c.discards[k]) * (1f - fanBlend[i]), 0);
+                    var thrownTile = Tiles.Make(holder, Vector3.zero, c.discards[k], .088f, true);
+                    seatTilesPool[i].Add(thrownTile);
+                    discardTiles[i].Add(thrownTile);
                     discardHolders[i].Add(holder);
                 }
             }
@@ -399,6 +406,7 @@ namespace Okey.Game
             if (old != null && old.phase != Phase.HandEnd && v.phase == Phase.HandEnd && (uint)v.winner < 4)
                 app.StartCoroutine(FinishMoveRoutine(v.winner, v.chairs[v.winner].finishMove));
             old = v;
+            AfterRefresh(v);
         }
 
         // El bitiren oyuncu seçtiği hareketle sağdaki, soldaki ya da iki ıstakaya birden vurur;
@@ -406,9 +414,7 @@ namespace Okey.Game
         IEnumerator FinishMoveRoutine(int s, int move)
         {
             yield return new WaitForSeconds(.5f);
-            int right = (s + 1) % 4, left = (s + 3) % 4;
-            var targets = move == 1 ? new[] { left } : move == 2 ? new[] { left, right } : new[] { right };
-            foreach (int t in targets)
+            foreach (int t in FinishTargets(s, move))
             {
                 if (!room || people[s] == null) yield break;
                 // Istakanın el bitirene yakın ucuna vur.
@@ -439,18 +445,26 @@ namespace Okey.Game
             if (!row || !tiles[t]) return;
             var list = new List<Transform>();
             for (int k = 0; k < row.childCount; k++)
-                if (row.GetChild(k).gameObject.activeSelf && row.GetChild(k).name != IslekMark) list.Add(row.GetChild(k));
+            {
+                var child = row.GetChild(k);
+                if (child.name == IslekMark) child.gameObject.SetActive(false);
+                else if (child.gameObject.activeSelf) list.Add(child);
+            }
             foreach (var tile in list)
             {
+                int slot = 0;
+                while (slot < 30 && rackTile[t, slot] != tile) slot++;
+                var remains = old.chairs[t].remains;
+                int id = slot == 30 ? -1 : t == me ? old.rack[slot] : remains != null && remains.Length == 30 ? remains[slot] : -1;
                 var from = seats[t].InverseTransformPoint(tile.position);
                 var fromRot = Quaternion.Inverse(seats[t].rotation) * tile.rotation;
                 tile.gameObject.SetActive(false);
-                var flying = Tiles.Make(tiles[t], from, -1, .074f);
+                var flying = Tiles.Make(tiles[t], from, id, .074f);
                 flying.localRotation = fromRot;
                 seatTilesPool[t].Add(flying);
                 var to = new Vector3(Mathf.Clamp(from.x * 1.15f + UnityEngine.Random.Range(-.12f, .12f), -.78f, .78f),
                     .761f + .074f * Tiles.ThicknessRatio * .5f, UnityEngine.Random.Range(-.93f, -.66f));
-                var toRot = Quaternion.Euler(-90f, UnityEngine.Random.Range(-70f, 70f), 0);
+                var toRot = Quaternion.Euler(id >= 0 ? 90f : -90f, UnityEngine.Random.Range(-70f, 70f), 0);
                 app.StartCoroutine(TumbleTile(flying, from, to, fromRot, toRot, UnityEngine.Random.Range(.38f, .62f)));
             }
         }
@@ -508,6 +522,7 @@ namespace Okey.Game
         void Layout(Snapshot v)
         {
             Tiles.ReleaseList(centerTilesPool);
+            meldTile.Clear();
             if (center) Object.Destroy(center.gameObject);
             center = Root(room, "Ortası");
 
@@ -535,8 +550,12 @@ namespace Okey.Game
                     centerTilesPool.Add(t);
                 }
                 float h = inStack * stepY;
+                stackTop = new Vector3(sx, .761f + h, sz);
                 Target(center, new(sx, .761f + h * .5f, sz), new(.090f, h + .008f, .118f), Spot.Stack, st);
             }
+
+            // Deste bittiyse sıradaki oyuncunun eli kapatabilmesi için ortada tıklanacak boş yer kalır.
+            if (v.count == 0) Target(center, new(0, .775f, .05f), new(.52f, .02f, .2f), Spot.Stack, 0);
 
             // Indicator tile (Gösterge) placed face-up clearly in front of the center stacks.
             float indZ = rows > 1 ? -.185f : -.115f;
@@ -561,6 +580,7 @@ namespace Okey.Game
                     var tObj = Tiles.Make(holder, p, flipped ? -1 : g.ids[ti], w * .95f, true);
                     if (flipped) tObj.localRotation = Quaternion.Euler(-90, 0, 0);
                     centerTilesPool.Add(tObj);
+                    meldTile[g.ids[ti]] = tObj;
                     Target(holder, p, new(w, mh + .006f, w * 1.35f), Spot.Meld, j, ti);
                     meldTargets[j] = holder.TransformPoint(p);
                 }
@@ -622,6 +642,7 @@ namespace Okey.Game
                         var tObj = Tiles.Make(lane, p, flipped ? -1 : g.ids[ti], w * .95f, true);
                         if (flipped) tObj.localRotation = Quaternion.Euler(-90, 0, 0);
                         centerTilesPool.Add(tObj);
+                        meldTile[g.ids[ti]] = tObj;
                         Target(lane, p, new(w, mh + .006f, w * 1.35f), Spot.Meld, j, ti);
                         meldTargets[j] = lane.TransformPoint(p);
                     }
@@ -638,70 +659,12 @@ namespace Okey.Game
             // Deduplicate rapid double calls (Board ctor + initial Deal RPC) so audio never overlaps.
             if (Time.unscaledTime - lastDealStartedAt < 0.85f) return;
             lastDealStartedAt = Time.unscaledTime;
-            dealAnim = 0f;
-            if (dealRoutine != null && app) app.StopCoroutine(dealRoutine);
-            if (app && !Application.isBatchMode)
-                dealRoutine = app.StartCoroutine(StaggeredDealRoutine());
-        }
-
-        IEnumerator StaggeredDealRoutine()
-        {
-            // Wait one frame so Refresh(v) has populated the rack tiles & center stacks cleanly.
-            yield return null;
-            if (!room) yield break;
-
-            var rackRows = new Transform[4];
-            var rackTiles = new List<Transform>[4];
-            for (int i = 0; i < 4; i++)
-            {
-                rackTiles[i] = new List<Transform>(24);
-                var rackRow = rackRows[i] = tiles[i] ? tiles[i].Find("Sıralar") : null;
-                if (!rackRow) continue;
-                for (int k = 0; k < rackRow.childCount; k++)
-                {
-                    var child = rackRow.GetChild(k);
-                    child.gameObject.SetActive(false);
-                    rackTiles[i].Add(child);
-                }
-            }
-
-            // Reveal rack tiles across 7 crisp staggered waves (~0.075s each) with clean single-voice ticks.
-            const int waves = 7;
-            var wait = new WaitForSecondsRealtime(0.075f);
-            for (int w = 0; w < waves; w++)
-            {
-                bool anyRevealed = false;
-                for (int s = 0; s < 4; s++)
-                {
-                    int total = rackTiles[s].Count;
-                    int from = (w * total) / waves;
-                    int to = ((w + 1) * total) / waves;
-                    for (int k = from; k < to; k++)
-                    {
-                        var t = rackTiles[s][k];
-                        if (t && rackRows[s] && t.parent == rackRows[s])
-                        {
-                            t.gameObject.SetActive(true);
-                            anyRevealed = true;
-                        }
-                    }
-                }
-                if (anyRevealed && sound && tileAudio != null && sfxLimiter.TryAcquire(Time.unscaledTime))
-                {
-                    sound.pitch = 0.94f + w * 0.022f;
-                    sound.PlayOneShot(tileAudio.PickClip(EventKind.Draw), 0.42f);
-                }
-                yield return wait;
-            }
-
-            // Guarantee every tile still on this rack is active even if Refresh happened mid-deal.
-            for (int s = 0; s < 4; s++)
-                for (int k = 0; k < rackTiles[s].Count; k++)
-                {
-                    var t = rackTiles[s][k];
-                    if (t && rackRows[s] && t.parent == rackRows[s]) t.gameObject.SetActive(true);
-                }
-            dealRoutine = null;
+            StopDeal();
+            if (!app || Application.isBatchMode) return;
+            dealing = true;
+            centerDealt = false;
+            dealtTiles = 0;
+            dealRoutine = app.StartCoroutine(DealShow());
         }
 
         public void ApplyAudioSettings()
@@ -853,7 +816,10 @@ namespace Okey.Game
                 return;
             }
             if (s < 0 || kind is EventKind.Warning or EventKind.Penalty or EventKind.Confirm or EventKind.Emote or EventKind.Reach or EventKind.FlickCigarette) return;
-            if (sfxLimiter.TryAcquire(Time.unscaledTime))
+            Remember(kind, s, meld);
+            // Atılan ve serilen taşın sesi yere değince çalar (Land).
+            bool landsLater = !Application.isBatchMode && kind is EventKind.Discard or EventKind.Open or EventKind.AddToMeld;
+            if (!landsLater && sfxLimiter.TryAcquire(Time.unscaledTime))
             {
                 var clip = tileAudio.PickClip(kind);
                 sound.pitch = UnityEngine.Random.Range(.95f, 1.06f);
@@ -923,6 +889,13 @@ namespace Okey.Game
                 seatedRot *= Quaternion.Euler(Mathf.Sin(t * 2.2f) * 3.5f * dizzy,
                     Mathf.Sin(t * 1.6f) * 5f * dizzy, Mathf.Sin(t * 1.3f + 1f) * 8f * dizzy);
             }
+            if (shake > .01f)
+            {
+                float t = Time.time * 41f;
+                seatedRot *= Quaternion.Euler(Mathf.Sin(t) * .42f * shake, Mathf.Sin(t * 1.27f + 1f) * .28f * shake, Mathf.Sin(t * .9f) * .3f * shake);
+            }
+            float closeUp = CloseUp(seatedPos, out var closeLook);
+            if (closeUp > 0f) seatedRot = Quaternion.Slerp(seatedRot, closeLook, closeUp);
             // Position cleanly below the hanging lamp shade + hide lamp meshes in Top-Down so view is 100% unobstructed,
             // while framing the player's own rack/hand comfortably at the bottom of the screen.
             Vector3 topPos = seat.TransformPoint(new Vector3(0, 2.54f, -.52f));
@@ -940,6 +913,7 @@ namespace Okey.Game
             float targetFov = TopDown
                 ? (Zooming ? 36f : 68f)
                 : (Zooming ? Mathf.Clamp(fov * .46f, 26f, 38f) : fov);
+            targetFov = Mathf.Lerp(targetFov, 44f, closeUp * closeZoom);
             targetFov += Mathf.Sin(Time.time * 2.6f) * 4f * dizzy * (1f - topDownBlend);
             camera.fieldOfView = Mathf.Lerp(camera.fieldOfView, targetFov, 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime));
         }
@@ -1229,7 +1203,7 @@ namespace Okey.Game
             cemalDayi?.Tick(dt, v);
 
             // In Top-Down view, tilt our own Okey rack toward the camera so every tile face stays clearly visible & usable.
-            if (!cardMode && dealAnim >= 1f && racks[me])
+            if (!cardMode && racks[me])
             {
                 var rPos = Vector3.Lerp(RackSeatedPos, RackTopDownPos, topDownBlend);
                 var rRot = Quaternion.Slerp(RackSeatedRot, RackTopDownRot, topDownBlend);
@@ -1243,27 +1217,7 @@ namespace Okey.Game
                 }
             }
 
-            // Smooth shuffle & deal slide-out animation at the start of every hand.
-            if (dealAnim < 1f)
-            {
-                dealAnim = Mathf.Min(1f, dealAnim + dt / 1.35f);
-                float ease = 1f - Mathf.Pow(1f - dealAnim, 3f);
-                if (center)
-                {
-                    center.localRotation = Quaternion.Euler(0, (1f - ease) * 140f, 0);
-                    center.localScale = Vector3.one * Mathf.Lerp(.78f, 1f, ease);
-                }
-                for (int i = 0; i < 4; i++)
-                {
-                    if (!tiles[i]) continue;
-                    var rackRow = tiles[i].Find("Sıralar");
-                    if (!rackRow) continue;
-                    var fromCenter = new Vector3(Mathf.Sin((1f - ease) * 4.5f + i) * .16f * (1f - ease), .79f, 0);
-                    rackRow.localPosition = Vector3.Lerp(fromCenter, racks[i].localPosition, ease);
-                    rackRow.localRotation = Quaternion.Slerp(Quaternion.Euler(90, (1f - ease) * 85f, 0), racks[i].localRotation, ease);
-                }
-            }
-
+            TickMotion(v, dt);
             for (int i = 0; i < seatCount; i++)
             {
                 people[i].Tick(v.chairs[i]);
@@ -1275,10 +1229,14 @@ namespace Okey.Game
                     for (int k = 0; k < discardHolders[i].Count; k++)
                     {
                         var h = discardHolders[i][k];
-                        if (h) h.localPosition = Vector3.Lerp(DiscardStackedPos(k), DiscardFannedPos(k), fanBlend[i]);
+                        if (!h) continue;
+                        h.localPosition = Vector3.Lerp(DiscardStackedPos(k), DiscardFannedPos(k), fanBlend[i]);
+                        if (old != null && k < old.chairs[i].discards.Length)
+                            h.localRotation = Quaternion.Euler(0, DiscardYaw(old.chairs[i].discards[k]) * (1f - fanBlend[i]), 0);
                     }
                 }
             }
+            PlaceFlights();
             SetCamera(lastLook);
         }
 
@@ -1297,8 +1255,7 @@ namespace Okey.Game
             Cards?.Dispose();
             Casino?.Dispose();
             Parlor?.Dispose();
-            if (dealRoutine != null && app) app.StopCoroutine(dealRoutine);
-            dealRoutine = null;
+            StopDeal();
             for (int i = 0; i < 4; i++) Tiles.ReleaseList(seatTilesPool[i]);
             Tiles.ReleaseList(centerTilesPool);
             Radio?.Dispose();

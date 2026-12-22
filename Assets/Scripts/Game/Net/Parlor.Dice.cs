@@ -18,6 +18,7 @@ namespace Okey.Game
         BarbutGame barbut;
         TavlaGame tavla;
         int rollSeq, roller = -1, lastA, lastB;
+        int barbutStarter = -1; // ilk atan avantajlı: ilk oyunda rastgele, sonra her oyunda bir koltuk kayar
         bool marsPaid;
 
         int RollDie() => random.Next(1, 7);
@@ -32,7 +33,10 @@ namespace Okey.Game
             switch (rules.Game)
             {
                 case RoomRules.BuyukZar: buyuk = new BuyukZarGame(RollDie, present); break;
-                case RoomRules.Barbut: barbut = new BarbutGame(RollDie, present); break;
+                case RoomRules.Barbut:
+                    barbutStarter = BarbutGame.Starter(present, barbutStarter < 0 ? random.Next(n) : barbutStarter + 1);
+                    barbut = new BarbutGame(RollDie, present, barbutStarter);
+                    break;
                 default: tavla = new TavlaGame(RollDie); break;
             }
             DrainDice(now);

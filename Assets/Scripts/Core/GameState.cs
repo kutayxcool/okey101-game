@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Okey.Core.Bot;
 
 namespace Okey.Core
 {
@@ -41,6 +42,8 @@ namespace Okey.Core
         private bool misuseWarned;
         private bool playedMeld;
         private bool returned;
+        private int? swappedOkey;
+        private bool automatic; // süre dolunca yapılan hamlede ceza yazılmaz
         private readonly RoomRules rules;
         public RoomRules Rules => rules.Copy();
         public int HandNumber { get; private set; } = 1;
@@ -58,7 +61,6 @@ namespace Okey.Core
             return threshold;
         }
         private bool fromHand;
-        private bool initialDiscard;
 
         public int Dealer { get; private set; }
         public int Turn { get; private set; }
@@ -100,10 +102,10 @@ namespace Okey.Core
             table.Clear();
             history.Clear();
             taken = null;
+            swappedOkey = null;
             Finisher = null;
             Finalized = fromHand = misuseWarned = playedMeld = returned = false;
             Turn = (Dealer + 1) % 4;
-            initialDiscard = true;
             Phase = Phase.MustDiscard;
             var deck = Tile.Deck();
             for (int i = deck.Length - 1; i > 0; i--)
@@ -157,9 +159,11 @@ namespace Okey.Core
                 HandHistory = handHistory.Select(row => (int[])row.Clone()).ToArray(),
                 Rack = players[seat].Rack.ToArray(), Held = players[seat].Held,
                 Taken = seat == Turn ? taken : null,
+                MustUseOkey = seat == Turn ? OkeyToUse(players[seat]) : null,
                 Seats = players.Select((p, i) => new SeatView
                 {
                     Occupied = p.Rack.Select(t => t.HasValue).ToArray(), Holding = p.Held.HasValue,
+                    Remains = Phase == Phase.HandEnd ? p.Rack.ToArray() : null,
                     Discards = p.Discards.ToArray(), Opening = p.Opening, Penalties = p.Penalties,
                     Confirmed = p.Confirmed, Total = totals[i], TeamTotal = TeamTotal(i), HandScore = p.Score,
                     Wallet = wallets[i],
@@ -198,7 +202,7 @@ namespace Okey.Core
             return new Result(true, message);
         }
 
-        private bool CanPlay(int seat) => seat == Turn && Phase == Phase.MustDiscard && !initialDiscard;
+        private bool CanPlay(int seat) => seat == Turn && Phase == Phase.MustDiscard;
 
         public Result Pick(int seat, int id)
         {
@@ -297,6 +301,18 @@ namespace Okey.Core
             p.Rack[p.Find(id)] = null;
             if (p.Held?.Id == id) p.Held = null;
             if (taken?.Id == id) taken = null;
+            if (swappedOkey == id) swappedOkey = null;
+        }
+
+        // Yaygın kural: masadaki perden alınan okey elde tutulamaz, aynı turda bir perde kullanılır.
+        // Kullanılacak yer hiç yoksa (son taşla değiş tokuş dahil) zorunluluk kalkar; el kilitlenmez.
+        private Tile? OkeyToUse(Player p)
+        {
+            if (!swappedOkey.HasValue || Free || rules.HouseRules || p.Find(swappedOkey.Value) < 0 || p.Count < 2) return null;
+            var okey = new Tile(swappedOkey.Value);
+            bool fits = table.Any(m => m.Extend(okey, Okey) != null) ||
+                (p.Count > 2 && players.Any(x => x.Opening == Opening.Pairs));
+            return fits ? okey : null;
         }
 
         private static float ClampCoord(float v) => v < -1.18f ? -1.18f : v > 1.18f ? 1.18f : v;
@@ -341,7 +357,7 @@ namespace Okey.Core
             int threshold = OpenThreshold(seat);
             string issue = null;
             if (melds.Any(m => m.Kind == MeldKind.Invalid)) issue = "Geçersiz per.";
-            else if (first && hasPair && (!pairs || sets.Length != 5)) issue = "Tam beş çiftle açılmalı.";
+            else if (first && hasPair && (!pairs || sets.Length < 5)) issue = "En az beş çiftle açılmalı.";
             else if (first && !pairs && points < threshold) issue = $"Açılış için en az {threshold} puan gerekli.";
             else if (p.Opening == Opening.Pairs && !pairs) issue = "Çift açan yalnızca çift ekleyebilir.";
             else if (!first && hasPair && !players.Any(x => x.Opening == Opening.Pairs))
@@ -387,6 +403,7 @@ namespace Okey.Core
                 if (slot < 0) return Error(seat, "Taş okeyin yerini tutmuyor.");
                 Remove(p, id);
                 p.Put(meld.Tiles[slot]);
+                if (seat == Turn) swappedOkey = meld.Tiles[slot].Id;
                 table[index] = meld.Replace(slot, tile);
                 playedMeld = true;
                 Emit(EventKind.Swap, seat, id, index);
@@ -441,7 +458,7 @@ namespace Okey.Core
 
         private void Charge(int seat, int amount, string reason)
         {
-            if (Free || !rules.Penalties) return;
+            if (Free || automatic || !rules.Penalties) return;
             players[seat].Penalties += amount;
             Emit(EventKind.Penalty, seat, message: reason);
         }
@@ -476,6 +493,8 @@ namespace Okey.Core
                 }
                 result = Warn(seat, reason);
             }
+            if (!returnedLeft && OkeyToUse(p).HasValue)
+                return Error(seat, "Masadan aldığın okeyi bu tur bir perde kullanmalısın.");
             int next = (seat + 1) % 4;
             var tile = new Tile(id);
             if (!Free && !returnedLeft && rules.Penalties)
@@ -484,7 +503,8 @@ namespace Okey.Core
                 {
                     if (p.Count > 1) Charge(seat, 101, "Okey atıldı.");
                 }
-                else if (table.Any(m => m.Owner == next && m.Extend(tile, Okey) != null))
+                // Bitiş taşı cezasızdır; soldan alınıp kullanılmayan taşın cezası yukarıda yazıldı. Yaygın kuralda masadaki her per, ev kuralında yalnızca sıradakinin perleri sayılır.
+                else if (p.Count > 1 && taken?.Id != id && table.Any(m => (!rules.HouseRules || m.Owner == next) && m.Extend(tile, Okey) != null))
                     Charge(seat, 101, "İşler taş atıldı.");
             }
             bool wasTaken = taken?.Id == id;
@@ -497,17 +517,20 @@ namespace Okey.Core
                 if (myTurn && wasTaken && targetSeat == (seat + 3) % 4 && Phase == Phase.MustDiscard)
                     Phase = Phase.MustDraw;
                 if (p.Count == 0) End(seat, tile.IsJoker(Okey));
+                else if (Phase == Phase.MustDraw && stack.Count == 0) End(null, false);
             }
             else if (myTurn)
             {
                 taken = null;
-                initialDiscard = misuseWarned = playedMeld = returned = false;
+                swappedOkey = null;
+                misuseWarned = playedMeld = returned = false;
                 if (p.Count == 0) End(seat, tile.IsJoker(Okey));
                 else
                 {
                     Turn = next;
                     Phase = Phase.MustDraw;
-                    if (stack.Count == 0) End(null, false);
+                    // Deste bitti: sıradaki oyuncu son atılan taşı kullanabiliyorsa bir hamlesi daha vardır.
+                    if (stack.Count == 0 && !CanUseDiscard(next)) End(null, false);
                 }
                 fromHand = false;
             }
@@ -518,16 +541,75 @@ namespace Okey.Core
             return result;
         }
 
+        // Sıradaki oyuncu solundaki son atığı alıp hemen bir perde kullanabilir mi?
+        private bool CanUseDiscard(int seat)
+        {
+            var pile = players[(seat + 3) % 4].Discards;
+            if (pile.Count == 0) return false;
+            var p = players[seat];
+            var top = pile[pile.Count - 1];
+            var hand = p.Rack.Where(t => t.HasValue).Select(t => t.Value).Append(top).ToArray();
+            if (p.Opening != Opening.None &&
+                table.Any(m => m.Extend(top, Okey) != null || m.SwapIndex(top, Okey) >= 0)) return true;
+            if (p.Opening != Opening.Pairs &&
+                HandPlanner.PlanHand(hand, Okey, top.Id, true).Points >= (p.Opening == Opening.None ? OpenThreshold(seat) : 1)) return true;
+            var pairs = HandPlanner.BestPairs(hand, Okey, top.Id);
+            int need = p.Opening == Opening.None ? 5 : players.Any(x => x.Opening == Opening.Pairs) ? 1 : int.MaxValue;
+            return pairs.Length >= need && pairs[0].Contains(top.Id) && need * 2 < hand.Length;
+        }
+
+        /// <summary>
+        /// Süresi dolan oyuncunun yerine en zararsız hamleyi yapar ve hiç ceza yazmaz: soldan alınıp kullanılmayan
+        /// taş yerine döner, ortadan çekilir, masadan alınan okey bir pere konur ve botun seçeceği taş atılır.
+        /// </summary>
+        public bool PlayTimeout(int seat)
+        {
+            if (seat != Turn || Phase == Phase.HandEnd) return false;
+            automatic = true;
+            try
+            {
+                var p = players[seat];
+                if (p.Held.HasValue) Drop(seat);
+                if (!Free && Phase == Phase.MustDiscard && taken.HasValue)
+                {
+                    var tile = taken.Value;
+                    int left = (seat + 3) % 4;
+                    Remove(p, tile.Id);
+                    players[left].Discards.Add(tile);
+                    returned = true;
+                    Phase = Phase.MustDraw;
+                    Emit(EventKind.Discard, seat, tile.Id, left);
+                }
+                if (Phase == Phase.MustDraw)
+                {
+                    DrawFromStack(seat);
+                    if (Phase != Phase.MustDiscard) return true;
+                }
+                if (OkeyToUse(p) is { } okey)
+                {
+                    int meld = table.FindIndex(m => m.Extend(okey, Okey) != null);
+                    if (meld >= 0) AddToMeld(seat, meld, okey.Id);
+                    else OpenMelds(seat, new[] { new[] { okey.Id, p.Rack.First(t => t.HasValue && !t.Value.IsJoker(Okey)).Value.Id } });
+                }
+                return Discard(seat, new BotPlayer().ChooseDiscard(View(seat)).Id).Ok;
+            }
+            finally
+            {
+                automatic = false;
+            }
+        }
+
         private void End(int? winner, bool lastOkey)
         {
             Phase = Phase.HandEnd;
             Finisher = winner;
             bool pairWinner = winner.HasValue && players[winner.Value].Opening == Opening.Pairs;
+            bool doubled = winner.HasValue && !rules.HouseRules && (lastOkey || fromHand);
             for (int s = 0; s < 4; s++)
             {
                 var p = players[s];
                 p.Score = Scoring.Score(p.Rack.Where(t => t.HasValue).Select(t => t.Value),
-                    Okey, p.Opening, p.Penalties, s == winner, lastOkey, fromHand, pairWinner);
+                    Okey, p.Opening, p.Penalties, s == winner, lastOkey, fromHand, pairWinner, doubled);
             }
             Emit(EventKind.HandEnd, winner ?? -1);
         }

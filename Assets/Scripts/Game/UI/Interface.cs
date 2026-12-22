@@ -1289,6 +1289,15 @@ namespace Okey.Game
                 x: 0, w: 500, h: 58, inkHex: NotebookDeep, fontSize: 26, stamped: true, rimHex: "1B335C99");
         }
 
+        static bool HasRuleSets(int game) => game is RoomRules.Okey or RoomRules.PisYedili;
+
+        static string RuleSetSummary(int game, bool house) => game == RoomRules.PisYedili
+            ? house ? "Ev kuralları: yalnızca 8 atlatır, As sıradan bir karttır." : "Yaygın kurallar: 8 ve As sıradakini atlatır."
+            : house ? "Ev kuralları: işlek cezası yalnızca sıradakinin perine bakar, bitiş katlamaz, alınan okey elde tutulabilir."
+                : "Yaygın kurallar: masadaki her pere işleyen taş cezalı, okeyle ve elden bitiş iki kat, alınan okey o tur kullanılır.";
+
+        internal void OpenRoomSetup() => Connection(true); // menü görüntüsü alan geliştirici testi
+
         void Connection(bool host, bool online = false)
         {
             bool pistiHost = host && prefs.rules.Game == RoomRules.Pisti;
@@ -1449,7 +1458,20 @@ namespace Okey.Game
                     int idx = Array.IndexOf(presets, rules.TurnSeconds);
                     rules.TurnSeconds = presets[(idx + 1) % presets.Length];
                     timerBtn.GetComponentInChildren<Text>().text = TimerTxt();
-                }, x: 0, w: 548, h: 46, inkHex: NotebookInk, fontSize: 20);
+                }, x: HasRuleSets(rules.Game) ? -140 : 0, w: HasRuleSets(rules.Game) ? 268 : 548, h: 46, inkHex: NotebookInk,
+                    fontSize: HasRuleSets(rules.Game) ? 18 : 20);
+
+                // Kural seti: masadan masaya değişen kurallar (açıklaması düğmenin altında kısa bildirimle gösterilir).
+                if (HasRuleSets(rules.Game))
+                {
+                    Button setBtn = null;
+                    setBtn = NoteButton(card, "Kurallar: " + rules.RuleSetName, -102, () =>
+                    {
+                        rules.HouseRules = !rules.HouseRules;
+                        setBtn.GetComponentInChildren<Text>().text = "Kurallar: " + rules.RuleSetName;
+                        app.Toast(RuleSetSummary(rules.Game, rules.HouseRules));
+                    }, x: 140, w: 268, h: 46, inkHex: NotebookRed, fontSize: 18);
+                }
 
                 if (!pistiHost && !casinoHost && !parlorHost)
                 {
@@ -2012,7 +2034,7 @@ namespace Okey.Game
                     $"Hedef: {v.pistiTarget} sayı{stakeInfo}", 0, 204, 18, 556, NotebookInk, 56, FontStyle.Bold);
             else
                 NoteLabel(card, $"⌂ {mapName} ({spotName})  ·  {(v.mode == RuleMode.Free ? "Serbest" : "Klasik")}  ·  {v.rounds} tur{timerInfo}\n" +
-                    $"{(v.teams ? "Eşli" : "Tekli")} · {(v.assisted ? "Yardımlı" : "Yardımsız")} · {(v.doubling ? "Katlamalı" : "Katlamasız")}{partner} · {(v.penalties ? "Cezalı" : "Cezasız")}{stakeInfo}",
+                    $"{(v.teams ? "Eşli" : "Tekli")} · {(v.assisted ? "Yardımlı" : "Yardımsız")} · {(v.doubling ? "Katlamalı" : "Katlamasız")}{partner} · {(v.penalties ? "Cezalı" : "Cezasız")} · {RoomRules.RuleSetNames[v.houseRules ? 1 : 0]}{stakeInfo}",
                     0, 204, 17, 556, NotebookInk, 56, FontStyle.Bold);
 
             NoteRule(card, 166, 556);
@@ -2670,7 +2692,7 @@ namespace Okey.Game
             if (pauseModeLabel)
                 pauseModeLabel.text = v.mode == RuleMode.Free
                     ? "Serbest Mod  •  İstediğin zaman aç, çek, at veya Shift ile atıktan seç"
-                    : "Klasik Mod  •  " + (v.penalties ? "Cezalı" : "Cezasız");
+                    : "Klasik Mod  •  " + (v.penalties ? "Cezalı" : "Cezasız") + "  •  " + RoomRules.RuleSetNames[v.houseRules ? 1 : 0] + (v.houseRules ? "" : " Kurallar");
             UpdateHint(v);
             bool end = v.phase == Phase.HandEnd;
             if (helpers)
@@ -2877,6 +2899,26 @@ namespace Okey.Game
             yazBoz = boardBack;
         }
 
+        readonly string[] yazBozFull = { "", "", "", "" }, yazBozSums = { "", "", "", "" };
+        float writingFrom = -1f;
+
+        // Yeni elin puanları deftere kalemle yazılır gibi sırayla belirir; en son toplam gelir.
+        void WriteYazBoz(bool open)
+        {
+            if (!open) { writingFrom = -1f; return; }
+            if (writingFrom < 0f) writingFrom = Time.time;
+            float t = Time.time - writingFrom - .25f;
+            for (int s = 0; s < 4; s++)
+            {
+                string full = yazBozFull[s];
+                int line = full.LastIndexOf('\n') + 1;
+                int shown = Mathf.Clamp(Mathf.FloorToInt((t - s * .3f) / .08f), 0, full.Length - line);
+                string text = full.Substring(0, line + shown), sum = t > 1.5f ? yazBozSums[s] : "";
+                if (yazBozScoreCols[s].text != text) yazBozScoreCols[s].text = text;
+                if (yazBozSummaryCols[s].text != sum) yazBozSummaryCols[s].text = sum;
+            }
+        }
+
         void UpdateYazBoz(Snapshot v)
         {
             if (!yazBoz || v == null) return;
@@ -2925,7 +2967,7 @@ namespace Okey.Game
                 for (int h = startHand; h < completedHands; h++)
                     colSb.AppendLine(v.handScoresFlat[h * 4 + s].ToString());
                 if (pending || completedHands == 0) colSb.AppendLine(c.score.ToString());
-                yazBozScoreCols[s].text = colSb.ToString().TrimEnd();
+                yazBozFull[s] = colSb.ToString().TrimEnd();
 
                 string rankLabel = c.matchRank switch
                 {
@@ -2949,7 +2991,7 @@ namespace Okey.Game
                     sumSb.AppendLine(netStr);
                     sumSb.AppendLine(FormatMoney(c.wallet));
                 }
-                yazBozSummaryCols[s].text = sumSb.ToString().TrimEnd();
+                yazBozSums[s] = sumSb.ToString().TrimEnd();
                 yazBozSummaryCols[s].color = ColorOf(!over ? "1B2438" : c.matchRank == 1 ? "146636" : c.matchNet < 0 ? "962920" : "1B2438");
             }
 
@@ -2974,6 +3016,10 @@ namespace Okey.Game
             }
         }
 
+        // Deste bittiğinde sıra ancak soldaki taş işine yarıyorsa sana gelir.
+        internal static bool LastTileChance(Snapshot v) => !v.IsPisti && !v.IsCasino && !v.IsParlor && v.playing &&
+            v.count == 0 && v.turn == v.me && v.phase == Phase.MustDraw;
+
         void UpdateHint(Snapshot v)
         {
             if (hint == null || hintBox == null || v == null) return;
@@ -2994,6 +3040,8 @@ namespace Okey.Game
                 text = "Fareyle düğmelere ve masaya tıkla   •   [Space] Masaya Dön";
             else if (app.TopDown)
                 text = "[Sol Tık] Al / Bırak   •   [Ctrl + Sol Tık] Per Taşı   •   [V] Yere Ser   •   [Space] Masaya Dön";
+            else if (LastTileChance(v))
+                text = "Deste bitti: soldaki taşı alıp kullanabilirsin   •   Ortaya tıklarsan el biter";
             else if (myChair.prop == PropState.CigaretteUnlit)
                 text = "Sigarayı yakmak için sehpadaki çakmağa bakıp [E] tuşuna bas";
             else if (myChair.prop == PropState.CigaretteLighting)
@@ -3064,14 +3112,23 @@ namespace Okey.Game
             lockedAt = Time.frameCount;
         }
 
+        bool resumeForScores;
         internal static bool IgnoreFocus; // ekran görüntüsü çalıştırması: pencere önde değilken oyun menüsü açılmasın
         public bool Tick(Snapshot v)
         {
             TableOverlays(v); // her kare: zar durunca ve sonuç süresi bitince hemen tepki versin
             if (BookletTick(v)) return false; // ilk oturuşta oyun rehberi açık: masa girdisi işlenmez
             if (v.IsCasino) CasinoKeys(v);
-            bool showScores = v.phase == Phase.HandEnd || (v.IsPisti && v.finalized) || Keyboard.current?.tabKey.isPressed == true;
-            bool showYazBoz = v.phase == Phase.HandEnd && yazBoz;
+            // El sonu sahnesi (son taş, kazanan, çevrilen ıstakalar) bitince defter açılır; tıklayan sahneyi geçer.
+            bool endScene = v.phase == Phase.HandEnd && app.board?.EndScene == true;
+            if (endScene && Mouse.current?.leftButton.wasPressedThisFrame == true)
+            {
+                app.board.SkipEndScene();
+                endScene = false;
+            }
+            bool showScores = (v.phase == Phase.HandEnd && !endScene) || (v.IsPisti && v.finalized) || Keyboard.current?.tabKey.isPressed == true;
+            bool showYazBoz = v.phase == Phase.HandEnd && !endScene && yazBoz;
+            WriteYazBoz(showYazBoz);
             scores.gameObject.SetActive(showScores && !showYazBoz);
             if (yazBoz) yazBoz.gameObject.SetActive(showYazBoz);
             bool showSettings = inGameSettingsCard && inGameSettingsCard.activeSelf && !showScores;
@@ -3170,7 +3227,15 @@ namespace Okey.Game
                 if (emoteWheel) emoteWheel.gameObject.SetActive(false);
                 if (radioPanel) radioPanel.gameObject.SetActive(false);
                 resume.SetActive(true);
+                resumeForScores = showScores;
                 app.board.ClearHover();
+            }
+            else if (resume.activeSelf && resumeForScores && !showScores && v.phase != Phase.HandEnd && (Application.isFocused || IgnoreFocus))
+            {
+                // Puan tablosu için açılmıştı: yeni el gelince (ya da Tab bırakılınca) menü kalmasın, dağıtım görünsün.
+                resumeForScores = false;
+                Lock();
+                return false;
             }
             // Never pass the click that closed the overlay through to the table.
             return !resume.activeSelf && !ChatOpen && Time.frameCount > lockedAt;

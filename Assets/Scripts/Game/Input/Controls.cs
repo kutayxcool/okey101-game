@@ -748,7 +748,7 @@ namespace Okey.Game
 
         string BuildHoverPrompt(Snapshot v, Chair chair, Hit hit, PropState? prop, int selectedCount)
         {
-            if (v == null || app.board == null) return null;
+            if (v == null || app.board == null || app.board.EndScene) return null;
             bool hasTiles = v.held >= 0 || selectedCount > 0;
             bool singleTile = (v.held >= 0 && selectedCount == 0) || (v.held < 0 && selectedCount == 1);
             bool free = v.mode == RuleMode.Free;
@@ -794,7 +794,7 @@ namespace Okey.Game
                     case Spot.Stack:
                         return hasTiles
                             ? (selectedCount >= 3 || free || TopDown ? "[Sol Tık] Masaya Koy" : "Önce elindeki taşı ıstakaya veya atığa bırak")
-                            : "[Sol Tık] Ortadan Taş Çek";
+                            : v.count == 0 ? "[Sol Tık] Deste bitti: eli bitir" : "[Sol Tık] Ortadan Taş Çek";
 
                     case Spot.Slot:
                         if (hasTiles)

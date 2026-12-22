@@ -13,7 +13,8 @@ namespace Okey.Game
         readonly Quaternion spineRest, headRest;
         readonly Arm left, right;
         readonly HandFingers leftFingers, rightFingers;
-        readonly float scale, phase;
+        readonly float scale, phase, idle;
+        readonly FaceRig face;
         internal const float BodyScale = 1.18f;
         // Kalçanın seat orijinine göre derinliği (masanın içinden sandalyeye).
         internal const float HipDepth = 1.845f;
@@ -55,7 +56,9 @@ namespace Okey.Game
                     if (part.name.Contains("_Portrait") ||
                         (part is SkinnedMeshRenderer skin && skin.sharedMesh && skin.sharedMesh.name.Contains("_Portrait")))
                         part.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
-            return new SeatedFigure(seat, model.transform, bones, bodyScale);
+            // Kendi yüzümüzü görmeyiz; kamera da gövdeyle sallanmasın.
+            var face = local ? null : FaceRig.Attach(model.transform, bones["Head"]);
+            return new SeatedFigure(seat, model.transform, bones, bodyScale, face, local ? .4f : 1f);
         }
 
         readonly Transform body;
@@ -64,8 +67,10 @@ namespace Okey.Game
         // Karakterim aksesuarlarını kemiklere takar ve kıyafet rengini uygular.
         public void Dress(int look) => Cosmetics.Apply(body, boneMap, look);
 
-        SeatedFigure(Transform seat, Transform model, Dictionary<string, Transform> bones, float bodyScale)
+        SeatedFigure(Transform seat, Transform model, Dictionary<string, Transform> bones, float bodyScale, FaceRig face, float idle)
         {
+            this.face = face;
+            this.idle = idle;
             body = model;
             boneMap = bones;
             this.seat = seat;
@@ -116,15 +121,23 @@ namespace Okey.Game
         Vector3 Landmark(float height, float depth) =>
             seat.InverseTransformPoint(head.position) + gaze * new Vector3(0, height, depth) * scale;
 
-        public void Pose(Vector2 look, float blend, Vector3 reachTarget = default)
+        public void Talk(float level) => face?.Talk(level);
+
+        // lean: gövdenin ek öne eğilmesi (derece); eksi değer arkaya yaslanma.
+        public void Pose(Vector2 look, float blend, Vector3 reachTarget = default, float lean = 0f)
         {
+            face?.Tick();
             float time = Time.time * 1.73f + phase;
             float targetLean = reachTarget != default ? Mathf.Clamp01((reachTarget.z + 1.05f) / 1.65f) : 0f;
             float targetTwist = targetLean > .02f ? Mathf.Clamp(reachTarget.x / 1.25f, -1f, 1f) * 22f * targetLean : 0f;
-            leanPitch = Mathf.Lerp(leanPitch, targetLean * 32f, blend);
+            leanPitch = Mathf.Lerp(leanPitch, targetLean * 32f + lean, blend);
             leanYaw = Mathf.Lerp(leanYaw, targetTwist, blend);
-            spine.rotation = seat.rotation * Quaternion.Euler(11 + leanPitch + .48f * Mathf.Sin(time),
-                leanYaw, .43f * Mathf.Sin(.57f * time)) * spineRest;
+            // Nefes (yaklaşık 3,6 sn) ve ağır ağır yer değiştiren ağırlık; kollar IK ile bunun üstüne oturur.
+            float breath = Mathf.Sin(time) + .22f * Mathf.Sin(2f * time + .6f);
+            float shift = (Mathf.PerlinNoise(Time.time * .13f, phase * 3.1f) - .5f) * 2f;
+            float turn = (Mathf.PerlinNoise(phase * 5.7f, Time.time * .10f) - .5f) * 2f;
+            spine.rotation = seat.rotation * Quaternion.Euler(11 + leanPitch + idle * (1.05f * breath + 1.2f * shift),
+                leanYaw + idle * 3.2f * turn, idle * (.5f * Mathf.Sin(.57f * time) + 2.3f * shift)) * spineRest;
             var aim = Quaternion.Euler(-Mathf.Clamp(look.y, -49, 31), Mathf.Clamp(look.x, -72, 72), 0);
             gaze = Quaternion.Slerp(gaze, aim, blend);
             head.rotation = seat.rotation * gaze * headRest;

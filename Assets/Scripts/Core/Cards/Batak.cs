@@ -73,7 +73,7 @@ namespace Okey.Core.Cards
         }
 
         public bool IsPartner(int a, int b) => Teams && a >= 0 && a < 4 && b == (a + 2) % 4;
-        internal bool CanPass => !Spades && (HighBid > 0 || Bids.Count(x => x == 0) < 3);
+        public bool CanPass => !Spades && (HighBid > 0 || Bids.Count(x => x == 0) < 3);
 
         public bool PlaceBid(int seat, int amount)
         {
@@ -166,29 +166,53 @@ namespace Okey.Core.Cards
 
     public static class BatakBot
     {
+        // Eldeki kartların, koz `trump` olursa getirmesi beklenen levha sayısı.
+        internal static double Estimate(IReadOnlyList<int> h, int trump)
+        {
+            double sum = 0, shortSuits = 0;
+            int trumps = h.Count(c => Suit(c) == trump);
+            for (int s = 0; s < 4; s++)
+            {
+                var suit = h.Where(c => Suit(c) == s).Select(Power).ToArray();
+                int n = suit.Length;
+                bool t = s == trump;
+                if (suit.Contains(14)) sum += t ? 1 : .9;
+                if (suit.Contains(13)) sum += n >= 2 ? (t ? .9 : .65) : .3;
+                if (suit.Contains(12)) sum += n >= 3 ? (t ? .7 : .3) : .1;
+                if (t) sum += Math.Max(0, n - 3) * .75;
+                else if (n < 2) shortSuits += n == 0 ? 1 : .5;
+            }
+            return sum + Math.Min(shortSuits, Math.Max(0, trumps - 2)) * .6;
+        }
+
+        static int BestTrump(IReadOnlyList<int> h) => Enumerable.Range(0, 4).OrderByDescending(s => Estimate(h, s)).First();
+
         public static void Act(BatakGame g, int seat, Difficulty d, Random r)
         {
             if (seat < 0 || seat != g.Turn)
                 return;
             var h = g.Hand(seat);
             bool easy = d == Difficulty.Easy;
-            int suit = g.Trump >= 0 ? g.Trump : BestSuit(h);
+            int suit = g.Trump >= 0 ? g.Trump : BestTrump(h);
             switch (g.Stage)
             {
                 case BatakStage.Bidding:
                     int min = Math.Max(g.MinBid, g.HighBid + 1);
-                    int estimate = h.Count(c => Power(c) >= 13) + Math.Max(0, h.Count(c => Suit(c) == suit) - 3) + (g.Teams ? 3 : 0);
-                    int bid = easy ? (g.CanPass && r.Next(4) != 0 ? 0 : r.Next(min, g.MaxBid + 1)) : estimate < min && g.CanPass ? 0 : Math.Min(g.MaxBid, Math.Max(min, estimate));
+                    // Eşlide ortağın ortalama katkısı, gömmelide değişen dört kart eklenir. Kolay bot elini kabaca tartar, biraz da abartır.
+                    double hope = Estimate(h, suit) + (g.Teams ? 2.6 : g.Variant == BatakVariant.Gommeli ? 1 : 0)
+                        + (easy ? r.NextDouble() * 2 - .7 : 0);
+                    int estimate = (int)Math.Floor(hope + (d == Difficulty.Hard ? .15 : 0));
+                    int bid = estimate < min && g.CanPass ? 0 : Math.Min(g.MaxBid, Math.Max(min, estimate));
                     g.PlaceBid(seat, bid);
                     break;
                 case BatakStage.Burying:
-                    g.Bury(seat, h.OrderBy(c => easy ? r.Next() : Power(c) + (Suit(c) == suit ? 20 : 0)).Take(4).ToArray());
+                    g.Bury(seat, h.OrderBy(c => Power(c) + (Suit(c) == suit ? 20 : 0) + (easy ? r.Next(6) : 0)).Take(4).ToArray());
                     break;
                 case BatakStage.ChoosingTrump:
-                    g.ChooseTrump(seat, easy ? r.Next(4) : suit);
+                    g.ChooseTrump(seat, suit);
                     break;
                 case BatakStage.Playing:
-                    g.Play(seat, easy ? g.LegalPlays(seat).Pick(r) : g.Attack(seat, d, g.IsPartner(seat, g.TrickWinner)));
+                    g.Play(seat, easy && r.Next(4) == 0 ? g.LegalPlays(seat).Pick(r) : g.Attack(seat, d, g.IsPartner(seat, g.TrickWinner)));
                     break;
             }
         }

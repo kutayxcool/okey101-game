@@ -119,7 +119,7 @@ namespace Okey.Game
             {
                 case RoomRules.Batak: batak = new BatakGame(random, (BatakVariant)rules.BatakVariant, rules.BatakHands); break;
                 case RoomRules.King: king = new KingGame(random); break;
-                case RoomRules.PisYedili: pis = new PisYediliGame(random, n); break;
+                case RoomRules.PisYedili: pis = new PisYediliGame(random, n, null, !rules.HouseRules); break;
                 case RoomRules.Konken: konken = new KonkenGame(random, n); break;
                 default: StartDice(now); break;
             }
@@ -245,7 +245,12 @@ namespace Okey.Game
             if ((IsBot(actor) && now >= botAt) || timedOut)
             {
                 var level = timedOut ? Difficulty.Easy : difficulty;
-                if (batak != null) BatakBot.Act(batak, actor, level, random);
+                if (batak != null)
+                {
+                    // Süresi dolan oyuncunun adına ihale artırılmaz; geçebiliyorsa pas denir.
+                    if (!(timedOut && batak.Stage == BatakStage.Bidding && batak.CanPass && batak.PlaceBid(actor, 0)))
+                        BatakBot.Act(batak, actor, level, random);
+                }
                 else if (king != null) KingBot.Act(king, actor, level, random);
                 else if (pis != null) PisYediliBot.Act(pis, actor, level, random);
                 else if (konken != null) KonkenBot.TakeTurn(konken, actor, level, random);
@@ -315,7 +320,10 @@ namespace Okey.Game
                 case CardEventKind.Contract:
                     return (uint)e.Value < Contracts.Length ? Contracts[e.Value] + (king != null && e.Value == 6 && king.Trump >= 0 ? " " + Suits[king.Trump] : "") : "";
                 case CardEventKind.Eliminated: return "Elendi";
-                case CardEventKind.HandOver: return e.Seat >= 0 && Present(e.Seat) ? $"{who} eli bitirdi" : "El bitti";
+                case CardEventKind.HandOver:
+                    return e.Seat >= 0 && Present(e.Seat) ? $"{who} eli bitirdi"
+                        : konken != null ? "Deste bitti: herkes elindekini ceza yazdı" : "El bitti";
+                case CardEventKind.Reshuffled: return "Deste bitti, yerdeki kartlar yeniden karıldı";
                 case CardEventKind.Bid: return e.Value.ToString();
                 case CardEventKind.Drew: return e.Value.ToString();
                 default: return e.Card >= 0 ? e.Card.ToString() : e.Value.ToString();

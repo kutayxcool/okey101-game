@@ -318,6 +318,7 @@ namespace Okey.EditorTools
                 return null;
             }
             importer.optimizeGameObjects = false;
+            importer.isReadable = true; // FaceRig göz kapağı ve çene şekillerini açılışta ekler
             importer.addCollider = false;
             importer.importCameras = importer.importLights = false;
             importer.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;

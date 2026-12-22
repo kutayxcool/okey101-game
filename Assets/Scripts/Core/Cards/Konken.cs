@@ -31,7 +31,8 @@ namespace Okey.Core.Cards
     {
         readonly List<int> pile = new();
         readonly List<KonkenMeld> table = new();
-        int taken = -1;
+        public const int MaxReshuffles = 3;
+        int taken = -1, reshuffles;
         bool wasOpen;
         int[] original;
         KonkenMeld[] snapshot;
@@ -58,6 +59,7 @@ namespace Okey.Core.Cards
             table.Clear();
             Array.Clear(Opened, 0, Players);
             taken = -1;
+            reshuffles = 0;
         }
 
         public bool NextHand()
@@ -75,8 +77,18 @@ namespace Okey.Core.Cards
                 return Fail();
             if (StockCount == 0)
             {
-                End(-1);
-                return true;
+                // Deste bitince üstteki kart yerde kalır, ötekiler karılıp yeniden deste olur.
+                // Karılacak kart yoksa ya da el çok uzadıysa el kazanansız biter ve herkes elindekini ceza yazar.
+                if (pile.Count < 2 || reshuffles == MaxReshuffles)
+                {
+                    End(-1);
+                    return true;
+                }
+
+                reshuffles++;
+                Recycle(pile.Take(pile.Count - 1));
+                pile.RemoveRange(0, pile.Count - 1);
+                Emit(CardEventKind.Reshuffled, seat, value: StockCount);
             }
 
             int c = Pop();
@@ -456,7 +468,8 @@ namespace Okey.Core.Cards
                         free.Remove(c);
             if (free.Count == 0)
                 free = h.ToList();
-            g.Discard(seat, easy ? h.Pick(r) : free.OrderByDescending(KonkenGame.Points).First());
+            // Kolay bot rastgele atar ama hazır perini bozmaz.
+            g.Discard(seat, easy ? free.Pick(r) : free.OrderByDescending(KonkenGame.Points).First());
         }
     }
 }

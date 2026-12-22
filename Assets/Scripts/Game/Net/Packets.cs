@@ -139,6 +139,7 @@ namespace Okey.Game
         public const byte CigEmpty = 150; // Exact 15 seconds of holding B to finish a cigarette.
         public bool bot, confirmed;
         public int[] discards;
+        public int[] remains; // elde kalan taşlar, yalnızca el bitince gönderilir
         public int score, total, teamTotal, penalty;
         public int wallet, matchRank, matchPayout, matchNet;
         public Opening opening;
@@ -166,7 +167,7 @@ namespace Okey.Game
         public int rounds, handNumber, openThreshold, stake, map, tableSpot, turnSeconds;
         public float turnRemaining = -1f;
         public int[] handScoresFlat;
-        public bool teams, assisted, doubling, partnerDoubling, penalties;
+        public bool teams, assisted, doubling, partnerDoubling, penalties, houseRules;
 
         public Phase phase;
         public RuleMode mode;
@@ -198,6 +199,7 @@ namespace Okey.Game
             doubling = rules.Doubling;
             partnerDoubling = rules.PartnerDoubling;
             penalties = rules.Penalties;
+            houseRules = rules.HouseRules;
             map = rules.Map;
             tableSpot = rules.TableSpot;
             turnSeconds = rules.TurnSeconds;
@@ -286,6 +288,7 @@ namespace Okey.Game
                 for (int j = 0; j < 30; j++) if (p.Occupied[j]) c.occupied |= 1 << j;
                 c.selected &= c.occupied;
                 c.discards = p.Discards.Select(t => t.Id).ToArray();
+                c.remains = p.Remains?.Select(t => t?.Id ?? -1).ToArray();
                 c.score = p.HandScore ?? 0;
                 c.total = p.Total;
                 c.teamTotal = p.TeamTotal;

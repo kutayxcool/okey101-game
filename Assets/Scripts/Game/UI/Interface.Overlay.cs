@@ -24,8 +24,24 @@ namespace Okey.Game
             bool on = prefs.tableOverlays && v.IsCasino && v.casino != null;
             RouletteFlash(v, on && v.game == RoomRules.Roulette);
             if (on && v.game == RoomRules.Blackjack) BlackjackBadges(v);
+            MeldPoints();
             DiceBadges(v, prefs.tableOverlays && v.IsParlor && v.parlor != null && RoomRules.IsDiceGame(v.game));
             EndBadges();
+        }
+
+        // Açılan perlerin puanı masanın üstünde yükselip söner.
+        void MeldPoints()
+        {
+            var list = app.board?.Popups;
+            if (list == null) return;
+            for (int i = list.Count - 1; i >= 0; i--)
+            {
+                var p = list[i];
+                if (Time.time >= p.Until) { list.RemoveAt(i); continue; }
+                if (!prefs.tableOverlays || Time.time < p.From) continue;
+                float t = Time.time - p.From, alpha = Mathf.Min(1f, t / .15f) * Mathf.Clamp01((p.Until - Time.time) / .5f);
+                ShowBadge("per" + i, p.World, p.Text, "1D3B2ACC", "FFE9A8", 26, 14f + 22f * Mathf.Min(1f, t), alpha);
+            }
         }
 
         // ---------- Rozetler: dünyadaki bir noktanın üstünde duran küçük sade etiketler ----------

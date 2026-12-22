@@ -30,5 +30,7 @@ static TavlaGame Home(){
 [Test] public void TestBarbutWin(){var g=new BarbutGame(new Queue<int>(new[]{6,5}).Dequeue,new[]{true,true});Check(g.Roll(0)&&g.Over&&g.Winners.Single()==0);}
 [Test] public void TestBarbutLose(){var g=new BarbutGame(new Queue<int>(new[]{1,2}).Dequeue,new[]{true,true});Check(g.Roll(0)&&g.Over&&g.Winners.Single()==1);}
 [Test] public void TestBarbutPass(){var g=new BarbutGame(new Queue<int>(new[]{4,3}).Dequeue,new[]{true,false,true});Check(g.Roll(0)&&!g.Over&&g.Turn==2);}
+[Test] public void TestBarbutStarter(){var p=new[]{true,false,true,true};Check(new BarbutGame(()=>4,p,2).Turn==2&&new BarbutGame(()=>4,p,1).Turn==2&&BarbutGame.Starter(p,4)==0&&BarbutGame.Starter(p,3)==3);}
+[Test] public void TestBarbutFair(){var r=new Random(3);var w=new int[4];for(int i=0;i<40000;i++){var g=new BarbutGame(()=>r.Next(1,7),new[]{true,true,true,true},i%4);while(!g.Over)g.Roll(g.Turn);w[g.Winners.Single()]++;}Check(w.All(x=>Math.Abs(x-10000)<400));}
 [Test] public void TestBarbutOut(){var g=new BarbutGame(new Queue<int>(new[]{2,2,3,3}).Dequeue,new[]{true,true,true});Check(g.Roll(0)&&g.Out[0]&&g.Turn==1&&g.Roll(1)&&g.Winners.Single()==1);}
 }}

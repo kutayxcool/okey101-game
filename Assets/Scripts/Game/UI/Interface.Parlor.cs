@@ -64,10 +64,10 @@ namespace Okey.Game
                     about = "20 el · herkes 3 ceza ve 2 koz seçer · her ceza en çok 2 kez\nEl −50 · Kupa −30 · Erkek −60 · Kız −100 · Rıfkı −320 · Son iki −180 · Koz +50";
                     break;
                 case RoomRules.PisYedili:
-                    about = "7 üç kart çektirir (birikir) · 8 ve As atlatır · 10 yön değiştirir\nVale her renge, rengi o seçer · 101 cezayı geçen elenir";
+                    about = "7 üç kart çektirir (birikir) · 8 (yaygın kuralda As da) atlatır · 10 yön değiştirir\nVale her renge, rengi o seçer · 101 cezayı geçen elenir";
                     break;
                 case RoomRules.Konken:
-                    about = "İki deste ve 4 joker · 51 ile açılır · yerden alınan kart kullanılmalı\nElde kalan ceza yazılır · 101'i geçen elenir";
+                    about = "İki deste ve 4 joker · 51 ile açılır · deste bitince yerdekiler karılır\nElde kalan ceza yazılır · 101'i geçen elenir";
                     break;
                 case RoomRules.BuyukZar:
                     about = "Herkes iki zar atar · en büyük toplam potu alır\nBeraberlikte berabere kalanlar yeniden atar";
@@ -85,6 +85,7 @@ namespace Okey.Game
 
         internal string ParlorLobbyLine(Snapshot v) => RoomRules.GameNames[v.game] +
             (v.game == RoomRules.Batak ? $" · {RoomRules.BatakVariantNames[Mathf.Clamp(v.batakVariant, 0, 3)]} · {v.batakHands} el" : "") +
+            (v.game == RoomRules.PisYedili ? " · " + (v.houseRules ? "Yalnızca 8 atlatır" : "8 ve As atlatır") : "") +
             (v.stake > 0 ? $" · Masa bahsi {FormatMoney(v.stake)}" : " · Bahissiz");
 
         void ParlorHud(Snapshot v)

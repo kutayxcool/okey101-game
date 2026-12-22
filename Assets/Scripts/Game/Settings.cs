@@ -44,6 +44,7 @@ namespace Okey.Game
             Doubling = PlayerPrefs.GetInt("doubling") != 0,
             PartnerDoubling = PlayerPrefs.GetInt("partnerDoubling") != 0,
             Penalties = PlayerPrefs.GetInt("penalties", 1) != 0,
+            HouseRules = PlayerPrefs.GetInt("houseRules") != 0,
             Map = PlayerPrefs.GetInt("map"),
             TableSpot = PlayerPrefs.GetInt("tableSpot"),
             TurnSeconds = PlayerPrefs.GetInt("turnSeconds", 0),
@@ -150,6 +151,7 @@ namespace Okey.Game
             PlayerPrefs.SetInt("doubling", rules.Doubling ? 1 : 0);
             PlayerPrefs.SetInt("partnerDoubling", rules.PartnerDoubling ? 1 : 0);
             PlayerPrefs.SetInt("penalties", rules.Penalties ? 1 : 0);
+            PlayerPrefs.SetInt("houseRules", rules.HouseRules ? 1 : 0);
             PlayerPrefs.SetInt("map", rules.Map);
             PlayerPrefs.SetInt("tableSpot", rules.TableSpot);
             PlayerPrefs.SetInt("turnSeconds", rules.TurnSeconds);

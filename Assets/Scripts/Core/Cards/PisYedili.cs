@@ -16,6 +16,8 @@ namespace Okey.Core.Cards
     public sealed class PisYediliGame : EliminationGame
     {
         readonly List<int> pile = new();
+        // Yaygın kuralda As da 8 gibi atlatır; ev kuralında As sıradan bir karttır.
+        readonly bool aceSkips;
         public PisStage Stage { get; private set; }
         public int Direction { get; private set; }
         public int Top => pile[pile.Count - 1];
@@ -27,8 +29,9 @@ namespace Okey.Core.Cards
         internal int Following => Next(Turn, Direction);
         internal bool CanDraw => StockCount > 0 || pile.Count > 1;
 
-        public PisYediliGame(Random random, int players = 4, Func<int, int[]> deckFor = null) : base(random, players, deckFor)
+        public PisYediliGame(Random random, int players = 4, Func<int, int[]> deckFor = null, bool aceSkips = true) : base(random, players, deckFor)
         {
+            this.aceSkips = aceSkips;
             Reset();
         }
 
@@ -55,6 +58,7 @@ namespace Okey.Core.Cards
             return true;
         }
 
+        internal bool Skips(int card) => Rank(card) == 8 || aceSkips && Rank(card) == 1;
         bool Active(int s) => Stage == PisStage.Playing && s == Turn;
         public bool CanPlay(int seat, int card) => Active(seat) && hands[seat].Contains(card) && (!HasDrawn || DrawnCard == card) && (PendingDraw > 0 ? Rank(card) == 7 : Rank(card) == 11 || Suit(card) == ActiveSuit || Rank(card) == Rank(Top));
         public IReadOnlyList<int> LegalPlays(int seat) => Active(seat) ? hands[seat].Where(c => CanPlay(seat, c)).ToArray() : Array.Empty<int>();
@@ -91,7 +95,7 @@ namespace Okey.Core.Cards
             }
 
             Turn = Following;
-            if (rank == 1 || rank == 8 || rank == 10 && Next(Turn, Direction) == seat)
+            if (Skips(card) || rank == 10 && Next(Turn, Direction) == seat)
             {
                 Emit(CardEventKind.Skipped, Turn);
                 Turn = Following;
@@ -160,7 +164,7 @@ namespace Okey.Core.Cards
             int Weight(int c) => Rank(c) switch
             {
                 7 when threat => 60,
-                8 or 1 when threat => 50,
+                _ when threat && g.Skips(c) => 50,
                 11 when !hard => -1,
                 _ => PisYediliGame.Cost(c)};
             int card = easy ? a.Pick(r) : a.OrderByDescending(Weight).First();

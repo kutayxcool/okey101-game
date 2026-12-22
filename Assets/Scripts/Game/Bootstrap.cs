@@ -144,6 +144,7 @@ namespace Okey.Game
             string shots = Arg("-okeyShots", "");
             string menuShot = Arg("-okeyMenuShot", "");
             string looks = Arg("-okeyLookShots", "");
+            string motion = Arg("-okeyMotion", "");
             bool automated = Application.isBatchMode || shots.Length > 0 || menuShot.Length > 0 || looks.Length > 0 ||
                 args.Contains("-okeyHost") || args.Contains("-okeyJoin");
 
@@ -156,6 +157,7 @@ namespace Okey.Game
                     StartCoroutine(Tiles.PrewarmAllFaces(2));
                 }
                 if (shots.Length > 0) { shotAuto = true; Match.AutoplayHumans = true; StartCoroutine(TakeShots(shots)); }
+                if (motion.Length > 0) { Interface.IgnoreFocus = true; Match.AutoplayOkey = true; StartCoroutine(MotionShots.Run(this, motion)); }
                 if (menuShot.Length > 0) StartCoroutine(TakeMenuShots(menuShot));
                 if (args.Contains("-okeyBookShots") && shots.Length == 0) StartCoroutine(StartForGuide());
                 if (looks.Length > 0) StartCoroutine(TakeLookShots(looks));
@@ -715,6 +717,16 @@ namespace Okey.Game
             yield return new WaitForSecondsRealtime(.9f);
             ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, "menu_secili.png"));
             yield return new WaitForSecondsRealtime(.6f);
+            int chosen = settings.rules.Game;
+            foreach (int game in new[] { RoomRules.Okey, RoomRules.PisYedili })
+            {
+                settings.rules.Game = game;
+                ui?.OpenRoomSetup();
+                yield return new WaitForSecondsRealtime(1.2f);
+                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, $"masa_kur_{game}.png"));
+                yield return new WaitForSecondsRealtime(.3f);
+            }
+            settings.rules.Game = chosen;
             Debug.Log("OKEY menu shots " + folder);
             Application.Quit();
         }
@@ -850,7 +862,7 @@ namespace Okey.Game
             yield return new WaitForSeconds(1f);
             if (link) link.Send(Intent.Start);
             while ((board == null || View?.playing != true) && Time.time < until) yield return null;
-            yield return new WaitForSeconds(2.5f);
+            yield return new WaitForSeconds(3.4f); // dağıtım gösterisi bitsin
             var poses = new (string name, Vector3 pos, Vector3 euler)[]
             {
                 ("oturan", default, default),

@@ -49,6 +49,8 @@ namespace Okey.Core
     {
         public bool[] Occupied { get; internal set; }
         public int Count => Occupied.Count(x => x);
+        // Elde kalan taşlar; yalnızca el bitince dolar (ıstakalar çevrilip gösterilir), oyun sürerken boştur.
+        public Tile?[] Remains { get; internal set; }
         public bool Holding { get; internal set; }
         public Tile[] Discards { get; internal set; }
         public Opening Opening { get; internal set; }
@@ -84,6 +86,8 @@ namespace Okey.Core
         public IEnumerable<Tile> Hand => Rack.Where(t => t.HasValue).Select(t => t.Value);
         public Tile? Held { get; internal set; }
         public Tile? Taken { get; internal set; }
+        // Bu tur masadaki perden alınan ve atıştan önce bir perde kullanılması gereken okey.
+        public Tile? MustUseOkey { get; internal set; }
         public SeatView[] Seats { get; internal set; }
         public Meld[] Table { get; internal set; }
         public GameEvent[] DiscardHistory { get; internal set; }

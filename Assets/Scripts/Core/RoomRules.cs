@@ -17,6 +17,12 @@ namespace Okey.Core
         public bool Doubling { get; set; }
         public bool PartnerDoubling { get; set; }
         public bool Penalties { get; set; } = true;
+        // Kural seti. Yaygın: işlek cezası masadaki her per için, okeyle/elden bitişte ötekiler iki kat yazar,
+        // masadan alınan okey aynı turda kullanılır; Pis Yedili'de As da 8 de atlatır.
+        // Ev kuralları: işlek yalnızca sıradakinin perine bakar, bitişler katlamaz, alınan okey elde tutulabilir; yalnızca 8 atlatır.
+        public static readonly string[] RuleSetNames = { "Yaygın", "Ev Kuralları" };
+        public bool HouseRules { get; set; }
+        public string RuleSetName => RuleSetNames[HouseRules ? 1 : 0];
         // Masanın kurulduğu kahvehane (oyun kuralı değil, yalnızca ortam). Adlar MapNames'te.
         public static readonly string[] MapNames = { "Mahalle Kahvesi", "Cerrahpaşalılar Kahvehanesi", "Yazlık Çay Bahçesi" };
         private int map;

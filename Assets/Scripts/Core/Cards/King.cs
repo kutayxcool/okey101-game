@@ -107,7 +107,8 @@ namespace Okey.Core.Cards
                 {
                     25
                 };
-            if (!h.Any(c => Suit(c) == LedSuit) && Contract != KingContract.KupaAlmaz)
+            // Rengi olmayan, oyunun ceza kartını (Kupa Almaz'da kupa) atmak zorundadır.
+            if (!h.Any(c => Suit(c) == LedSuit))
                 return Prefer(h, c => Target(Contract, c));
             return Follow(h);
         }

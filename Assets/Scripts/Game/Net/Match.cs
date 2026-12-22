@@ -27,6 +27,7 @@ namespace Okey.Game
         readonly Random random;
         readonly BotPlayer bot;
         readonly Chair[] seats;
+        internal void ShowAvatar(int seat, int avatar) { seats[seat].avatar = avatar; Publish(); } // hareket kaydı
         int N => seats.Length;
         readonly ulong?[] clients = new ulong?[RoomRules.MaxSeats];
         readonly float[] sipStart = new float[RoomRules.MaxSeats];
@@ -61,6 +62,7 @@ namespace Okey.Game
         ParlorHost parlor;
         // Duman testinde kart ve zar masalarındaki insanların hamlesini sunucu (bot mantığıyla) yapar.
         public static bool AutoplayHumans;
+        public static bool AutoplayOkey; // hareket kaydı: Okey'de insan koltuğunu da bot oynar
         bool Started => game != null || pisti != null || casino != null || parlor != null;
         bool IsPisti => rules.Game == RoomRules.Pisti;
         // 2 kişilik piştide oyuncular karşılıklı 0 ve 2 numaralı koltuklara oturur.
@@ -81,7 +83,7 @@ namespace Okey.Game
             {
                 Rounds = rules.Rounds, Stake = rules.Stake, Teams = rules.Teams, Assisted = rules.Assisted,
                 Doubling = rules.Doubling, Penalties = rules.Penalties, Map = rules.Map,
-                TableSpot = rules.TableSpot, TurnSeconds = rules.TurnSeconds,
+                TableSpot = rules.TableSpot, TurnSeconds = rules.TurnSeconds, HouseRules = rules.HouseRules,
                 Game = rules.Game, PistiTarget = rules.PistiTarget, PistiFour = rules.PistiFour,
                 CasinoLimit = rules.CasinoLimit, PokerTournament = rules.PokerTournament,
                 BatakVariant = rules.BatakVariant, BatakHands = rules.BatakHands,
@@ -242,7 +244,7 @@ namespace Okey.Game
             pending = null;
             drinking = -1;
             teaAt = session.Now + 12;
-            next = session.Now + Delay + (IsPisti ? 1.2f : 0f);
+            next = session.Now + Delay + (IsPisti ? 1.2f : 2.4f); // karıştırma ve dağıtım gösterisi bitsin
             trackedTurn = -1;
             trackedHand = -1;
             ResetTurnTimer();
@@ -822,7 +824,7 @@ namespace Okey.Game
 
             BotTea(game.Turn);
             int s = game.Turn;
-            if (!seats[s].bot)
+            if (!seats[s].bot && !AutoplayOkey)
             {
                 TickTurnTimer(s);
                 return;
@@ -899,24 +901,8 @@ namespace Okey.Game
                 }
                 else if (game != null && game.Phase != Phase.HandEnd)
                 {
-                    var v = game.View(activeSeat);
-                    if (v.Held.HasValue) game.Drop(activeSeat);
-                    if (game.Phase == Phase.MustDraw) Draw(activeSeat, false);
-                    v = game.View(activeSeat);
-                    if (game.Phase == Phase.MustDiscard)
-                    {
-                        var hand = v.Hand.ToList();
-                        int discardId = hand.FirstOrDefault(t => !t.IsJoker(v.Okey)).Id;
-                        if (hand.Count > 0 && hand.All(t => t.IsJoker(v.Okey))) discardId = hand[0].Id;
-                        else
-                        {
-                            var decided = bot.DecideAction(v);
-                            if (decided.Kind == ActionKind.Discard) discardId = decided.TileId;
-                        }
-                        if (v.Held.HasValue && v.Held.Value.Id != discardId) game.Drop(activeSeat);
-                        if (!game.Discard(activeSeat, discardId).Ok && hand.Count > 0)
-                            game.Discard(activeSeat, hand[0].Id);
-                    }
+                    seats[activeSeat].selected = 0;
+                    game.PlayTimeout(activeSeat);
                 }
                 if (clients[activeSeat].HasValue)
                     session.Notify(clients[activeSeat].Value, "Süre doldu; otomatik hamle yapıldı.");

@@ -27,7 +27,8 @@ namespace Okey.Core.Cards
         HandOver,
         MatchOver,
         Eliminated,
-        Error
+        Error,
+        Reshuffled
     }
 
     public readonly struct CardEvent
@@ -304,10 +305,19 @@ namespace Okey.Core.Cards
             HandWinner = winner;
             for (int i = 0; i < Players; i++)
             {
-                if (Eliminated[i] || winner < 0 || i == winner)
+                if (Eliminated[i] || i == winner)
                     continue;
                 LastHandPenalty[i] = penalty(i);
                 Penalties[i] += LastHandPenalty[i];
+            }
+
+            // Kazanansız elde herkes ceza yazar; kalanların hepsi 101'i geçerse cezası en az olan masada kalır.
+            int survivor = winner >= 0 ? winner : Enumerable.Range(0, Players).Where(i => !Eliminated[i])
+                .OrderBy(i => Penalties[i]).ThenBy(i => LastHandPenalty[i]).First();
+            for (int i = 0; i < Players; i++)
+            {
+                if (Eliminated[i] || i == survivor)
+                    continue;
                 if (Penalties[i] > 101)
                 {
                     Eliminated[i] = true;

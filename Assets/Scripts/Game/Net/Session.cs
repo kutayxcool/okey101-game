@@ -7,6 +7,7 @@ namespace Okey.Game
     public sealed class Session : NetworkBehaviour, IMatchOutput
     {
         Match match;
+        internal Match Host => match; // yalnızca kurucuda dolu (hareket kaydı kullanır)
         Bootstrap app;
         readonly float[] lastLook = new float[RoomRules.MaxSeats];
 

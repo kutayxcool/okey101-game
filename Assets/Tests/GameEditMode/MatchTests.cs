@@ -708,6 +708,47 @@ namespace Okey.Tests
         }
 
         [Test]
+        public void OkeyTimeoutPlaysWithoutPenaltyAndHouseRulesReachClients()
+        {
+            var o = new Output();
+            var m = new Match(o, RuleMode.Strict, Difficulty.Normal, new Random(99), new RoomRules { TurnSeconds = 30, HouseRules = true });
+            for (ulong i = 0; i < 4; i++) Assert.True(m.Join(i, "O" + i, (int)i));
+            m.Handle(0, new Command { kind = Intent.Start });
+            Assert.True(o.views[3].houseRules);
+            for (int i = 0; i < 6; i++)
+            {
+                int turns = o.views[0].turns;
+                o.Now += 31f;
+                m.Tick(false);
+                Assert.Greater(o.views[0].turns, turns);
+            }
+            CollectionAssert.DoesNotContain(o.events, EventKind.Penalty);
+        }
+
+        [Test]
+        public void RemainingTilesAreSentOnlyAfterTheHandEnds()
+        {
+            var o = new Output();
+            var m = new Match(o, RuleMode.Strict, Difficulty.Normal, new Random(7), new RoomRules { TurnSeconds = 30 });
+            for (ulong i = 0; i < 4; i++) Assert.True(m.Join(i, "K" + i, (int)i));
+            m.Handle(0, new Command { kind = Intent.Start });
+            for (int i = 0; i < 80 && o.views[0].phase != Phase.HandEnd; i++)
+            {
+                for (ulong c = 0; c < 4; c++) Assert.True(o.views[c].chairs.All(x => x.remains == null || x.remains.Length == 0));
+                o.Now += 31f;
+                m.Tick(false);
+            }
+            Assert.AreEqual(Phase.HandEnd, o.views[0].phase);
+            for (int s = 0; s < 4; s++)
+            {
+                var c = o.views[0].chairs[s];
+                Assert.AreEqual(30, c.remains.Length);
+                for (int j = 0; j < 30; j++) Assert.AreEqual((c.occupied & (1 << j)) != 0, c.remains[j] >= 0);
+                CollectionAssert.AreEqual(o.views[(ulong)s].rack, c.remains);
+            }
+        }
+
+        [Test]
         public void PistiStakeDeductsAndSettlesAtMatchEnd()
         {
             var pOut = new Output();

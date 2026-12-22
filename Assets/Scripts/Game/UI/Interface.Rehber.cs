@@ -40,20 +40,25 @@ namespace Okey.Game
                     "Seri: aynı renkten en az üç ardışık taş. Örnek: mavi 4-5-6-7. Seri 13'te biter; 12-13-1 geçerli değildir.\n\n" +
                     "Grup: aynı sayının farklı renkleri, üç ya da dört taş. Örnek: kırmızı 9, sarı 9, siyah 9.\n\n" +
                     "Bir perde aynı renkten iki taş olamaz. Okey eksik olan taşın yerine konabilir."),
-                new("Eli açmak: 101 ya da 5 çift",
+                new("Eli açmak: 101 ya da en az 5 çift",
                     "Elini açmak için indirdiğin perlerin taş değerleri toplamı en az 101 olmalı. Taşın üstündeki sayı kadar puan sayılır; okey yerine geçtiği taşın değerini alır.\n\n" +
-                    "Diğer yol: aynı renk ve aynı sayıdan 5 çift ile çiftten açmak.\n\n" +
+                    "Diğer yol: aynı renk ve aynı sayıdan en az 5 çift ile çiftten açmak.\n\n" +
                     "Eli açtıktan sonraki turlarda masadaki perlere uygun taşları işleyebilirsin."),
                 new("Sıran gelince",
                     "1. Ortadan bir taş çek ya da solundaki oyuncunun attığı son taşı al.\n" +
                     "2. İstersen elini aç ya da masadaki perlere taş işle.\n" +
                     "3. Sağına bir taş at; taş atmadan sıra geçmez.\n\n" +
                     "Soldan aldığın taşı o tur bir perde kullanmalısın. Kullanmayacaksan, henüz bir şey indirmediysen taşı geri koyup ortadan çekebilirsin.\n\n" +
-                    "Dağıtıcının sağındaki oyuncu 22 taşla başlar ve çekmeden bir taş atar."),
+                    "Dağıtıcının sağındaki oyuncu 22 taşla başlar: çekmeden oynar, eli yetiyorsa hemen açabilir.\n\n" +
+                    "Deste bitince el biter. Yalnız son atılan taş sıradaki oyuncunun işine yarıyorsa onu alıp oynayabilir."),
                 new("Puanlar ve cezalar",
-                    "Biten oyuncu −101 yazar. Okey atarak ya da elden (tek seferde) biterse −202.\n\n" +
+                    "Biten oyuncu −101 yazar. Okey atarak ya da elden (tek seferde) biterse −202 yazar, ötekilerin puanı iki katına çıkar.\n\n" +
                     "Elini açmayan +202 yazar. Açan oyuncu elinde kalan taşların toplamını yazar; elde kalan okey 101 sayılır.\n\n" +
-                    "Cezalı masada okey atmak ya da sağındakinin perine işlenecek bir taşı atmak +101 ceza yazdırır. Çiftten açanın cezaları iki katıdır."),
+                    "Cezalı masada okey atmak ya da masadaki bir pere işlenecek taşı (işlek) atmak +101 yazdırır. Çiftten açanın cezaları iki katıdır. Bitiş taşı cezasızdır."),
+                new("Kural seti",
+                    "Masayı kuran iki kural setinden birini seçer.\n\n" +
+                    "Yaygın: işlek cezası masadaki her per içindir. Okeyle ya da elden bitiş ötekilerin puanını katlar. Masadaki perden aldığın okeyi o tur kullanmalısın.\n\n" +
+                    "Ev Kuralları: işlek cezası yalnızca sağındakinin perlerine bakar, bitiş katlamaz, aldığın okeyi elinde tutabilirsin."),
                 new("Kontroller",
                     "Sol tık: taşı al, bırak, at ya da işle. Taşa 2 sn basılı tut: ters çevir.\n" +
                     "G / H: ıstakayı perlere ya da çiftlere göre diz (yardımlı masada).\n" +
@@ -196,10 +201,11 @@ namespace Okey.Game
                     "Erkek Almaz: her Papaz ve Vale −60\n" +
                     "Kız Almaz: her Kız −100\n" +
                     "Rıfkı: Kupa Papazı −320\n" +
-                    "Son İki: son iki levhanın her biri −180"),
+                    "Son İki: son iki levhanın her biri −180\n\n" +
+                    "Yerdeki renk sende yoksa ceza kartını atmak zorundasın: Kupa Almaz'da kupa, Kız Almaz'da kız gibi."),
                 new("Koz oyunu",
                     "Koz seçen oyuncu koz rengini belirler. Aldığın her levha +50 yazar.\n\n" +
-                    "Renge uymak zorunludur. Renk yoksa koz atabilirsin.\n\n" +
+                    "Renge uymak zorunludur. Renk yoksa koz atmalısın.\n\n" +
                     "Cezalarda amaç kötü kartları almamak, kozda ise olabildiğince çok levha toplamaktır."),
                 new("Kontroller",
                     "Oyun seçimi alttaki çubuktan yapılır.\n\n" +
@@ -215,7 +221,7 @@ namespace Okey.Game
                     "Eli bitiren dışındakiler elinde kalan kartları ceza yazar."),
                 new("Özel kartlar",
                     "7: sıradaki oyuncu 3 kart çeker. Elinde 7 varsa üstüne 7 atıp cezayı büyütür ve bir sonrakine aktarır.\n" +
-                    "8 ve As: sıradaki oyuncu atlanır.\n" +
+                    "8 ve As: sıradaki oyuncu atlanır (Ev Kuralları'nda yalnızca 8).\n" +
                     "10: oyunun yönü değişir.\n" +
                     "Vale: her kartın üstüne atılır; atan oyuncu yeni rengi seçer."),
                 new("Elenme",
@@ -241,7 +247,8 @@ namespace Okey.Game
                     "Açtıktan sonra yeni perler koyabilir, masadaki perlere de kart işleyebilirsin.\n\n" +
                     "Elindeki bütün kartları bitiren eli kazanır."),
                 new("Ceza ve elenme",
-                    "Eli bitiren dışındakiler elinde kalan kartların toplamını ceza yazar.\n\n" +
+                    "Eli bitiren dışındakiler elinde kalan kartların toplamını ceza yazar; hiç açmayan iki katını (en çok 100) yazar.\n\n" +
+                    "Deste bitince yerdeki kartlar karılıp yeniden deste olur.\n\n" +
                     "Toplamı 101'i geçen elenir; son kalan maçı alır."),
                 new("Kontroller",
                     "Kartlara sol tıkla seç; sağ tık seçimi bırakır. Desteye ya da yere tıklayınca çeker ya da alırsın.\n\n" +
@@ -270,7 +277,8 @@ namespace Okey.Game
                 new("Kazandıran ve yakan zarlar",
                     "Kazandırır: 6-6 (düşeş), 5-5 (dübeş), 3-3 (dese), 6-5 (şeşbeş).\n\n" +
                     "Yakar: 1-1 (hepyek), 2-2 (dubara), 1-2.\n\n" +
-                    "Ötekilerde sıra bir sonraki oyuncuya geçer. Herkes yanıp tek oyuncu kalırsa o kazanır."),
+                    "Ötekilerde sıra bir sonraki oyuncuya geçer. Herkes yanıp tek oyuncu kalırsa o kazanır.\n\n" +
+                    "İlk atan biraz avantajlıdır; bu yüzden başlayan oyuncu her oyunda bir koltuk kayar."),
                 new("Kontroller",
                     "Sıran gelince sol tık, Enter ya da \"Zar At\" düğmesiyle atarsın.\n\n" +
                     "Alt basılı: etrafa bak · Esc: oyun menüsü."),

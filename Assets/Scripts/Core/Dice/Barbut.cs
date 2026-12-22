@@ -13,13 +13,22 @@ namespace Okey.Core.Dice
         public bool[] Out { get; }
         public int Throws { get; private set; }
 
-        public BarbutGame(Func<int> die, bool[] present) : base(die)
+        // first: atışa başlayacak koltuk (boşsa ondan sonraki dolu koltuk). İlk atan avantajlıdır; sunucu her oyunda bir koltuk kaydırır.
+        public BarbutGame(Func<int> die, bool[] present, int first = 0) : base(die)
         {
             if (present.Length < 2 || present.Length > 4 || present.Count(x => x) < 2) throw new ArgumentException(nameof(present));
             Out = present.Select(p => !p).ToArray();
             LastA = new int[present.Length];
             LastB = new int[present.Length];
-            Turn = Array.IndexOf(present, true);
+            Turn = Starter(present, first);
+        }
+
+        public static int Starter(bool[] present, int first)
+        {
+            int n = present.Length;
+            for (int i = 0; i < n; i++)
+                if (present[(first % n + n + i) % n]) return (first % n + n + i) % n;
+            return -1;
         }
 
         public static bool Wins(int a, int b) => a == b ? a is 6 or 5 or 3 : a + b == 11;

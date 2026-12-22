@@ -155,6 +155,76 @@ namespace Okey.Tests
             Assert.AreEqual(0, g.Turn);
         }
 
+        [TestCase(0, true, 3)]
+        [TestCase(0, false, 2)]
+        [TestCase(7, false, 3)]
+        public void PisYediliAtlatanKartlar(int card, bool aceSkips, int next)
+        {
+            var g = new PisYediliGame(random, 4, _ => Deck(new[] { card, 20 }, top: 1), aceSkips);
+            Assert.IsTrue(g.Play(1, card));
+            Assert.AreEqual(next, g.Turn);
+        }
+
+        // Yerdeki renk elinde yoksa kupa atmak zorunlu; muaflık kaldırıldı.
+        [Test]
+        public void KingKupaZorunlu()
+        {
+            var g = new KingGame(random, _ => Deck(new[] { 1 }, Enumerable.Range(24, 13).ToArray()));
+            g.Choose(1, KingContract.KupaAlmaz);
+            Assert.IsTrue(g.Play(1, 1));
+            CollectionAssert.AreEquivalent(new[] { 24, 25 }, g.LegalPlays(2));
+        }
+
+        // Deste bitince yerdeki kartlar karılır; hak bitince el kazanansız kapanır ve herkes ceza yazar.
+        [Test]
+        public void KonkenDesteBitince()
+        {
+            var g = new KonkenGame(random, 2);
+            int reshuffled = 0;
+            Assert.IsTrue(g.Discard(g.Turn, g.Hand(g.Turn)[0]));
+            for (int i = 0; i < 600 && g.Stage == KonkenStage.Playing; i++)
+            {
+                bool empty = g.StockCount == 0;
+                int top = g.DiscardTop;
+                Assert.IsTrue(g.DrawStock(g.Turn));
+                if (g.Stage != KonkenStage.Playing) break;
+                if (empty)
+                {
+                    reshuffled++;
+                    Assert.Greater(g.StockCount, 40);
+                    Assert.AreEqual(top, g.DiscardTop);
+                }
+                Assert.IsTrue(g.Discard(g.Turn, g.Hand(g.Turn)[0]));
+            }
+            Assert.AreEqual(KonkenGame.MaxReshuffles, reshuffled);
+            Assert.AreEqual(-1, g.HandWinner);
+            Assert.True(g.LastHandPenalty.Take(2).All(p => p > 0));
+        }
+
+        // Kolay bot elini tartarak ihaleye girer: eskiden ihalelerin %75-97'si batıyordu.
+        [TestCase(BatakVariant.IhaleliTekli)]
+        [TestCase(BatakVariant.IhaleliEsli)]
+        public void KolayBotIhalesiMakul(BatakVariant variant)
+        {
+            var r = new Random(7);
+            int bids = 0, lost = 0;
+            for (int m = 0; m < 20; m++)
+            {
+                var g = new BatakGame(r, variant, 11);
+                while (g.Stage != BatakStage.MatchOver)
+                {
+                    if (g.TrickComplete) g.CollectTrick();
+                    else if (g.Stage != BatakStage.HandOver) BatakBot.Act(g, g.Turn, Difficulty.Easy, r);
+                    if (g.Stage != BatakStage.HandOver && g.Stage != BatakStage.MatchOver) continue;
+                    bids++;
+                    if (g.LastHandScores[g.Bidder] < 0) lost++;
+                    if (g.Stage == BatakStage.HandOver) g.NextHand();
+                }
+            }
+            Assert.AreEqual(220, bids);
+            Assert.Less(lost / (double)bids, .5);
+        }
+
         [Test]
         public void ValeRengi()
         {

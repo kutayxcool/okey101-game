@@ -6,12 +6,13 @@ namespace Okey.Core
     public static class Scoring
     {
         public static int Score(IEnumerable<Tile> remaining, Face okey, Opening opening,
-            int penalties, bool finished, bool lastOkey, bool fromHand, bool pairWinner)
+            int penalties, bool finished, bool lastOkey, bool fromHand, bool pairWinner, bool doubled = false)
         {
             int multiplier = opening == Opening.Pairs ? 2 : 1;
             if (finished) return penalties * multiplier - (lastOkey || fromHand ? 202 : 101);
             int points = opening == Opening.None ? 202 : remaining.Sum(t => t.Penalty(okey));
-            return (points + penalties) * multiplier * (pairWinner ? 2 : 1);
+            // doubled: eli okeyle ya da elden bitiren oyuncu ötekilerin puanını iki katına çıkarır.
+            return (points + penalties) * multiplier * (pairWinner ? 2 : 1) * (doubled ? 2 : 1);
         }
 
         // Scores only valid contiguous melds arranged on the 2x15 rack (separated by empty slots).

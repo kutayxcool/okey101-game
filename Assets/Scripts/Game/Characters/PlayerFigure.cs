@@ -20,6 +20,10 @@ namespace Okey.Game
         public Vector3 Aim;
         public Vector3 Reach;
         public float Until;
+        public Vector3 LeftReach;
+        public float LeftUntil;
+        float cheerFrom, cheerUntil, sighFrom, sighUntil;
+        Vector3? leftHand; // boş duran sol elin geçici hedefi
         public Transform Grip => figure?.Grip ?? right;
         public Vector3 TileOffset => figure == null ? new(-.067f, .019f, .064f) : new(-.042f, .037f, .035f);
         public Vector3 Eye => figure?.Eye ?? Board.Eye;
@@ -93,6 +97,14 @@ namespace Okey.Game
             }
             head.gameObject.SetActive(!local);
         }
+
+        // El sonu: kazanan arkaya yaslanıp kollarını kaldırır, kaybeden başını sallar.
+        public void Cheer(float delay, float time) => (cheerFrom, cheerUntil) = (Time.time + delay, Time.time + delay + time);
+        public void Sigh(float delay, float time) => (sighFrom, sighUntil) = (Time.time + delay, Time.time + delay + time);
+        public void Talk(float level) => figure?.Talk(level);
+
+        static float Mood(float from, float until) => Time.time <= from || Time.time >= until ? 0f :
+            Mathf.Clamp01((Time.time - from) / .3f) * Mathf.Clamp01((until - Time.time) / .45f);
 
         Quaternion ViewRotation => Quaternion.Euler(-Look.y, Look.x, 0);
         Quaternion ClampedMouthGaze => Quaternion.Euler(-Mathf.Clamp(Look.y, -32f, 22f), Mathf.Clamp(Look.x, -42f, 42f), 0);
@@ -303,7 +315,7 @@ namespace Okey.Game
             }
             else if (!teaHeld)
             {
-                figure.MoveLeft(rest, t);
+                figure.MoveLeft(leftHand ?? rest, leftHand.HasValue ? t * .7f : t);
             }
 
             // Apply articulated finger pose for Left hand!
@@ -362,7 +374,17 @@ namespace Okey.Game
             float rightBlend = reaching ? 1 - Mathf.Exp(-Time.deltaTime * 6.5f) : t;
             if (figure != null)
             {
-                figure.Pose(Look, reaching ? rightBlend : t, reaching ? Reach : default);
+                float cheer = Mood(cheerFrom, cheerUntil), sigh = Mood(sighFrom, sighUntil);
+                leftHand = Time.time < LeftUntil ? LeftReach : null;
+                if (cheer > 0)
+                {
+                    float wave = Time.time * 9f;
+                    if (!reaching && !lighting) b = new Vector3(.47f, 1.88f + .05f * Mathf.Sin(wave), -1.62f);
+                    leftHand = new Vector3(-.47f, 1.88f + .05f * Mathf.Sin(wave + 1.4f), -1.62f);
+                    if (!reaching) rightBlend = t * .7f;
+                }
+                var look = local ? Look : Look + new Vector2(13f * sigh * Mathf.Sin((Time.time - sighFrom) * 7.4f), 9f * cheer - 11f * sigh);
+                figure.Pose(look, reaching ? rightBlend : t, reaching ? Reach : default, (local ? .4f : 1f) * (5f * sigh - 17f * cheer));
                 MoveSeatedProps(c.prop, t);
                 figure.MoveRight(b, rightBlend);
                 figure.PoseRightFingers(c.heldSlot >= 0 || lighting ? HandPose.TileGrip : HandPose.Relaxed, t);
