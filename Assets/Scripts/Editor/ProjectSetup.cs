@@ -59,7 +59,7 @@ namespace Okey.EditorTools
             }
             QualitySettings.SetQualityLevel(current, false);
             PlayerSettings.companyName = PlayerSettings.productName = "Okey 101 Kahvehane";
-            PlayerSettings.bundleVersion = "1.16.0";
+            PlayerSettings.bundleVersion = "1.18.0";
             PlayerSettings.runInBackground = true;
             AssignApplicationIcon();
             var settings = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0]);
@@ -303,6 +303,8 @@ namespace Okey.EditorTools
         [MenuItem("Okey/Windows Derle")]
         public static void BuildWindows()
         {
+            PlayerSettings.bundleVersion = "1.18.0";
+            AssetDatabase.SaveAssets();
             Directory.CreateDirectory("Builds/Windows");
             var report = BuildPipeline.BuildPlayer(new[] { ProjectSetup.Main }, "Builds/Windows/Okey101.exe",
                 BuildTarget.StandaloneWindows64, BuildOptions.None);

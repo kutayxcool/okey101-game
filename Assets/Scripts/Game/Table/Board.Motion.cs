@@ -562,11 +562,26 @@ namespace Okey.Game
             }
         }
 
+        void BeginDamaEndScene(Snapshot v)
+        {
+            if (Application.isBatchMode || v.dama == null) return;
+            endSceneFrom = Time.time;
+            closeUpUntil = Time.time;
+            endSceneUntil = Time.time + .95f;
+            int winSide = v.dama.winnerSide;
+            for (int s = 0; s < 4; s++)
+            {
+                if (!v.dama.Plays(s) || people[s] == null) continue;
+                if (winSide >= 0 && v.dama.Side(s) == winSide) people[s].Cheer(.15f, 1.8f);
+                else if (winSide >= 0) people[s].Sigh(.25f, 1.4f);
+            }
+        }
+
         // El sonu kamerası: önce son atılan taş, sonra kazanan, en son kalan taşları görmek için masanın ortası.
         // Kendi kazandığımızda kazanan yerine devrilen ıstaka gösterilir. Kuş bakışında karışmaz.
         float CloseUp(Vector3 eye, out Quaternion look)
         {
-            bool on = EndScene && old != null && !cardMode;
+            bool on = EndScene && old != null && !cardMode && !damaMode;
             closeWeight = Mathf.MoveTowards(closeWeight, on ? 1f : 0f, Time.deltaTime * 2.8f);
             look = Quaternion.identity;
             if (closeWeight <= 0f) return 0f;
@@ -647,7 +662,8 @@ namespace Okey.Game
             {
                 MoveMouth(s);
                 if (!casinoMode && !parlorMode && v.chairs[s].bot && s != me &&
-                    (!cardMode || (v.pisti != null && v.pisti.Plays(s))))
+                    (!cardMode || (v.pisti != null && v.pisti.Plays(s))) &&
+                    (!damaMode || (v.dama != null && v.dama.Plays(s))))
                     BotGaze(s, v, dt);
             }
         }

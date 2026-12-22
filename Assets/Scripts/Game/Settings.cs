@@ -54,7 +54,9 @@ namespace Okey.Game
             CasinoLimit = PlayerPrefs.GetInt("casinoLimit", 100),
             PokerTournament = PlayerPrefs.GetInt("pokerTournament", 0) != 0,
             BatakVariant = PlayerPrefs.GetInt("batakVariant", 0),
-            BatakHands = PlayerPrefs.GetInt("batakHands", 11)
+            BatakHands = PlayerPrefs.GetInt("batakHands", 11),
+            DamaMaxCapture = PlayerPrefs.GetInt("damaMaxCapture", 1) != 0,
+            DamaOneVsOneDraw = PlayerPrefs.GetInt("damaOneVsOneDraw", 1) != 0
         };
         public ushort port = 7777;
         public string address = "127.0.0.1";
@@ -162,6 +164,8 @@ namespace Okey.Game
             PlayerPrefs.SetInt("pokerTournament", rules.PokerTournament ? 1 : 0);
             PlayerPrefs.SetInt("batakVariant", rules.BatakVariant);
             PlayerPrefs.SetInt("batakHands", rules.BatakHands);
+            PlayerPrefs.SetInt("damaMaxCapture", rules.DamaMaxCapture ? 1 : 0);
+            PlayerPrefs.SetInt("damaOneVsOneDraw", rules.DamaOneVsOneDraw ? 1 : 0);
             PlayerPrefs.Save();
         }
     }

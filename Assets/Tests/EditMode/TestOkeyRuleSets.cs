@@ -77,7 +77,7 @@ namespace Okey.Tests
 
         [TestCase(false)]
         [TestCase(true)]
-        public void OkeyTakenFromMeldMustBeUsedInCommonRules(bool house)
+        public void OkeyTakenFromMeldCanBeKeptInHand(bool house)
         {
             var runs = Runs(20, 46, 72);
             runs[0][1] = 78;
@@ -86,14 +86,7 @@ namespace Okey.Tests
             Ok(game.DrawFromStack(1));
             Ok(game.OpenMelds(1, runs));
             Ok(game.AddToMeld(1, 0, 22, swap: true));
-            Assert.AreEqual(house ? (int?)null : 78, game.View(1).MustUseOkey?.Id);
-            if (!house)
-            {
-                Reject(game.Discard(1, 2));
-                Reject(game.Discard(1, 78));
-                Ok(game.AddToMeld(1, 0, 78));
-                Assert.Null(game.View(1).MustUseOkey);
-            }
+            Assert.Null(game.View(1).MustUseOkey);
             Ok(game.Discard(1, 2));
             Assert.AreEqual(2, game.Turn);
         }

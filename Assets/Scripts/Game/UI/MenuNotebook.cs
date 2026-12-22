@@ -518,6 +518,19 @@ namespace Okey.Game
             Play(tap, .18f);
         }
 
+        /// <summary>Sayfa değişmeden açılan onay pencereleri kapandığında defteri yeniden tıklanabilir yapar.</summary>
+        public void ResetSelection()
+        {
+            StopAllCoroutines();
+            busy = false;
+            hover = -1;
+            foreach (var it in items)
+                if (it?.Underline) it.Underline.fillAmount = 0f;
+            if (footer?.Underline) footer.Underline.fillAmount = 0f;
+            if (nameItem?.Underline) nameItem.Underline.fillAmount = 0f;
+            if (backItem?.Underline) backItem.Underline.fillAmount = 0f;
+        }
+
         void Choose(Item it)
         {
             if (busy || it.Act == null) return;

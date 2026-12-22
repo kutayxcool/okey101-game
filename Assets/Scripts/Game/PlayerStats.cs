@@ -14,6 +14,9 @@ namespace Okey.Game
         public int pistiWins;
         public int pistiCount;
         public int jackPistiCount;
+        public int damaMatches;
+        public int damaWins;
+        public int damaDraws;
         public long netEarnings;
         public long granted;          // Ayarlar'dan kendine verilen fişler
         public string lastDailyChips; // Son günlük bedava fiş tarihi (yyyy-MM-dd)
@@ -31,8 +34,8 @@ namespace Okey.Game
             Data = initial ?? LoadData();
         }
 
-        public int TotalMatches => Data.okeyMatches + Data.pistiMatches;
-        public int TotalWins => Data.okeyWins + Data.pistiWins;
+        public int TotalMatches => Data.okeyMatches + Data.pistiMatches + Data.damaMatches;
+        public int TotalWins => Data.okeyWins + Data.pistiWins + Data.damaWins;
         public int WinRatePercent => TotalMatches > 0 ? Mathf.RoundToInt(100f * TotalWins / TotalMatches) : 0;
         public long CurrentBalance => Math.Max(0L, Okey.Core.StakeLedger.DefaultStartingWallet + Data.netEarnings + Data.granted);
         public const int DailyChips = 10000, DailyBelow = 1000;
@@ -90,6 +93,15 @@ namespace Okey.Game
         {
             Data.pistiMatches++;
             if (won) Data.pistiWins++;
+            Data.netEarnings += netChange;
+            Save();
+        }
+
+        public void RecordDamaMatch(bool won, bool draw, int netChange)
+        {
+            Data.damaMatches++;
+            if (won) Data.damaWins++;
+            else if (draw) Data.damaDraws++;
             Data.netEarnings += netChange;
             Save();
         }

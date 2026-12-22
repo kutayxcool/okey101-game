@@ -20,7 +20,7 @@ namespace Okey.Game
         static readonly string[] GuideNames =
         {
             "Okey 101", "Pişti", "Yirmibir", "Texas Hold'em Poker", "Rulet", "Batak",
-            "King", "Pis Yedili", "Konken", "Büyük Zar", "Barbut", "Tavla"
+            "King", "Pis Yedili", "Konken", "Büyük Zar", "Barbut", "Tavla", "Türk Daması"
         };
 
         internal static readonly GuidePage[][] Guides =
@@ -57,8 +57,8 @@ namespace Okey.Game
                     "Cezalı masada okey atmak ya da masadaki bir pere işlenecek taşı (işlek) atmak +101 yazdırır. Çiftten açanın cezaları iki katıdır. Bitiş taşı cezasızdır."),
                 new("Kural seti",
                     "Masayı kuran iki kural setinden birini seçer.\n\n" +
-                    "Yaygın: işlek cezası masadaki her per içindir. Okeyle ya da elden bitiş ötekilerin puanını katlar. Masadaki perden aldığın okeyi o tur kullanmalısın.\n\n" +
-                    "Ev Kuralları: işlek cezası yalnızca sağındakinin perlerine bakar, bitiş katlamaz, aldığın okeyi elinde tutabilirsin."),
+                    "Yaygın: işlek cezası masadaki her per içindir. Okeyle ya da elden bitiş ötekilerin puanını katlar.\n\n" +
+                    "Ev Kuralları: işlek cezası yalnızca sağındakinin perlerine bakar, bitiş katlamaz. Masadaki perden aldığın okeyi her iki kural setinde de elinde tutabilirsin."),
                 new("Kontroller",
                     "Sol tık: taşı al, bırak, at ya da işle. Taşa 2 sn basılı tut: ters çevir.\n" +
                     "G / H: ıstakayı perlere ya da çiftlere göre diz (yardımlı masada).\n" +
@@ -303,6 +303,27 @@ namespace Okey.Game
                 new("Kontroller",
                     "Sıran gelince zarı sol tık, Enter ya da \"Zar At\" ile at.\n\n" +
                     "Oynanabilir pulların hanesinde sarı halka yanar: önce pulun hanesine, sonra yeşil halkaya tıkla. Sağ tık vazgeçer."),
+            },
+            // 12 · Türk Daması
+            new GuidePage[]
+            {
+                new("Türk Daması",
+                    "Türk Daması 8×8 kareli (64 kare) tahtada iki kişiyle oynanır. Her oyuncunun 16 taşı vardır ve taşlar 2. ile 3. sıralara dizilir; arka sıra (1. sıra) başlangıçta boştur.\n\n" +
+                    "Oyuna her zaman Beyaz (1. koltuk) başlar."),
+                new("Yoz taş hareketi ve yeme",
+                    "Normal taş (yoz taş) yalnızca ileri, sola ya da sağa 1 kare yürür; asla geri gitmez ve çapraz oynamaz.\n\n" +
+                    "Bitişiğindeki (ileri/sol/sağ) rakip taşın arkası boşsa üzerinden atlayıp onu hemen tahtadan kaldırır.\n\n" +
+                    "Yeme zorunludur! Birden fazla yeme yolu varsa en çok taş yiyen hamleyi yapmak zorundasın."),
+                new("Dama terfisi ve hareketi",
+                    "Rakibin en arka sırasına ulaşan yoz taş Dama olur (çift katlı altın halkalı taş).\n\n" +
+                    "Dama dört dik yönde (ileri, geri, sağa, sola) boş kareler boyunca istediği kadar ilerler. Bir rakip taşın üzerinden atlayıp arkasındaki herhangi bir boş kareye inebilir.\n\n" +
+                    "Çoklu yemede Dama düz devam edebilir veya 90° dönebilir; ancak geldiği yöne 180° geri dönemez."),
+                new("Kazanma ve beraberlik",
+                    "Rakibin bütün taşlarını yiyen ya da rakibine hiç yasal hamle bırakmayan kazanır.\n\n" +
+                    "Her iki tarafta da tam 1 taş kaldığında (yoz ya da Dama fark etmez) oyun otomatik berabere biter."),
+                new("Kontroller",
+                    "Sıran gelince kendi taşına sol tıkla; gidebileceğin kareler yeşil parlar. Zorunlu yeme varsa yalnızca turuncu halkalı taş(lar) oynar.\n\n" +
+                    "Sağ tık: seçimi bırak · Alt (basılı): etrafa bak · Boşluk: kuş bakışı · Tab: skor defteri · Esc: menü."),
             },
         };
 
