@@ -26,6 +26,7 @@ namespace Okey.Game
         [NonSerialized] public bool autoStart;
         public GameUpdateService Updater { get; private set; }
         public FriendsHub Friends { get; private set; }
+        public MessagingService Messaging { get; private set; }
         public PlayerStats Stats { get; private set; }
         public IMenuMusicController MenuMusic { get; private set; }
         public UpdateCheckResult LastUpdateCheck { get; private set; }
@@ -104,7 +105,10 @@ namespace Okey.Game
             Stats = new PlayerStats();
             Updater = GameUpdateService.CreateDefault(this);
             Friends = FriendsHub.Attach(this);
+            Messaging = new MessagingService(Friends);
+            Friends.IncomingChat += (senderId, fallbackName, payload) => Messaging.ReceiveIncoming(senderId, fallbackName, payload);
             Friends.FriendAlert += OnFriendAlert;
+            Messaging.MessageArrived += OnFriendMessageArrived;
             var musicObj = new GameObject("MenuMuzigi");
             musicObj.transform.SetParent(transform, false);
             var musicPlayer = musicObj.AddComponent<MenuMusicPlayer>();
@@ -364,6 +368,11 @@ namespace Okey.Game
         void OnFriendAlert(FriendView friend)
         {
             ui?.ShowFriendNotice(friend);
+        }
+
+        void OnFriendMessageArrived(FriendMessage msg)
+        {
+            ui?.ShowIncomingMessageNotice(msg);
         }
 
         public void ShowEmote(int seat, int phraseIndex)
