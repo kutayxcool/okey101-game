@@ -449,7 +449,7 @@ namespace Okey.Game
 
         const string IslekMark = "İşlek";
 
-        static bool Islek(int id, Snapshot v)
+        internal static bool Islek(int id, Snapshot v)
         {
             var wild = v.Wild;
             var tile = new Tile(id);
@@ -459,11 +459,8 @@ namespace Okey.Game
                 if (g?.ids == null || g.ids.Length < 3) continue;
                 var tiles = g.ids.Select(x => new Tile(x)).ToList();
                 if (Meld.Validate(tiles, wild) is not { } m || m.Kind == MeldKind.Pair) continue;
-                tiles.Add(tile);
-                if (Meld.Validate(tiles, wild) is { } a && a.Kind != MeldKind.Pair) return true;
-                tiles.RemoveAt(tiles.Count - 1);
-                tiles.Insert(0, tile);
-                if (Meld.Validate(tiles, wild) is { } b && b.Kind != MeldKind.Pair) return true;
+                if (m.SwapIndex(tile, wild) >= 0) return true;
+                if (m.Extend(tile, wild) != null) return true;
             }
             return false;
         }

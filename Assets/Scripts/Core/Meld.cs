@@ -115,16 +115,32 @@ namespace Okey.Core
         public int SwapIndex(Tile tile, Face okey)
         {
             if (tile.IsJoker(okey)) return -1;
+            var target = tile.Resolve(okey);
             for (int i = 0; i < Tiles.Count; i++)
-                if (Tiles[i].IsJoker(okey) && Faces[i].Equals(tile.Resolve(okey))) return i;
+                if (Tiles[i].IsJoker(okey) && Faces[i].Equals(target)) return i;
+            // In a 3-tile Group with a Joker (e.g. Red 7, Yellow 7, Joker), either missing color
+            // can validly replace the Joker and keep the Group legal.
+            if (Kind == MeldKind.Group && Tiles.Count >= 3 && Faces[0].Number == target.Number)
+            {
+                bool colorPresent = false;
+                int jokerIdx = -1;
+                for (int i = 0; i < Tiles.Count; i++)
+                {
+                    if (Tiles[i].IsJoker(okey)) { if (jokerIdx < 0) jokerIdx = i; }
+                    else if (Tiles[i].Resolve(okey).Color == target.Color) colorPresent = true;
+                }
+                if (!colorPresent && jokerIdx >= 0) return jokerIdx;
+            }
             return -1;
         }
 
-        internal Meld Replace(int index, Tile tile)
+        internal Meld Replace(int index, Tile tile, Face okey)
         {
             var copy = Tiles.ToArray();
+            var facesCopy = Faces.ToArray();
             copy[index] = tile;
-            return new Meld(Owner, Kind, copy, Faces.ToArray(), HasPosition, X, Z, Rotation);
+            facesCopy[index] = tile.Resolve(okey);
+            return new Meld(Owner, Kind, copy, facesCopy, HasPosition, X, Z, Rotation);
         }
 
         public Meld Extend(Tile tile, Face okey, bool preferLeft = false)

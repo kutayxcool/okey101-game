@@ -271,6 +271,7 @@ namespace Okey.Core
             if (!Free)
             {
                 if (seat != Turn || Phase != Phase.MustDraw) return Error(seat, "Taş alma sırası sizde değil.");
+                if (stack.Count == 0) { End(null, false); return Error(seat, "Ortada taş kalmadı; el bitti."); }
                 if (returned) return Error(seat, "Geri koyduğun taşı tekrar alamazsın; ortadan çek.");
                 if (fromSeat != (seat + 3) % 4) return Error(seat, "Klasik modda yalnızca soldaki atık alınabilir.");
             }
@@ -373,10 +374,12 @@ namespace Okey.Core
             if (!Free && !CanPlay(seat)) return Error(seat, "Şu anda bu pere işlenemez.");
             var p = players[seat];
             if (!Free && p.Opening == Opening.None) return Error(seat, "Önce el açın.");
-            if (p.Find(id) < 0 || (!Free && !swap && p.Count == 1)) return Error(seat, "İşlenecek taş yok.");
             var meld = table[index];
             var tile = new Tile(id);
-            if (swap)
+            bool autoSwap = !swap && meld.SwapIndex(tile, Okey) >= 0;
+            bool doSwap = swap || autoSwap;
+            if (p.Find(id) < 0 || (!Free && !doSwap && p.Count == 1)) return Error(seat, "İşlenecek taş yok.");
+            if (doSwap)
             {
                 int slot = meld.SwapIndex(tile, Okey);
                 if (slot < 0 && Free)
@@ -387,11 +390,11 @@ namespace Okey.Core
                 if (slot < 0) return Error(seat, "Taş okeyin yerini tutmuyor.");
                 Remove(p, id);
                 p.Put(meld.Tiles[slot]);
-                table[index] = meld.Replace(slot, tile);
+                table[index] = meld.Replace(slot, tile, Okey);
                 playedMeld = true;
                 Emit(EventKind.Swap, seat, id, index);
                 if (!rules.SameTeam(seat, meld.Owner))
-                    Charge(meld.Owner, 101, "Perindeki okey alındı.");
+                    Charge(meld.Owner, 101, "Perindeki okey alındı! (+101 ceza)");
                 return Success;
             }
             var next = meld.Extend(tile, Okey, preferLeft);
@@ -478,14 +481,16 @@ namespace Okey.Core
             }
             int next = (seat + 1) % 4;
             var tile = new Tile(id);
-            if (!Free && !returnedLeft && rules.Penalties)
+            if (!Free && !returnedLeft && rules.Penalties && p.Count > 1)
             {
                 if (tile.IsJoker(Okey))
                 {
-                    if (p.Count > 1) Charge(seat, 101, "Okey atıldı.");
+                    Charge(seat, 101, "Okey atıldı! (+101 ceza)");
                 }
-                else if (table.Any(m => m.Owner == next && m.Extend(tile, Okey) != null))
-                    Charge(seat, 101, "İşler taş atıldı.");
+                else if (table.Any(m => m.Extend(tile, Okey) != null || m.SwapIndex(tile, Okey) >= 0))
+                {
+                    Charge(seat, 101, "İşlek taş atıldı! (+101 ceza)");
+                }
             }
             bool wasTaken = taken?.Id == id;
             Remove(p, id);
@@ -497,6 +502,7 @@ namespace Okey.Core
                 if (myTurn && wasTaken && targetSeat == (seat + 3) % 4 && Phase == Phase.MustDiscard)
                     Phase = Phase.MustDraw;
                 if (p.Count == 0) End(seat, tile.IsJoker(Okey));
+                else if (!Free && stack.Count == 0) End(null, false);
             }
             else if (myTurn)
             {

@@ -88,7 +88,7 @@ namespace Okey.Game
     {
         Start, Pick, DrawStack, TakeDiscard, Drop, Discard, Meld, Swap, Select, OpenMelds,
         MoveRack, Prop, ConfirmEnd, NewHand, TakeFromMeld, MoveMeld, Emote, Reach, FlipTile, Radio,
-        StubCigarette, FlickCigarette, SmokeRing, AutoArrange, NewMatch, AutoOpen, ServeTea, CemalReply, PlayCard,
+        StubCigarette, FlickCigarette, SmokeRing, AutoArrange, NewMatch, AutoOpen, AutoLayoff, ServeTea, CemalReply, PlayCard,
         Chat, ChangeSeat
     }
 

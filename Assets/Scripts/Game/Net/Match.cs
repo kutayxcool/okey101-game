@@ -312,6 +312,33 @@ namespace Okey.Game
                     if (game.OpenMelds(s, autoGroups).Ok) c.selected = 0;
                     break;
                 }
+                case Intent.AutoLayoff:
+                {
+                    if (v.Held.HasValue) game.Drop(s);
+                    int laid = 0;
+                    bool swapped = false;
+                    for (int guard = 0; guard < 30; guard++)
+                    {
+                        var cur = game.View(s);
+                        if (!RackLayout.TryFindAutoLayoff(cur, out int mIdx, out int tId, out bool isSwap)) break;
+                        if (!game.AddToMeld(s, mIdx, tId, swap: isSwap).Ok) break;
+                        laid++;
+                        if (isSwap) swapped = true;
+                    }
+                    if (laid > 0)
+                    {
+                        c.selected = 0;
+                        if (clients[s].HasValue)
+                            session.Notify(clients[s].Value, swapped
+                                ? (laid == 1 ? "Okey değiştirildi!" : $"Okey değiştirildi ve {laid - 1} taş işlendi.")
+                                : $"{laid} taş otomatik işlendi.");
+                    }
+                    else if (clients[s].HasValue)
+                    {
+                        session.Notify(clients[s].Value, "Masaya işlenecek uygun taş yok.");
+                    }
+                    break;
+                }
                 case Intent.ServeTea:
                 {
                     if (s != 0 || (uint)cmd.seat >= 4) return;
@@ -721,6 +748,7 @@ namespace Okey.Game
             }
             if (game.Phase == Phase.HandEnd)
             {
+                pending = null;
                 bool changed = false;
                 for (int i = 0; i < 4; i++)
                     if (seats[i].bot && !seats[i].confirmed) changed |= game.ConfirmEnd(i).Ok;
