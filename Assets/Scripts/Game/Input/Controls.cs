@@ -107,7 +107,8 @@ namespace Okey.Game
                 action();
             }
 
-            if (k.kKey.wasPressedThisFrame && v.phase == Phase.HandEnd) net.Send(Intent.ConfirmEnd);
+            if ((k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame) && v.phase == Phase.HandEnd)
+                net.Send(Intent.ConfirmEnd);
             var chair = v.chairs[v.me];
             if (chair.prop == PropState.Rest) usingProp = false;
             if (movingMeld >= v.table.Length) movingMeld = -1;
@@ -349,6 +350,11 @@ namespace Okey.Game
             if (k.vKey.wasPressedThisFrame)
             {
                 AutoOpen();
+                return;
+            }
+            if (k.xKey.wasPressedThisFrame)
+            {
+                AutoLayoff();
                 return;
             }
 
@@ -608,6 +614,22 @@ namespace Okey.Game
             app.link.Send(Intent.AutoOpen);
         }
 
+        internal void AutoLayoff()
+        {
+            CancelPlacement();
+            app.link.Send(Intent.AutoLayoff);
+        }
+
+        internal void OnFocusChanged(bool hasFocus)
+        {
+            if (!hasFocus)
+            {
+                CancelPlacement();
+                activeRadioKnob = hoveredRadioKnob = null;
+                target = look;
+            }
+        }
+
         string BuildHoverPrompt(Snapshot v, Chair chair, Hit hit, PropState? prop, int selectedCount)
         {
             if (v == null || app.board == null) return null;
@@ -686,7 +708,7 @@ namespace Okey.Game
 
                     case Spot.Meld:
                         if (singleTile)
-                            return "[Sol Tık] Pere İşle   •   [Alt + Sol Tık] Okey Değiştir";
+                            return "[Sol Tık] Pere İşle / Okey Al";
                         if (selectedCount >= 2)
                             return "[Sol Tık] Masaya Aç";
                         if (TopDown || free)

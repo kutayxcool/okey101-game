@@ -5,6 +5,7 @@ using System.Net.Sockets;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 using Okey.Core;
 using Okey.Game.Audio;
@@ -387,6 +388,7 @@ namespace Okey.Game
 
         internal void Arrange(int layout) => controls?.Arrange(layout);
         internal void AutoOpen() => controls?.AutoOpen();
+        internal void AutoLayoff() => controls?.AutoLayoff();
         internal bool OverHelpers(Vector2 cursor) => ui != null && ui.OverHelpers(cursor);
 
         public void SetRadioOpen(bool open) => controls?.SetRadioOpen(open);
@@ -539,6 +541,38 @@ namespace Okey.Game
         }
 
         void OnApplicationQuit() => leaving = true;
+
+        void OnApplicationFocus(bool hasFocus) => HandleFocusOrPause(hasFocus);
+
+        void OnApplicationPause(bool pauseStatus) => HandleFocusOrPause(!pauseStatus);
+
+        void HandleFocusOrPause(bool active)
+        {
+            if (Application.isBatchMode) return;
+            if (!active)
+            {
+                controls?.OnFocusChanged(false);
+                ui?.OnFocusChanged(false);
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+                return;
+            }
+            if (Keyboard.current != null && !Keyboard.current.enabled) InputSystem.EnableDevice(Keyboard.current);
+            if (Mouse.current != null && !Mouse.current.enabled) InputSystem.EnableDevice(Mouse.current);
+            InputSystem.Update();
+            controls?.OnFocusChanged(true);
+            ui?.OnFocusChanged(true);
+            if (isActiveAndEnabled) StartCoroutine(RestoreCursorNextFrame());
+        }
+
+        System.Collections.IEnumerator RestoreCursorNextFrame()
+        {
+            yield return null;
+            if (!Application.isFocused || Application.isBatchMode) yield break;
+            if (Keyboard.current != null && !Keyboard.current.enabled) InputSystem.EnableDevice(Keyboard.current);
+            if (Mouse.current != null && !Mouse.current.enabled) InputSystem.EnableDevice(Mouse.current);
+            ui?.SyncCursorForCurrentState();
+        }
 
         // Geliştirici testi: -okeyLookShots <klasör> Karakterim sayfasını açar, birkaç karakter/aksesuar
         // birleşimini PNG olarak kaydeder ve çıkar.
