@@ -103,11 +103,7 @@ namespace Okey.Game
 
         void BuildDice()
         {
-            if (wood == null)
-            {
-                wood = Enumerable.Range(0, 18).Select(i => Resources.Load<AudioClip>($"Sounds/Tiles/tas_{i:00}")).Where(c => c).ToArray();
-                cloth = Enumerable.Range(0, 18).Select(i => Resources.Load<AudioClip>($"Sounds/Tiles/cuha_{i:00}")).Where(c => c).ToArray();
-            }
+            LoadKnocks();
             if (game == RoomRules.Tavla) BuildBoard();
         }
 
@@ -274,7 +270,7 @@ namespace Okey.Game
 
         void CueDice(int seat, int code, string message)
         {
-            if (code < ParlorHost.DiceCueBase) return;
+            if (code < ParlorHost.DiceCueBase || code >= ParlorHost.BoardCueBase) return;
             var kind = (Okey.Core.Dice.DiceEventKind)(code - ParlorHost.DiceCueBase - 1);
             if (kind is Okey.Core.Dice.DiceEventKind.Moved or Okey.Core.Dice.DiceEventKind.Hit or Okey.Core.Dice.DiceEventKind.BoreOff && wood != null && wood.Length > 0)
                 Play(wood[Random.Range(0, wood.Length)], kind == Okey.Core.Dice.DiceEventKind.Hit ? .9f : .6f, Random.Range(1.05f, 1.2f));

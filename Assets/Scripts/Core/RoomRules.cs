@@ -40,19 +40,20 @@ namespace Okey.Core
 
         // Masada oynanan oyun: Okey 101 ya da Pişti. Pişti 2 kişi (karşılıklı) veya 4 kişi (eşli) oynanır.
         public const int Okey = 0, Pisti = 1, Blackjack = 2, Poker = 3, Roulette = 4,
-            Batak = 5, King = 6, PisYedili = 7, Konken = 8, BuyukZar = 9, Barbut = 10, Tavla = 11;
+            Batak = 5, King = 6, PisYedili = 7, Konken = 8, BuyukZar = 9, Barbut = 10, Tavla = 11, Satranc = 12, Dama = 13;
         public static readonly string[] GameNames = { "Okey 101", "Pişti", "Yirmibir", "Poker", "Rulet",
-            "Batak", "King", "Pis Yedili", "Konken", "Büyük Zar", "Barbut", "Tavla" };
+            "Batak", "King", "Pis Yedili", "Konken", "Büyük Zar", "Barbut", "Tavla", "Satranç", "Türk Daması" };
         private int game, pistiTarget = 151;
         public int Game { get => game; set => game = value >= 0 && value < GameNames.Length ? value : Okey; }
         public bool IsCasino => IsCasinoGame(game);
         public static bool IsCasinoGame(int game) => game is Blackjack or Poker or Roulette;
-        // Kart (Batak, King, Pis Yedili, Konken) ve zar (Büyük Zar, Barbut, Tavla) masaları.
+        // Kart (Batak, King, Pis Yedili, Konken), zar (Büyük Zar, Barbut, Tavla) ve tahta (Satranç, Dama) masaları.
         public bool IsParlor => IsParlorGame(game);
         public static bool IsParlorGame(int game) => game >= Batak;
-        public static bool IsDiceGame(int game) => game >= BuyukZar;
-        // Poker ve rulet 6 kişilik masada, tavla 2 kişilik; diğer oyunlar 4 koltuk.
-        public static int SeatsFor(int game) => game is Poker or Roulette ? 6 : game == Tavla ? 2 : 4;
+        public static bool IsDiceGame(int game) => game is BuyukZar or Barbut or Tavla;
+        public static bool IsBoardGame(int game) => game is Satranc or Dama;
+        // Poker ve rulet 6 kişilik masada; tavla, satranç ve dama 2 kişilik; diğer oyunlar 4 koltuk.
+        public static int SeatsFor(int game) => game is Poker or Roulette ? 6 : game is Tavla or Satranc or Dama ? 2 : 4;
         public int SeatCount => SeatsFor(game);
         public const int MaxSeats = 6;
 
@@ -61,6 +62,8 @@ namespace Okey.Core
         private int casinoLimit = 100;
         public int CasinoLimit { get => casinoLimit; set => casinoLimit = CasinoLimits.Contains(value) ? value : CasinoLimits[0]; }
         public bool PokerTournament { get; set; }
+        // Tahta oyunlarında bot gücü 0..5 (kariyerde rakibe göre değişir); -1 ise bot zorluğundan gelir.
+        public int Skill { get; set; } = -1;
 
         // Batak: çeşit (kurucu seçer) ve maç uzunluğu (el sayısı).
         public static readonly string[] BatakVariantNames = { "İhaleli Tekli", "İhaleli Eşli", "Gömmeli", "Koz Maça" };

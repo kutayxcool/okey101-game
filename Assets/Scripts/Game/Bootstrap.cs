@@ -399,6 +399,7 @@ namespace Okey.Game
         {
             board?.ParlorCue(seat, code, message);
             if (View == null) return;
+            if (code >= ParlorHost.BoardCueBase) { BoardCue(seat, (Okey.Core.Board.BoardEventKind)(code - ParlorHost.BoardCueBase - 1), message); return; }
             if (code >= ParlorHost.DiceCueBase) { DiceCue(seat, (Okey.Core.Dice.DiceEventKind)(code - ParlorHost.DiceCueBase - 1), message); return; }
             var kind = (Okey.Core.Cards.CardEventKind)(code - 1);
             string who = (uint)seat < View.chairs.Length && View.chairs[seat].name != null ? (seat == View.me ? "Sen" : View.chairs[seat].name) : "";
@@ -416,6 +417,14 @@ namespace Okey.Game
                     break;
             }
             ParlorVoice(seat, kind, message);
+        }
+
+        void BoardCue(int seat, Okey.Core.Board.BoardEventKind kind, string message)
+        {
+            if (kind is Okey.Core.Board.BoardEventKind.Moved or Okey.Core.Board.BoardEventKind.Captured || string.IsNullOrEmpty(message)) return;
+            string who = (uint)seat < View.chairs.Length && View.chairs[seat].name != null ? (seat == View.me ? "Sen: " : View.chairs[seat].name + ": ") : "";
+            // "Pes etti" ve "Süre bitti" kazananın değil kaybedenin başına gelir.
+            Toast(kind == Okey.Core.Board.BoardEventKind.Won ? $"{message} · Kazanan: {who.TrimEnd(' ', ':')}" : kind == Okey.Core.Board.BoardEventKind.Draw ? "Berabere: " + message : who + message);
         }
 
         // Zar olayları: sonucu zar masada durunca söyle (yuvarlanırken söylemek sürprizi bozar).
@@ -621,7 +630,7 @@ namespace Okey.Game
                 if (becameMyTurn) board?.PlayTurnCue();
             }
             TrackStats(v, previous);
-            if (smoke && v.parlor != null && quitAt == 0 && (v.parlor.handNumber >= 3 || v.parlor.winners.Length > 0 || v.parlor.rollSeq >= 6))
+            if (smoke && v.parlor != null && quitAt == 0 && (v.parlor.handNumber >= 3 || v.parlor.winners.Length > 0 || v.parlor.rollSeq >= 6 || v.parlor.plies >= 12))
             {
                 Debug.Log($"OKEY parlor game={v.game} hands={v.parlor.handNumber} rolls={v.parlor.rollSeq}");
                 Debug.Log("OKEY smoke round complete");
@@ -920,7 +929,42 @@ namespace Okey.Game
                         yield return new WaitForSeconds(.2f);
                     }
                     board.ShotPose = null;
-                    yield return new WaitForSeconds(2.5f);
+                    if (RoomRules.IsBoardGame(View.game)) { yield return new WaitForSeconds(.6f); if (i == 3) break; }
+                    else yield return new WaitForSeconds(2.5f);
+                }
+            }
+            if (View?.IsParlor == true && RoomRules.IsBoardGame(View.game))
+            {
+                // Rehber sayfalarının tahta görselleri (Resources/Rehber/g12_*, g13_*).
+                bool chess = View.game == RoomRules.Satranc;
+                int seat = View.me;
+                static int At(string s) => s.Length == 0 ? -1 : s[0] - 'a' + (s[1] - '1') * 8;
+                var pages = chess
+                    ? new (string pos, string black, string from)[]
+                    {
+                        (Okey.Core.Board.ChessBoard.Start, "", ""), ("4k3/pp3ppp/2p5/4p3/3N4/8/PPP2PPP/4K3 w - - 0 1", "", "d4"),
+                        ("4k3/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQ - 0 1", "", "e1"), ("7k/8/6Q1/8/8/8/6PP/6K1 b - - 0 1", "", "h8"),
+                        ("r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 1", "", "c4")
+                    }
+                    : new (string pos, string black, string from)[]
+                    {
+                        ("a2 b2 c2 d2 e2 f2 g2 h2 a3 b3 c3 d3 e3 f3 g3 h3", "a6 b6 c6 d6 e6 f6 g6 h6 a7 b7 c7 d7 e7 f7 g7 h7", ""),
+                        ("d3 a2 b3 g2 h3", "d4 d6 a7 f7 h6 g7", "d3"), ("D2 a3 g2", "d5 a7 h7 f6", "d2"), ("D2 b3 g2", "f7", ""),
+                        ("a2 b2 c2 d2 e2 f2 g2 h2 a3 b3 c4 d3 e3 f3 g3 h3", "a6 b6 c6 d6 e6 f6 g5 h6 a7 b7 c7 d7 e7 f7 g7 h7", "c4")
+                    };
+                foreach (var canvas in FindObjectsByType<Canvas>(FindObjectsSortMode.None)) canvas.enabled = false;
+                Match.AutoplayHumans = false;
+                for (int i = 0; i < pages.Length; i++)
+                {
+                    var (pos, black, from) = pages[i];
+                    board.ShotPose = i == 0 ? (new Vector3(-.75f, 1.75f, -1.35f), Quaternion.Euler(37, 29, 0)) : (new Vector3(0, 2.02f, -1.02f), Quaternion.Euler(55, 0, 0));
+                    yield return new WaitForSeconds(.3f);
+                    board.Parlor.Pose(chess ? new Okey.Core.Board.ChessGame(pos.Contains(" b ") ? 1 - seat : seat, pos)
+                        : new Okey.Core.Board.DamaGame(seat, new Okey.Core.Board.DamaBoard(pos, black)), At(from));
+                    yield return new WaitForEndOfFrame();
+                    ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, $"g{View.game}_{i + 1}.png"));
+                    yield return null;
+                    yield return null;
                 }
             }
             if (View?.IsPisti == true)

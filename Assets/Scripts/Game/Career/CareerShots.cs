@@ -79,10 +79,17 @@ namespace Okey.Game
             if (Runs("masa")) yield return Tables();
             if (Runs("oyun")) yield return Games();
             if (Runs("gece")) yield return Nights();
+            if (Runs("un")) yield return Fame();
             ui.LeaveHouse();
             yield return new WaitForSecondsRealtime(1.5f);
             Check(!CareerMode.Active && !HouseMode.Active, "ana menüye dönüldü");
             yield return Shot("60_menu");
+            if (part == "un")
+            {
+                ui.CareerPage();
+                yield return new WaitForSecondsRealtime(1);
+                yield return Shot("61_zor_oynayis");
+            }
             Debug.Log($"OKEY kariyer denemesi bitti hata={errors}");
             yield return new WaitForSecondsRealtime(1);
             Application.Quit();
@@ -448,6 +455,45 @@ namespace Okey.Game
                 yield return Seated();
             }
             Match.AutoplayHumans = false;
+        }
+
+        // Ün, zar sınırı, haciz, puan ve zor oynayış ekranları.
+        static IEnumerator Fame()
+        {
+            var ui = Bootstrap.Current.UI;
+            var data = CareerMode.State.Data;
+            data.minute = 14 * 60;
+            data.money = 9000;
+            data.fame = 140;
+            data.diceToday = 2;
+            CareerMode.State.AddFame(0);
+            ui.CareerSitPanel(6);
+            yield return new WaitForSecondsRealtime(.6f);
+            yield return Shot("55_zar_masasi");
+            Check(CareerState.IsDice(Runner.Tables[6].Game) && CareerMode.State.StakeCap(Runner.Tables[6].Game) == 4000, "Tanıdık zar tavanı 4.000");
+            ui.CloseCareerPage();
+            ui.ToggleCareerBook();
+            yield return new WaitForSecondsRealtime(.6f);
+            yield return Shot("56_defter");
+            ui.ToggleCareerBook();
+            // Haciz: 25.000 borç, sabah 10.000 para; koltuk, televizyon ve müzik seti var.
+            data.day = 6;
+            data.money = 16000;
+            data.goods.AddRange(new[] { CareerGoods.Tv, CareerGoods.Sofa, CareerGoods.Stereo, CareerGoods.Suit });
+            yield return Morning("57_haciz");
+            Check(data.paidWeeks == 1 && data.goods.Contains(CareerGoods.Suit) && data.goods.Count < 4, $"haciz: kalan eşya {data.goods.Count}, para={data.money}");
+            data.day = 27;
+            data.paidWeeks = 3;
+            data.money = 60000;
+            data.owed = 25000;
+            data.beaten[1] = 2;
+            yield return Morning("58_kazandi", false);
+            Runner.KeepGoing();
+            ui.CloseCareerPage();
+            yield return new WaitForSecondsRealtime(.6f);
+            Check(CareerMode.State.Free && CareerMode.State.Running, "borçsuz devam");
+            yield return Shot("59_borcsuz");
+            yield return Morning("59_borcsuz_sabah");
         }
 
         static IEnumerator Nights()

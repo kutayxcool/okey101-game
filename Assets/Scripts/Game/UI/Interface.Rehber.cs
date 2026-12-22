@@ -20,7 +20,7 @@ namespace Okey.Game
         static readonly string[] GuideNames =
         {
             "Okey 101", "Pişti", "Yirmibir", "Texas Hold'em Poker", "Rulet", "Batak",
-            "King", "Pis Yedili", "Konken", "Büyük Zar", "Barbut", "Tavla"
+            "King", "Pis Yedili", "Konken", "Büyük Zar", "Barbut", "Tavla", "Satranç", "Türk Daması"
         };
 
         internal static readonly GuidePage[][] Guides =
@@ -303,6 +303,54 @@ namespace Okey.Game
                 new("Kontroller",
                     "Sıran gelince zarı sol tık, Enter ya da \"Zar At\" ile at.\n\n" +
                     "Oynanabilir pulların hanesinde sarı halka yanar: önce pulun hanesine, sonra yeşil halkaya tıkla. Sağ tık vazgeçer."),
+            },
+            // 12 · Satranç
+            new GuidePage[]
+            {
+                new("Satranç",
+                    "İki kişi karşılıklı oynar; beyaz başlar. Her yeni maçta renkler değişir.\n\n" +
+                    "Amaç rakibin şahını mat etmektir: şah tehdit altındadır ve kurtulacak hiçbir hamle yoktur.\n\n" +
+                    "Kişi başı 10 dakika vardır. Süre yalnızca sırası gelenden düşer; süresi biten kaybeder."),
+                new("Taşlar nasıl gider?",
+                    "Piyon bir ileri gider, ilk hamlede iki gidebilir; çaprazdaki taşı alır.\n\n" +
+                    "Kale düz, fil çapraz, vezir ikisi gibi istediği kadar gider. Şah her yöne bir kare gider.\n\n" +
+                    "At iki düz bir yana, L biçiminde gider; aradaki taşların üstünden atlar."),
+                new("Özel hamleler",
+                    "Rok: şah kaleye doğru iki kare gider, kale öbür yanına geçer. İkisi de hiç oynamamış, araları boş olmalı; şah tehdit altından geçemez.\n\n" +
+                    "Geçerken alma: iki kare süren piyonu, yanındaki piyon bir sonraki hamlede çaprazdan alabilir.\n\n" +
+                    "Terfi: son sıraya ulaşan piyon vezir, kale, fil ya da at olur."),
+                new("Beraberlik",
+                    "Sırası gelenin hamlesi yoksa ve şahı tehdit altında değilse oyun pattır.\n\n" +
+                    "Aynı konum üç kez tekrarlanırsa, elli hamle taş alınmaz ve piyon sürülmezse ya da mat edecek taş kalmazsa da berabere biter.\n\n" +
+                    "Beraberlikte masa bahisleri geri paylaşılır."),
+                new("Kontroller",
+                    "Önce taşına, sonra yeşil noktalı kareye sol tıkla. Alınabilecek taşlar kırmızı halkayla gösterilir. Sağ tık vazgeçer.\n\n" +
+                    "Alttaki çubuktan beraberlik önerebilir ya da pes edebilirsin.\n\n" +
+                    "Boşluk: kuş bakışı · Alt basılı: etrafa bak · Esc: oyun menüsü."),
+            },
+            // 13 · Türk daması
+            new GuidePage[]
+            {
+                new("Türk daması",
+                    "İki kişi oynar. Herkesin 16 taşı ikinci ve üçüncü sıralara dizilir; beyaz başlar.\n\n" +
+                    "Amaç rakibin bütün taşlarını almak ya da onu hamlesiz bırakmaktır.\n\n" +
+                    "Kişi başı 10 dakika vardır; süresi biten kaybeder."),
+                new("Taşlar ve alma",
+                    "Taş bir kare ileri ya da yana gider. Geri ve çapraz gitmez.\n\n" +
+                    "Bitişikteki rakip taşın arkası boşsa üstünden atlayıp alırsın. Atladıktan sonra yine alabiliyorsan aynı taşla devam edersin.\n\n" +
+                    "Almak zorunludur. Birden çok yol varsa en çok taş aldıranı oynaman gerekir."),
+                new("Dama olmak",
+                    "Son sıraya ulaşan taş dama olur ve iki katlı görünür.\n\n" +
+                    "Dama düz çizgide istediği kadar gider, geri de gider. Uzaktaki tek taşın üstünden atlar ve arkasındaki boş karelerden istediğine iner.\n\n" +
+                    "Üst üste alırken geldiği yöne geri dönemez."),
+                new("Oyunun sonu",
+                    "Damaya karşı tek taşı kalan oyuncu kaybeder.\n\n" +
+                    "İki tarafta da yalnızca birer dama kalırsa oyun berabere biter. Otuz hamle taş alınmaz ya da konum üç kez tekrarlanırsa da öyledir.\n\n" +
+                    "Beraberlikte masa bahisleri geri paylaşılır."),
+                new("Kontroller",
+                    "Önce taşına, sonra yeşil noktalı kareye sol tıkla. Alma zorunluysa oynayabilecek taşlarda sarı halka yanar.\n\n" +
+                    "Alttaki çubuktan beraberlik önerebilir ya da pes edebilirsin.\n\n" +
+                    "Boşluk: kuş bakışı · Alt basılı: etrafa bak · Esc: oyun menüsü."),
             },
         };
 

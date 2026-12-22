@@ -39,6 +39,11 @@ namespace Okey.Game
         public int rollSeq, roller = -1;
         public int[] pips = new int[0];
         public bool mars;
+        // Satranç ve dama: 64 kare (artı beyaz, eksi siyah), beyazın koltuğu, kalan süreler
+        public int[] board = new int[0];
+        public int white, lastFrom = -1, lastTo = -1, plies, offer = -1, checkAt = -1, chain = -1;
+        public float[] clocks = new float[0];
+        public string ending = "";
         // Masa bahsi
         public int pot, stake;
         public int[] wallet = new int[0], net = new int[0];
@@ -92,6 +97,7 @@ namespace Okey.Game
         bool IsBot(int s) => Present(s) && !human(s);
         public int Wallet(int s) => (uint)s < n ? wallet[s] : 0;
         bool IsDice => RoomRules.IsDiceGame(rules.Game);
+        bool IsBoard => RoomRules.IsBoardGame(rules.Game);
 
         public void Start(int[] brought, float now)
         {
@@ -121,6 +127,7 @@ namespace Okey.Game
                 case RoomRules.King: king = new KingGame(random); break;
                 case RoomRules.PisYedili: pis = new PisYediliGame(random, n, null, !rules.HouseRules); break;
                 case RoomRules.Konken: konken = new KonkenGame(random, n); break;
+                case RoomRules.Satranc: case RoomRules.Dama: StartBoard(now); break;
                 default: StartDice(now); break;
             }
             botAt = now + 2f;
@@ -143,14 +150,14 @@ namespace Okey.Game
                     return king.Stage == KingStage.Choosing ? king.Chooser : king.Stage == KingStage.Playing ? king.Turn : -1;
                 if (pis != null) return pis.Stage == PisStage.Playing ? pis.Turn : -1;
                 if (konken != null) return konken.Stage == KonkenStage.Playing ? konken.Turn : -1;
-                return DiceTurn;
+                return boardGame != null ? boardGame.Turn : DiceTurn;
             }
         }
 
         bool HandOverNow => batak?.Stage == BatakStage.HandOver || king?.Stage == KingStage.HandOver ||
             pis?.Stage == PisStage.HandOver || konken?.Stage == KonkenStage.HandOver || DiceHandOver;
         bool MatchOverNow => batak?.Stage == BatakStage.MatchOver || king?.Stage == KingStage.MatchOver ||
-            pis?.Stage == PisStage.MatchOver || konken?.Stage == KonkenStage.MatchOver || DiceMatchOver;
+            pis?.Stage == PisStage.MatchOver || konken?.Stage == KonkenStage.MatchOver || boardGame?.Over == true || DiceMatchOver;
         bool TrickComplete => batak != null ? batak.TrickComplete : king != null && king.TrickComplete;
 
         string LastError => batak?.LastError ?? king?.LastError ?? pis?.LastError ?? konken?.LastError ?? "Bu hamle yapılamaz.";
@@ -164,6 +171,7 @@ namespace Okey.Game
                 return true;
             }
             if (IsDice) return HandleDice(s, cmd, now);
+            if (IsBoard) return HandleBoard(s, cmd, now);
             bool ok = false;
             int[] ids = cmd.ids ?? new int[0];
             switch (cmd.kind)
@@ -203,6 +211,7 @@ namespace Okey.Game
         public bool Tick(float now)
         {
             if (IsDice) return TickDice(now);
+            if (IsBoard) return TickBoard(now);
             bool changed = false;
             if (MatchOverNow)
             {
@@ -264,7 +273,7 @@ namespace Okey.Game
 
         public float TimeLeft(float now)
         {
-            if (rules.TurnSeconds <= 0 || Turn < 0 || !human(Turn)) return -1f;
+            if (rules.TurnSeconds <= 0 || IsBoard || Turn < 0 || !human(Turn)) return -1f;
             return Math.Max(0f, rules.TurnSeconds - (now - turnStarted));
         }
 
@@ -274,7 +283,7 @@ namespace Okey.Game
             if (king != null) return king.Winners ?? new int[0];
             if (pis != null) return pis.Winner >= 0 ? new[] { pis.Winner } : new int[0];
             if (konken != null) return konken.Winner >= 0 ? new[] { konken.Winner } : new int[0];
-            return DiceWinners();
+            return boardGame != null ? boardGame.Winners : DiceWinners();
         }
 
         void Settle()
@@ -338,6 +347,7 @@ namespace Okey.Game
                 wallet = (int[])wallet.Clone(), net = (int[])net.Clone(), winners = MatchOverNow ? Winners() : new int[0]
             };
             if (IsDice) { FillDice(info, me); return info; }
+            if (IsBoard) { FillBoard(info, me); return info; }
             info.handCounts = new int[n];
             if (batak != null) FillBatak(info, me);
             else if (king != null) FillKing(info, me);

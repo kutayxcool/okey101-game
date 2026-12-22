@@ -307,6 +307,7 @@ namespace Okey.Game
                     case Intent.CardPlay: case Intent.CardBid: case Intent.CardChoose: case Intent.CardBury: case Intent.CardDraw:
                     case Intent.CardPass: case Intent.CardTakeDiscard: case Intent.CardUndo: case Intent.CardOpen: case Intent.CardMeld:
                     case Intent.CardLayOff: case Intent.CardDiscard: case Intent.DiceRoll: case Intent.DiceMove:
+                    case Intent.BoardMove: case Intent.BoardResign: case Intent.BoardDraw:
                         if (parlor.Handle(s, cmd, session.Now)) Publish();
                         return;
                     case Intent.NewMatch:

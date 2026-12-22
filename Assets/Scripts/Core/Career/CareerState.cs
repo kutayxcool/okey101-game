@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 
 namespace Okey.Core.Career
 {
-    public enum CareerPhase { Playing, Lost, Won }
+    // Free: dört ödeme yapıldı, oyuncu borçsuz devam ediyor.
+    public enum CareerPhase { Playing, Lost, Won, Free }
 
     // Kayda yazılan düz veri (JsonUtility ile saklanır; alan adları kayıt biçimidir).
     [Serializable]
@@ -20,6 +22,19 @@ namespace Okey.Core.Career
         public long won, lost;
         public int lastStake;
         public bool introSeen;
+
+        // Kariyer genişlemesi. Eski kayıtlarda bu alanlar yoktur ve başlangıç değerleriyle açılır.
+        public int level;                                  // 0 normal, 1 zor (borç her hafta büyür)
+        public int fame, streak, bestStreak;
+        public int diceToday;                              // bugün oynanan zar maçı
+        public int place;                                  // CareerPlace: oyuncunun bulunduğu semt
+        public bool cellarSeen, casinoSeen;                // gizli alt kata ve Risk - Rich'e bir kez girildi
+        public List<int> goods = new List<int>();          // satın alınan eşyalar (CareerGoods.All sırası)
+        public int[] beaten = new int[CareerRegulars.Count];   // müdavim başına galibiyet
+        public int[] rematch = new int[CareerRegulars.Count];  // rövanş günü + 1 (0: yok)
+        public int[] rematchStake = new int[CareerRegulars.Count];
+        public int quest, questTarget, questStep, questDay = -1; // Cemal Dayı'nın bugünkü işi
+        public int questsDone, bestScore;
     }
 
     // Bir sabahın dökümü: ekrandaki "yeni gün" kartı bunu gösterir.
@@ -30,9 +45,14 @@ namespace Okey.Core.Career
         public readonly int Paid;        // bu sabah kapıda alınan
         public readonly long Missing;    // ödenemeyen kısım (oyun bitti)
         public readonly CareerPhase Phase;
+        public readonly IReadOnlyList<int> Seized; // hacze giden eşyalar (CareerGoods.All sırası)
+        public readonly int Fame;                  // evin getirdiği günlük ün
 
-        public MorningReport(int allowance, bool debtDay, int paid, long missing, CareerPhase phase)
+        public MorningReport(int allowance, bool debtDay, int paid, long missing, CareerPhase phase,
+            IReadOnlyList<int> seized = null, int fame = 0)
         {
+            Seized = seized ?? Array.Empty<int>();
+            Fame = fame;
             Allowance = allowance;
             DebtDay = debtDay;
             Paid = paid;
@@ -43,12 +63,16 @@ namespace Okey.Core.Career
 
     /// <summary>
     /// Kariyer modunun kuralları: 1.000 ile pazartesi sabahı başlanır, her sabah 1.000 gelir,
-    /// her pazartesi sabahı 25.000 ödenir. Dört hafta ödeyen kazanır, bir kez ödeyemeyen kaybeder.
+    /// her pazartesi sabahı 25.000 ödenir. Dört hafta ödeyen kazanır ve isterse borçsuz sürdürür. Para yetmezse
+    /// önce evdeki eşyalara haciz gelir; o da yetmezse kariyer biter.
+    /// Ün ve bahis sınırları CareerState.Fame.cs, semtler ve yolculuk CareerState.Places.cs içindedir.
     /// </summary>
-    public sealed class CareerState
+    public sealed partial class CareerState
     {
-        public const int StartMoney = 1000, DailyMoney = 1000, WeeklyDebt = 25000, Weeks = 4, MinStake = 500;
+        public const int StartMoney = 1000, DailyMoney = 1000, WeeklyDebt = 25000, Weeks = 4, MinStake = 500, MaxStake = 100000;
+        public static readonly int[] HardDebts = { 25000, 40000, 60000, 100000 };
         public const int WakeMinute = 8 * 60;      // sabah 08:00
+        public const int RestedMinute = 7 * 60;    // sağlam yatakta uyuyan bir saat erken kalkar
         public const int CloseMinute = 26 * 60;    // kıraathane gece 02:00'de yeni masa açmaz
         public const int DayEnd = 32 * 60;         // uyumadan sabah 08:00 olursa gün kendiliğinden döner
         public static readonly string[] DayNames = { "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar" };
@@ -60,11 +84,29 @@ namespace Okey.Core.Career
             Data = data ?? new CareerData();
             Data.day = Math.Max(0, Data.day);
             Data.money = Math.Max(0, Data.money);
-            Data.owed = Math.Max(0, Math.Min(WeeklyDebt, Data.owed));
-            Data.minute = Math.Max(WakeMinute, Math.Min(DayEnd, Data.minute));
+            Data.owed = Math.Max(0, Math.Min(DebtFor(Week), Data.owed));
+            Data.goods ??= new List<int>();
+            CareerRegulars.Fit(ref Data.beaten);
+            CareerRegulars.Fit(ref Data.rematch);
+            CareerRegulars.Fit(ref Data.rematchStake);
+            Data.minute = Math.Max(RestedMinute, Math.Min(DayEnd, Data.minute));
         }
 
+        /// <summary>Yeni kariyer. Zor oynayışta haftalık borç her hafta büyür.</summary>
+        public static CareerState New(int level)
+        {
+            var s = new CareerState(new CareerData { level = Math.Max(0, Math.Min(1, level)) });
+            s.Data.owed = s.DebtFor(1);
+            return s;
+        }
+
+        public bool Hard => Data.level > 0;
+        public int DebtFor(int week) => Hard ? HardDebts[Math.Max(1, Math.Min(Weeks, week)) - 1] : WeeklyDebt;
+
         public CareerPhase Phase => (CareerPhase)Data.phase;
+        /// <summary>Gün dönüyor, masaya oturulabiliyor: borçlu kariyer ya da borçsuz devam.</summary>
+        public bool Running => Phase is CareerPhase.Playing or CareerPhase.Free;
+        public bool Free => Phase == CareerPhase.Free;
         public long Money => Data.money;
         public int Owed => Data.owed;
         public int Week => Math.Min(Weeks, Data.day / 7 + 1);
@@ -91,6 +133,8 @@ namespace Okey.Core.Career
             RoomRules.Tavla => 45,
             RoomRules.BuyukZar => 15,
             RoomRules.Barbut => 15,
+            RoomRules.Satranc => 40,
+            RoomRules.Dama => 30,
             _ => 0
         };
 
@@ -101,19 +145,21 @@ namespace Okey.Core.Career
             PistiFour = true, PistiTarget = 101, BatakVariant = 0, BatakHands = 5, TurnSeconds = 0
         };
 
-        public bool Open => Data.minute < CloseMinute;
 
         /// <summary>Bu bahisle masaya oturulabilir mi? Oturulamıyorsa sebebini söyler.</summary>
-        public bool CanPlay(int game, int stake, out string reason)
+        public bool CanPlay(int game, int stake, out string reason, CareerVenue venue = CareerVenue.Cicek)
         {
             reason = null;
-            if (Phase != CareerPhase.Playing) reason = "Kariyer bitti.";
+            int min = MinStakeAt(venue), cap = StakeCap(game);
+            if (!Running) reason = "Kariyer bitti.";
             else if (Seated) reason = "Zaten bir masadasın.";
-            else if (Duration(game) == 0) reason = "Bu oyun kıraathanede oynanmıyor.";
-            else if (!Open) reason = "Kıraathane kapanıyor, yeni masa açılmaz. Eve gidip uyu.";
-            else if (Data.money < MinStake) reason = "Masaya en az 500 koymalısın. Sabahki parayı bekle.";
-            else if (stake < MinStake) reason = "En az bahis 500.";
+            else if (!Offers(venue, game)) reason = "Bu oyun burada oynanmıyor.";
+            else if (!IsOpen(venue)) reason = ClosedReason(venue);
+            else if (IsDice(game) && DiceLeft == 0) reason = $"Bugünlük zar hakkın bitti (günde {DicePerDay} maç). Yarın gel.";
+            else if (Data.money < min) reason = $"Masaya en az {min} koymalısın. Sabahki parayı bekle.";
+            else if (stake < min) reason = $"En az bahis {min}.";
             else if (stake > Data.money) reason = "Cebinde o kadar para yok.";
+            else if (stake > cap) reason = IsDice(game) ? $"Zar masasında en çok {cap} oynanır. Ünün arttıkça sınır yükselir." : $"En çok bahis {cap}.";
             return reason == null;
         }
 
@@ -121,14 +167,15 @@ namespace Okey.Core.Career
         /// Masaya oturur: bahis cepten çıkar, oyunun süresi saate eklenir. Oyun yarıda bırakılırsa
         /// (ya da uygulama kapanırsa) bahis geri gelmez.
         /// </summary>
-        public bool Sit(int game, int stake)
+        public bool Sit(int game, int stake, CareerVenue venue = CareerVenue.Cicek)
         {
-            if (!CanPlay(game, stake, out _)) return false;
+            if (!CanPlay(game, stake, out _, venue)) return false;
             Data.money -= stake;
             Data.pendingStake = stake;
             Data.lastStake = stake;
             Data.minute = Math.Min(DayEnd, Data.minute + Duration(game));
             Data.games++;
+            if (IsDice(game)) Data.diceToday++;
             return true;
         }
 
@@ -136,21 +183,26 @@ namespace Okey.Core.Career
         /// Maç bitti: <paramref name="net"/> bahis düşülmüş net sonuçtur (kazanç artı, kayıp eksi).
         /// Tavlada mars bir bahis daha götürebilir; cep sıfırın altına inmez.
         /// </summary>
-        public void Finish(int net)
+        /// <returns>Kazanılan ün.</returns>
+        public int Finish(int net)
         {
-            if (!Seated) return;
-            Data.money = Math.Max(0, Data.money + Data.pendingStake + (long)net);
+            if (!Seated) return 0;
+            int stake = Data.pendingStake;
+            Data.money = Math.Max(0, Data.money + stake + (long)net);
             Data.pendingStake = 0;
             if (net > 0) { Data.wins++; Data.won += net; }
             else Data.lost -= net;
+            return CountFame(stake, net);
         }
 
-        /// <summary>Masadan maç bitmeden kalktı: bahis masada kalır.</summary>
+        /// <summary>Masadan maç bitmeden kalktı: bahis masada kalır, ün düşer.</summary>
         public void Forfeit()
         {
             if (!Seated) return;
             Data.lost += Data.pendingStake;
             Data.pendingStake = 0;
+            Data.streak = 0;
+            AddFame(-FleePenalty);
         }
 
         /// <summary>Oyun hiç başlayamadı (bağlantı hatası): bahis ve süre geri verilir.</summary>
@@ -159,8 +211,9 @@ namespace Okey.Core.Career
             if (!Seated) return;
             Data.money += Data.pendingStake;
             Data.pendingStake = 0;
-            Data.minute = Math.Max(WakeMinute, Data.minute - Duration(game));
+            Data.minute = Math.Max(RestedMinute, Data.minute - Duration(game));
             Data.games = Math.Max(0, Data.games - 1);
+            if (IsDice(game)) Data.diceToday = Math.Max(0, Data.diceToday - 1);
         }
 
         /// <summary>Bu haftanın borcundan öder; ödenen tutarı döndürür.</summary>
@@ -176,31 +229,90 @@ namespace Okey.Core.Career
         /// <summary>Dolaşırken geçen süre. Sabah olduysa true döner; çağıran Morning() ile günü döndürür.</summary>
         public bool Pass(float minutes)
         {
-            if (Phase != CareerPhase.Playing || Seated) return false;
+            if (!Running || Seated) return false;
             Data.minute = Math.Min(DayEnd, Data.minute + Math.Max(0, minutes));
             return Data.minute >= DayEnd;
         }
 
-        /// <summary>Yeni sabah: günlük para gelir, pazartesiyse borç kapıda tahsil edilir.</summary>
-        public MorningReport Morning()
+        /// <summary>
+        /// Yeni sabah: günlük para gelir, pazartesiyse borç kapıda tahsil edilir. Para yetmezse eşyalar yarı
+        /// fiyatına sayılır; borç yine kapanmazsa kariyer biter ve eşyalar evde kalır.
+        /// </summary>
+        public MorningReport Morning(bool slept = true)
         {
-            if (Phase != CareerPhase.Playing) return new MorningReport(0, false, 0, 0, Phase);
+            if (!Running) return new MorningReport(0, false, 0, 0, Phase);
             Forfeit();
             Data.day++;
-            Data.minute = WakeMinute;
+            Data.minute = slept && Owns(CareerGoods.Bed) ? RestedMinute : WakeMinute;
             Data.money += DailyMoney;
-            if (Data.day % 7 != 0) return new MorningReport(DailyMoney, false, 0, 0, Phase);
+            Data.diceToday = 0;
+            int fame = HomeFame;
+            AddFame(fame);
+            if (Free || Data.day % 7 != 0) return new MorningReport(DailyMoney, false, 0, 0, Phase, null, fame);
 
             int paid = Pay(Data.owed);
+            var seized = Seize();
             if (Data.owed > 0)
             {
                 Data.phase = (int)CareerPhase.Lost;
-                return new MorningReport(DailyMoney, true, paid, Data.owed, Phase);
+                return new MorningReport(DailyMoney, true, paid, Data.owed, Phase, seized, fame);
             }
             Data.paidWeeks++;
-            if (Data.paidWeeks >= Weeks) Data.phase = (int)CareerPhase.Won;
-            else Data.owed = WeeklyDebt;
-            return new MorningReport(DailyMoney, true, paid, 0, Phase);
+            if (Data.paidWeeks >= Weeks)
+            {
+                Data.phase = (int)CareerPhase.Won;
+                Data.bestScore = Math.Max(Data.bestScore, Score);
+            }
+            else Data.owed = DebtFor(Week);
+            return new MorningReport(DailyMoney, true, paid, 0, Phase, seized, fame);
         }
+
+        // Borcu tek başına kapatan en ucuz eşya, yoksa en değerlisi alınır; artan para cebe girer.
+        List<int> Seize()
+        {
+            var taken = new List<int>();
+            if (Data.owed == 0) return taken;
+            long worth = 0;
+            foreach (int id in Data.goods) worth += CareerGoods.SeizeValue(id);
+            if (worth < Data.owed) return taken;
+            while (Data.owed > 0)
+            {
+                int pick = -1;
+                foreach (int id in Data.goods)
+                {
+                    int value = CareerGoods.SeizeValue(id);
+                    if (value == 0) continue;
+                    int best = pick < 0 ? 0 : CareerGoods.SeizeValue(pick);
+                    bool covers = value >= Data.owed, bestCovers = best >= Data.owed;
+                    if (pick < 0 || covers && (!bestCovers || value < best) || !covers && !bestCovers && value > best) pick = id;
+                }
+                Data.goods.Remove(pick);
+                taken.Add(pick);
+                Data.money += CareerGoods.SeizeValue(pick);
+                Pay(Data.owed);
+            }
+            return taken;
+        }
+
+        /// <summary>Dört ödemeden sonra borçsuz devam.</summary>
+        public void Continue()
+        {
+            if (Phase != CareerPhase.Won) return;
+            Data.phase = (int)CareerPhase.Free;
+            Data.owed = 0;
+        }
+
+        /// <summary>Kariyer puanı: para, ün, evin değeri, yenilen müdavimler ve kazanma oranı; zor oynayışta bir buçuk kat.</summary>
+        public int Score
+        {
+            get
+            {
+                long total = Math.Min(Data.money, 100000000) / 100 + Data.fame * 5L + CareerGoods.Worth(Data.goods) / 50
+                    + RegularsBeaten * 400L + WinRate * 20L + Data.paidWeeks * 500L;
+                return (int)Math.Min(int.MaxValue, Hard ? total * 3 / 2 : total);
+            }
+        }
+
+        public int WinRate => Data.games == 0 ? 0 : (int)Math.Round(100.0 * Data.wins / Data.games);
     }
 }

@@ -93,7 +93,8 @@ namespace Okey.Game
         CasinoBet, CasinoReady, CasinoInsure, CasinoMove, RouletteBet, RouletteClear, RouletteRepeat, CasinoRebuy,
         // Kart masaları (Batak, King, Pis Yedili, Konken) ve zar masaları.
         CardPlay, CardBid, CardChoose, CardBury, CardDraw, CardPass, CardTakeDiscard, CardUndo, CardOpen, CardMeld, CardLayOff, CardDiscard,
-        DiceRoll, DiceMove
+        DiceRoll, DiceMove,
+        BoardMove, BoardResign, BoardDraw
     }
 
     [Serializable]

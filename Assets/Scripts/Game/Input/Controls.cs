@@ -626,6 +626,7 @@ namespace Okey.Game
             }
             HoverPrompt = null;
             if (RoomRules.IsDiceGame(v.game)) { DiceInput(v, net, hit, m); return; }
+            if (RoomRules.IsBoardGame(v.game)) { BoardInput(v, net, hit, m); return; }
             if (app.CursorFree && app.OverHelpers(m.position.ReadValue())) { table.Hovered = -1; return; }
             bool left = m.leftButton.wasPressedThisFrame, right = m.rightButton.wasPressedThisFrame;
             bool mine = p.turnSeat == v.me;

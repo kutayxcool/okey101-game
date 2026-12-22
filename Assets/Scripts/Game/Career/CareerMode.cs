@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using Okey.Core;
 using Okey.Core.Career;
 using UnityEngine;
@@ -13,7 +14,7 @@ namespace Okey.Game
     /// </summary>
     internal static class CareerMode
     {
-        const string SaveKey = "okey_kariyer_v1";
+        const string SaveKey = "okey_kariyer_v1", BestKey = "okey_kariyer_rekor";
         internal const float MinutesPerSecond = .5f; // dolaşırken bir gerçek saniyede geçen oyun dakikası
 
         public static CareerState State { get; private set; }
@@ -37,9 +38,13 @@ namespace Okey.Game
             catch (ArgumentException) { return null; }
         }
 
+        /// <summary>Kariyeri en az bir kez bitirmiş oyuncunun en yüksek puanı; zor oynayış bununla açılır.</summary>
+        internal static int Best => Volatile ? State?.Data.bestScore ?? 0 : PlayerPrefs.GetInt(BestKey, 0);
+
         internal static void Save()
         {
             if (State == null || Volatile || Application.isBatchMode) return;
+            if (State.Data.bestScore > PlayerPrefs.GetInt(BestKey, 0)) PlayerPrefs.SetInt(BestKey, State.Data.bestScore);
             PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(State.Data));
             PlayerPrefs.Save();
         }
@@ -47,9 +52,9 @@ namespace Okey.Game
         // ---------- Başlatma ve çıkış ----------
 
         /// <summary>Ev açıldıktan sonra çağrılır (Interface.EnterCareer).</summary>
-        internal static void Begin(Interface ui, bool fresh)
+        internal static void Begin(Interface ui, bool fresh, int level = 0)
         {
-            State = (fresh ? null : Peek()) ?? new CareerState();
+            State = (fresh ? null : Peek()) ?? CareerState.New(level);
             runner = HouseMode.Root.gameObject.AddComponent<CareerRunner>();
             string note = null;
             if (State.Seated)
@@ -102,6 +107,9 @@ namespace Okey.Game
         float saveAt;
         int shownMinute = -1, warned = -1;
 
+        readonly List<CareerTable> tables = new();
+        internal IReadOnlyList<CareerTable> Tables => tables;
+        internal int LastFame { get; private set; } // son maçın getirdiği ün
         internal bool Busy => busy;
         internal CareerSky Sky => sky;
 
@@ -114,15 +122,19 @@ namespace Okey.Game
             for (int i = 0; i < layout.TeaTables.Count; i++)
             {
                 int table = i;
-                var spot = layout.TeaTables[i].gameObject.AddComponent<HouseInteractable>();
-                string game = RoomRules.GameNames[Kiraathane.Tables[i].game];
-                spot.DynamicPrompt = () => S.Open ? game + " masasına otur" : "Kıraathane kapanıyor, yeni masa açılmaz";
-                spot.Use = () => { if (!busy) ui.CareerSitPanel(table); };
+                var spot = Kiraathane.Tables[i];
+                Add(new CareerTable
+                {
+                    Game = spot.game, Venue = CareerVenue.Cicek, Spot = layout.TeaTables[i],
+                    At = Kiraathane.Center + Quaternion.Euler(0, Kiraathane.Yaw, 0) * new Vector3(spot.play.x, 0, spot.play.y),
+                    Yaw = Kiraathane.Yaw + spot.playYaw,
+                    Clear = seated => Kiraathane.ClearFor(layout, table, seated)
+                });
             }
             ui.BuildCareer();
             sky.Apply(S.Data.minute);
             Refresh();
-            if (S.Phase != CareerPhase.Playing) ui.CareerEndPanel();
+            if (!S.Running) ui.CareerEndPanel();
             else if (!S.Data.introSeen)
             {
                 S.Data.introSeen = true;
@@ -130,7 +142,18 @@ namespace Okey.Game
                 ui.CareerIntro();
             }
             else if (note != null) ui.Toast(note);
-            else ui.Toast($"{S.DayName}, saat {S.Clock}. Borca {S.DaysLeft} gün var.");
+            else ui.Toast(S.Free ? $"{S.DayName}, saat {S.Clock}. Borcun yok." : $"{S.DayName}, saat {S.Clock}. Borca {S.DaysLeft} gün var.");
+        }
+
+        internal void Add(CareerTable table)
+        {
+            int index = tables.Count;
+            tables.Add(table);
+            var spot = table.Spot.gameObject.AddComponent<HouseInteractable>();
+            string game = RoomRules.GameNames[table.Game];
+            spot.DynamicPrompt = () => !S.IsOpen(table.Venue) ? S.ClosedReason(table.Venue)
+                : CareerState.IsDice(table.Game) && S.DiceLeft == 0 ? game + ": bugünlük zar hakkın bitti" : game + " masasına otur";
+            spot.Use = () => { if (!busy) ui.CareerSitPanel(index); };
         }
 
         internal void Close()
@@ -146,6 +169,14 @@ namespace Okey.Game
             ui.CareerHud();
         }
 
+        /// <summary>Dört ödemeyi yapan oyuncu aynı evde, borçsuz sürdürür.</summary>
+        internal void KeepGoing()
+        {
+            S.Continue();
+            MoneyChanged();
+            HouseInteraction.Instance?.Stand();
+        }
+
         internal void MoneyChanged()
         {
             CareerMode.Save();
@@ -154,7 +185,7 @@ namespace Okey.Game
 
         void Update()
         {
-            if (Table >= 0 || busy || S.Phase != CareerPhase.Playing) return;
+            if (Table >= 0 || busy || !S.Running) return;
             var keys = Keyboard.current;
             if (keys != null && keys.tabKey.wasPressedThisFrame && !ui.Typing) ui.ToggleCareerBook();
             if (HouseHud.Paused) return;
@@ -175,7 +206,7 @@ namespace Okey.Game
         void Warn()
         {
             int stage = S.Data.minute >= CareerState.CloseMinute ? 3 : S.Data.minute >= CareerState.CloseMinute - 60 ? 2
-                : S.Data.minute >= 20 * 60 && S.DaysLeft == 1 && S.Money + CareerState.DailyMoney < S.Owed ? 1 : 0;
+                : S.Data.minute >= 20 * 60 && !S.Free && S.DaysLeft == 1 && S.Money + CareerState.DailyMoney < S.Owed ? 1 : 0;
             int key = S.Data.day * 4 + stage;
             if (stage == 0 || key <= warned) return;
             warned = key;
@@ -191,10 +222,9 @@ namespace Okey.Game
 
         internal void Sit(int table, int stake)
         {
-            var game = Kiraathane.Tables[table].game;
             if (busy || Table >= 0) return;
-            if (!S.CanPlay(game, stake, out var why)) { ui.Toast(why); return; }
-            StartCoroutine(SitDown(table, game, stake));
+            if (!S.CanPlay(tables[table].Game, stake, out var why, tables[table].Venue)) { ui.Toast(why); return; }
+            StartCoroutine(SitDown(table, tables[table].Game, stake));
         }
 
         IEnumerator SitDown(int table, int game, int stake)
@@ -208,13 +238,12 @@ namespace Okey.Game
             Pocket = (int)Math.Min(int.MaxValue, S.Money);
             WalletShift = Pocket - StakeLedger.DefaultStartingWallet;
             waitNewMatch = false;
-            S.Sit(game, stake);
+            var spot = tables[table];
+            S.Sit(game, stake, spot.Venue);
             CareerMode.Save();
             Table = table;
-            var spot = Kiraathane.Tables[table];
-            var at = Kiraathane.Center + Quaternion.Euler(0, Kiraathane.Yaw, 0) * new Vector3(spot.play.x, 0, spot.play.y);
-            HouseMode.Suspend(at, Kiraathane.Yaw + spot.playYaw);
-            Kiraathane.ClearFor(HouseMode.Layout, table, true);
+            HouseMode.Suspend(spot.At, spot.Yaw);
+            spot.Clear?.Invoke(true);
             sky.Apply(S.Data.minute);
             ui.CareerHud();
             app.OpenCareerTable(CareerState.RulesFor(game, stake));
@@ -243,7 +272,7 @@ namespace Okey.Game
             }
             if (!over) { waitNewMatch = false; return; }
             if (waitNewMatch) return; // yeni maç istendi, bu hâlâ eski maçın görüntüsü
-            S.Finish(net);
+            LastFame = S.Finish(net);
             CareerMode.Save();
             Debug.Log($"OKEY kariyer sonuç oyun={v.game} net={net} para={S.Money}");
             ui.CareerResult(net);
@@ -252,9 +281,10 @@ namespace Okey.Game
         internal bool Rematch()
         {
             if (S.Seated) return false;
-            if (!S.Sit(Kiraathane.Tables[Table].game, S.Data.lastStake))
+            var spot = tables[Table];
+            if (!S.Sit(spot.Game, S.Data.lastStake, spot.Venue))
             {
-                S.CanPlay(Kiraathane.Tables[Table].game, S.Data.lastStake, out var why);
+                S.CanPlay(spot.Game, S.Data.lastStake, out var why, spot.Venue);
                 ui.Toast(why);
                 return false;
             }
@@ -271,16 +301,16 @@ namespace Okey.Game
             if (S.Seated)
             {
                 if (started) S.Forfeit();
-                else S.Refund(Kiraathane.Tables[Table].game);
+                else S.Refund(tables[Table].Game);
             }
-            Kiraathane.ClearFor(HouseMode.Layout, Table, false);
+            if (Table >= 0) tables[Table].Clear?.Invoke(false);
             Table = -1;
             ui.LeaveCareerTable();
             HouseMode.Resume();
             sky.Apply(S.Data.minute);
             MoneyChanged();
             if (!busy) StartCoroutine(Open());
-            if (stake > 0 && started) ui.Toast($"Maç bitmeden kalktın; {Interface.Cash(stake)} bahis masada kaldı.");
+            if (stake > 0 && started) ui.Toast($"Maç bitmeden kalktın; {Interface.Cash(stake)} bahis masada kaldı, ünün {CareerState.FleePenalty} düştü.");
         }
 
         IEnumerator Open()
@@ -295,19 +325,19 @@ namespace Okey.Game
 
         internal void Night(bool slept)
         {
-            if (!busy && Table < 0 && S.Phase == CareerPhase.Playing) StartCoroutine(NextDay(slept));
+            if (!busy && Table < 0 && S.Running) StartCoroutine(NextDay(slept));
         }
 
         IEnumerator NextDay(bool slept)
         {
             busy = true;
             yield return ui.CareerFade(1, slept ? 1.1f : .7f);
-            var report = S.Morning();
+            var report = S.Morning(slept);
             CareerMode.Save();
             sky.Apply(S.Data.minute);
             Refresh();
             Debug.Log($"OKEY kariyer sabah gün={S.Data.day} para={S.Money} borç={S.Owed} durum={report.Phase}");
-            if (report.Phase == CareerPhase.Playing)
+            if (S.Running)
             {
                 bool go = false;
                 ui.CareerMorning(report, slept, () => go = true);

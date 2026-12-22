@@ -1204,10 +1204,11 @@ namespace Okey.Game
                     ("♥ Batak", "4 çeşit, ihaleli", RoomRules.Batak), ("♛ King", "20 el, ceza ve koz", RoomRules.King),
                     ("7 Pis Yedili", "101'de elenir", RoomRules.PisYedili), ("♦ Konken", "51 ile açılır", RoomRules.Konken),
                 }, NotebookGreen),
-                ("ZAR", new[]
+                ("ZAR VE TAHTA", new[]
                 {
                     ("⚀ Büyük Zar", "En büyük atan alır", RoomRules.BuyukZar), ("⚅ Barbut", "6-6 kazanır, 1-1 yanar", RoomRules.Barbut),
-                    ("◐ Tavla", "2 kişi, mars iki kat", RoomRules.Tavla),
+                    ("◐ Tavla", "2 kişi, mars iki kat", RoomRules.Tavla), ("♚ Satranç", "2 kişi, 10 dakika", RoomRules.Satranc),
+                    ("● Türk Daması", "2 kişi, 10 dakika", RoomRules.Dama),
                 }, NotebookDeep),
                 ("KUMAR", new[]
                 {
