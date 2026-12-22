@@ -1225,6 +1225,8 @@ namespace Okey.Game
                 Outline(target.transform, Vector3.forward * .026f, new(.066f, .066f), false);
             else if (target.spot == Spot.RadioSkip)
                 Outline(target.transform, Vector3.forward * .026f, new(.102f, .032f), false);
+            else if (target.spot == Spot.DamaSquare)
+                Outline(target.transform, Vector3.up * .75f, new(DamaTable.SqSize * .84f, DamaTable.SqSize * .84f), true);
             else
                 Outline(target.transform, Vector3.up * (size.y * .5f + .003f), new(size.x, size.z), true);
             return target;

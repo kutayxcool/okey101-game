@@ -65,7 +65,7 @@ namespace Okey.Game
         float hide;
         string rackKey;
         int points, rackPairs, unmeldedNormal, unmeldedPairs;
-        bool tabPeeking, inspectingTable;
+        bool tabPeeking, inspectingTable, prevFreeCursor;
         readonly int[] yazBozTieOrder = { 0, 1, 2, 3 };
         int yazBozTieHand = -1;
 
@@ -911,6 +911,8 @@ namespace Okey.Game
 
         public void Menu()
         {
+            invitingFriendsInLobby = false;
+            app.Messaging?.SetActivePeer(null);
             CloseShowcase();
             if (!Application.isBatchMode && app.Stats != null && app.Stats.ClaimDaily(DateTime.Today))
                 Toast($"Günlük bedava fiş: +{CasinoHost.Money(PlayerStats.DailyChips)}");
@@ -922,11 +924,11 @@ namespace Okey.Game
 
             // Ana menü masanın ortasındaki yaz-boz defteridir (MenuNotebook).
             int requests = Math.Max(DebugFriendBadge, app.Friends != null ? app.Friends.Incoming().Count : 0);
+            int unreadMsgs = app.Messaging?.TotalUnreadCount ?? 0;
             var entries = new List<MenuNotebook.Entry>
             {
-                new() { Text = "Yerel ağ", Act = LanMenu },
-                new() { Text = "Online", Act = OnlineMenu },
-                new() { Text = "Arkadaşlar", Badge = requests, Act = FriendsPage },
+                new() { Text = "Klasik Oyunlar", Act = ClassicGamesMenu },
+                new() { Text = "Arkadaşlar", Badge = requests + unreadMsgs, Act = FriendsPage },
                 new() { Text = "Karakterim", Act = CharacterPage },
                 new() { Text = "Ayarlar", Act = () => Options(0) },
                 new() { Text = "Evim", Act = EnterHouse },
@@ -1180,7 +1182,7 @@ namespace Okey.Game
 
             Render();
             var updater = card.gameObject.AddComponent<FriendsPageUpdater>();
-            updater.Init(hub, Render);
+            updater.Init(hub, Render, app.Messaging);
         }
 
         void FriendRow(Transform parent, float y, FriendView v, int kind, FriendsHub hub)
@@ -1192,7 +1194,9 @@ namespace Okey.Game
             NoteLabel(row, v.name, -74, 11, 21, 330, NotebookDeep, 26, FontStyle.Bold, TextAnchor.MiddleLeft);
             string sub = kind == 0 ? "arkadaşlık isteği gönderdi" : kind == 2 ? "istek gönderildi"
                 : v.online ? "çevrimiçi · " + v.status + (string.IsNullOrEmpty(v.code) ? "" : " · " + v.code) : v.lastSeen;
-            NoteLabel(row, sub, -74, -12, 15, 330, v.online ? NotebookGreen : NotebookMuted, 22, FontStyle.Normal, TextAnchor.MiddleLeft);
+            string previewLine = kind == 1 ? app.Messaging?.LastPreview(v.id) : null;
+            if (!string.IsNullOrEmpty(previewLine)) sub = previewLine;
+            NoteLabel(row, sub, -104, -12, 14, 276, v.online ? NotebookGreen : NotebookMuted, 22, FontStyle.Normal, TextAnchor.MiddleLeft);
 
             async void Do(Func<System.Threading.Tasks.Task<string>> action, string done)
             {
@@ -1208,15 +1212,21 @@ namespace Okey.Game
                 NoteButton(row, "İptal", 0, () => Do(() => hub.Cancel(v.id), "İstek geri çekildi."), x: 226, w: 86, h: 36, inkHex: NotebookMuted, fontSize: 18);
             else
             {
-                if (v.online && !string.IsNullOrEmpty(v.code))
-                    NoteButton(row, "Katıl", 0, () => app.ConnectOnline(false, v.code), x: 146, w: 92, h: 36, inkHex: NotebookGreen, fontSize: 18);
+                int unread = app.Messaging?.UnreadCount(v.id) ?? 0;
+                bool canJoin = v.online && !string.IsNullOrEmpty(v.code);
+                if (canJoin)
+                    NoteButton(row, "Katıl", 0, () => app.ConnectOnline(false, v.code), x: 64, w: 72, h: 36, inkHex: NotebookGreen, fontSize: 16);
+                string msgLbl = unread > 0 ? $"✉ ({unread})" : "✉ Mesaj";
+                NoteButton(row, msgLbl, 0, () => FriendChatPage(v),
+                    x: canJoin ? 150 : 138, w: canJoin ? 94 : 108, h: 36,
+                    inkHex: unread > 0 ? NotebookRed : NotebookDeep, fontSize: 16, stamped: unread > 0, rimHex: "A8231B88");
                 Button remove = null;
                 bool armed = false;
                 remove = NoteButton(row, "Sil", 0, () =>
                 {
                     if (!armed) { armed = true; remove.GetComponentInChildren<Text>().text = "Emin?"; return; }
                     Do(() => hub.Remove(v.id), "Arkadaşlıktan çıkarıldı.");
-                }, x: 234, w: 74, h: 36, inkHex: NotebookRed, fontSize: 17);
+                }, x: 238, w: 68, h: 36, inkHex: NotebookRed, fontSize: 16);
             }
         }
 
@@ -1292,10 +1302,28 @@ namespace Okey.Game
             }
         }
 
+        // Klasik Oyunlar: tek çatı altında Yerel Ağ (LAN) ve Online (Masa Kodu) seçenekleri.
+        void ClassicGamesMenu()
+        {
+            NotebookPanel("Klasik Oyunlar", "YEREL AĞ  ·  ONLİNE", Menu);
+            NoteLabel(card, "Okey 101, Pişti, Dama, kart, zar ve kumar masalarına buradan gir.", 0, 232, 20, 560, NotebookInk, 34, FontStyle.Bold);
+            NoteRule(card, 204, 540);
+
+            NoteButton(card, "◆   Online (Masa Kodu)", 116, OnlineMenu,
+                x: 0, w: 480, h: 66, inkHex: NotebookGreen, fontSize: 30, stamped: true, rimHex: "175C3699");
+            NoteLabel(card, "Port açmadan internet üzerinden masa kur veya oda koduyla katıl", 0, 62, 17, 530, NotebookMuted, 28);
+
+            NoteButton(card, "◈   Yerel Ağ (LAN)", -36, LanMenu,
+                x: 0, w: 480, h: 66, inkHex: NotebookDeep, fontSize: 30, stamped: true, rimHex: "1B335C99");
+            NoteLabel(card, "Aynı Wi-Fi veya yerel ağdaki arkadaşlarınla IP üzerinden oyna", 0, -90, 17, 530, NotebookMuted, 28);
+
+            NoteLabel(card, "Tek kişilik oynamak için masa kurup doğrudan Başlat'a basabilirsin (botlar doldurur).", 0, -182, 16, 548, NotebookMuted, 32, FontStyle.Italic);
+        }
+
         // Yerel ağ: masa kurma ve IP ile katılma tek menüde.
         void LanMenu()
         {
-            NotebookPanel("Yerel Ağ", "AYNI AĞDA OYNA", Menu);
+            NotebookPanel("Yerel Ağ", "AYNI AĞDA OYNA", ClassicGamesMenu);
             NoteLabel(card, "Aynı Wi-Fi veya kablolu ağdaki arkadaşlarınla oyna.", 0, 232, 21, 560, NotebookInk, 34, FontStyle.Bold);
             NoteRule(card, 204, 540);
 
@@ -1312,7 +1340,7 @@ namespace Okey.Game
 
         public void OnlineMenu()
         {
-            NotebookPanel("Online Masa", "MASA KODU  ·  UNITY RELAY", Menu);
+            NotebookPanel("Online Masa", "MASA KODU  ·  UNITY RELAY", ClassicGamesMenu);
             NoteLabel(card, "Port açmadan, VPN olmadan arkadaşlarınla internetten oyna.", 0, 240, 19, 560, NotebookInk, 30, FontStyle.Bold);
 
             NoteLabel(card, "Oyuncu adı:", -186, 178, 22, 180, NotebookInk, 34, FontStyle.Bold, TextAnchor.MiddleLeft);
@@ -1438,9 +1466,17 @@ namespace Okey.Game
                         targetBtn.GetComponentInChildren<Text>().text = $"Hedef: {rules.PistiTarget} Sayı";
                     }, x: 140, w: 268, h: 48, inkHex: NotebookRed, fontSize: 20);
 
+                    Button pistiBotBtn = null;
+                    string PistiBotTxt() => "Bot: " + (prefs.difficulty == Difficulty.Easy ? "Kolay" : prefs.difficulty == Difficulty.Hard ? "Zor" : "Orta");
+                    pistiBotBtn = NoteButton(card, PistiBotTxt(), 150, () =>
+                    {
+                        prefs.difficulty = prefs.difficulty == Difficulty.Easy ? Difficulty.Normal : prefs.difficulty == Difficulty.Normal ? Difficulty.Hard : Difficulty.Easy;
+                        pistiBotBtn.GetComponentInChildren<Text>().text = PistiBotTxt();
+                    }, x: 0, w: 268, h: 42, inkHex: NotebookDeep, fontSize: 18);
+
                     NoteLabel(card, "Pişti 10, Vale piştisi 20 puan  ·  As ve Vale 1, Sinek 2'li 2, Karo 10'lu 3\n" +
                         "En çok kartı alan +3  ·  Vale yerdeki bütün kartları alır",
-                        0, 124, 17, 550, NotebookMuted, 56, FontStyle.Bold);
+                        0, 96, 16, 550, NotebookMuted, 48, FontStyle.Bold);
                 }
                 else
                 {
@@ -1609,39 +1645,23 @@ namespace Okey.Game
                     formatValue: v => $"{v:F2}",
                     onChanged: v => prefs.sensitivity = v);
 
-                Button botBtn = null;
-                botBtn = NoteButton(card, "Bot: " + new[] { "Kolay", "Normal", "Zor" }[(int)prefs.difficulty], -26, () =>
-                {
-                    prefs.difficulty = (Difficulty)(((int)prefs.difficulty + 1) % 3);
-                    prefs.Apply(true);
-                    botBtn.GetComponentInChildren<Text>().text = "Bot: " + new[] { "Kolay", "Normal", "Zor" }[(int)prefs.difficulty];
-                }, x: -140, w: 268, h: 50, inkHex: NotebookInk, fontSize: 20);
-
-                Button modeBtn = null;
-                modeBtn = NoteButton(card, "Mod: " + (prefs.mode == RuleMode.Strict ? "Klasik 101" : "Serbest"), -26, () =>
-                {
-                    prefs.mode = prefs.mode == RuleMode.Strict ? RuleMode.Free : RuleMode.Strict;
-                    prefs.Apply(true);
-                    modeBtn.GetComponentInChildren<Text>().text = "Mod: " + (prefs.mode == RuleMode.Strict ? "Klasik 101" : "Serbest");
-                }, x: 140, w: 268, h: 50, inkHex: NotebookInk, fontSize: 20);
-
                 Button finishBtn = null;
-                finishBtn = NoteButton(card, "Bitiş: " + Settings.FinishMoves[prefs.finishMove], -88, () =>
+                finishBtn = NoteButton(card, "Bitiş: " + Settings.FinishMoves[prefs.finishMove], -36, () =>
                 {
                     prefs.finishMove = (prefs.finishMove + 1) % 3;
                     prefs.Apply(true);
                     finishBtn.GetComponentInChildren<Text>().text = "Bitiş: " + Settings.FinishMoves[prefs.finishMove];
                 }, x: -140, w: 268, h: 50, inkHex: NotebookInk, fontSize: 20);
 
-                NoteButton(card, "★  Güncellemeler", -88, () => { if (TrySavePrefs()) UpdateScreen(); },
+                NoteButton(card, "★  Güncellemeler", -36, () => { if (TrySavePrefs()) UpdateScreen(); },
                     x: 140, w: 268, h: 50, inkHex: NotebookRed, fontSize: 20, stamped: true, rimHex: "A8231B88");
                 // Cüzdan: kumar masaları ve masa bahisleri için fiş. Arkadaş arası; istediğin kadar ekleyebilirsin.
                 string WalletTxt() => "Cüzdan: " + CasinoHost.Money(app.Stats?.CurrentBalance ?? 0);
-                var walletLbl = NoteLabel(card, WalletTxt(), -150, -152, 19, 250, NotebookGreen, 34, FontStyle.Bold, TextAnchor.MiddleLeft);
-                var chipField = NoteField("10000", -152, 150, 52, height: 44);
+                var walletLbl = NoteLabel(card, WalletTxt(), -150, -118, 19, 250, NotebookGreen, 34, FontStyle.Bold, TextAnchor.MiddleLeft);
+                var chipField = NoteField("10000", -118, 150, 52, height: 44);
                 chipField.contentType = InputField.ContentType.IntegerNumber;
                 chipField.characterLimit = 10;
-                NoteButton(card, "+ Fiş Ekle", -152, () =>
+                NoteButton(card, "+ Fiş Ekle", -118, () =>
                 {
                     if (!long.TryParse(chipField.text, out long add) || add <= 0) { Toast("Geçerli bir miktar yaz."); return; }
                     app.Stats?.Grant(add);
@@ -2047,7 +2067,9 @@ namespace Okey.Game
 
         public void Lobby(Snapshot v)
         {
-            NotebookPanel("Bekleme Odası", null, () => app.Leave());
+            cachedLobbySnapshot = v;
+            if (invitingFriendsInLobby) return;
+            NotebookPanel("Bekleme Odası", null, () => { invitingFriendsInLobby = false; app.Leave(); });
             string addresses = prefs.address;
             if (app.Host)
             {
@@ -2061,8 +2083,8 @@ namespace Okey.Game
             }
             if (app.Online && !string.IsNullOrEmpty(app.TableCode))
             {
-                NoteLabel(card, "MASA KODU:", -196, 260, 20, 150, NotebookMuted, 34, FontStyle.Bold, TextAnchor.MiddleLeft);
-                NoteLabel(card, app.TableCode, 0, 260, 34, 240, NotebookRed, 44, FontStyle.Bold);
+                NoteLabel(card, "ODA KODU:", -210, 260, 18, 126, NotebookMuted, 34, FontStyle.Bold, TextAnchor.MiddleLeft);
+                NoteLabel(card, app.TableCode, -70, 260, 32, 160, NotebookRed, 44, FontStyle.Bold);
                 Button copyBtn = null;
                 copyBtn = NoteButton(card, "Kopyala", 260, () =>
                 {
@@ -2070,7 +2092,9 @@ namespace Okey.Game
                     var lbl = copyBtn.GetComponentInChildren<Text>();
                     lbl.text = "Kopyalandı!";
                     app.StartCoroutine(ResetCopyLabel(lbl));
-                }, x: 204, w: 140, h: 44, inkHex: NotebookInk, fontSize: 19);
+                }, x: 74, w: 108, h: 42, inkHex: NotebookInk, fontSize: 17);
+                NoteButton(card, "✉ Arkadaşa Gönder", 260, () => RoomInviteFriendsPage(v),
+                    x: 204, w: 146, h: 42, inkHex: NotebookGreen, fontSize: 16, stamped: true, rimHex: "175C3688");
             }
             else
             {
@@ -2148,6 +2172,8 @@ namespace Okey.Game
 
         public void Play()
         {
+            invitingFriendsInLobby = false;
+            prevFreeCursor = app.CursorFree;
             if (cameraDrift) { cameraDrift.Active = false; cameraDrift.Focused = false; }
             app.MenuMusic?.SetMenuActive(false);
             Tiles.ReleaseList(previewTiles);
@@ -3690,7 +3716,21 @@ namespace Okey.Game
                 Lock();
                 return false;
             }
-            bool lostLock = !freeCursor && Cursor.lockState != CursorLockMode.Locked;
+            bool altHeld = Keyboard.current?.altKey.isPressed == true;
+            bool tableCursorGame = v.IsCasino || v.IsParlor || v.IsDama;
+            if (!Application.isBatchMode && !resume.activeSelf && !showScores && tableCursorGame)
+            {
+                // İmleci açık masalarda (Dama/Kumar/Kart/Zar) Alt basılıyken etrafa bakış için imleci anında kilitle;
+                // ESC duraklatma menüsü yalnızca ESC veya odak kaybıyla açılsın.
+                var wantLock = freeCursor ? CursorLockMode.None : CursorLockMode.Locked;
+                if (Cursor.lockState != wantLock)
+                {
+                    Cursor.lockState = wantLock;
+                    Cursor.visible = freeCursor;
+                }
+            }
+            bool lostLock = !freeCursor && !prevFreeCursor && !altHeld && !tableCursorGame && Cursor.lockState != CursorLockMode.Locked;
+            prevFreeCursor = freeCursor;
             bool away = !app.RadioOpen && !Application.isFocused || lostLock;
             if (!resume.activeSelf && (showScores || escPressed || away && !IgnoreFocus))
             {

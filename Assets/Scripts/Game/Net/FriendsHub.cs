@@ -94,6 +94,7 @@ namespace Okey.Game
         public string MyCode { get; private set; }
         public event Action Changed;
         public event Action<FriendView> FriendAlert;
+        public event Action<string, string, FriendChatPayload> IncomingChat;
 
         readonly Dictionary<string, (bool online, string code)> knownFriends = new();
         bool seededAlerts;
@@ -162,6 +163,7 @@ namespace Okey.Game
                     FriendsService.Instance.RelationshipAdded += _ => NotifyChanged();
                     FriendsService.Instance.RelationshipDeleted += _ => NotifyChanged();
                     FriendsService.Instance.PresenceUpdated += _ => NotifyChanged();
+                    FriendsService.Instance.MessageReceived += OnFriendMessage;
                     hooked = true;
                 }
                 Status = State.Ready;
@@ -215,6 +217,24 @@ namespace Okey.Game
             if (Status != State.Ready) return Array.Empty<Relationship>();
             try { return pick(FriendsService.Instance) ?? (IReadOnlyList<Relationship>)Array.Empty<Relationship>(); }
             catch (Exception) { return Array.Empty<Relationship>(); }
+        }
+
+        public string FriendName(string memberId)
+        {
+            if (string.IsNullOrEmpty(memberId)) return null;
+            foreach (var r in List(s => s.Friends))
+                if (r.Member?.Id == memberId) return r.Member.Profile?.Name;
+            return null;
+        }
+
+        void OnFriendMessage(Unity.Services.Friends.Notifications.IMessageReceivedEvent e)
+        {
+            if (e == null || string.IsNullOrEmpty(e.UserId)) return;
+            FriendChatPayload payload = null;
+            try { payload = e.GetAs<FriendChatPayload>(); }
+            catch (Exception ex) { Debug.LogWarning("OKEY arkadaş mesajı okunamadı: " + ex.Message); return; }
+            if (payload == null) return;
+            IncomingChat?.Invoke(e.UserId, FriendName(e.UserId), payload);
         }
 
         public List<FriendView> Friends()
@@ -340,19 +360,22 @@ namespace Okey.Game
 
 namespace Okey.Game
 {
-    // Arkadaşlar sayfası açıkken listeyi olaylarda ve 20 sn'de bir yeniden çizer ("son görülme" metni güncel kalsın).
+    // Arkadaşlar sayfası açıkken listeyi olaylarda ve 20 sn'de bir yeniden çizer ("son görülme" ve okunmamış mesajlar güncel kalsın).
     internal sealed class FriendsPageUpdater : MonoBehaviour
     {
         FriendsHub hub;
+        MessagingService messaging;
         System.Action render;
         float next;
         bool dirty;
 
-        public void Init(FriendsHub hub, System.Action render)
+        public void Init(FriendsHub hub, System.Action render, MessagingService messaging = null)
         {
             this.hub = hub;
+            this.messaging = messaging;
             this.render = render;
             if (hub) hub.Changed += MarkDirty;
+            if (messaging != null) messaging.Changed += MarkDirty;
             next = Time.unscaledTime + 20f;
         }
 
@@ -369,6 +392,7 @@ namespace Okey.Game
         void OnDestroy()
         {
             if (hub) hub.Changed -= MarkDirty;
+            if (messaging != null) messaging.Changed -= MarkDirty;
         }
     }
 }

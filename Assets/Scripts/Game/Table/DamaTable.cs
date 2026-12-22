@@ -14,7 +14,7 @@ namespace Okey.Game
         public const float Felt = .7625f;
         const float BoardThick = .022f;
         const float SurfaceY = Felt + BoardThick;
-        const float SqSize = .112f;
+        internal const float SqSize = .112f;
         const float PieceRadius = .041f;
         const float PieceH = .017f;
 
@@ -59,13 +59,13 @@ namespace Okey.Game
             audio.volume = .8f;
 
             BuildBoard();
-            selectedMarker = BuildRing("SeçiliKare", hlSelectedMat, .048f, .0035f);
-            hoverMarker = BuildRing("ÜzerindeKare", hlHoverMat, .046f, .0025f);
+            selectedMarker = BuildRing("SeçiliKare", hlSelectedMat, PieceRadius * 1.12f, .0026f);
+            hoverMarker = BuildRing("ÜzerindeKare", hlHoverMat, PieceRadius * 1.08f, .0022f);
             for (int sq = 0; sq < 64; sq++)
             {
                 var pos = SquareWorldLocal(sq);
-                targetMarkers[sq] = BuildDiscMarker($"Hedef_{sq}", pos + Vector3.up * .0022f, hlTargetMat, .026f);
-                mandatoryMarkers[sq] = BuildDiscMarker($"Zorunlu_{sq}", pos + Vector3.up * .0016f, hlMandatoryMat, .046f);
+                targetMarkers[sq] = BuildDiscMarker($"Hedef_{sq}", pos + Vector3.up * .0022f, hlTargetMat, .022f);
+                mandatoryMarkers[sq] = BuildDiscMarker($"Zorunlu_{sq}", pos + Vector3.up * .0016f, hlMandatoryMat, PieceRadius * 1.10f);
                 lastMoveMarkers[sq] = BuildTileOverlay($"SonHamle_{sq}", pos + Vector3.up * .0009f, hlLastMat);
             }
         }
@@ -207,7 +207,7 @@ namespace Okey.Game
 
         Transform BuildTileOverlay(string name, Vector3 pos, Material mat)
         {
-            var t = Box(root, pos, new Vector3(SqSize * .92f, .0012f, SqSize * .92f), 0xffffff, true);
+            var t = Box(root, pos, new Vector3(SqSize * .84f, .0010f, SqSize * .84f), 0xffffff, true);
             t.name = name;
             t.GetComponent<Renderer>().sharedMaterial = mat;
             t.gameObject.SetActive(false);
@@ -430,21 +430,17 @@ namespace Okey.Game
             {
                 foreach (int sq in legalTargets)
                     if ((uint)sq < 64 && targetMarkers[sq])
-                        targetMarkers[sq].localScale = new Vector3(.052f * pulse, .0022f, .052f * pulse);
+                        targetMarkers[sq].localScale = new Vector3(.044f * pulse, .0022f, .044f * pulse);
                 if (info.mandatoryCapture)
                 {
-                    float mPulse = 1f + .06f * Mathf.Sin(Time.time * 4.4f);
+                    float mPulse = 1f + .05f * Mathf.Sin(Time.time * 4.4f);
                     foreach (int sq in movableSet)
                         if ((uint)sq < 64 && sq != selectedSq && mandatoryMarkers[sq])
-                            mandatoryMarkers[sq].localScale = new Vector3(.092f * mPulse, .0022f, .092f * mPulse);
+                            mandatoryMarkers[sq].localScale = new Vector3(PieceRadius * 2.18f * mPulse, .0020f, PieceRadius * 2.18f * mPulse);
                 }
             }
-            if (hoverMarker)
-            {
-                bool showHover = info != null && info.stage == 0 && (uint)hoveredSq < 64 && hoveredSq != selectedSq;
-                hoverMarker.gameObject.SetActive(showHover);
-                if (showHover) hoverMarker.localPosition = SquareWorldLocal(hoveredSq) + Vector3.up * .0025f;
-            }
+            // Hover çerçevesi artık Board.Outline tarafından kareye tam oturan zarif ince çizgiyle çiziliyor.
+            if (hoverMarker && hoverMarker.gameObject.activeSelf) hoverMarker.gameObject.SetActive(false);
         }
 
         void ClearAllPieces()
