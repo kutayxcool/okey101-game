@@ -351,14 +351,30 @@ namespace Okey.Game
                 // Prevent the arm from ever folding backward behind the shoulder or into the camera.
                 if (target.z < shoulder.z + .09f) target.z = shoulder.z + .09f;
                 goal = Vector3.Lerp(goal, target, blend);
-                float dist = Vector3.Distance(shoulder, goal);
+
+                // Keep reaching hand/forearm cleanly OVER the wooden Okey rack (z ≈ -1.16, top y ≈ 0.98)
+                // instead of clipping straight through it while reaching toward the draw stack or table.
+                var solvedGoal = goal;
+                bool reachingOverRack = sign > 0 && target.z > -1.02f && goal.z > -1.34f && goal.z < -0.78f;
+                if (reachingOverRack)
+                {
+                    float overFactor = Mathf.Sin(Mathf.InverseLerp(-1.34f, -0.78f, goal.z) * Mathf.PI);
+                    float minClearY = 1.07f + overFactor * .08f;
+                    if (solvedGoal.y < minClearY) solvedGoal.y = Mathf.Lerp(solvedGoal.y, minClearY, overFactor);
+                }
+
+                float dist = Vector3.Distance(shoulder, solvedGoal);
                 float natural = (upperLength + lowerLength + palm) * .98f;
                 float wantStretch = dist > natural ? Mathf.Min(3.4f, dist / natural) : 1f;
                 stretch = Mathf.Lerp(stretch, wantStretch, Mathf.Min(1f, blend * 1.4f));
                 lower.localPosition = lowerRestPos * stretch;
                 hand.localPosition = handRestPos * stretch;
 
-                var elbow = TwoBoneIK.Solve(shoulder, goal, hint, upperLength * stretch, (lowerLength + palm) * stretch, out var grip);
+                // Raise the elbow hint slightly when reaching past the rack so the forearm clears the top edge.
+                var activeHint = sign > 0 && solvedGoal.z > -1.15f
+                    ? new Vector3(sign * .78f, -.38f, -.32f)
+                    : hint;
+                var elbow = TwoBoneIK.Solve(shoulder, solvedGoal, activeHint, upperLength * stretch, (lowerLength + palm) * stretch, out var grip);
                 var forearm = grip - elbow;
                 var foreDir = forearm.normalized;
                 ForearmWorld = seat.TransformDirection(foreDir);

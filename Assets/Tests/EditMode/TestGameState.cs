@@ -849,5 +849,19 @@ namespace Okey.Tests
             Assert.AreEqual(17, unmeldedNormal); // 5 + 5 + 7
             Assert.AreEqual(34, unmeldedPairs);  // 8 + 9 + 10 + 7
         }
+
+        [Test]
+        public void ArrangeBotRackAtEndSortsMeldsCleanly()
+        {
+            var game = new GameState(77);
+            while (game.Phase != Phase.HandEnd) NextTurn(game);
+            var before = game.View(1);
+            int expectedPoints = HandPlanner.PlanHand(before.Hand, before.Okey).Points;
+            game.ArrangeBotRackAtEnd(1);
+            var after = game.View(1);
+            var ids = after.Rack.Select(t => t?.Id ?? -1).ToArray();
+            Assert.AreEqual(expectedPoints, Scoring.RackMeldPoints(ids, after.Okey, out _));
+            CollectionAssert.AreEquivalent(before.Hand.Select(t => t.Id), ids.Where(id => id >= 0));
+        }
     }
 }

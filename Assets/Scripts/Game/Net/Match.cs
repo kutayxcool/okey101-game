@@ -1041,6 +1041,11 @@ namespace Okey.Game
                         turns++;
                         next = session.Now + Delay;
                     }
+                    if (e.Kind == EventKind.HandEnd)
+                    {
+                        for (int i = 0; i < 4; i++)
+                            if (seats[i].bot) game.ArrangeBotRackAtEnd(i);
+                    }
                     if (e.Kind == EventKind.Finalized) restart = session.Now + 10;
                     if (e.Kind == EventKind.Error)
                     {

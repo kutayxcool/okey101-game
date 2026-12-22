@@ -174,8 +174,8 @@ namespace Okey.Game
             sound = room.gameObject.AddComponent<AudioSource>();
             tileAudio = new TileAudio(app);
             ambience = new Ambience(room, v.map);
-            // Çaycı Cemal Dayı yalnızca Okey masasında dolaşır (kariyerdeki kıraathanenin kendi Cemal'i vardır: TeaMan).
-            if (!casinoMode && !parlorMode && !cardMode && !CareerMode.AtTable)
+            // Çaycı Cemal Dayı Okey ve Pişti masalarında dolaşır (kariyerdeki kıraathanenin kendi Cemal'i vardır: TeaMan).
+            if (!casinoMode && !parlorMode && !CareerMode.AtTable)
                 cemalDayi = new CemalDayiNpc(room, (servedSeat, remarkIdx) =>
                 {
                     if (app.Host && app.link)
@@ -343,7 +343,7 @@ namespace Okey.Game
                 if (prev != null && prev.occupied == c.occupied && prev.selected == c.selected &&
                     prev.flippedMask == c.flippedMask && prev.heldSlot == c.heldSlot && c.discards.SequenceEqual(prev.discards) &&
                     (c.remains?.Length ?? 0) == (prev.remains?.Length ?? 0) &&
-                    (me != i || (v.rack.SequenceEqual(old.rack) && old.table.Length == v.table.Length && !TableChanged(old.table, v.table))) && prev.avatar == c.avatar) continue;
+                    (me != i || (old.taken == v.taken && v.rack.SequenceEqual(old.rack) && old.table.Length == v.table.Length && !TableChanged(old.table, v.table))) && prev.avatar == c.avatar) continue;
                 Tiles.ReleaseList(seatTilesPool[i]);
                 if (tiles[i]) Object.Destroy(tiles[i].gameObject);
                 grips[i] = null;
@@ -368,6 +368,13 @@ namespace Okey.Game
                     // Klasik modda masadaki bir pere işlenebilen (işlek) taşın altına yeşil çizgi.
                     if (i == me && v.mode == RuleMode.Strict && v.rack[j] >= 0 && Islek(v.rack[j], v))
                         Box(rack, pos + new Vector3(0, -.053f, -.03f), new Vector3(.064f, .007f, .007f), 0x3BE27A, true).name = IslekMark;
+                    // Soldaki atık yığınından alınan taşı ıstakada altın çerçeve/şerit ile belirginleştir.
+                    if (i == me && v.taken >= 0 && v.rack[j] == v.taken)
+                    {
+                        Box(rack, pos + new Vector3(0, .054f, -.028f), new Vector3(.068f, .008f, .009f), 0xFFB833, true).name = TakenMark;
+                        Box(rack, pos + new Vector3(-.037f, 0, -.028f), new Vector3(.007f, .106f, .009f), 0xFFB833, true).name = TakenMark;
+                        Box(rack, pos + new Vector3(.037f, 0, -.028f), new Vector3(.007f, .106f, .009f), 0xFFB833, true).name = TakenMark;
+                    }
                 }
                 if (picking[i] && c.heldSlot >= 0)
                 {
@@ -447,7 +454,7 @@ namespace Okey.Game
             for (int k = 0; k < row.childCount; k++)
             {
                 var child = row.GetChild(k);
-                if (child.name == IslekMark) child.gameObject.SetActive(false);
+                if (child.name == IslekMark || child.name == TakenMark) child.gameObject.SetActive(false);
                 else if (child.gameObject.activeSelf) list.Add(child);
             }
             foreach (var tile in list)
@@ -489,6 +496,7 @@ namespace Okey.Game
         }
 
         const string IslekMark = "İşlek";
+        const string TakenMark = "YandanAlınan";
 
         internal static bool Islek(int id, Snapshot v)
         {
@@ -838,9 +846,9 @@ namespace Okey.Game
             {
                 target = kind switch
                 {
-                    EventKind.Draw => new Vector3(0, .90f, 0),
-                    EventKind.TakeDiscard => new Vector3(-Pile.x, .88f, Pile.z),
-                    EventKind.Discard => Pile + Vector3.up * .09f,
+                    EventKind.Draw => new Vector3(0, .96f, 0),
+                    EventKind.TakeDiscard => new Vector3(-Pile.x, .92f, Pile.z),
+                    EventKind.Discard => Pile + Vector3.up * .11f,
                     EventKind.Open or EventKind.Swap or EventKind.AddToMeld or EventKind.TakeFromMeld or EventKind.MoveMeld =>
                         (uint)meld < meldTargets.Length ? seats[s].InverseTransformPoint(meldTargets[meld]) + Vector3.up * .08f
                             : new Vector3(0, .84f, -.55f),
