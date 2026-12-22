@@ -45,7 +45,7 @@ namespace Okey.Game
             return "";
         }
 
-        // Cemal Dayı konuşunca oyuncunun 1/2/3 ile verebileceği cevaplar (Lines içindeki sıralar; sesli)
+        // Cemal Dayı konuşunca oyuncunun F1/F2/F3 ile verebileceği cevaplar (Lines içindeki sıralar; sesli)
         // ve Cemal Dayı'nın bunlara karşılığı. "Bir çay daha!" cevabında Cemal Dayı o oyuncuya çay getirir.
         public static readonly int[] CemalReplies = { 14, 9, 15 };
         public static readonly string[] CemalAnswers =
@@ -89,7 +89,11 @@ namespace Okey.Game
         Start, Pick, DrawStack, TakeDiscard, Drop, Discard, Meld, Swap, Select, OpenMelds,
         MoveRack, Prop, ConfirmEnd, NewHand, TakeFromMeld, MoveMeld, Emote, Reach, FlipTile, Radio,
         StubCigarette, FlickCigarette, SmokeRing, AutoArrange, NewMatch, AutoOpen, AutoLayoff, ServeTea, CemalReply, PlayCard,
-        Chat, ChangeSeat
+        Chat, ChangeSeat,
+        CasinoBet, CasinoReady, CasinoInsure, CasinoMove, RouletteBet, RouletteClear, RouletteRepeat, CasinoRebuy,
+        // Kart masaları (Batak, King, Pis Yedili, Konken) ve zar masaları.
+        CardPlay, CardBid, CardChoose, CardBury, CardDraw, CardPass, CardTakeDiscard, CardUndo, CardOpen, CardMeld, CardLayOff, CardDiscard,
+        DiceRoll, DiceMove
     }
 
     [Serializable]
@@ -135,6 +139,7 @@ namespace Okey.Game
         public const byte CigEmpty = 150; // Exact 15 seconds of holding B to finish a cigarette.
         public bool bot, confirmed;
         public int[] discards;
+        public int[] remains; // elde kalan taşlar, yalnızca el bitince gönderilir
         public int score, total, teamTotal, penalty;
         public int wallet, matchRank, matchPayout, matchNet;
         public Opening opening;
@@ -162,7 +167,7 @@ namespace Okey.Game
         public int rounds, handNumber, openThreshold, stake, map, tableSpot, turnSeconds;
         public float turnRemaining = -1f;
         public int[] handScoresFlat;
-        public bool teams, assisted, doubling, partnerDoubling, penalties;
+        public bool teams, assisted, doubling, partnerDoubling, penalties, houseRules;
 
         public Phase phase;
         public RuleMode mode;
@@ -176,6 +181,13 @@ namespace Okey.Game
         public bool pistiFour;
         public PistiInfo pisti;
         public bool IsPisti => game == RoomRules.Pisti;
+        public int casinoLimit;
+        public bool pokerTournament;
+        public CasinoInfo casino;
+        public bool IsCasino => RoomRules.IsCasinoGame(game);
+        public int batakVariant, batakHands;
+        public ParlorInfo parlor;
+        public bool IsParlor => RoomRules.IsParlorGame(game);
         public Face Wild => new Tile(indicator).IndicatorOkey();
 
         internal void SetRules(RoomRules rules)
@@ -187,12 +199,45 @@ namespace Okey.Game
             doubling = rules.Doubling;
             partnerDoubling = rules.PartnerDoubling;
             penalties = rules.Penalties;
+            houseRules = rules.HouseRules;
             map = rules.Map;
             tableSpot = rules.TableSpot;
             turnSeconds = rules.TurnSeconds;
             game = rules.Game;
             pistiTarget = rules.PistiTarget;
             pistiFour = rules.PistiFour;
+            casinoLimit = rules.CasinoLimit;
+            pokerTournament = rules.PokerTournament;
+            batakVariant = rules.BatakVariant;
+            batakHands = rules.BatakHands;
+        }
+
+        // Kart ve zar masaları: oyun durumu parlor içinde gider.
+        internal static Snapshot FromParlor(ParlorInfo info, int me, Chair[] chairs, int turns, RoomRules rules)
+        {
+            foreach (var c in chairs) c.discards ??= new int[0];
+            var state = new Snapshot
+            {
+                chairs = chairs, me = me, playing = true, turn = info.turnSeat, turns = turns, held = -1, taken = -1, winner = -1,
+                phase = Phase.MustDiscard, rack = Enumerable.Repeat(-1, 30).ToArray(), table = new Group[0],
+                handScoresFlat = new int[0], parlor = info
+            };
+            state.SetRules(rules);
+            return state;
+        }
+
+        // Kumar masası: okey alanları boş kalır, oyun durumu casino içinde gider.
+        internal static Snapshot FromCasino(CasinoInfo info, int me, Chair[] chairs, int turns, RoomRules rules)
+        {
+            foreach (var c in chairs) c.discards ??= new int[0];
+            var state = new Snapshot
+            {
+                chairs = chairs, me = me, playing = true, turn = info.turnSeat, turns = turns, held = -1, taken = -1, winner = -1,
+                phase = Phase.MustDiscard, rack = Enumerable.Repeat(-1, 30).ToArray(), table = new Group[0],
+                handScoresFlat = new int[0], casino = info
+            };
+            state.SetRules(rules);
+            return state;
         }
 
         // Pişti masası: okey alanları boş/nötr kalır, oyun durumu pisti içinde gider. Rakiplerin kartlarından yalnızca sayı.
@@ -243,6 +288,7 @@ namespace Okey.Game
                 for (int j = 0; j < 30; j++) if (p.Occupied[j]) c.occupied |= 1 << j;
                 c.selected &= c.occupied;
                 c.discards = p.Discards.Select(t => t.Id).ToArray();
+                c.remains = p.Remains?.Select(t => t?.Id ?? -1).ToArray();
                 c.score = p.HandScore ?? 0;
                 c.total = p.Total;
                 c.teamTotal = p.TeamTotal;

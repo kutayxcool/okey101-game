@@ -15,7 +15,7 @@ namespace Okey.Game
         const int TexW = 192, TexH = 256;
         static Mesh body;
         static Material ivory, ghost, ghostSnapped;
-        static MaterialPropertyBlock selection, clearBlock;
+        static MaterialPropertyBlock selection, clearBlock, glowBlock;
         static readonly Material[] faces = new Material[53];
         static readonly Stack<Transform> pool = new(128);
         static Transform poolHolder;
@@ -66,7 +66,7 @@ namespace Okey.Game
                 if (needed.Count == 0) { onProgress?.Invoke(1f); yield break; }
 
                 int doneBake = 0;
-                var buffers = new Color32[needed.Count][];
+                var buffers = new (Color32[] color, Color32[] normal)[needed.Count];
                 var task = System.Threading.Tasks.Task.Run(() =>
                 {
                     System.Threading.Tasks.Parallel.For(0, needed.Count, i =>
@@ -86,7 +86,7 @@ namespace Okey.Game
                 for (int i = 0; i < needed.Count; i++)
                 {
                     int key = needed[i];
-                    if (!faces[key] && buffers[i] != null)
+                    if (!faces[key] && buffers[i].color != null)
                         faces[key] = MaterialFromPixels(buffers[i]);
                     if ((i & 1) == 1 || i == needed.Count - 1)
                     {
@@ -143,6 +143,15 @@ namespace Okey.Game
             return t;
         }
 
+        // Yeni açılan taşın kısa parlaması: 0 normal, 1 en parlak.
+        public static void Glow(Transform tile, float amount)
+        {
+            if (!tile || !tile.TryGetComponent<MeshRenderer>(out var renderer)) return;
+            if (amount <= 0f) { renderer.SetPropertyBlock(clearBlock); return; }
+            glowBlock.SetColor("_BaseColor", Color.Lerp(new Color32(236, 227, 206, 255), new Color(1.5f, 1.3f, .72f), amount));
+            renderer.SetPropertyBlock(glowBlock);
+        }
+
         public static void Release(Transform tile)
         {
             if (!tile) return;
@@ -195,6 +204,7 @@ namespace Okey.Game
             selection = new MaterialPropertyBlock();
             selection.SetColor("_BaseColor", new Color32(255, 198, 96, 255));
             clearBlock = new MaterialPropertyBlock();
+            glowBlock = new MaterialPropertyBlock();
             ghost = new Material(Bootstrap.Current.glass);
             ghost.SetColor("_BaseColor", new Color(.98f, .86f, .38f, .46f));
             ghostSnapped = new Material(Bootstrap.Current.glass);
@@ -207,6 +217,7 @@ namespace Okey.Game
             var normals = new List<Vector3>();
             var uv = new List<Vector2>();
             var tris = new List<int>();
+            var tangents = new List<Vector4>();
             const int arc = 6, n = arc * 4, rings = 8;
             const float radius = .093f, halfThick = ThicknessRatio * .5f, bevel = .034f;
             // Work in tile widths, then compensate for the transform's aspect ratio.
@@ -240,10 +251,19 @@ namespace Okey.Game
                 uv.Add(Vector2.zero);
                 if (i > 0 && i < n - 1) tris.AddRange(new[] { back, back + i + 1, back + i });
             }
+            // Kazınmış yazının ışığı için teğetler (u ekseni taşın sağına bakar).
+            foreach (var normal in normals)
+            {
+                var side = Vector3.ProjectOnPlane(Vector3.right, normal);
+                if (side.sqrMagnitude < .01f) side = Vector3.ProjectOnPlane(Vector3.forward, normal);
+                side.Normalize();
+                tangents.Add(new Vector4(side.x, side.y, side.z, -1f));
+            }
             var m = new Mesh { name = "Taş" };
             m.SetVertices(verts);
             m.SetNormals(normals);
             m.SetUVs(0, uv);
+            m.SetTangents(tangents);
             m.SetTriangles(tris, 0);
             m.UploadMeshData(true);
             return m;
@@ -252,19 +272,28 @@ namespace Okey.Game
         // Smooth analytical SDF renderer for realistic engraved Okey tile typography.
         static Material Draw(Tile tile) => MaterialFromPixels(BakeFacePixels(tile));
 
-        static Material MaterialFromPixels(Color32[] pixels)
+        static Material MaterialFromPixels((Color32[] color, Color32[] normal) baked)
         {
+            var pixels = baked.color;
             var tex = new Texture2D(TexW, TexH, TextureFormat.RGBA32, true)
                 { wrapMode = TextureWrapMode.Clamp, anisoLevel = 8, filterMode = FilterMode.Trilinear };
             tex.SetPixels32(pixels);
             tex.Apply(true, true);
             var mat = new Material(ivory);
             mat.SetTexture("_BaseMap", tex);
+            var bump = new Texture2D(TexW, TexH, TextureFormat.RGBA32, true, true)
+                { wrapMode = TextureWrapMode.Clamp, anisoLevel = 4, filterMode = FilterMode.Trilinear };
+            bump.SetPixels32(baked.normal);
+            bump.Apply(true, true);
+            mat.SetTexture("_BumpMap", bump);
+            mat.SetFloat("_BumpScale", 1f);
+            mat.SetFloat("_Smoothness", .3f);
+            mat.EnableKeyword("_NORMALMAP");
             return mat;
         }
 
         // Thread-safe CPU SDF rasterizer (no UnityEngine object creation).
-        static Color32[] BakeFacePixels(Tile tile)
+        static (Color32[] color, Color32[] normal) BakeFacePixels(Tile tile)
         {
             var inkPalette = new[]
             {
@@ -324,7 +353,18 @@ namespace Okey.Game
                     pixels[row + px] = (Color32)col;
                 }
             }
-            return pixels;
+            // Oyuk derinliği SDF'den gelir: çizginin kenarında eğim, dibinde düzlük. x alfa, y yeşil kanalda (URP RG/AG açılımı).
+            var normals = new Color32[TexW * TexH];
+            float Depth(int x, int y) =>
+                Smooth(.0035f, -.0165f, sdfGrid[Mathf.Clamp(y, 0, TexH - 1) * TexW + Mathf.Clamp(x, 0, TexW - 1)]);
+            for (int py = 0; py < TexH; py++)
+                for (int px = 0; px < TexW; px++)
+                {
+                    float dx = Depth(px + 1, py) - Depth(px - 1, py), dy = Depth(px, py + 1) - Depth(px, py - 1);
+                    var n = new Vector3(dx * 1.9f, dy * 1.9f, 1f).normalized;
+                    normals[py * TexW + px] = new Color32(255, (byte)(n.y * 127f + 128f), 255, (byte)(n.x * 127f + 128f));
+                }
+            return (pixels, normals);
         }
 
         static float Smooth(float a, float b, float x)

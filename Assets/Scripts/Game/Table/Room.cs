@@ -6,11 +6,21 @@ namespace Okey.Game
 {
     internal static class Room
     {
+        // Yan masalardaki NPC müdavimleri (kalabalık). Performans için kapalı.
+        public static bool Crowds = false;
+
         const int Walnut = 0x633521, Oak = 0xb77944, Brass = 0xcb9950;
         // map: 0 Mahalle Kahvesi, 1 Cerrahpaşalılar Kahvehanesi, 2 Yazlık Çay Bahçesi (RoomRules.MapNames).
         // Ana masa, oyuncu lambaları, çay ocağı ve tavan lambası her haritada aynı yerdedir; Cemal Dayı'nın yolu değişmez.
-        public static void Build(Transform root, int map = 0, int tableSpot = 0)
+        public static void Build(Transform root, int map = 0, int tableSpot = 0, float[] casinoYaws = null, Vector3[] casinoShifts = null, int casinoShape = 0)
         {
+            if (CareerMode.AtTable)
+            {
+                // Kariyer: mekân zaten Çiçek Kıraathanesi'nin kendisidir (HouseMode.Suspend); yalnızca masa kurulur.
+                Lamp(root, true);
+                MainTable(root, casinoYaws, casinoShifts, casinoShape);
+                return;
+            }
             var venue = Root(root, "Mekan");
             ApplyTableSpot(venue, tableSpot);
             if (map == 1)
@@ -19,7 +29,7 @@ namespace Okey.Game
                 ClearNearbySideTables(venue);
                 Lamp(root, true);
                 TeaCorner(venue);
-                MainTable(root);
+                MainTable(root, casinoYaws, casinoShifts, casinoShape);
                 return;
             }
             if (map == 2)
@@ -28,7 +38,7 @@ namespace Okey.Game
                 ClearNearbySideTables(venue);
                 Lamp(root, true);
                 TeaCorner(venue);
-                MainTable(root);
+                MainTable(root, casinoYaws, casinoShifts, casinoShape);
                 return;
             }
             // Moody dim Turkish coffeehouse ambient & smoky exponential fog fading distant walls into darkness.
@@ -85,7 +95,7 @@ namespace Okey.Game
             if (fan) fan.gameObject.AddComponent<CeilingFan>();
             if (!Place(venue, "wall_clock", new(.13f, 2.72f, 5.87f))) Clock(venue);
             TeaCorner(venue);
-            MainTable(root);
+            MainTable(root, casinoYaws, casinoShifts, casinoShape);
         }
 
         static void ApplyTableSpot(Transform venue, int tableSpot)
@@ -164,8 +174,9 @@ namespace Okey.Game
             }
         }
 
-        static void MainTable(Transform root)
+        static void MainTable(Transform root, float[] casinoYaws, Vector3[] casinoShifts = null, int casinoShape = 0)
         {
+            if (casinoYaws != null) { CasinoTable(root, casinoYaws, casinoShifts, casinoShape); return; }
             var wood = Current?.walnut;
             Block(root, new(0, .68f, 0), new(2.72f, .14f, 2.72f), wood, Walnut);
             Block(root, new(0, .753f, 0), new(2.56f, .014f, 2.56f), Current?.felt, 0x126049);
@@ -179,6 +190,147 @@ namespace Okey.Game
                 Chair(side, 1.87f);
                 SeatLamp(side);
             }
+        }
+
+        // Kumar masası: yuvarlak ceviz gövde, yeşil çuha, deri kol yastığı; koltuklar verilen açılarda.
+        // Poker masası stadyum (oval), rulet masası uzun dikdörtgen biçimlidir; koltuklar kenarın çevresine kaydırılır.
+        public const float CasinoRadius = 1.3f;
+        static void CasinoTable(Transform root, float[] yaws, Vector3[] shifts, int shape)
+        {
+            var top = Root(root, "KumarMasası");
+            if (shape != 0) ShapedTable(top, shape);
+            else
+            {
+                var wood = Current?.walnut ? Current.walnut : Paint(Walnut);
+                const float R = CasinoRadius * 1000f;
+                // Lathe milimetre ister.
+                Vessel(top, "Gövde", Lathe(new Vector2(20, 600), new Vector2(R * .55f, 600), new Vector2(R - 60, 640),
+                    new Vector2(R - 10, 700), new Vector2(R - 150, 704)), wood);
+                Vessel(top, "KolYastığı", Lathe(new Vector2(R - 150, 704), new Vector2(R - 40, 706), new Vector2(R, 730), new Vector2(R + 8, 760),
+                    new Vector2(R - 10, 786), new Vector2(R - 60, 798), new Vector2(R - 110, 790), new Vector2(R - 140, 772), new Vector2(R - 146, 766)),
+                    Leather());
+                Vessel(top, "AhşapŞerit", Lathe(new Vector2(R - 146, 766), new Vector2(R - 160, 767), new Vector2(R - 205, 765), new Vector2(R - 210, 762)), wood);
+                var felt = Disc(top, new(0, .754f, 0), (CasinoRadius - .2f) * 2f, .016f, 0x126049);
+                if (Current?.felt) felt.GetComponent<Renderer>().sharedMaterial = Current.felt;
+                Disc(top, new(0, .32f, 0), .22f, .58f, Walnut);
+                Disc(top, new(0, .03f, 0), .95f, .06f, Walnut);
+            }
+            for (int i = 0; i < yaws.Length; i++)
+            {
+                var side = Root(root, "Kenar");
+                side.localRotation = Quaternion.Euler(0, yaws[i], 0);
+                if (shifts != null) side.localPosition = shifts[i];
+                Chair(side, 1.87f);
+                SeatLamp(side);
+            }
+        }
+
+        static Material leather;
+        static Material Leather()
+        {
+            if (leather) return leather;
+            leather = new Material(Paint(0x1a1311)) { name = "Deri" };
+            if (leather.HasProperty("_Smoothness")) leather.SetFloat("_Smoothness", .55f);
+            return leather;
+        }
+
+        // Biçimli kumar masası (stadyum poker, yarım ay yirmibir ya da dikdörtgen rulet): ceviz etek, siyah deri kol yastığı,
+        // ahşap şerit, çuha ve bahis çizgisi.
+        static void ShapedTable(Transform top, int shape)
+        {
+            var wood = Current?.walnut ? Current.walnut : Paint(Walnut);
+            const int n = 160;
+            var path = new Vector3[n];
+            for (int i = 0; i < n; i++)
+            {
+                float a = i * Mathf.PI * 2f / n;
+                var d = new Vector2(Mathf.Sin(a), Mathf.Cos(a));
+                path[i] = new Vector3(d.x, 0, d.y) * TableLayout.Edge(shape, d);
+            }
+            // Köşeleri yumuşat (yarım ayın düz kenar köşeleri keskin kalmasın).
+            for (int pass = 0; pass < 6; pass++)
+            {
+                var copy = (Vector3[])path.Clone();
+                for (int i = 0; i < n; i++) path[i] = (copy[(i + n - 1) % n] + copy[i] * 2f + copy[(i + 1) % n]) * .25f;
+            }
+            var normals = new Vector3[n];
+            for (int i = 0; i < n; i++)
+            {
+                var t = path[(i + 1) % n] - path[(i + n - 1) % n];
+                var nn = new Vector3(t.z, 0, -t.x).normalized;
+                if (Vector3.Dot(nn, path[i]) < 0) nn = -nn;
+                normals[i] = nn;
+            }
+            // Profil: (kenardan dışarı uzaklık, yükseklik) metre; içten dışa, alttan üste.
+            Vessel(top, "Etek", Sweep(path, normals, new Vector2(-.75f, .60f), new Vector2(-.08f, .62f), new Vector2(-.01f, .70f), new Vector2(-.15f, .704f)), wood);
+            Vessel(top, "KolYastığı", Sweep(path, normals, new Vector2(-.15f, .704f), new Vector2(-.04f, .706f), new Vector2(0, .73f), new Vector2(.008f, .76f),
+                new Vector2(-.01f, .786f), new Vector2(-.06f, .798f), new Vector2(-.11f, .79f), new Vector2(-.14f, .772f), new Vector2(-.146f, .766f)), Leather());
+            Vessel(top, "AhşapŞerit", Sweep(path, normals, new Vector2(-.146f, .766f), new Vector2(-.16f, .767f), new Vector2(-.205f, .765f), new Vector2(-.21f, .7625f)), wood);
+            if (shape == 1) Vessel(top, "BahisÇizgisi", Sweep(path, normals, new Vector2(-.40f, .7632f), new Vector2(-.412f, .7632f)), Paint(0xd8b866));
+            var felt = Vessel(top, "Çuha", Fan(path, normals, -.205f, .7622f), Current?.felt ? Current.felt : Paint(0x126049));
+            // Ayaklar: sütunlar ve tabanları (rulet masasında uzun eksen boyunca iki tane).
+            var legs = shape == 1 ? new[] { new Vector3(0, 0, -.62f), new Vector3(0, 0, .62f) }
+                : shape == 3 ? new[] { new Vector3(-.95f, 0, 0), new Vector3(.95f, 0, 0) }
+                : new[] { new Vector3(0, 0, -.15f) };
+            foreach (var leg in legs)
+            {
+                Disc(top, leg + new Vector3(0, .32f, 0), .2f, .58f, Walnut);
+                Disc(top, leg + new Vector3(0, .03f, 0), .7f, .06f, Walnut);
+            }
+        }
+
+        static Mesh Sweep(Vector3[] path, Vector3[] normals, params Vector2[] profile)
+        {
+            int n = path.Length, m = profile.Length;
+            var points = new Vector3[n * m];
+            var uv = new Vector2[n * m];
+            var triangles = new int[(m - 1) * n * 6];
+            int index = 0;
+            float along = 0;
+            for (int j = 0; j < n; j++)
+            {
+                if (j > 0) along += Vector3.Distance(path[j], path[j - 1]);
+                for (int i = 0; i < m; i++)
+                {
+                    int a = i * n + j;
+                    points[a] = path[j] + normals[j] * profile[i].x + Vector3.up * profile[i].y;
+                    uv[a] = new Vector2(along * 2f, i / (float)(m - 1));
+                    if (i == 0) continue;
+                    int b = i * n + (j + 1) % n;
+                    triangles[index++] = a - n;
+                    triangles[index++] = b - n;
+                    triangles[index++] = a;
+                    triangles[index++] = a;
+                    triangles[index++] = b - n;
+                    triangles[index++] = b;
+                }
+            }
+            var mesh = new Mesh { vertices = points, uv = uv, triangles = triangles };
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        static Mesh Fan(Vector3[] path, Vector3[] normals, float inset, float y)
+        {
+            int n = path.Length;
+            var points = new Vector3[n + 1];
+            var uv = new Vector2[n + 1];
+            var triangles = new int[n * 3];
+            points[n] = new Vector3(0, y, 0);
+            uv[n] = new Vector2(.5f, .5f);
+            for (int j = 0; j < n; j++)
+            {
+                points[j] = path[j] + normals[j] * inset + Vector3.up * y;
+                uv[j] = new Vector2(points[j].x * .6f + .5f, points[j].z * .6f + .5f);
+                triangles[j * 3] = n;
+                triangles[j * 3 + 1] = j;
+                triangles[j * 3 + 2] = (j + 1) % n;
+            }
+            var mesh = new Mesh { vertices = points, uv = uv, triangles = triangles };
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
         }
 
         static void SeatLamp(Transform p)

@@ -27,3 +27,5 @@ Model: [VoxCPM2](https://huggingface.co/openbmb/VoxCPM2) (OpenBMB), Apache-2.0 l
 Her karakterin sesi yazılı bir tariften tasarlandı (`Tools/Voices/make_voices_voxcpm.py`), sözler o sesle
 duygu talimatıyla seslendirildi ve Türkçe konuşma tanımayla kontrol edilip gerekirse yeniden üretildi
 (`Tools/Voices/repair_voices.py`, faster-whisper `small`).
+Kumar masası sözleri ve ayrı krupiye sesi aynı modelle `Tools/Voices/make_casino_voices.py` ile üretildi
+(`Assets/Resources/Voices/v*/kumar_*.wav`, `Assets/Resources/Voices/krupiye/*.wav`).

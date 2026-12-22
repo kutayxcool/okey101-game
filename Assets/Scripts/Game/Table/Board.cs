@@ -10,19 +10,19 @@ using Object = UnityEngine.Object;
 
 namespace Okey.Game
 {
-    public sealed class Board
+    public sealed partial class Board
     {
         readonly Bootstrap app;
         readonly Transform room;
-        readonly Transform[] seats = new Transform[4], racks = new Transform[4], tiles = new Transform[4], grips = new Transform[4];
-        readonly List<Transform>[] discardHolders = { new(), new(), new(), new() };
-        readonly List<Transform>[] seatTilesPool = { new(32), new(32), new(32), new(32) };
+        readonly Transform[] seats = new Transform[RoomRules.MaxSeats], racks = new Transform[RoomRules.MaxSeats], tiles = new Transform[RoomRules.MaxSeats], grips = new Transform[RoomRules.MaxSeats];
+        readonly List<Transform>[] discardHolders = { new(), new(), new(), new(), new(), new() };
+        readonly List<Transform>[] seatTilesPool = { new(32), new(32), new(32), new(32), new(0), new(0) };
         readonly List<Transform> centerTilesPool = new(64);
-        readonly float[] fanBlend = new float[4];
-        readonly PlayerFigure[] people = new PlayerFigure[4];
+        readonly float[] fanBlend = new float[RoomRules.MaxSeats];
+        readonly PlayerFigure[] people = new PlayerFigure[RoomRules.MaxSeats];
         readonly CemalDayiNpc cemalDayi;
         readonly AudioVoiceLimiter sfxLimiter = new(0.055f, 0.35f, 4);
-        readonly bool[] picking = new bool[4];
+        readonly bool[] picking = new bool[RoomRules.MaxSeats];
         Coroutine dealRoutine;
         float lastDealStartedAt = -10f;
         readonly Camera camera;
@@ -61,7 +61,6 @@ namespace Okey.Game
         Snapshot old;
         int hoveredPile = -1;
         float topDownBlend;
-        float dealAnim = 1f;
         Vector2 lastLook = new(0, -32);
         static Material rackWood, rackFelt, rackCap;
         static Mesh rackWedge;
@@ -81,7 +80,11 @@ namespace Okey.Game
         public bool Zooming { get; set; }
         // Pişti masasında ıstaka ve taş yerine kartlar (CardTable) kullanılır.
         internal CardTable Cards { get; private set; }
-        readonly bool cardMode;
+        readonly bool cardMode, casinoMode, parlorMode;
+        internal ParlorTable Parlor { get; private set; }
+        readonly int seatCount;
+        // Kumar masası (Yirmibir, Poker, Rulet): 4-6 koltuklu yuvarlak masa.
+        internal CasinoTable Casino { get; private set; }
         public Transform MySeat => seats[me];
         public Transform RoomRoot => room;
 
@@ -89,13 +92,24 @@ namespace Okey.Game
         {
             this.app = app;
             this.camera = camera;
+            // Taş ve kart sesleri masa kurulurken yüklensin; ilk hamlede diskten okuyup takılmasın.
+            SoundBank.Has("Sounds/Tiles", "tas_");
+            SoundBank.Has("Sounds/Tiles", "karistirma_");
             me = v.me;
             cardMode = v.IsPisti && v.pisti != null;
+            casinoMode = v.IsCasino && v.casino != null;
+            parlorMode = v.IsParlor && v.parlor != null;
+            seatCount = Mathf.Min(v.chairs.Length, RoomRules.MaxSeats);
+            var yaws = casinoMode ? TableLayout.Yaws(v.game) : parlorMode && seatCount == 2 ? new float[] { 0, -180 } : null;
+            var shifts = casinoMode ? TableLayout.Shifts(v.game) : null;
+            CemalDayiNpc.SeatYaws = yaws;
+            CemalDayiNpc.SeatShifts = shifts;
             room = Root(null, "Masa");
-            Room.Build(room, v.map, v.tableSpot);
+            Room.Build(room, v.map, v.tableSpot, casinoMode ? yaws : null, shifts, casinoMode ? TableLayout.Shape(v.game) : 0);
             var centerLamp = room.Find("Sarkıt");
             centerLampMeshes = centerLamp ? centerLamp.GetComponentsInChildren<Renderer>(true) : Array.Empty<Renderer>();
             Radio = new Radio(room, app);
+            if (casinoMode && yaws != null) PlaceRadio(yaws, shifts);
             hover = Root(room, "Hedef").gameObject.AddComponent<LineRenderer>();
             hover.enabled = false;
             hover.useWorldSpace = false;
@@ -107,10 +121,11 @@ namespace Okey.Game
 
             EnsureRackAssets();
 
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < seatCount; i++)
             {
                 var seat = seats[i] = Root(room, v.chairs[i].name ?? "Boş Koltuk");
-                seat.localRotation = Quaternion.Euler(0, -90 * i, 0);
+                seat.localRotation = Quaternion.Euler(0, yaws != null ? yaws[i] : -90 * i, 0);
+                if (shifts != null) seat.localPosition = shifts[i];
                 people[i] = new PlayerFigure(seat, v.chairs[i].avatar, i == me);
                 var rack = racks[i] = Root(seat, "Istaka", new(0, .787f, -1.055f));
                 rack.localRotation = Quaternion.Euler(19, 0, 0);
@@ -118,6 +133,10 @@ namespace Okey.Game
                 {
                     // 2 kişilik piştide yan koltuklar boş kalır.
                     if (!v.pisti.Plays(i)) people[i].RootObject.gameObject.SetActive(false);
+                }
+                else if (casinoMode || parlorMode)
+                {
+                    if (v.chairs[i].name == null) people[i].RootObject.gameObject.SetActive(false);
                 }
                 else
                 {
@@ -148,17 +167,21 @@ namespace Okey.Game
                     spot.renderMode = LightRenderMode.ForcePixel;
                 }
             }
-            Target(room, new(0, .756f, 0), new(2.48f, .01f, 2.48f), Spot.Center);
+            if (!casinoMode && !parlorMode) Target(room, new(0, .756f, 0), new(2.48f, .01f, 2.48f), Spot.Center);
+            if (parlorMode) Parlor = new ParlorTable(app, room, seats, seatCount, me, v);
             if (cardMode) Cards = new CardTable(room, seats, me);
+            if (casinoMode) Casino = new CasinoTable(app, room, seats, seatCount, me, v);
             sound = room.gameObject.AddComponent<AudioSource>();
             tileAudio = new TileAudio(app);
             ambience = new Ambience(room, v.map);
-            cemalDayi = new CemalDayiNpc(room, (servedSeat, remarkIdx) =>
-            {
-                if (app.Host && app.link)
-                    app.link.Send(Intent.ServeTea, value: remarkIdx, seat: servedSeat);
-            });
-            StartDealAnimation();
+            // Çaycı Cemal Dayı yalnızca Okey masasında dolaşır (kariyerdeki kıraathanenin kendi Cemal'i vardır: TeaMan).
+            if (!casinoMode && !parlorMode && !cardMode && !CareerMode.AtTable)
+                cemalDayi = new CemalDayiNpc(room, (servedSeat, remarkIdx) =>
+                {
+                    if (app.Host && app.link)
+                        app.link.Send(Intent.ServeTea, value: remarkIdx, seat: servedSeat);
+                });
+            if (!casinoMode && !parlorMode) StartDealAnimation();
             ApplyAudioSettings();
             fov = Mathf.Clamp(108 / camera.aspect, 67, 89);
             camera.fieldOfView = fov;
@@ -285,9 +308,9 @@ namespace Okey.Game
 
         public void Refresh(Snapshot v)
         {
-            if (cardMode)
+            if (cardMode || casinoMode || parlorMode)
             {
-                for (int i = 0; i < 4; i++)
+                for (int i = 0; i < seatCount; i++)
                 {
                     var c = v.chairs[i];
                     if (people[i].Avatar != c.avatar && c.name != null)
@@ -295,14 +318,18 @@ namespace Okey.Game
                         Object.Destroy(people[i].RootObject.gameObject);
                         people[i] = new PlayerFigure(seats[i], c.avatar, i == me);
                     }
+                    if (casinoMode || parlorMode) people[i].RootObject.gameObject.SetActive(c.name != null);
                     people[i].SyncProp(c, old?.chairs[i]);
                 }
-                Cards.Refresh(v);
+                if (cardMode) Cards.Refresh(v);
+                else if (parlorMode) Parlor.Refresh(v);
+                else Casino.Refresh(v);
                 if (me != 0 && Radio != null)
                     Radio.SyncState(v.radioChannel, v.radioVolume, v.radioTime, v.radioSeekSeq);
                 old = v;
                 return;
             }
+            BeforeRefresh(v);
             for (int i = 0; i < 4; i++)
             {
                 var c = v.chairs[i];
@@ -315,23 +342,27 @@ namespace Okey.Game
                 people[i].SyncProp(c, prev);
                 if (prev != null && prev.occupied == c.occupied && prev.selected == c.selected &&
                     prev.flippedMask == c.flippedMask && prev.heldSlot == c.heldSlot && c.discards.SequenceEqual(prev.discards) &&
+                    (c.remains?.Length ?? 0) == (prev.remains?.Length ?? 0) &&
                     (me != i || (v.rack.SequenceEqual(old.rack) && old.table.Length == v.table.Length && !TableChanged(old.table, v.table))) && prev.avatar == c.avatar) continue;
                 Tiles.ReleaseList(seatTilesPool[i]);
                 if (tiles[i]) Object.Destroy(tiles[i].gameObject);
                 grips[i] = null;
                 discardHolders[i].Clear();
+                discardTiles[i].Clear();
+                bool shown = c.remains != null && c.remains.Length == 30;
                 var row = tiles[i] = Root(seats[i], "Taşlar");
                 var rack = Root(row, "Sıralar", racks[i].localPosition);
                 rack.localRotation = racks[i].localRotation;
                 for (int j = 0; j < 30; j++)
                 {
+                    rackTile[i, j] = null;
                     bool present = (c.occupied & (1 << j)) != 0 && c.heldSlot != j;
                     bool selected = present && (c.selected & (1 << j)) != 0;
                     bool flipped = present && (c.flippedMask & (1 << j)) != 0;
                     var pos = Slot(j) + (selected ? new Vector3(0, .026f, -.027f) : default);
                     if (i == me) slots[j].localPosition = pos;
                     if (!present) continue;
-                    var tileObj = Tiles.Make(rack, pos, (i == me && !flipped) ? v.rack[j] : -1, .074f, selected: selected);
+                    var tileObj = rackTile[i, j] = Tiles.Make(rack, pos, flipped ? -1 : i == me ? v.rack[j] : shown ? c.remains[j] : -1, .074f, selected: selected);
                     if (flipped) tileObj.localRotation = Quaternion.Euler(0, 180, 0);
                     seatTilesPool[i].Add(tileObj);
                     // Klasik modda masadaki bir pere işlenebilen (işlek) taşın altına yeşil çizgi.
@@ -358,7 +389,10 @@ namespace Okey.Game
                 {
                     var startPos = Vector3.Lerp(DiscardStackedPos(k), DiscardFannedPos(k), fanBlend[i]);
                     var holder = Target(row, startPos, new(.090f, .022f, .120f), Spot.Pile, i, k).transform;
-                    seatTilesPool[i].Add(Tiles.Make(holder, Vector3.zero, c.discards[k], .088f, true));
+                    holder.localRotation = Quaternion.Euler(0, DiscardYaw(c.discards[k]) * (1f - fanBlend[i]), 0);
+                    var thrownTile = Tiles.Make(holder, Vector3.zero, c.discards[k], .088f, true);
+                    seatTilesPool[i].Add(thrownTile);
+                    discardTiles[i].Add(thrownTile);
                     discardHolders[i].Add(holder);
                 }
             }
@@ -372,6 +406,7 @@ namespace Okey.Game
             if (old != null && old.phase != Phase.HandEnd && v.phase == Phase.HandEnd && (uint)v.winner < 4)
                 app.StartCoroutine(FinishMoveRoutine(v.winner, v.chairs[v.winner].finishMove));
             old = v;
+            AfterRefresh(v);
         }
 
         // El bitiren oyuncu seçtiği hareketle sağdaki, soldaki ya da iki ıstakaya birden vurur;
@@ -379,9 +414,7 @@ namespace Okey.Game
         IEnumerator FinishMoveRoutine(int s, int move)
         {
             yield return new WaitForSeconds(.5f);
-            int right = (s + 1) % 4, left = (s + 3) % 4;
-            var targets = move == 1 ? new[] { left } : move == 2 ? new[] { left, right } : new[] { right };
-            foreach (int t in targets)
+            foreach (int t in FinishTargets(s, move))
             {
                 if (!room || people[s] == null) yield break;
                 // Istakanın el bitirene yakın ucuna vur.
@@ -412,18 +445,26 @@ namespace Okey.Game
             if (!row || !tiles[t]) return;
             var list = new List<Transform>();
             for (int k = 0; k < row.childCount; k++)
-                if (row.GetChild(k).gameObject.activeSelf && row.GetChild(k).name != IslekMark) list.Add(row.GetChild(k));
+            {
+                var child = row.GetChild(k);
+                if (child.name == IslekMark) child.gameObject.SetActive(false);
+                else if (child.gameObject.activeSelf) list.Add(child);
+            }
             foreach (var tile in list)
             {
+                int slot = 0;
+                while (slot < 30 && rackTile[t, slot] != tile) slot++;
+                var remains = old.chairs[t].remains;
+                int id = slot == 30 ? -1 : t == me ? old.rack[slot] : remains != null && remains.Length == 30 ? remains[slot] : -1;
                 var from = seats[t].InverseTransformPoint(tile.position);
                 var fromRot = Quaternion.Inverse(seats[t].rotation) * tile.rotation;
                 tile.gameObject.SetActive(false);
-                var flying = Tiles.Make(tiles[t], from, -1, .074f);
+                var flying = Tiles.Make(tiles[t], from, id, .074f);
                 flying.localRotation = fromRot;
                 seatTilesPool[t].Add(flying);
                 var to = new Vector3(Mathf.Clamp(from.x * 1.15f + UnityEngine.Random.Range(-.12f, .12f), -.78f, .78f),
                     .761f + .074f * Tiles.ThicknessRatio * .5f, UnityEngine.Random.Range(-.93f, -.66f));
-                var toRot = Quaternion.Euler(-90f, UnityEngine.Random.Range(-70f, 70f), 0);
+                var toRot = Quaternion.Euler(id >= 0 ? 90f : -90f, UnityEngine.Random.Range(-70f, 70f), 0);
                 app.StartCoroutine(TumbleTile(flying, from, to, fromRot, toRot, UnityEngine.Random.Range(.38f, .62f)));
             }
         }
@@ -478,6 +519,7 @@ namespace Okey.Game
         void Layout(Snapshot v)
         {
             Tiles.ReleaseList(centerTilesPool);
+            meldTile.Clear();
             if (center) Object.Destroy(center.gameObject);
             center = Root(room, "Ortası");
 
@@ -505,8 +547,12 @@ namespace Okey.Game
                     centerTilesPool.Add(t);
                 }
                 float h = inStack * stepY;
+                stackTop = new Vector3(sx, .761f + h, sz);
                 Target(center, new(sx, .761f + h * .5f, sz), new(.090f, h + .008f, .118f), Spot.Stack, st);
             }
+
+            // Deste bittiyse sıradaki oyuncunun eli kapatabilmesi için ortada tıklanacak boş yer kalır.
+            if (v.count == 0) Target(center, new(0, .775f, .05f), new(.52f, .02f, .2f), Spot.Stack, 0);
 
             // Indicator tile (Gösterge) placed face-up clearly in front of the center stacks.
             float indZ = rows > 1 ? -.185f : -.115f;
@@ -531,6 +577,7 @@ namespace Okey.Game
                     var tObj = Tiles.Make(holder, p, flipped ? -1 : g.ids[ti], w * .95f, true);
                     if (flipped) tObj.localRotation = Quaternion.Euler(-90, 0, 0);
                     centerTilesPool.Add(tObj);
+                    meldTile[g.ids[ti]] = tObj;
                     Target(holder, p, new(w, mh + .006f, w * 1.35f), Spot.Meld, j, ti);
                     meldTargets[j] = holder.TransformPoint(p);
                 }
@@ -592,6 +639,7 @@ namespace Okey.Game
                         var tObj = Tiles.Make(lane, p, flipped ? -1 : g.ids[ti], w * .95f, true);
                         if (flipped) tObj.localRotation = Quaternion.Euler(-90, 0, 0);
                         centerTilesPool.Add(tObj);
+                        meldTile[g.ids[ti]] = tObj;
                         Target(lane, p, new(w, mh + .006f, w * 1.35f), Spot.Meld, j, ti);
                         meldTargets[j] = lane.TransformPoint(p);
                     }
@@ -604,74 +652,16 @@ namespace Okey.Game
 
         public void StartDealAnimation()
         {
-            if (cardMode) return;
+            if (cardMode || casinoMode || parlorMode) return;
             // Deduplicate rapid double calls (Board ctor + initial Deal RPC) so audio never overlaps.
             if (Time.unscaledTime - lastDealStartedAt < 0.85f) return;
             lastDealStartedAt = Time.unscaledTime;
-            dealAnim = 0f;
-            if (dealRoutine != null && app) app.StopCoroutine(dealRoutine);
-            if (app && !Application.isBatchMode)
-                dealRoutine = app.StartCoroutine(StaggeredDealRoutine());
-        }
-
-        IEnumerator StaggeredDealRoutine()
-        {
-            // Wait one frame so Refresh(v) has populated the rack tiles & center stacks cleanly.
-            yield return null;
-            if (!room) yield break;
-
-            var rackRows = new Transform[4];
-            var rackTiles = new List<Transform>[4];
-            for (int i = 0; i < 4; i++)
-            {
-                rackTiles[i] = new List<Transform>(24);
-                var rackRow = rackRows[i] = tiles[i] ? tiles[i].Find("Sıralar") : null;
-                if (!rackRow) continue;
-                for (int k = 0; k < rackRow.childCount; k++)
-                {
-                    var child = rackRow.GetChild(k);
-                    child.gameObject.SetActive(false);
-                    rackTiles[i].Add(child);
-                }
-            }
-
-            // Reveal rack tiles across 7 crisp staggered waves (~0.075s each) with clean single-voice ticks.
-            const int waves = 7;
-            var wait = new WaitForSecondsRealtime(0.075f);
-            for (int w = 0; w < waves; w++)
-            {
-                bool anyRevealed = false;
-                for (int s = 0; s < 4; s++)
-                {
-                    int total = rackTiles[s].Count;
-                    int from = (w * total) / waves;
-                    int to = ((w + 1) * total) / waves;
-                    for (int k = from; k < to; k++)
-                    {
-                        var t = rackTiles[s][k];
-                        if (t && rackRows[s] && t.parent == rackRows[s])
-                        {
-                            t.gameObject.SetActive(true);
-                            anyRevealed = true;
-                        }
-                    }
-                }
-                if (anyRevealed && sound && tileAudio != null && sfxLimiter.TryAcquire(Time.unscaledTime))
-                {
-                    sound.pitch = 0.94f + w * 0.022f;
-                    sound.PlayOneShot(tileAudio.PickClip(EventKind.Draw), 0.42f);
-                }
-                yield return wait;
-            }
-
-            // Guarantee every tile still on this rack is active even if Refresh happened mid-deal.
-            for (int s = 0; s < 4; s++)
-                for (int k = 0; k < rackTiles[s].Count; k++)
-                {
-                    var t = rackTiles[s][k];
-                    if (t && rackRows[s] && t.parent == rackRows[s]) t.gameObject.SetActive(true);
-                }
-            dealRoutine = null;
+            StopDeal();
+            if (!app || Application.isBatchMode) return;
+            dealing = true;
+            centerDealt = false;
+            dealtTiles = 0;
+            dealRoutine = app.StartCoroutine(DealShow());
         }
 
         public void ApplyAudioSettings()
@@ -683,6 +673,35 @@ namespace Okey.Game
             Cards?.SetVolumeScale(sfx);
         }
 
+        public void CasinoCue(int seat, int code) => Casino?.Cue(seat, code);
+        // Koltuk 0'ın çevresinde (sağ, sol, sağ arka, sol arka) başka koltuklardan ve masadan en uzak yeri seçer.
+        void PlaceRadio(float[] yaws, Vector3[] shifts)
+        {
+            Vector3 Chair(int i) => (shifts != null && i < shifts.Length ? shifts[i] : Vector3.zero) + Quaternion.Euler(0, yaws[i], 0) * new Vector3(0, 0, -1.87f);
+            var rot0 = Quaternion.Euler(0, yaws[0], 0);
+            var origin = shifts != null && shifts.Length > 0 ? shifts[0] : Vector3.zero;
+            var candidates = new (Vector3 local, float yaw)[]
+            {
+                (Radio.TablePos, -94f), (new Vector3(-.82f, 0, -1.58f), 94f),
+                (new Vector3(.78f, 0, -2.25f), -60f), (new Vector3(-.78f, 0, -2.25f), 60f),
+                (new Vector3(.45f, 0, -2.6f), -25f), (new Vector3(-.45f, 0, -2.6f), 25f),
+            };
+            float best = float.MinValue;
+            (Vector3 pos, Quaternion rot) pick = (origin + rot0 * Radio.TablePos, rot0 * Radio.TableRot);
+            foreach (var (local, yaw) in candidates)
+            {
+                var p = origin + rot0 * local;
+                float clear = float.MaxValue;
+                for (int i = 1; i < yaws.Length; i++) clear = Mathf.Min(clear, Vector2.Distance(new Vector2(p.x, p.z), new Vector2(Chair(i).x, Chair(i).z)));
+                // Masaya (merkezden ~1.45 m içi) girmesin.
+                float fromCenter = new Vector2(p.x, p.z).magnitude;
+                if (fromCenter < 1.5f) clear -= 2f;
+                if (clear > best) { best = clear; pick = (p, rot0 * Quaternion.Euler(0, yaw, 0)); }
+            }
+            Radio.Place(pick.pos, pick.rot);
+        }
+
+        public void ParlorCue(int seat, int code, string message) => Parlor?.Cue(seat, code, message);
         public void PlayChatPop() => ambience?.PlayChatPop();
         public void PlayTurnCue() => ambience?.PlayTurnCue();
         public void PlayTimerTick() => ambience?.PlayTimerTick();
@@ -693,12 +712,12 @@ namespace Okey.Game
             Cards?.BurstPisti(jack);
         }
 
-        readonly AudioSource[] voiceSources = new AudioSource[4];
+        readonly AudioSource[] voiceSources = new AudioSource[RoomRules.MaxSeats];
 
         // Söz sesini konuşan karakterin başından 3B olarak çalar; yeni söz eskisini keser.
         public void Speak(int s, AudioClip clip)
         {
-            if (!clip || (uint)s >= 4 || people[s] == null) return;
+            if (!clip || (uint)s >= seatCount || people[s] == null) return;
             var src = voiceSources[s];
             if (!src)
             {
@@ -718,7 +737,7 @@ namespace Okey.Game
         }
 
         public Vector3 HeadWorld(int seat) =>
-            (uint)seat < 4 && people[seat] != null ? people[seat].HeadWorld : Vector3.up * 1.8f;
+            (uint)seat < seatCount && people[seat] != null ? people[seat].HeadWorld : Vector3.up * 1.8f;
 
         public void RequestTea(int seat) => cemalDayi?.RequestServiceForSeat(seat);
 
@@ -794,7 +813,10 @@ namespace Okey.Game
                 return;
             }
             if (s < 0 || kind is EventKind.Warning or EventKind.Penalty or EventKind.Confirm or EventKind.Emote or EventKind.Reach or EventKind.FlickCigarette) return;
-            if (sfxLimiter.TryAcquire(Time.unscaledTime))
+            Remember(kind, s, meld);
+            // Atılan ve serilen taşın sesi yere değince çalar (Land).
+            bool landsLater = !Application.isBatchMode && kind is EventKind.Discard or EventKind.Open or EventKind.AddToMeld;
+            if (!landsLater && sfxLimiter.TryAcquire(Time.unscaledTime))
             {
                 var clip = tileAudio.PickClip(kind);
                 sound.pitch = UnityEngine.Random.Range(.95f, 1.06f);
@@ -844,7 +866,7 @@ namespace Okey.Game
 
         public void SmokeRing(int s)
         {
-            if ((uint)s < 4 && people[s] != null) people[s].SmokeRing();
+            if ((uint)s < seatCount && people[s] != null) people[s].SmokeRing();
         }
 
         // Yalnızca yerel kamerayı sallar; ağdaki bakış yönü değişmez.
@@ -864,6 +886,13 @@ namespace Okey.Game
                 seatedRot *= Quaternion.Euler(Mathf.Sin(t * 2.2f) * 3.5f * dizzy,
                     Mathf.Sin(t * 1.6f) * 5f * dizzy, Mathf.Sin(t * 1.3f + 1f) * 8f * dizzy);
             }
+            if (shake > .01f)
+            {
+                float t = Time.time * 41f;
+                seatedRot *= Quaternion.Euler(Mathf.Sin(t) * .42f * shake, Mathf.Sin(t * 1.27f + 1f) * .28f * shake, Mathf.Sin(t * .9f) * .3f * shake);
+            }
+            float closeUp = CloseUp(seatedPos, out var closeLook);
+            if (closeUp > 0f) seatedRot = Quaternion.Slerp(seatedRot, closeLook, closeUp);
             // Position cleanly below the hanging lamp shade + hide lamp meshes in Top-Down so view is 100% unobstructed,
             // while framing the player's own rack/hand comfortably at the bottom of the screen.
             Vector3 topPos = seat.TransformPoint(new Vector3(0, 2.54f, -.52f));
@@ -881,6 +910,7 @@ namespace Okey.Game
             float targetFov = TopDown
                 ? (Zooming ? 36f : 68f)
                 : (Zooming ? Mathf.Clamp(fov * .46f, 26f, 38f) : fov);
+            targetFov = Mathf.Lerp(targetFov, 44f, closeUp * closeZoom);
             targetFov += Mathf.Sin(Time.time * 2.6f) * 4f * dizzy * (1f - topDownBlend);
             camera.fieldOfView = Mathf.Lerp(camera.fieldOfView, targetFov, 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime));
         }
@@ -1062,6 +1092,22 @@ namespace Okey.Game
             hover.SetPosition(3, new(half.x, -half.y, 0));
         }
 
+        // Dünyadaki bir noktanın ekrandaki yeri; kameranın arkasındaysa boş.
+        internal Vector2? WorldToScreen(Vector3 world)
+        {
+            if (!camera) return null;
+            var p = camera.WorldToScreenPoint(world);
+            return p.z > 0 ? new Vector2(p.x, p.y) : null;
+        }
+
+        // Kumar masasının kendi koordinatındaki bir noktanın ekrandaki yeri; kameranın arkasındaysa boş.
+        internal Vector2? ScreenPoint(Vector3 casinoLocal)
+        {
+            if (Casino == null || !camera) return null;
+            var p = camera.WorldToScreenPoint(Casino.WorldPoint(casinoLocal));
+            return p.z > 0 ? new Vector2(p.x, p.y) : null;
+        }
+
         PropState? LookedAtProp(Ray world, Chair myChair)
         {
             var seat = seats[me];
@@ -1080,7 +1126,8 @@ namespace Okey.Game
         public Hit Point(Vector2 look, Vector2? screenCursor, out Vector3 aim, out PropState? prop, out Vector3 tablePoint)
         {
             SetCamera(look);
-            var ray = TopDown && screenCursor.HasValue
+            // Kuş bakışında ve imleci açık masalarda (kumar/kart/zar) ışın fare imlecinden çıkar; yoksa ekran ortasından.
+            var ray = screenCursor.HasValue
                 ? camera.ScreenPointToRay(screenCursor.Value)
                 : camera.ViewportPointToRay(new Vector3(.5f, .5f, 0));
 
@@ -1148,10 +1195,12 @@ namespace Okey.Game
             Radio?.Tick();
             topDownBlend = Mathf.Lerp(topDownBlend, TopDown ? 1f : 0f, 1f - Mathf.Exp(-10f * dt));
             Cards?.Tick(topDownBlend);
+            Casino?.Tick(dt, topDownBlend);
+            Parlor?.Tick(dt, topDownBlend);
             cemalDayi?.Tick(dt, v);
 
             // In Top-Down view, tilt our own Okey rack toward the camera so every tile face stays clearly visible & usable.
-            if (!cardMode && dealAnim >= 1f && racks[me])
+            if (!cardMode && racks[me])
             {
                 var rPos = Vector3.Lerp(RackSeatedPos, RackTopDownPos, topDownBlend);
                 var rRot = Quaternion.Slerp(RackSeatedRot, RackTopDownRot, topDownBlend);
@@ -1165,28 +1214,8 @@ namespace Okey.Game
                 }
             }
 
-            // Smooth shuffle & deal slide-out animation at the start of every hand.
-            if (dealAnim < 1f)
-            {
-                dealAnim = Mathf.Min(1f, dealAnim + dt / 1.35f);
-                float ease = 1f - Mathf.Pow(1f - dealAnim, 3f);
-                if (center)
-                {
-                    center.localRotation = Quaternion.Euler(0, (1f - ease) * 140f, 0);
-                    center.localScale = Vector3.one * Mathf.Lerp(.78f, 1f, ease);
-                }
-                for (int i = 0; i < 4; i++)
-                {
-                    if (!tiles[i]) continue;
-                    var rackRow = tiles[i].Find("Sıralar");
-                    if (!rackRow) continue;
-                    var fromCenter = new Vector3(Mathf.Sin((1f - ease) * 4.5f + i) * .16f * (1f - ease), .79f, 0);
-                    rackRow.localPosition = Vector3.Lerp(fromCenter, racks[i].localPosition, ease);
-                    rackRow.localRotation = Quaternion.Slerp(Quaternion.Euler(90, (1f - ease) * 85f, 0), racks[i].localRotation, ease);
-                }
-            }
-
-            for (int i = 0; i < 4; i++)
+            TickMotion(v, dt);
+            for (int i = 0; i < seatCount; i++)
             {
                 people[i].Tick(v.chairs[i]);
                 bool shouldFan = Zooming && (hoveredPile == i || TopDown) && discardHolders[i].Count > 1;
@@ -1197,10 +1226,14 @@ namespace Okey.Game
                     for (int k = 0; k < discardHolders[i].Count; k++)
                     {
                         var h = discardHolders[i][k];
-                        if (h) h.localPosition = Vector3.Lerp(DiscardStackedPos(k), DiscardFannedPos(k), fanBlend[i]);
+                        if (!h) continue;
+                        h.localPosition = Vector3.Lerp(DiscardStackedPos(k), DiscardFannedPos(k), fanBlend[i]);
+                        if (old != null && k < old.chairs[i].discards.Length)
+                            h.localRotation = Quaternion.Euler(0, DiscardYaw(old.chairs[i].discards[k]) * (1f - fanBlend[i]), 0);
                     }
                 }
             }
+            PlaceFlights();
             SetCamera(lastLook);
         }
 
@@ -1217,8 +1250,9 @@ namespace Okey.Game
         public void Dispose()
         {
             Cards?.Dispose();
-            if (dealRoutine != null && app) app.StopCoroutine(dealRoutine);
-            dealRoutine = null;
+            Casino?.Dispose();
+            Parlor?.Dispose();
+            StopDeal();
             for (int i = 0; i < 4; i++) Tiles.ReleaseList(seatTilesPool[i]);
             Tiles.ReleaseList(centerTilesPool);
             Radio?.Dispose();

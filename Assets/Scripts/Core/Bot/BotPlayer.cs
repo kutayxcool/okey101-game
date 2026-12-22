@@ -54,11 +54,8 @@ namespace Okey.Core.Bot
                 return new BotAction(ActionKind.Wait, seat);
             if (view.Phase == Phase.MustDraw)
                 return new BotAction(ShouldTakeDiscard(view) ? ActionKind.TakeDiscard : ActionKind.Draw, seat);
-            if (view.DiscardHistory.Length != 0)
-            {
-                var play = Play(view, view.Hand.ToArray(), view.Taken);
-                if (play != null) return play;
-            }
+            var play = Play(view, view.Hand.ToArray(), view.Taken);
+            if (play != null) return play;
             return new BotAction(ActionKind.Discard, seat, ChooseDiscard(view).Id);
         }
 
@@ -75,39 +72,75 @@ namespace Okey.Core.Bot
         {
             var opening = v.Seats[v.Seat].Opening;
             bool first = opening == Opening.None;
+            if (v.MustUseOkey is { } okey) return UseOkey(v, hand, okey);
             if (opening != Opening.Pairs && hand.Length >= 4)
             {
+                int threshold = first ? v.OpenThreshold + (difficulty == Difficulty.Easy ? 14 : 0) : 1;
                 var plan = HandPlanner.PlanHand(hand, v.Okey, required?.Id, true);
-                int threshold = v.OpenThreshold + (difficulty == Difficulty.Easy ? 14 : 0);
-                if (plan.Points >= (first ? threshold : 1) && SafeRemainder(hand, plan.Groups, v.Okey))
+                if (first && difficulty != Difficulty.Easy && plan.Points >= threshold &&
+                    hand.Any(t => t.IsJoker(v.Okey)) && !(required?.IsJoker(v.Okey) ?? false))
+                {
+                    // Okeysiz de açılabiliyorsa okeyi perine koyma: rakip alırsa ceza sana yazılır.
+                    // Okey aynı turda başkasının perine işlenir ya da eli okeyle bitirmek için kalır.
+                    var plain = HandPlanner.PlanHand(hand.Where(t => !t.IsJoker(v.Okey)), v.Okey, required?.Id, true);
+                    if (plain.Points >= threshold) plan = plain;
+                    else if (difficulty == Difficulty.Hard && !required.HasValue) plan = SaferOkey(v, hand, plan, threshold);
+                }
+                if (plan.Points >= threshold && SafeRemainder(hand, plan.Groups, v.Okey))
                     return new BotAction(ActionKind.Open, v.Seat, groups: plan.Groups);
             }
 
-            bool allowPairs = first ? difficulty == Difficulty.Hard :
+            bool allowPairs = first ? difficulty != Difficulty.Easy :
                 v.Seats.Any(s => s.Opening == Opening.Pairs);
             if (allowPairs)
             {
                 var pairs = HandPlanner.BestPairs(hand, v.Okey, required?.Id);
-                int count = first ? 5 : 1;
-                if (pairs.Length >= count && (!required.HasValue || pairs[0].Contains(required.Value.Id)))
-                {
-                    var groups = pairs.Take(count).ToArray();
-                    if (SafeRemainder(hand, groups, v.Okey))
-                        return new BotAction(ActionKind.Open, v.Seat, groups: groups);
-                }
+                if (!required.HasValue || (pairs.Length > 0 && pairs[0].Contains(required.Value.Id)))
+                    for (int count = pairs.Length; count >= (first ? 5 : 1); count--)
+                    {
+                        var groups = pairs.Take(count).ToArray();
+                        if (SafeRemainder(hand, groups, v.Okey))
+                            return new BotAction(ActionKind.Open, v.Seat, groups: groups);
+                    }
             }
             if (first) return null;
             return Layoffs(v, hand, required).FirstOrDefault();
         }
 
-        // Leaving a lone joker after discarding would force a joker discard if the
-        // next draw is its other copy. Two remaining jokers cannot draw a third.
+        // Okey açılışta gerekiyorsa gerçek taşı görünmüş (ya da az kalmış) bir yere koy: taş rakipteyse okey gider, +101 yazılır.
+        private static HandPlan SaferOkey(GameView v, Tile[] hand, HandPlan plan, int threshold)
+        {
+            double Cost(HandPlan p)
+            {
+                double cost = -p.Points;
+                foreach (var g in p.Groups)
+                {
+                    var meld = Meld.Validate(g.Select(id => new Tile(id)).ToList(), v.Okey);
+                    if (meld == null) return double.MaxValue;
+                    for (int i = 0; i < meld.Tiles.Count; i++)
+                        if (meld.Tiles[i].IsJoker(v.Okey)) cost += K[8] * Unseen(v, meld.Faces[i]);
+                }
+                return cost;
+            }
+            double best = Cost(plan);
+            foreach (var skip in hand)
+            {
+                if (skip.IsJoker(v.Okey)) continue;
+                var other = HandPlanner.PlanHand(hand.Where(t => t.Id != skip.Id), v.Okey, null, true);
+                if (other.Points < threshold) continue;
+                double c = Cost(other);
+                if (c < best) (best, plan) = (c, other);
+            }
+            return plan;
+        }
+
+        // Atıştan sonra elde yalnızca okey kalabilir: sonraki tur ya bir pere işlenir ya da atılarak el okeyle bitirilir.
+        // Yeter ki bu tur atılacak bir taş olsun; tek kalan taş okeyse o da bitiş taşıdır.
         private static bool SafeRemainder(Tile[] hand, int[][] groups, Face okey)
         {
             var used = new HashSet<int>(groups.SelectMany(g => g));
             int left = hand.Length - used.Count;
-            int natural = hand.Count(t => !used.Contains(t.Id) && !t.IsJoker(okey));
-            return natural > 0 && !(left == 2 && natural == 1);
+            return left == 1 || hand.Any(t => !used.Contains(t.Id) && !t.IsJoker(okey));
         }
 
         public IEnumerable<BotAction> FindLayoffs(GameView view) =>
@@ -116,23 +149,71 @@ namespace Okey.Core.Bot
         private static IEnumerable<BotAction> Layoffs(GameView v, Tile[] hand, Tile? required)
         {
             var opening = v.Seats[v.Seat].Opening;
-            if (opening == Opening.None) yield break;
+            if (opening == Opening.None || hand.Length < 2) yield break;
             int naturals = hand.Count(t => !t.IsJoker(v.Okey));
             foreach (var tile in hand.OrderBy(t => t.IsJoker(v.Okey)))
             {
                 if (required.HasValue && tile.Id != required.Value.Id) continue;
-                int remainingNatural = naturals - (tile.IsJoker(v.Okey) ? 0 : 1);
-                if (remainingNatural == 0 || (hand.Length == 3 && remainingNatural == 1)) continue;
+                bool joker = tile.IsJoker(v.Okey);
+                // Bitiş dışında okey atılmaz: işledikten sonra ya tek taş kalmalı ya da elde sıradan bir taş olmalı.
+                if (hand.Length > 2 && naturals - (joker ? 0 : 1) == 0) continue;
+                if (joker)
+                {
+                    int best = OkeySpot(v, tile);
+                    if (best >= 0) yield return new BotAction(ActionKind.Add, v.Seat, tile.Id, best);
+                    continue;
+                }
                 for (int i = 0; i < v.Table.Length; i++)
                 {
                     var meld = v.Table[i];
-                    if (meld.Extend(tile, v.Okey) != null)
-                        yield return new BotAction(ActionKind.Add, v.Seat, tile.Id, i);
-                    // Keep a natural tile after discard so the bot never has to throw a joker.
-                    else if (naturals >= 3 && meld.SwapIndex(tile, v.Okey) >= 0)
+                    if (meld.SwapIndex(tile, v.Okey) >= 0)
                         yield return new BotAction(ActionKind.Swap, v.Seat, tile.Id, i);
+                    else if (meld.Extend(tile, v.Okey) != null)
+                        yield return new BotAction(ActionKind.Add, v.Seat, tile.Id, i);
                 }
             }
+        }
+
+        // Okeyi, gerçek taşı artık çıkamayacak ya da başkasına ait bir pere koy: alınırsa ceza perin sahibine yazılır.
+        private static int OkeySpot(GameView v, Tile okey)
+        {
+            int best = -1, bestRisk = int.MaxValue;
+            for (int i = 0; i < v.Table.Length; i++)
+            {
+                var next = v.Table[i].Extend(okey, v.Okey);
+                if (next == null) continue;
+                int slot = 0;
+                while (next.Tiles[slot].Id != okey.Id) slot++;
+                int risk = v.Rules.SameTeam(v.Table[i].Owner, v.Seat) ? Unseen(v, next.Faces[slot]) : 0;
+                if (risk < bestRisk) (best, bestRisk) = (i, risk);
+            }
+            return best;
+        }
+
+        private static BotAction UseOkey(GameView v, Tile[] hand, Tile okey)
+        {
+            if (v.Seats[v.Seat].Opening == Opening.Normal && hand.Length >= 4)
+            {
+                var plan = HandPlanner.PlanHand(hand, v.Okey, okey.Id, true);
+                if (plan.Points > 0 && SafeRemainder(hand, plan.Groups, v.Okey))
+                    return new BotAction(ActionKind.Open, v.Seat, groups: plan.Groups);
+            }
+            int spot = OkeySpot(v, okey);
+            if (spot >= 0) return new BotAction(ActionKind.Add, v.Seat, okey.Id, spot);
+            var mate = hand.Where(t => t.Id != okey.Id).OrderByDescending(t => t.IsJoker(v.Okey) ? 0 : t.Resolve(v.Okey).Number).First();
+            return new BotAction(ActionKind.Open, v.Seat, groups: new[] { new[] { mate.Id, okey.Id } });
+        }
+
+        // Bu yüzden kaç taş hâlâ görünmüyor (destede ya da bir ıstakada)?
+        private static int Unseen(GameView v, Face face)
+        {
+            int seen = 0;
+            bool Same(Tile t) => !t.IsJoker(v.Okey) && t.Resolve(v.Okey).Equals(face);
+            foreach (var t in v.Hand) if (Same(t)) seen++;
+            foreach (var m in v.Table) foreach (var t in m.Tiles) if (Same(t)) seen++;
+            foreach (var s in v.Seats) foreach (var t in s.Discards) if (Same(t)) seen++;
+            if (Same(v.Indicator)) seen++;
+            return Math.Max(0, 2 - seen);
         }
 
         private static bool Related(Face a, Face b) =>
@@ -146,21 +227,25 @@ namespace Okey.Core.Bot
         public Tile ChooseDiscard(GameView v)
         {
             var hand = v.Hand.ToArray();
-            var used = new HashSet<int>(HandPlanner.PlanHand(hand, v.Okey).Groups.SelectMany(g => g));
+            var naturals = hand.Where(t => !t.IsJoker(v.Okey)).ToArray();
+            if (naturals.Length == 0) return hand[0];
+            if (naturals.Length == 1) return naturals[0];
+            var plan = HandPlanner.PlanHand(hand, v.Okey);
+            var used = new HashSet<int>(plan.Groups.SelectMany(g => g));
             var history = v.DiscardHistory.Where(e => e.Seat == v.Next).ToArray();
-            var myOpening = v.Seats[v.Seat].Opening;
-            bool opened = myOpening != Opening.None;
-            bool pairsMode = myOpening == Opening.Pairs;
+            var opening = v.Seats[v.Seat].Opening;
+            bool pairsMode = opening == Opening.Pairs, opened = opening != Opening.None;
             bool nextOpened = v.Seats[v.Next].Opening != Opening.None;
-            bool considerPairs = pairsMode || (!opened && difficulty == Difficulty.Hard &&
-                HandPlanner.BestPairs(hand, v.Okey).Length >= 3);
-
-            int Cost(Tile t)
+            var worth = difficulty == Difficulty.Easy ? null : Worth(v, hand, plan);
+            // Zor bot sıradakini açtırmamaya çok dikkat eder, Orta bot daha az: daha çok el açılır ama daha çok ceza yer.
+            double care = difficulty == Difficulty.Hard ? 1 : .35;
+            bool feeds = v.Rules.Penalties && difficulty != Difficulty.Easy &&
+                !nextOpened && !v.Rules.SameTeam(v.Seat, v.Next);
+            double Cost(Tile t)
             {
                 var face = t.Resolve(v.Okey);
                 // Never break a formed meld if any loose tile exists.
-                int cost = used.Contains(t.Id) ? 320 : 0;
-
+                double cost = used.Contains(t.Id) && !pairsMode ? 320 : 0;
                 // Never throw an işlek tile (playable onto ANY open meld on the table).
                 bool islekAny = false, islekNext = false;
                 for (int i = 0; i < v.Table.Length; i++)
@@ -182,11 +267,14 @@ namespace Okey.Core.Bot
                     bool free = !used.Contains(other.Id);
                     if (f.Equals(face))
                     {
-                        if (considerPairs) cost += pairsMode ? 220 : 34;
+                        if (pairsMode) cost += 220;
                         else cost -= 12; // Duplicate loose tile has no meld value outside pair mode.
                     }
-                    else if (StrongRelated(face, f)) cost += free ? 18 : 5;
-                    else if (Related(face, f)) cost += free ? 8 : 2;
+                    else
+                    {
+                        double near = StrongRelated(face, f) ? free ? 16 : 4 : Related(face, f) ? free ? 8 : 2 : 0;
+                        cost += worth == null ? near : near * K[0];
+                    }
                 }
                 foreach (var e in history)
                 {
@@ -194,24 +282,77 @@ namespace Okey.Core.Bot
                     if (e.Kind == EventKind.TakeDiscard && Related(face, seen)) cost += 26;
                     if (e.Kind == EventKind.Discard && face.Equals(seen)) cost -= 14;
                 }
-
-                // Value curve:
-                // - Before opening: strongly protect high tiles (10..13) needed for 101+ and avoid feeding them.
-                // - After opening: still avoid recklessly throwing high tiles when next player hasn't opened yet,
-                //   while gently preferring to shed low/medium isolated deadwood.
-                if (!opened)
+                if (worth == null)
                 {
-                    cost += face.Number * 4;
-                    if (face.Number >= 10) cost += (face.Number - 9) * 6;
+                    // Easy bot: protect high tiles before opening so it doesn't recklessly discard 10..13.
+                    double easyVal = !opened
+                        ? face.Number * 3 + (face.Number >= 10 ? (face.Number - 9) * 5 : 0)
+                        : face.Number;
+                    return cost + easyVal;
                 }
-                else
-                {
-                    cost += face.Number;
-                    if (!nextOpened && face.Number >= 10) cost += (face.Number - 9) * 4;
-                }
-                return cost;
+                cost += worth[t.Id];
+                // Sıradaki açmadıysa: elini açtıracak canlı bir taş bana +100 yazdırır.
+                if (feeds) cost += care * Live(v, face) * (K[1] + K[7] * face.Number / 13);
+                // Açmadan önce yüksek taş (10..13) açılışa yarar ve rakibe verilmemeli; açtıktan sonra elde kalan sayı cezadır.
+                double highGuard = !opened && face.Number >= 10 ? (face.Number - 9) * 4.0 : 0.0;
+                return cost + highGuard + face.Number * (opened ? -K[2] : K[3]);
             }
-            return hand.Where(t => !t.IsJoker(v.Okey)).OrderBy(Cost).First();
+            return naturals.OrderBy(Cost).First();
+        }
+
+        // Katsayılar binlerce elle ayarlandı: komşuluk, canlı taş, açık/kapalı elde sayı, açılış, puan, işleme, yüksek canlı taş, okeyin gideceği yer.
+        internal static double[] K = { .14, 3, 3, .4, 120, 1, 60, 25, 20 };
+
+        // Gelecek taşa göre her taşın değeri: görünmeyen her yüz için "bu gelirse elim ne olur" sorusunu tek tek çözer,
+        // o eldeki perlere (ya da beş çifte) giren taşlara gelme olasılığı kadar pay yazar.
+        private Dictionary<int, double> Worth(GameView v, Tile[] hand, HandPlan now)
+        {
+            var worth = hand.ToDictionary(t => t.Id, _ => 0.0);
+            var opening = v.Seats[v.Seat].Opening;
+            bool first = opening == Opening.None;
+            var seen = new HashSet<int>(hand.Select(t => t.Id)) { v.Indicator.Id };
+            foreach (var m in v.Table) foreach (var t in m.Tiles) seen.Add(t.Id);
+            foreach (var s in v.Seats) foreach (var t in s.Discards) seen.Add(t.Id);
+            var unseen = Enumerable.Range(0, Tile.Count).Where(id => !seen.Contains(id)).Select(id => new Tile(id)).ToArray();
+            if (unseen.Length == 0) return worth;
+            int pairsNow = HandPlanner.BestPairs(hand, v.Okey).Length;
+            foreach (var group in unseen.GroupBy(t => t.IsJoker(v.Okey) ? -1 : t.Resolve(v.Okey).Index))
+            {
+                double p = group.Count() / (double)unseen.Length;
+                var drawn = group.First();
+                var next = hand.Append(drawn).ToArray();
+                if (opening != Opening.Pairs)
+                {
+                    var plan = HandPlanner.PlanHand(next, v.Okey);
+                    double gain = first
+                        ? (plan.Points >= v.OpenThreshold && now.Points < v.OpenThreshold ? K[4] : 0) + (plan.Points - now.Points) * K[5]
+                        : plan.Points > now.Points ? K[6] : 0;
+                    if (gain > 0)
+                        foreach (int id in plan.Groups.SelectMany(g => g))
+                            if (worth.ContainsKey(id)) worth[id] += p * gain;
+                }
+                if (first && pairsNow >= 3)
+                {
+                    var pairs = HandPlanner.BestPairs(next, v.Okey);
+                    if (pairs.Length > pairsNow)
+                        foreach (int id in pairs.SelectMany(x => x))
+                            if (worth.ContainsKey(id)) worth[id] += p * (pairs.Length >= 5 ? K[4] : K[4] * .25);
+                }
+            }
+            return worth;
+        }
+
+        // Taşın rakipte perle birleşebileceği yollar, eksik iki taşın kaçar tane göründüğüyle ağırlıklı (0: ölü, 6: hepsi açık).
+        private static double Live(GameView v, Face f)
+        {
+            int U(int c, int n) => n < 1 || n > 13 ? 0 : Unseen(v, new Face((TileColor)c, n));
+            double ways = 0;
+            int color = (int)f.Color, n = f.Number;
+            for (int a = 0; a < 4; a++)
+                for (int b = a + 1; b < 4; b++)
+                    if (a != color && b != color) ways += U(a, n) * U(b, n);
+            ways += U(color, n - 2) * U(color, n - 1) + U(color, n - 1) * U(color, n + 1) + U(color, n + 1) * U(color, n + 2);
+            return ways / 4;
         }
     }
 }

@@ -48,9 +48,13 @@ namespace Okey.Game
                 if (fan) fan.gameObject.AddComponent<CeilingFan>();
             }
             Place(root, "wall_clock", new(-5.87f, 2.75f, -1.6f), 90);
-            int style = 4; // Yan masalarda önce yeni karakterler otursun.
-            for (int t = 0; t < NpcTables.Length; t++)
-                style = NpcTable(root, NpcTables[t], t, style);
+            // Yan masalardaki NPC kalabalığı kapalı (Room.Crowds): oturan karakterler, taşlar ve masa ışıkları oyunu yavaşlatıyordu.
+            if (Room.Crowds)
+            {
+                int style = 4; // Yan masalarda önce yeni karakterler otursun.
+                for (int t = 0; t < NpcTables.Length; t++)
+                    style = NpcTable(root, NpcTables[t], t, style);
+            }
         }
 
         static Material Tinted(Material source, Color tint)

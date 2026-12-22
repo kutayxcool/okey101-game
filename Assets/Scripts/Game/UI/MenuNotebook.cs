@@ -186,7 +186,7 @@ namespace Okey.Game
             // Menü satırları: her biri bir çizginin üstüne yazılı.
             for (int i = 0; i < entries.Count; i++)
             {
-                float baseline = 240f - i * 100f;
+                float baseline = 240f - i * (entries.Count > 6 ? 88f : 100f);
                 var item = AddItem(entries[i].Text, TextLeft, baseline, 60, InkBlue, entries[i].Act, false);
                 if (entries[i].Badge > 0) Badge(item, entries[i].Badge);
                 items.Add(item);

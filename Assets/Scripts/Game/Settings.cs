@@ -24,6 +24,8 @@ namespace Okey.Game
         public int menuMusicTrack = Mathf.Clamp(PlayerPrefs.GetInt("menuMusicTrack", 0), 0, 2);
         public bool ambientAudio = PlayerPrefs.GetInt("ambientAudio", 1) != 0;
         public bool randomAmbientSfx = PlayerPrefs.GetInt("randomAmbientSfx", 1) != 0;
+        // Rulette gelen sayıyı ve yirmibirde elleri ekranda gösteren masa göstergeleri.
+        public bool tableOverlays = PlayerPrefs.GetInt("masaGostergeleri", 1) != 0;
         public int quality = Mathf.Clamp(PlayerPrefs.GetInt("quality", 2), 0, 2);
         public bool fxaa = PlayerPrefs.GetInt("fxaa") != 0;
         public bool fullscreen = PlayerPrefs.GetInt("fullscreen", 1) != 0;
@@ -42,12 +44,17 @@ namespace Okey.Game
             Doubling = PlayerPrefs.GetInt("doubling") != 0,
             PartnerDoubling = PlayerPrefs.GetInt("partnerDoubling") != 0,
             Penalties = PlayerPrefs.GetInt("penalties", 1) != 0,
+            HouseRules = PlayerPrefs.GetInt("houseRules") != 0,
             Map = PlayerPrefs.GetInt("map"),
             TableSpot = PlayerPrefs.GetInt("tableSpot"),
             TurnSeconds = PlayerPrefs.GetInt("turnSeconds", 0),
             Game = PlayerPrefs.GetInt("game"),
             PistiTarget = PlayerPrefs.GetInt("pistiTarget", 151),
-            PistiFour = PlayerPrefs.GetInt("pistiFour", 1) != 0
+            PistiFour = PlayerPrefs.GetInt("pistiFour", 1) != 0,
+            CasinoLimit = PlayerPrefs.GetInt("casinoLimit", 100),
+            PokerTournament = PlayerPrefs.GetInt("pokerTournament", 0) != 0,
+            BatakVariant = PlayerPrefs.GetInt("batakVariant", 0),
+            BatakHands = PlayerPrefs.GetInt("batakHands", 11)
         };
         public ushort port = 7777;
         public string address = "127.0.0.1";
@@ -127,6 +134,7 @@ namespace Okey.Game
             PlayerPrefs.SetInt("menuMusicTrack", menuMusicTrack);
             PlayerPrefs.SetInt("ambientAudio", ambientAudio ? 1 : 0);
             PlayerPrefs.SetInt("randomAmbientSfx", randomAmbientSfx ? 1 : 0);
+            PlayerPrefs.SetInt("masaGostergeleri", tableOverlays ? 1 : 0);
             PlayerPrefs.SetInt("quality", quality);
             PlayerPrefs.SetInt("fxaa", fxaa ? 1 : 0);
             PlayerPrefs.SetInt("fullscreen", fullscreen ? 1 : 0);
@@ -143,12 +151,17 @@ namespace Okey.Game
             PlayerPrefs.SetInt("doubling", rules.Doubling ? 1 : 0);
             PlayerPrefs.SetInt("partnerDoubling", rules.PartnerDoubling ? 1 : 0);
             PlayerPrefs.SetInt("penalties", rules.Penalties ? 1 : 0);
+            PlayerPrefs.SetInt("houseRules", rules.HouseRules ? 1 : 0);
             PlayerPrefs.SetInt("map", rules.Map);
             PlayerPrefs.SetInt("tableSpot", rules.TableSpot);
             PlayerPrefs.SetInt("turnSeconds", rules.TurnSeconds);
             PlayerPrefs.SetInt("game", rules.Game);
             PlayerPrefs.SetInt("pistiTarget", rules.PistiTarget);
             PlayerPrefs.SetInt("pistiFour", rules.PistiFour ? 1 : 0);
+            PlayerPrefs.SetInt("casinoLimit", rules.CasinoLimit);
+            PlayerPrefs.SetInt("pokerTournament", rules.PokerTournament ? 1 : 0);
+            PlayerPrefs.SetInt("batakVariant", rules.BatakVariant);
+            PlayerPrefs.SetInt("batakHands", rules.BatakHands);
             PlayerPrefs.Save();
         }
     }

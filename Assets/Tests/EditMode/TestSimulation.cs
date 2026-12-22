@@ -27,7 +27,8 @@ namespace Okey.Tests
                     var view = seat == state.Turn ? state : game.View(seat);
                     var action = bots[seat].DecideAction(view);
                     if (action.Kind == ActionKind.Discard)
-                        Assert.False(new Tile(action.TileId).IsJoker(view.Okey));
+                        // Okey yalnızca bitiş taşı olarak atılır.
+                        Assert.True(!new Tile(action.TileId).IsJoker(view.Okey) || view.Hand.Count() == 1);
                     var result = action.Execute(game);
                     if (!result.Ok || result.Warning)
                         Assert.Fail($"{seed}/{steps} {action.Kind} {result.Message}");

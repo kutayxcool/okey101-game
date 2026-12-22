@@ -175,9 +175,9 @@ namespace Okey.Tests
             }
             var game = new GameState(new ScriptedRandom(choices));
 
-            // Before initial discard, Strict mode blocks opening on turn 0 with clear message.
-            Assert.IsNull(RackLayout.SelectAutoOpenGroups(game.View(0), out var initErr));
-            Assert.IsNotEmpty(initErr);
+            // Sırası olmayan oyuncu yere seremez; 22 taşla başlayan ise ilk atıştan önce de açabilir.
+            Assert.IsNull(RackLayout.ArrangedGroups(game.View(1), out var turnErr));
+            Assert.IsNotEmpty(turnErr);
 
             Assert.True(game.Discard(0, seat0InitialDiscard).Ok);
             Assert.True(game.DrawFromStack(1).Ok);
@@ -218,12 +218,32 @@ namespace Okey.Tests
             Assert.AreEqual(2, groups.Length);
             CollectionAssert.AreEqual(red, groups[0]);
             CollectionAssert.AreEqual(blue, groups[1]);
-            // En iyi per araması sarı 11-12-13'ü de bulurdu; dizilişe göre sermede bulunmaz.
-            Assert.True(RackLayout.SelectAutoOpenGroups(g.View(1), out _).Any(x => x.Contains(Yellow(11, 0).Id)));
+        }
+
+        // Taşları verilen parçalar halinde, aralarında boşlukla ıstakaya diz.
+        private static int[][] Arrange(GameState g, out string error, params int[][] parts)
+        {
+            var layout = Enumerable.Repeat(-1, 30).ToArray();
+            int k = 0;
+            foreach (var part in parts)
+            {
+                if (k / 15 != (k + part.Length - 1) / 15) k = 15;
+                foreach (int id in part) layout[k++] = id;
+                k++;
+            }
+            int free = 29;
+            foreach (int id in g.View(1).Hand.Select(t => t.Id).Except(layout).ToArray())
+            {
+                while (layout[free] >= 0) free--;
+                layout[free--] = id;
+            }
+            var arranged = g.ArrangeRack(1, layout);
+            Assert.True(arranged.Ok, arranged.Message);
+            return RackLayout.ArrangedGroups(g.View(1), out error);
         }
 
         [Test]
-        public void SelectAutoOpenGroupsOpensSeriesAbove101AndFivePairs()
+        public void ArrangedGroupsOpensSeriesAbove101AndEveryPair()
         {
             // 1) Series opening >= 101: Red 11-12-13 (36) + Yellow 11-12-13 (36) + Blue 10-11-12-13 (46) = 118 pts + 11 non-melding singles = 21 tiles (+1 drawn = 22).
             var meldTiles = new[]
@@ -237,14 +257,14 @@ namespace Okey.Tests
             }.Select(t => t.Id).ToArray();
 
             var g1 = ScriptSeat1Turn(meldTiles);
-            var groups = RackLayout.SelectAutoOpenGroups(g1.View(1), out var err1);
+            var groups = Arrange(g1, out var err1, meldTiles.Take(3).ToArray(), meldTiles.Skip(3).Take(3).ToArray(), meldTiles.Skip(6).Take(4).ToArray());
             Assert.IsNull(err1);
             Assert.NotNull(groups);
             Assert.GreaterOrEqual(groups.Length, 3);
             Assert.True(g1.OpenMelds(1, groups).Ok);
             Assert.AreEqual(Opening.Normal, g1.View(1).Seats[1].Opening);
 
-            // 2) 5-Pairs opening when melds < 101: 5 valid pairs + 11 non-melding singles = 21 tiles (+1 drawn = 22).
+            // 2) Çiftten açılış: dizili altı çiftin hepsi birden açılır (en az beş yeterli).
             var pairTiles = new[]
             {
                 Red(2, 0), Red(2, 1),
@@ -252,20 +272,20 @@ namespace Okey.Tests
                 Yellow(7, 0), Yellow(7, 1),
                 Blue(9, 0), Blue(9, 1),
                 Yellow(12, 0), Joker(0),
-                Red(1, 0), Red(4, 0), Red(8, 0), Red(11, 0),
+                Red(8, 0), Red(8, 1), Red(1, 0), Red(11, 0),
                 Yellow(1, 0), Yellow(3, 0), Yellow(5, 0), Yellow(10, 0),
                 Blue(1, 0), Blue(4, 0), Blue(6, 0)
             }.Select(t => t.Id).ToArray();
 
             var g2 = ScriptSeat1Turn(pairTiles);
-            var pairGroups = RackLayout.SelectAutoOpenGroups(g2.View(1), out var err2);
+            var pairGroups = Arrange(g2, out var err2, Enumerable.Range(0, 6).Select(i => pairTiles.Skip(2 * i).Take(2).ToArray()).ToArray());
             Assert.IsNull(err2);
             Assert.NotNull(pairGroups);
-            Assert.AreEqual(5, pairGroups.Length);
+            Assert.AreEqual(6, pairGroups.Length);
             Assert.True(g2.OpenMelds(1, pairGroups).Ok);
             Assert.AreEqual(Opening.Pairs, g2.View(1).Seats[1].Opening);
 
-            // 3) Below threshold (< 101 and < 5 pairs) rejects cleanly with descriptive Turkish reason.
+            // 3) Dizili per yoksa anlaşılır Türkçe neden döner.
             // Note: Seat 1 also draws 1 tile from stack (rest[21]), so pick seat0InitialDiscard=98 and keep all singles sparse!
             var lowTiles = new[]
             {
@@ -275,8 +295,8 @@ namespace Okey.Tests
                 new Tile(80), new Tile(84), new Tile(88)
             }.Select(t => t.Id).ToArray();
             var g3 = ScriptSeat1Turn(lowTiles);
-            Assert.IsNull(RackLayout.SelectAutoOpenGroups(g3.View(1), out var err3));
-            StringAssert.Contains("101", err3);
+            Assert.IsNull(Arrange(g3, out var err3));
+            StringAssert.Contains("per yok", err3);
         }
     }
 }

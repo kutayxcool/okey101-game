@@ -43,9 +43,13 @@ namespace Okey.Game
             Tree(root, new(5.3f, 0, 4.9f), 1.0f);
 
             // İki yan masada çay bahçesi müdavimleri
-            int style = 2;
-            for (int t = 0; t < NpcTables.Length; t++)
-                style = NpcTable(root, NpcTables[t], t, style);
+            // Yan masalardaki NPC kalabalığı kapalı (Room.Crowds): oturan karakterler, taşlar ve masa ışıkları oyunu yavaşlatıyordu.
+            if (Room.Crowds)
+            {
+                int style = 2;
+                for (int t = 0; t < NpcTables.Length; t++)
+                    style = NpcTable(root, NpcTables[t], t, style);
+            }
         }
 
         static void Floor(Transform root)

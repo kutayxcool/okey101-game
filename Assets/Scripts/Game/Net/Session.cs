@@ -7,8 +7,9 @@ namespace Okey.Game
     public sealed class Session : NetworkBehaviour, IMatchOutput
     {
         Match match;
+        internal Match Host => match; // yalnızca kurucuda dolu (hareket kaydı kullanır)
         Bootstrap app;
-        readonly float[] lastLook = new float[4];
+        readonly float[] lastLook = new float[RoomRules.MaxSeats];
 
         public override void OnNetworkSpawn()
         {
@@ -16,10 +17,15 @@ namespace Okey.Game
             app.link = this;
             if (IsServer)
             {
-                match = new Match(this, app.settings.mode, app.settings.difficulty, new System.Random(), app.settings.rules);
+                bool career = CareerMode.AtTable;
+                match = new Match(this, career ? RuleMode.Strict : app.settings.mode,
+                    career ? Okey.Core.Bot.Difficulty.Normal : app.settings.difficulty,
+                    new System.Random(), app.CareerRules ?? app.settings.rules);
                 NetworkManager.OnClientDisconnectCallback += Lost;
             }
-            HelloRpc(app.settings.name.Trim(), app.settings.avatar, app.settings.finishMove, app.settings.look);
+            HelloRpc(app.settings.name.Trim(), app.settings.avatar, app.settings.finishMove, app.settings.look,
+                CareerMode.AtTable ? CareerMode.PocketAtTable
+                    : (int)System.Math.Min(int.MaxValue, app.Stats?.CurrentBalance ?? StakeLedger.DefaultStartingWallet));
         }
 
         public override void OnNetworkDespawn()
@@ -35,14 +41,14 @@ namespace Okey.Game
 
         void Update()
         {
-            if (IsSpawned && IsServer) match.Tick(app.autoStart);
+            if (IsSpawned && IsServer) { long t = FrameProbe.Start(); match.Tick(app.autoStart); FrameProbe.Stop(0, t); }
         }
 
         [Rpc(SendTo.Server)]
-        void HelloRpc(string player, int avatar, int finishMove, int look, RpcParams rpc = default)
+        void HelloRpc(string player, int avatar, int finishMove, int look, int wallet, RpcParams rpc = default)
         {
             var sender = rpc.Receive.SenderClientId;
-            if (!match.Join(sender, player, avatar, finishMove, look))
+            if (!match.Join(sender, player, avatar, finishMove, look, wallet))
                 NetworkManager.DisconnectClient(sender, "Ad kullanımda, masa dolu veya oyun başladı.");
         }
 
@@ -72,7 +78,7 @@ namespace Okey.Game
         void IMatchOutput.Notify(ulong id, string message) => NoticeRpc(message, RpcTarget.Single(id, RpcTargetUse.Temp));
 
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
-        void ViewRpc(string json, RpcParams rpc = default) => app.Receive(JsonUtility.FromJson<Snapshot>(json));
+        void ViewRpc(string json, RpcParams rpc = default) { long t = FrameProbe.Start(); app.Receive(JsonUtility.FromJson<Snapshot>(json)); FrameProbe.Stop(1, t); }
 
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         void NoticeRpc(string message, RpcParams rpc = default) => app.Toast(message);
@@ -95,6 +101,16 @@ namespace Okey.Game
             {
                 app.board?.CardEvent(kind, seat, meld);
                 if (kind == EventKind.CardPisti) app.ShowPisti(seat, meld);
+                return;
+            }
+            if (kind == EventKind.ParlorCue)
+            {
+                app.ParlorCue(seat, meld, message);
+                return;
+            }
+            if (kind == EventKind.CasinoCue)
+            {
+                app.CasinoCue(seat, meld, message);
                 return;
             }
             if (kind == EventKind.TeaServed)

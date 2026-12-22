@@ -7,7 +7,7 @@ using Okey.Core.Bot;
 
 namespace Okey.Tests
 {
-    public class TestGameState
+    public partial class TestGameState
     {
         // Script the Fisher-Yates choices, keeping the production deal and all 106 physical tiles.
         // Seat 0 starts. Black 13 is the indicator and black 1 (78/79) is wild.
@@ -58,6 +58,7 @@ namespace Okey.Tests
         {
             int s = game.Turn;
             if (game.Phase == Phase.MustDraw) Ok(game.DrawFromStack(s));
+            if (game.Phase == Phase.HandEnd) return; // deste bittiyse çekmek eli kapatır
             var v = game.View(s);
             Ok(game.Discard(s, v.Hand.First(t => !t.IsJoker(v.Okey)).Id));
         }
@@ -217,7 +218,7 @@ namespace Okey.Tests
             for (int hand = 1; hand <= 2; hand++)
             {
                 Assert.AreEqual(hand, game.View(0).HandNumber);
-                for (int i = 0; i < 21; i++) NextTurn(game);
+                while (game.Phase != Phase.HandEnd) NextTurn(game);
                 Reject(game.ArrangeRack(0, RackLayout.Pairs(game.View(0))));
                 for (int i = 0; i < 3; i++) Ok(game.ConfirmEnd(i));
                 Assert.False(game.MatchOver);
@@ -397,17 +398,16 @@ namespace Okey.Tests
         }
 
         [Test]
-        public void ExactlyFivePairsAndPairRestriction()
+        public void AtLeastFivePairsAndPairRestriction()
         {
             var pairs = Enumerable.Range(0, 6).Select(i => new[] { 2*i, 2*i+1 }).ToArray();
             var game = Deal(Flatten(pairs).Concat(new[] { 12, 14, 16 }).ToArray());
             Ok(game.DrawFromStack(1));
             Reject(game.OpenMelds(1, pairs.Take(4)));
-            Reject(game.OpenMelds(1, pairs));
-            Ok(game.OpenMelds(1, pairs.Take(5)));
+            Ok(game.OpenMelds(1, pairs));
             Assert.AreEqual(Opening.Pairs, game.View(1).Seats[1].Opening);
+            Assert.AreEqual(6, game.View(1).Table.Length);
             Reject(game.OpenMelds(1, Runs(12)));
-            Ok(game.OpenMelds(1, pairs.Skip(5)));
         }
 
         [Test]
@@ -441,6 +441,7 @@ namespace Okey.Tests
             Assert.True(game.View(1).Hand.Any(t => t.Id == 78));
             Ok(game.AddToMeld(1, 0, 18));
             Assert.AreEqual(46, game.View(1).Table[0].Points);
+            Ok(game.AddToMeld(1, 1, 78)); // alınan okey aynı turda kullanılır
             NextTurn(game);
             Ok(game.DrawFromStack(2));
             Reject(game.AddToMeld(2, 0, game.View(2).Hand.First().Id));
@@ -486,7 +487,8 @@ namespace Okey.Tests
                 56, 62, 68, 74, 80, 86, 92, 98 };
             var game = Deal(hand, 25);
             var hard = new BotPlayer(Difficulty.Hard);
-            Assert.False(new BotPlayer().ShouldTakeDiscard(game.View(1)));
+            Assert.False(new BotPlayer(Difficulty.Easy).ShouldTakeDiscard(game.View(1)));
+            Assert.True(new BotPlayer().ShouldTakeDiscard(game.View(1)));
             Assert.True(hard.ShouldTakeDiscard(game.View(1)));
             Ok(hard.DecideAction(game.View(1)).Execute(game));
             Ok(hard.DecideAction(game.View(1)).Execute(game));
@@ -559,8 +561,7 @@ namespace Okey.Tests
             var game = new GameState(77);
             int dealer = game.Dealer;
             Reject(game.ConfirmEnd(0));
-            for (int i = 0; i < 21; i++) NextTurn(game);
-            Assert.AreEqual(Phase.HandEnd, game.Phase);
+            while (game.Phase != Phase.HandEnd) NextTurn(game);
             Assert.Null(game.Finisher);
             Assert.AreEqual(0, game.View(0).StackCount);
             for (int i = 0; i < 3; i++) Ok(game.ConfirmEnd(i));
@@ -722,7 +723,7 @@ namespace Okey.Tests
             Assert.AreEqual(28, pick.Id);
 
             // If Red 4 (id 6) is an işlek tile (playable onto opened Red 1-2-3),
-            // bot must skip Red 4 and discard a low non-işlek loose tile instead of Red 4 or high 12/13!
+            // bot must skip Red 4.
             var handWithIslek = new[]
             {
                 0, 2, 4,        // Red 1-2-3 (opened on table)
@@ -738,7 +739,8 @@ namespace Okey.Tests
             Ok(gIslek.OpenMelds(1, new[] { new[] { 0, 2, 4 } }));
             var pick2 = bot.ChooseDiscard(gIslek.View(1));
             Assert.AreNotEqual(6, pick2.Id); // Never throw işlek Red 4!
-            Assert.LessOrEqual(pick2.Resolve(gIslek.Okey).Number, 6); // Throws low non-işlek tile, not 12/13!
+            // Açtıktan sonra elde kalan her sayı ceza: açılıştan önceki gibi küçük taşı değil, büyüğü atar.
+            Assert.GreaterOrEqual(pick2.Resolve(gIslek.Okey).Number, 10);
         }
 
         [Test]
