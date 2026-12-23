@@ -17,14 +17,15 @@ namespace Okey.Game
         {
             internal int Symbol, Value, Cell;
             internal Vector2 At, To;
-            internal float Side, Scale = 1, Alpha = 1, Dim = 1, Turn, Glow;
+            internal float Side, Scale = 1, Alpha = 1, Dim = 1, Turn, Glow, Grey, Shine, Flash;
+            internal float Since = -1, Power;               // yere değeli geçen süre: ezilip toparlanma
         }
 
         // Dönen makaranın şeridi: i = 0 en alt sıra; eski simgeler, rastgeleler ve en sonda yeni dizilim.
         sealed class Tape
         {
             internal readonly List<(int symbol, int value)> Old = new();
-            internal float P, V, Bump = -1;
+            internal float P, V, Bump = -1, Wind;
             internal int Land = -1;
             internal bool Done, Hot;
         }
@@ -33,7 +34,7 @@ namespace Okey.Game
         string accent;
         bool tumbles, gold;
         RectTransform board, over;
-        QuadSheet tiles, art, glow, marks, lines;
+        QuadSheet tiles, halo, art, glow, marks, lines;
         float bw, bh, cw, ch;
         Piece[] grid = Array.Empty<Piece>();
         readonly List<Piece> loose = new(), held = new();
@@ -41,13 +42,14 @@ namespace Okey.Game
         int[] heights, spots, strip;
         SlotRound round;
         long roundPay;                                     // ekranda sayılan kazanç, bahsin yüzde biri
-        bool running, turbo, ante, free, dirty = true, stopAtBonus = true;
+        bool running, turbo, ante, free, stopAtBonus = true;
         int auto;
         List<SlotWin> cycle;
-        float cycleAt, idleAt;
+        float cycleAt;
 
         internal override bool Busy => running;
         protected override float Pace => (Rush ? 4 : 1) * (turbo ? 1.9f : 1);
+        protected override float Calm => free ? 1.9f : 1;
 
         protected override void Build()
         {
@@ -65,22 +67,12 @@ namespace Okey.Game
             mood = ScreenKit.Pic(Root, "isin", 0, 0, W * 1.3f, W * 1.3f);
             mood.material = ScreenKit.Glow;
             mood.color = Color.clear;
-            board = ScreenKit.Node(Root, (left - right) / 2, foot / 2, bw, bh, "Makaralar");
-            var frame = ScreenKit.Plate(board, 0, 0, bw + 26, bh + 26, ScreenKit.Hex(SlotLook.Panel[Id], .80f), 26);
-            ScreenKit.Rim(frame.transform, ScreenKit.Hex(accent, .95f), 26, 4);
-            ScreenKit.Rim(frame.transform, new Color(1, 1, 1, .5f), 26, 1.4f);
-            if (!tumbles)
-                for (int c = 1; c < G.Reels; c++) ScreenKit.Plate(board, -bw / 2 + c * cw, 0, 2, bh, new Color(1, 1, 1, .10f), 0);
-            var view = ScreenKit.Node(board, 0, 0, bw + 14, bh + 14, "Pencere");
-            view.gameObject.AddComponent<RectMask2D>();
-            tiles = QuadSheet.On(view, ScreenKit.Tex("ekran"));
-            glow = QuadSheet.On(view, ScreenKit.Tex("parca"), true);
-            art = QuadSheet.On(view, ScreenKit.Tex("s" + Id));
-            marks = QuadSheet.On(view, ScreenKit.Tex("rakam0"));
-            lines = QuadSheet.On(view, ScreenKit.Tex("parca"), true);
+            BuildBoard(new Vector2((left - right) / 2, foot / 2));
             BuildSides(left, right, foot);
             over = ScreenKit.Node(Root, 0, 0, 0, 0, "Üst");
+            bolts = Bolts.On(over);
             Sparks = Sparks.On(Root);
+            Sparks.Arrived = Paid;
 
             // Açılışta son dizilim yerine kazançsız bir tur gösterilir.
             strip = new int[64];
@@ -115,24 +107,15 @@ namespace Okey.Game
             spots = f.Spots;
             grid = new Piece[G.Cells];
             for (int i = 0; i < grid.Length; i++) if (f.Grid[i] >= 0) grid[i] = Make(f, i);
-            dirty = true;
         }
 
-        Vector2 World(Vector2 at) => at + board.anchoredPosition;
+        Vector2 World(Vector2 at) => at * board.localScale.x + board.anchoredPosition;
 
         // ---------- Çizim ----------
 
         void LateUpdate()
         {
-            if (cycle != null && Time.unscaledTime > cycleAt) NextLine();
-            if (!running && Time.unscaledTime > idleAt)
-            {
-                idleAt = Time.unscaledTime + UnityEngine.Random.Range(.5f, 1.6f);
-                var p = grid.Length > 0 ? grid[UnityEngine.Random.Range(0, grid.Length)] : null;
-                if (p != null) Sparks.Twinkle(World(p.At), p.Side * .35f, new Color(1, 1, .85f, .8f), 2, p.Side * .3f);
-            }
-            if (!dirty && !running && cycle == null) return;
-            dirty = false;
+            Live();
             Draw();
         }
 
@@ -141,8 +124,10 @@ namespace Okey.Game
             art.Begin();
             marks.Begin();
             glow.Begin();
+            halo.Begin();
             tiles.Begin();
             var tone = ScreenKit.Hex(accent);
+            float now = Time.unscaledTime;
             if (spots != null)
                 for (int i = 0; i < spots.Length; i++)
                 {
@@ -150,11 +135,23 @@ namespace Okey.Game
                     var at = Spot(i);
                     float heat = Mathf.Clamp01(Mathf.Log(spots[i] + 1, 2) / 7);
                     var c = Color.Lerp(tone, new Color(1, .82f, .2f), heat);
-                    c.a = spots[i] == 1 ? .28f : .62f;
+                    c.a = spots[i] == 1 ? .28f : .56f + .10f * Mathf.Sin(now * 3 + i);
                     tiles.Add(at.x, at.y, cw - 4, ch - 4, new Vector4(0, 0, 1, 1), c);
+                    if (spots[i] < 2) continue;
+                    c.a = .10f + .22f * heat;
+                    glow.Add(at.x, at.y, cw * 1.7f, ch * 1.7f, QuadSheet.Cell(0, 4, 4), c);
                 }
             if (gold && free)
                 for (int i = 0; i < G.Cells; i++) { var at = Spot(i); tiles.Add(at.x, at.y, cw - 12, ch - 12, new Vector4(0, 0, 1, 1), new Color(0, 0, 0, .34f)); }
+            if (hotColumn >= 0)
+            {
+                // Beklenen makaranın arkası yanar, önünden kıvılcım akar.
+                float x = -bw / 2 + (hotColumn + .5f) * cw, beat = .5f + .5f * Mathf.Sin(now * 15);
+                var fire = Color.Lerp(tone, ScreenKit.Hex("FFB03A"), .55f);
+                fire.a = .30f + .25f * beat;
+                glow.Add(x, 0, cw * 2.4f, bh * 1.5f, QuadSheet.Cell(3, 4, 4), fire);
+                glow.Add(x, 0, cw * 1.6f, bh * 1.3f, QuadSheet.Cell(0, 4, 4), fire);
+            }
             foreach (var p in loose) Draw(p);
             for (int i = 0; i < grid.Length; i++)
             {
@@ -164,26 +161,46 @@ namespace Okey.Game
             }
             if (tapes != null) for (int c = 0; c < tapes.Length; c++) if (!tapes[c].Done) Draw(tapes[c], c);
             foreach (var p in held) Draw(p);
+            DrawShards();
             if (spots != null)
                 for (int i = 0; i < spots.Length; i++)
                     if (spots[i] >= 2) { var at = Spot(i); Digits.Draw(marks, "x" + spots[i], at.x + cw * .46f, at.y + ch * .32f, ch * .19f, Color.white, 1); }
             art.End();
             marks.End();
             glow.End();
+            halo.End();
             tiles.End();
+            PaintLines();
         }
 
         void Draw(Piece p)
         {
-            float s = p.Side * p.Scale;
+            var (sx, sy) = Squash(p);
+            float s = p.Side * p.Scale, w = s * sx, h = s * sy, y = p.At.y - s * (1 - sy) * .5f, now = Time.unscaledTime;
+            bool key = p.Symbol >= 0 && (p.Symbol == G.Scatter || p.Symbol == G.Wild || p.Symbol == G.Special);
             if (p.Glow > 0)
             {
                 var c = Color.Lerp(SlotLook.Tint(Id, p.Symbol), Color.white, .35f);
                 c.a = p.Glow;
                 glow.Add(p.At.x, p.At.y, p.Side * 1.75f, p.Side * 1.75f, QuadSheet.Cell(0, 4, 4), c);
+                c.a = p.Glow * .8f;
+                halo.Add(p.At.x, p.At.y, p.Side * 1.9f, p.Side * 1.9f, new Vector4(0, 0, 1, 1), c, now * .9f + p.Cell);
             }
-            Symbol(Look(p.Symbol, p.Value), p.At.x, p.At.y, s, s, p.Dim, p.Alpha, p.Turn);
-            if (p.Value > 0) Mark(p.Symbol, p.Value, p.At, s, p.Alpha * Mathf.Lerp(.5f, 1, p.Dim));
+            else if (key && !running)
+            {
+                // Özel simgeler beklerken de hafifçe nefes alır.
+                var c = SlotLook.Tint(Id, p.Symbol);
+                c.a = .20f + .14f * Mathf.Sin(now * 2.6f + p.Cell);
+                glow.Add(p.At.x, p.At.y, p.Side * 1.5f, p.Side * 1.5f, QuadSheet.Cell(0, 4, 4), c);
+                float puff = 1 + .025f * Mathf.Sin(now * 2.6f + p.Cell);
+                w *= puff;
+                h *= puff;
+            }
+            // Gerilimde beklenen simge dışındakiler kararır.
+            float dim = p.Dim * (1 - .5f * hot * (p.Symbol == (gold ? G.Special : G.Scatter) ? 0 : 1));
+            float shine = p.Shine > 0 ? p.Shine : Sweep(p.Cell);
+            Symbol(Look(p.Symbol, p.Value), p.At.x, y, w, h, dim, p.Alpha, p.Turn, new Vector4(0, shine, p.Flash, p.Grey));
+            if (p.Value > 0) Mark(p.Symbol, p.Value, new Vector2(p.At.x, y), s, p.Alpha * Mathf.Lerp(.5f, 1, dim));
         }
 
         internal static int AtlasRows(Texture t) => Mathf.RoundToInt(t.height * 4f / t.width);
@@ -196,11 +213,13 @@ namespace Okey.Game
             return symbol + tier;
         }
 
-        void Symbol(int symbol, float x, float y, float w, float h, float dim, float alpha, float turn = 0)
+        void Symbol(int symbol, float x, float y, float w, float h, float dim, float alpha, float turn, Vector4 fx)
         {
             if (symbol < 0) return;
-            int rows = AtlasRows(art.mainTexture);
-            art.Add(x, y, w, h, QuadSheet.Cell(symbol, 4, rows), new Color(dim, dim, dim, alpha), turn);
+            var uv = QuadSheet.Cell(symbol, 4, AtlasRows(art.mainTexture));
+            // Tahtaya düşen gölge simgeyi zeminden ayırır.
+            art.Add(x + w * .035f, y - h * .055f, w * 1.03f, h * 1.03f, uv, new Color(0, 0, 0, .34f * alpha), turn, new Vector4(fx.x, 0, 0, 0));
+            art.Add(x, y, w, h, uv, new Color(dim, dim, dim, alpha), turn, fx);
         }
 
         void Mark(int symbol, int value, Vector2 at, float s, float alpha)
@@ -212,7 +231,8 @@ namespace Okey.Game
 
         void Draw(Tape t, int c)
         {
-            float x = -bw / 2 + (c + .5f) * cw, side = Mathf.Min(cw, ch) * .95f, blur = Mathf.Clamp01(t.V / (ch * 26));
+            // Bulanıklık bir karede alınan yol kadardır.
+            float x = -bw / 2 + (c + .5f) * cw, side = Mathf.Min(cw, ch) * .95f, blur = Mathf.Min(.62f, t.V / ch * .021f);
             int from = Mathf.FloorToInt(t.P / ch) - 1;
             for (int i = Mathf.Max(0, from); i <= from + G.Rows + 2; i++)
             {
@@ -222,19 +242,9 @@ namespace Okey.Game
                 float y = -bh / 2 + (i + .5f) * ch - t.P;
                 if (y < -bh / 2 - ch || y > bh / 2 + ch) continue;
                 symbol = Look(symbol, value);
-                if (blur > .3f)
-                {
-                    Symbol(symbol, x, y + ch * .16f, side * .94f, side * 1.22f, 1, .34f);
-                    Symbol(symbol, x, y - ch * .16f, side * .94f, side * 1.22f, 1, .34f);
-                }
-                Symbol(symbol, x, y, side, side * (1 + .16f * blur), 1, blur > .3f ? .72f : 1);
-                if (value > 0 && blur < .3f) Mark(symbol >= G.Special && G.Special >= 0 ? G.Special : symbol, value, new Vector2(x, y), side, 1);
+                Symbol(symbol, x, y, side, side, 1, 1, 0, new Vector4(blur, 0, t.Hot ? .10f * blur : 0, 0));
+                if (value > 0 && blur < .15f) Mark(symbol >= G.Special && G.Special >= 0 ? G.Special : symbol, value, new Vector2(x, y), side, 1);
             }
-            if (!t.Hot) return;
-            var tone = ScreenKit.Hex(accent);
-            tone.a = .32f + .18f * Mathf.Sin(Time.unscaledTime * 16);
-            glow.Add(x, 0, cw * 2.3f, bh * 1.5f, QuadSheet.Cell(3, 4, 4), tone);
-            glow.Add(x, 0, cw * 1.5f, bh * 1.3f, QuadSheet.Cell(0, 4, 4), tone);
         }
 
         SlotFrame landing;
@@ -306,15 +316,15 @@ namespace Okey.Game
             else
             {
                 Hidden = 0;
-                yield return Celebrate(round.Prize(Bet), (int)round.Pay, round.Capped);
+                if (round.Pay is >= 500 and < Big) yield return Cheer(round.Prize(Bet), World(default));
+                else yield return Celebrate(round.Prize(Bet), (int)round.Pay, round.Capped);
             }
             Hidden = 0;
             ShowWin(round.Pay, true);
             running = false;
             Rush = false;
-            dirty = true;
             var last = round.Spins[^1].Frames;
-            if (!tumbles && !gold && auto == 0 && last.Count > 0 && last[^1].Wins.Count > 1) { cycle = last[^1].Wins; cycleStep = -1; cycleAt = 0; }
+            if (!tumbles && !gold && auto == 0 && last.Count > 0 && last[^1].Wins.Count > 0) { cycle = last[^1].Wins; cycleStep = -1; cycleAt = 0; }
             Refresh();
             done();
         }
@@ -336,7 +346,7 @@ namespace Okey.Game
             if (before + spin.Pay != roundPay) ShowWin(before + spin.Pay);
             roundPay = before + spin.Pay;
             if (spin.Added > 0 && !gold) yield return More(spin.Added);
-            foreach (var p in grid) if (p != null) { p.Dim = 1; p.Glow = 0; }
+            Settle();
             if (free) yield return Wait(.28f);
         }
 
@@ -365,8 +375,12 @@ namespace Okey.Game
                 if (f.Grid[cell] == watch && watch >= 0)
                 {
                     ScreenSound.Play("sacilim" + Mathf.Min(4, scatterHeard++), .8f);
-                    Sparks.Wave(World(Spot(cell)), SlotLook.Tint(Id, watch), cw * 1.4f);
-                    Sparks.Twinkle(World(Spot(cell)), cw * .5f, Color.white, 6, cw * .4f);
+                    var spot = World(Spot(cell));
+                    Sparks.Wave(spot, SlotLook.Tint(Id, watch), cw * 1.5f);
+                    Sparks.Wave(spot, Color.white, cw * .9f, .35f);
+                    Sparks.Twinkle(spot, cw * .5f, Color.white, 8, cw * .4f);
+                    Sparks.Spray(spot, Vector2.up, 3.14f, 12, cw * 4.2f, SlotLook.Tint(Id, watch), cw * .3f);
+                    Kick(-3.5f - scatterHeard * 1.5f);
                     StartCoroutine(Hop(cell));
                 }
                 else if (f.Grid[cell] == G.Special && G.Special >= 0 && (f.Value?[cell] ?? 0) > 0)
@@ -379,65 +393,91 @@ namespace Okey.Game
 
         IEnumerator Hop(int cell)
         {
-            for (float t = 0; t < 1; t += Time.unscaledDeltaTime * 3)
+            // Makara yaylanırken simge henüz yerinde değildir.
+            for (float w = 0; w < .8f && (cell >= grid.Length || grid[cell] == null); w += Time.unscaledDeltaTime) yield return null;
+            var p = cell < grid.Length ? grid[cell] : null;
+            if (p == null) yield break;
+            for (float t = 0; t < 1; t += Time.unscaledDeltaTime * 2.4f)
             {
-                if (cell < grid.Length && grid[cell] != null) grid[cell].Scale = 1 + .22f * Mathf.Sin(t * Mathf.PI);
+                p.Scale = 1 + .30f * Mathf.Sin(ScreenKit.Out(t) * Mathf.PI);
+                p.Turn = .22f * Mathf.Sin(t * 14) * (1 - t);
+                p.Flash = .8f * Mathf.Clamp01(1 - t * 4);
+                p.Glow = .8f * (1 - t);
+                p.Shine = Mathf.Clamp01(t * 1.3f);
                 yield return null;
             }
-            if (cell < grid.Length && grid[cell] != null) grid[cell].Scale = 1;
+            p.Scale = 1;
+            p.Turn = p.Flash = p.Glow = p.Shine = 0;
         }
 
-        // Patlamalı oyunlar: eskiler dökülür, yeniler sütun sütun yağar.
+        // Patlamalı oyunlar: eskiler dökülürken yeniler arkalarından sütun sütun yağar.
         IEnumerator Drop(SlotFrame f)
         {
             ScreenSound.Play("cevir", .6f);
             scatterHeard = 0;
             loose.Clear();
-            foreach (var p in grid) if (p != null) { p.Glow = 0; loose.Add(p); }
-            grid = Array.Empty<Piece>();
-            if (loose.Count > 0)
-            {
-                yield return Over(.30f, t =>
-                {
-                    foreach (var p in loose)
-                    {
-                        float q = Mathf.Clamp01(t * 1.5f - p.Cell / G.Rows * .08f);
-                        p.At = p.To + Vector2.down * (bh * 1.15f * q * q);
-                    }
-                });
-                loose.Clear();
-            }
+            foreach (var p in grid) if (p != null) { p.Glow = 0; p.Since = -1; p.To = p.At; p.Power = UnityEngine.Random.Range(-1f, 1f); loose.Add(p); }
+            var tall = heights;
+            float lead = loose.Count > 0 ? .11f : 0;
             Place(f);
             var extra = Tension(f, .75f);
-            float fall = .34f, last = 0;
+            const float fall = .30f;
+            float last = 0;
             var delay = new float[grid.Length];
             var end = new float[G.Reels];
+            var down = new bool[grid.Length];
             for (int i = 0; i < grid.Length; i++)
             {
                 if (grid[i] == null) continue;
                 int c = i / G.Rows, row = i % G.Rows;
-                delay[i] = c * .055f + (Rows(c) - 1 - row) * .028f + extra[c];
+                delay[i] = lead + c * .055f + (Rows(c) - 1 - row) * .034f + extra[c];
                 end[c] = Mathf.Max(end[c], delay[i] + fall);
                 last = Mathf.Max(last, end[c]);
-                grid[i].At = grid[i].To + Vector2.up * bh * 1.2f;
+                grid[i].At = grid[i].To + Vector2.up * bh * 1.25f;
             }
             var heard = new bool[G.Reels];
             bool tense = false;
+            whirl = true;
             for (float t = 0; t < last; t += Time.unscaledDeltaTime * Pace)
             {
+                foreach (var p in loose)
+                {
+                    int c = p.Cell / G.Rows, row = p.Cell % G.Rows, n = tall?[c] ?? G.Rows;
+                    float q = Mathf.Max(0, t - c * .028f - (n - 1 - row) * .018f) / .26f;
+                    p.At = p.To + Vector2.down * (bh * 1.1f * q * q);
+                    p.Turn = p.Power * .5f * q * q;
+                }
+                int wait = -1;
+                for (int c = 0; c < G.Reels && wait < 0; c++) if (!heard[c] && extra[c] > 0) wait = c;
+                if (wait > 0 && !heard[wait - 1]) wait = -1;
+                hotColumn = wait;
                 for (int i = 0; i < grid.Length; i++)
-                    if (grid[i] != null) grid[i].At = grid[i].To + Vector2.up * (bh * 1.2f * (1 - ScreenKit.Bounce((t - delay[i]) / fall)));
+                {
+                    var p = grid[i];
+                    if (p == null || down[i]) continue;
+                    float q = Mathf.Clamp01((t - delay[i]) / fall);
+                    p.At = p.To + Vector2.up * (bh * 1.25f * (1 - q * q));
+                    if (q < 1) continue;
+                    down[i] = true;
+                    Touch(p, 1);
+                }
                 for (int c = 0; c < G.Reels; c++)
-                    if (!heard[c] && t >= end[c] - fall * .3f)
+                    if (!heard[c] && t >= end[c] - fall * .1f)
                     {
                         heard[c] = true;
                         ScreenSound.Play("dus", .5f, .9f + c * .04f);
+                        Kick(-3);
+                        Dust(c);
                         Landed(f, c);
                         if (!tense && c + 1 < G.Reels && extra[c + 1] > 0) { tense = true; ScreenSound.Play("gerilim", .7f); }
                     }
                 yield return null;
             }
-            foreach (var p in grid) if (p != null) p.At = p.To;
+            loose.Clear();
+            hotColumn = -1;
+            whirl = false;
+            for (int i = 0; i < grid.Length; i++) if (grid[i] != null) { grid[i].At = grid[i].To; if (!down[i]) Touch(grid[i], 1); }
+            yield return Wait(.10f);
         }
 
         // Kazananlar patladıktan sonra üsttekiler düşer, yenileri gelir.
@@ -468,21 +508,49 @@ namespace Okey.Game
             }
             grid = next;
             spots = f.Spots;
+            foreach (var p in grid) if (p != null) { p.Dim = 1; p.Grey = 0; }
+            // Her simge kendi yolunu yerçekimiyle alır: uzaktan gelen geç ve sert düşer.
             var from = Array.ConvertAll(grid, p => p?.At ?? default);
-            foreach (var p in grid) if (p != null) p.Dim = 1;
-            yield return Over(.34f, t =>
+            var start = new float[grid.Length];
+            var time = new float[grid.Length];
+            var down = new bool[grid.Length];
+            float last = 0;
+            for (int i = 0; i < grid.Length; i++)
+            {
+                if (grid[i] == null) continue;
+                float cells = (from[i].y - grid[i].To.y) / CellH(i / G.Rows);
+                if (cells < .02f) { down[i] = true; grid[i].At = grid[i].To; continue; }
+                start[i] = i / G.Rows * .022f + (Rows(i / G.Rows) - 1 - i % G.Rows) * .016f;
+                time[i] = .135f * Mathf.Sqrt(cells) + .04f;
+                last = Mathf.Max(last, start[i] + time[i]);
+            }
+            bool thud = false;
+            for (float t = 0; t < last; t += Time.unscaledDeltaTime * Pace)
             {
                 for (int i = 0; i < grid.Length; i++)
-                    if (grid[i] != null) grid[i].At = Vector2.LerpUnclamped(from[i], grid[i].To, ScreenKit.Bounce(t * 1.25f - i / G.Rows * .04f));
-            });
-            foreach (var p in grid) if (p != null) p.At = p.To;
-            ScreenSound.Play("dus", .45f);
-            for (int i = 0; i < grid.Length; i++)
-                if (grid[i] != null && from[i].y > bh / 2 && grid[i].Symbol == G.Special && grid[i].Value > 0)
                 {
-                    ScreenSound.Play("carpan", .5f);
-                    Sparks.Flash(World(grid[i].At), new Color(1, .85f, .4f, .8f), cw * 1.8f);
+                    if (grid[i] == null || down[i]) continue;
+                    float q = Mathf.Clamp01((t - start[i]) / time[i]);
+                    grid[i].At = Vector2.Lerp(from[i], grid[i].To, q * q);
+                    if (q < 1) continue;
+                    down[i] = true;
+                    Touch(grid[i], Mathf.Clamp01(time[i] * 2.4f));
+                    if (!thud) { thud = true; ScreenSound.Play("dus", .45f); Kick(-2); }
                 }
+                yield return null;
+            }
+            for (int i = 0; i < grid.Length; i++)
+            {
+                var p = grid[i];
+                if (p == null) continue;
+                p.At = p.To;
+                if (!down[i]) Touch(p, .8f);
+                if (from[i].y <= bh / 2 || p.Symbol != G.Special || p.Value <= 0) continue;
+                ScreenSound.Play("carpan", .5f);
+                Sparks.Flash(World(p.At), new Color(1, .85f, .4f, .8f), cw * 1.8f);
+                Sparks.Spray(World(p.At), Vector2.up, 3.14f, 10, cw * 4, SlotLook.Tint(Id, p.Symbol), cw * .3f);
+            }
+            yield return Wait(.12f);
         }
 
         // Çizgili oyunlar: makaralar döner, soldan sağa durur.
@@ -510,22 +578,33 @@ namespace Okey.Game
             var kept = new HashSet<int>();
             foreach (var p in held) kept.Add(p.Cell);
             var extra = Tension(f, .95f);
-            float top = ch * 26, lead = free ? .34f : .46f;
+            float top = ch * 26, lead = free ? .40f : .52f;
             int left = G.Reels;
             bool tense = false;
+            whirl = true;
             for (float t = 0; left > 0;)
             {
                 yield return null;
                 float dt = Mathf.Min(.05f, Time.unscaledDeltaTime) * Pace;
                 t += dt;
+                hotColumn = -1;
                 for (int c = 0; c < G.Reels; c++)
                 {
                     var a = tapes[c];
                     if (a.Done) continue;
+                    if (a.Wind < 1)
+                    {
+                        // Yaydan boşalır gibi: önce geri çekilir, sonra dönmeye başlar.
+                        if (t < c * .035f) continue;
+                        a.Wind += dt / .13f;
+                        a.P = -ch * .20f * Mathf.Sin(Mathf.Clamp01(a.Wind) * Mathf.PI * .5f);
+                        continue;
+                    }
                     if (a.Bump >= 0)
                     {
-                        a.Bump += dt / .17f;
-                        a.P = a.Land * ch + Mathf.Sin(Mathf.Clamp01(a.Bump) * Mathf.PI) * ch * .13f;
+                        a.Bump += dt / .27f;
+                        float b = Mathf.Clamp01(a.Bump);
+                        a.P = a.Land * ch + Mathf.Sin(b * Mathf.PI * 2.4f) * Mathf.Exp(-3.6f * b) * (1 - b) * ch * .30f;
                         if (a.Bump < 1) continue;
                         a.Done = true;
                         left--;
@@ -539,6 +618,7 @@ namespace Okey.Game
                     }
                     a.V = Mathf.Min(top, a.V + top * 7 * dt);
                     a.Hot = extra[c] > 0 && (c == 0 || tapes[c - 1].Done || tapes[c - 1].Bump >= 0);
+                    if (a.Hot && hotColumn < 0) hotColumn = c;
                     a.P += a.V * dt;
                     if (a.Land < 0 && t >= lead + c * (free ? .09f : .15f) + extra[c]) a.Land = Mathf.CeilToInt(a.P / ch) + G.Rows;
                     if (a.Land < 0 || a.P < a.Land * ch) continue;
@@ -546,16 +626,21 @@ namespace Okey.Game
                     a.V = 0;
                     a.Bump = 0;
                     ScreenSound.Play("dur", .6f, .94f + c * .03f);
+                    Kick(-4);
+                    Dust(c);
                     Landed(f, c);
                     if (!tense && c + 1 < G.Reels && extra[c + 1] > 0) { tense = true; ScreenSound.Play("gerilim", .7f); }
                 }
             }
             tapes = null;
+            hotColumn = -1;
+            whirl = false;
             held.Clear();
             for (int i = 0; i < grid.Length; i++)
                 if (stay && !kept.Contains(i) && grid[i] != null && grid[i].Symbol == (gold ? G.Special : G.Wild) && grid[i].Value > 0)
                 {
                     Sparks.Burst(World(grid[i].At), SlotLook.Tint(Id, grid[i].Symbol), cw * .5f, 6);
+                    Sparks.Spray(World(grid[i].At), Vector2.up, 3.14f, 12, cw * 4, ScreenKit.Hex("FFD873"), cw * .3f);
                     StartCoroutine(Hop(i));
                 }
         }
@@ -576,20 +661,27 @@ namespace Okey.Game
             bool duel = G is DuelSlot;
             yield return Wait(duel ? .35f : .2f);
             ScreenSound.Play(duel ? "patlama" : "sacilim2", duel ? .6f : .9f);
-            if (duel) Shake(14);
-            foreach (var p in fresh) { Sparks.Flash(World(p.At), SlotLook.Tint(Id, p.Symbol), cw * 1.6f, .5f); if (duel) Sparks.Smoke(World(p.At), UnityEngine.Random.insideUnitCircle * 90, cw); }
-            yield return Over(.42f, t => { foreach (var p in fresh) p.Scale = ScreenKit.Back(t); });
+            if (duel) { Shake(16); Kick(-9); }
+            foreach (var p in fresh)
+            {
+                Sparks.Flash(World(p.At), SlotLook.Tint(Id, p.Symbol), cw * 1.6f, .5f);
+                Sparks.Spray(World(p.At), Vector2.up, 3.14f, 8, cw * 4.5f, SlotLook.Tint(Id, p.Symbol), cw * .32f);
+                if (duel) Sparks.Smoke(World(p.At), UnityEngine.Random.insideUnitCircle * 90, cw);
+            }
+            yield return Over(.46f, t => { foreach (var p in fresh) { p.Scale = ScreenKit.Back(t); p.Flash = 1 - ScreenKit.Out(t * 1.4f); p.Shine = Mathf.Clamp01(t); p.Turn = .35f * (1 - ScreenKit.Out(t)); } });
+            foreach (var p in fresh) p.Shine = 0;
         }
 
         // ---------- Kazançlar ----------
 
         IEnumerator Wins(SlotFrame f, int step)
         {
-            var hot = new HashSet<int>();
-            foreach (var w in f.Wins) foreach (int c in w.Cells) hot.Add(c);
+            var hotCells = new HashSet<int>();
+            foreach (var w in f.Wins) foreach (int c in w.Cells) hotCells.Add(c);
             float strength = Mathf.Clamp01((float)f.Pay / 1500);
             ScreenSound.Play(tumbles ? "patla" + Mathf.Min(7, step) : f.Pay >= 500 ? "kazan1" : "kazan0", .8f);
-            if (!tumbles) DrawLines(f.Wins, -1);
+            Show(f.Wins, -1);
+            cheer = true;
             roundPay += f.Pay;
             ShowWin(roundPay);
             if (tumbles)
@@ -601,78 +693,76 @@ namespace Okey.Game
                     if (money > 0) Rise(World(mid / w.Cells.Length), ScreenKit.Coins(money), Mathf.Lerp(38, 62, Mathf.Clamp01((float)w.Pay * w.Factor / 1000)), over);
                 }
             else Rise(World(new Vector2(0, -10)), ScreenKit.Coins(f.Pay * Bet), Mathf.Lerp(54, 92, strength), over);
-            float hold = tumbles ? .62f : f.Wins.Count > 2 ? .95f : .8f;
+            // Paralar kazanan simgelerden kazanç kutusuna akar; az kazançta az para.
+            int coins = Mathf.Clamp(2 + (int)(f.Pay / 40), 2, 26), given = 0;
+            var order = new List<int>(hotCells);
+            for (int k = 0; k < coins; k++) Sparks.Fly(World(Spot(order[k * 7 % order.Count])), WinAt, 1, 38, .10f + .022f * given++);
+            if (f.Pay >= 500) { Shake(5 + 9 * strength); Sparks.Coins(World(new Vector2(0, -bh * .3f)), (int)(10 + 26 * strength), H * 1.1f, 50, .9f); }
+            float hold = tumbles ? .66f : f.Wins.Count > 2 ? 1.05f : .9f;
             yield return Over(hold, t =>
             {
-                float beat = Mathf.Abs(Mathf.Sin(t * Mathf.PI * 2));
+                float beat = Mathf.Abs(Mathf.Sin(t * Mathf.PI * 2)), dark = Mathf.Clamp01(t * 7);
                 for (int i = 0; i < grid.Length; i++)
                 {
                     var p = grid[i];
                     if (p == null) continue;
-                    bool h = hot.Contains(i);
-                    p.Dim = h ? 1 : Mathf.Lerp(1, .42f, t * 6);
-                    p.Scale = h ? 1 + .10f * beat : 1;
-                    p.Glow = h ? .35f + .45f * beat : 0;
+                    bool h = hotCells.Contains(i);
+                    p.Dim = h ? 1 : Mathf.Lerp(1, .46f, dark);
+                    p.Grey = h ? 0 : .55f * dark;
+                    p.Scale = h ? 1 + .13f * beat : 1 - .04f * dark;
+                    p.Turn = h ? .09f * Mathf.Sin(t * Mathf.PI * 4 + i) : 0;
+                    p.Glow = h ? .30f + .45f * beat : 0;
+                    p.Shine = h ? Mathf.Repeat(t * 1.6f, 1) : 0;
+                    p.Flash = h ? .55f * Mathf.Clamp01(1 - t * 9) : 0;
                 }
             });
-            lines.Clear();
-            if (!tumbles) { foreach (var p in grid) if (p != null) p.Scale = 1; yield break; }
+            cheer = false;
+            shown = null;
+            if (!tumbles) { Settle(); yield break; }
             var dying = new List<Piece>();
-            int bits = hot.Count > 22 ? 4 : hot.Count > 14 ? 6 : 9;
-            foreach (int i in hot)
+            foreach (int i in hotCells) if (grid[i] != null) dying.Add(grid[i]);
+            // Önce içine çekilir, sonra parçalanır.
+            yield return Over(.07f, t => { foreach (var p in dying) { p.Scale = 1 - .18f * t; p.Turn = 0; p.Flash = .5f * t; p.Shine = 0; } });
+            int bits = hotCells.Count > 22 ? 3 : hotCells.Count > 14 ? 4 : 6;
+            foreach (int i in hotCells)
             {
                 var p = grid[i];
                 if (p == null) continue;
-                dying.Add(p);
+                Shatter(p, hotCells.Count > 16 ? 2 : 3);
                 Sparks.Burst(World(p.At), SlotLook.Tint(Id, p.Symbol), Mathf.Min(cw, p.Side) * .62f, bits);
+                grid[i] = null;
             }
-            if (f.Pay >= 1000) Shake(8);
-            yield return Over(.13f, t => { foreach (var p in dying) { p.Scale = 1.1f + .35f * t; p.Alpha = 1 - t; p.Glow = 1 - t; } });
-            foreach (int i in hot) grid[i] = null;
+            foreach (var p in grid) if (p != null) { p.Scale = 1; p.Turn = p.Flash = p.Shine = p.Glow = 0; }
+            Kick(5);
+            if (f.Pay >= 1000) Shake(10);
+            yield return Wait(.12f);
         }
 
         static readonly Color[] lineTones = { ScreenKit.Hex("FF4A6A"), ScreenKit.Hex("FFC72B"), ScreenKit.Hex("4AE08A"), ScreenKit.Hex("4AB8FF"), ScreenKit.Hex("C87AFF"), ScreenKit.Hex("FF8A3A") };
 
-        // only: yalnız o kazancın çizgisi; -1 hepsi.
-        void DrawLines(List<SlotWin> wins, int only)
-        {
-            lines.Begin();
-            var solid = new Vector4(.36f, .61f, .39f, .64f);
-            for (int k = 0; k < wins.Count; k++)
-            {
-                if (only >= 0 && k != only || wins[k].Line < 0) continue;
-                var rows = G is DuelSlot ? SlotGame.Lines5[wins[k].Line] : SlotGame.Lines3[wins[k].Line];
-                var tone = lineTones[wins[k].Line % lineTones.Length];
-                Vector2 last = Spot(rows[0]) - new Vector2(cw * .5f, 0);
-                for (int c = 0; c <= G.Reels; c++)
-                {
-                    var to = c == G.Reels ? Spot((c - 1) * G.Rows + rows[c - 1]) + new Vector2(cw * .5f, 0) : Spot(c * G.Rows + rows[c]);
-                    var mid = (last + to) / 2;
-                    var d = to - last;
-                    float turn = Mathf.Atan2(d.y, d.x);
-                    lines.Add(mid.x, mid.y, d.magnitude + 5, 7, solid, tone, turn);
-                    lines.Add(mid.x, mid.y, d.magnitude + 14, 18, solid, new Color(tone.r, tone.g, tone.b, .28f), turn);
-                    last = to;
-                }
-            }
-            lines.End();
-        }
-
         int cycleStep;
         void NextLine()
         {
-            cycleAt = Time.unscaledTime + 1.15f;
+            cycleAt = Time.unscaledTime + 1.35f;
             cycleStep = (cycleStep + 1) % (cycle.Count + 1);
-            if (cycleStep == cycle.Count) { DrawLines(cycle, -1); foreach (var p in grid) if (p != null) p.Dim = 1; return; }
-            DrawLines(cycle, cycleStep);
-            foreach (var p in grid) if (p != null) p.Dim = Array.IndexOf(cycle[cycleStep].Cells, p.Cell) >= 0 ? 1 : .5f;
+            bool all = cycleStep == cycle.Count;
+            Show(cycle, all ? -1 : cycleStep);
+            foreach (var p in grid)
+            {
+                if (p == null) continue;
+                bool lit = all || Array.IndexOf(cycle[cycleStep].Cells, p.Cell) >= 0;
+                p.Dim = lit ? 1 : .5f;
+                p.Grey = lit ? 0 : .45f;
+                p.Glow = lit && !all ? .45f : 0;
+            }
         }
 
         void StopCycle()
         {
             cycle = null;
+            shown = null;
             lines.Clear();
-            foreach (var p in grid) if (p != null) { p.Dim = 1; p.Glow = 0; p.Scale = 1; }
+            Settle();
         }
 
         // ---------- Dönüş sonu özellikleri ----------
@@ -705,16 +795,23 @@ namespace Okey.Game
                 sum += p.Value;
                 ScreenSound.Play("bomba", .6f, 1 + Mathf.Min(.4f, sum * .004f));
                 Sparks.Burst(World(p.At), SlotLook.Tint(Id, p.Symbol), cw * .7f, 10);
-                Shake(5);
+                Shake(6);
                 p.Glow = 1;
+                p.Flash = 1;
                 var from = World(p.At);
+                if (Id == 2) { bolts.Strike(from, World(default), ScreenKit.Hex("9AC0FF"), .34f, 9, 3); Air.Strike(.6f); if (sum >= 50) ScreenSound.Play("simsek", .5f); }
+                else { Sparks.Wave(from, SlotLook.Tint(Id, p.Symbol), cw * 3, .6f); Sparks.Spray(from, Vector2.up, 3.14f, 16, cw * 5.5f, SlotLook.Tint(Id, p.Symbol), cw * .34f); Kick(-6); }
                 var fly = BigNumber.On(over, from.x, from.y, 54);
                 fly.Value = p.Value + "x";
                 yield return Over(.34f, t =>
                 {
                     ((RectTransform)fly.transform).anchoredPosition = Vector2.Lerp(from, World(default), ScreenKit.InOut(t)) + Vector2.up * 60 * Mathf.Sin(t * Mathf.PI);
-                    if (t < 1) Sparks.Trail(((RectTransform)fly.transform).anchoredPosition, new Color(1, .8f, .3f, .6f), 50);
+                    fly.transform.localScale = Vector3.one * (1 + .5f * Mathf.Sin(t * Mathf.PI));
+                    p.Flash = 1 - t;
+                    if (t < 1) Sparks.Trail(((RectTransform)fly.transform).anchoredPosition, new Color(1, .8f, .3f, .6f), 60);
                 });
+                p.Flash = 0;
+                Sparks.Spray(World(default), Vector2.up, 3.14f, 10, 520, ScreenKit.Hex("FFC84A"), 44);
                 Destroy(fly.gameObject);
                 center.Value = sum + "x";
                 Sparks.Flash(World(default), new Color(1, .85f, .4f, .9f), 300);
@@ -732,6 +829,8 @@ namespace Okey.Game
             ShowWin(after);
             roundPay = after;
             Sparks.Wave(World(default), new Color(1, .8f, .3f, 1), bw * .6f);
+            Sparks.Firework(World(default), ScreenKit.Hex("FFC84A"), 200, 26);
+            Sparks.Fly(World(default), WinAt, Mathf.Clamp(6 + sum / 6, 6, 22), 44);
             yield return Over(.25f, t => center.transform.localScale = Vector3.one * (1 - t));
             Destroy(center.gameObject);
         }
@@ -756,6 +855,9 @@ namespace Okey.Game
                     yield return Over(.24f, t => { ((RectTransform)fly.transform).anchoredPosition = Vector2.Lerp(from, to, ScreenKit.InOut(t)); if (t < 1) Sparks.Trail(Vector2.Lerp(from, to, t), new Color(.5f, .85f, 1, .6f), 44); });
                     Destroy(fly.gameObject);
                     Sparks.Flash(to, new Color(1, .9f, .5f, .8f), cw * 1.4f);
+                    Sparks.Spray(to, Vector2.up, 1.2f, 7, cw * 4, ScreenKit.Hex("9AE0FF"), cw * .26f);
+                    man.Since = 0;
+                    man.Power = .6f;
                 }
                 if (sum > 0)
                 {
@@ -764,6 +866,7 @@ namespace Okey.Game
                     roundPay += pay;
                     ShowWin(roundPay);
                     ScreenSound.Play("kazan0", .8f);
+                    Sparks.Fly(World(man.At), WinAt, Mathf.Clamp(3 + (int)(pay / 80), 3, 16), 40);
                     yield return Wait(.35f);
                 }
                 man.Glow = 0;
@@ -783,17 +886,21 @@ namespace Okey.Game
                 sum += p.Value;
                 n++;
                 ScreenSound.Play("para", .6f, 1 + n * .03f);
-                Sparks.Coins(World(p.At), 5, 620, 40, 1.2f);
+                Sparks.Coins(World(p.At), 4, 620, 40, 1.2f);
+                Sparks.Fly(World(p.At), WinAt, 2, 42);
+                p.Flash = 1;
                 Sparks.Flash(World(p.At), new Color(1, .85f, .4f, .9f), cw * 1.5f);
                 p.Glow = .8f;
                 ShowWin(roundPay + sum * 100);
-                yield return Over(.17f, t => p.Scale = 1 + .2f * Mathf.Sin(t * Mathf.PI));
+                yield return Over(.17f, t => { p.Scale = 1 + .26f * Mathf.Sin(t * Mathf.PI); p.Flash = 1 - t; p.Shine = Mathf.Clamp01(t); });
+                p.Shine = 0;
             }
             if (spin.Added > 0)
             {
                 ScreenSound.Play("bonus");
                 Shake(20);
                 Sparks.Confetti(W, H / 2, 120);
+                for (int i = 0; i < 5; i++) Sparks.Firework(new Vector2((i - 2) * W * .19f, H * (.12f + .1f * (i % 2))), papers[i], 190);
                 Rise(World(default), GoldSlot.Grand + "x", 130, over);
                 yield return Wait(1.6f);
             }

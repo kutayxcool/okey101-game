@@ -37,6 +37,7 @@ namespace Okey.Game
         protected bool On;                                 // tur sürüyor
         readonly List<Action> paint = new();
         protected RectTransform history;
+        Gloss goShine;
         protected virtual int PastColumns => 12;
         protected virtual int PastRows => 1;
         readonly List<(string text, Color color)> past = new();
@@ -53,10 +54,11 @@ namespace Okey.Game
             plate.raycastTarget = true;
             Panel = plate.rectTransform;
             ScreenKit.Plate(Panel, Side / 2, 0, 3, H + 20, new Color(1, 1, 1, .16f), 0);
-            ScreenKit.Pic(Panel, "l" + Id, 26, H / 2 - 76, 232, 116);
+            Shiny.On(Panel, "l" + Id, 26, H / 2 - 76, 232, 116, 5);
             Tap music = null;
             Go = ScreenKit.Btn(Panel, 0, -H / 2 + 196, Side - 36, 84, "", ScreenKit.Hex("2FA84A"), Press, 28, 22);
             Go.Sound = null;
+            goShine = Gloss.On(Go.transform, Side - 36, 84, 2.6f, .30f);
             Second = ScreenKit.Btn(Panel, 0, -H / 2 + 278, Side - 36, 60, "", ScreenKit.Hex("4A3FA8"), () => Extra(), 21, 18);
             Second.gameObject.SetActive(false);
             PurseBox(Panel, 0, -H / 2 + 46, Side - 36);
@@ -65,7 +67,15 @@ namespace Okey.Game
             TopBar();
             music = ScreenKit.Btn(Root, -W / 2 + 46, H / 2 - 98, 56, 48, "♪", ScreenKit.Hex("0B0A1ED8"), () => { ScreenSound.MusicOn = !ScreenSound.MusicOn; music.Label.color = ScreenSound.MusicOn ? Color.white : new Color(1, 1, 1, .35f); }, 24, 18);
             music.Label.color = ScreenSound.MusicOn ? Color.white : new Color(1, 1, 1, .35f);
+            Sparks = Sparks.On(Root);
+            Sparks.Arrived = _ => CoinIn(PursePlate);
             Refresh();
+        }
+
+        protected override void Update()
+        {
+            base.Update();
+            if (goShine.gameObject.activeSelf != Go.Enabled) goShine.gameObject.SetActive(Go.Enabled);
         }
 
         protected abstract void BuildStage();
@@ -115,15 +125,30 @@ namespace Okey.Game
                 var p = ScreenKit.Plate(history, -SW / 2 + 58 + i % PastColumns * 94, -i / PastColumns * 42, 86, 36, new Color(0, 0, 0, i == 0 ? .8f : .55f), 16);
                 if (i == 0) ScreenKit.Rim(p.transform, past[i].color, 16, 2);
                 ScreenKit.Txt(p.transform, past[i].text, 0, 0, 78, 32, 18, past[i].color, heavy: true);
+                if (i == 0) Punch.Hit(p, .3f);
+                // Eskiler bir yana kayar.
+                else if (i % PastColumns != 0) StartCoroutine(Slide(p.rectTransform));
             }
+        }
+
+        static IEnumerator Slide(RectTransform r)
+        {
+            var to = r.anchoredPosition;
+            for (float t = 0; t < 1 && r; t += Time.unscaledDeltaTime * 5) { r.anchoredPosition = to - new Vector2(94 * (1 - ScreenKit.Out(t)), 0); yield return null; }
+            if (r) r.anchoredPosition = to;
         }
 
         /// <summary>Oyun alanının ortasında kısa sonuç yazısı.</summary>
         protected void Banner(string big, string small, Color color, float y = 0, float seconds = 1.5f)
         {
+            var back = ScreenKit.Pic(Stage, "isin", 0, y, 900, 900);
+            back.material = ScreenKit.Glow;
             var p = ScreenKit.Plate(Stage, 0, y, 520, 150, ScreenKit.Hex("0A0818EC"), 28);
+            Gloss.On(p.transform, 520, 150, 1.2f, .26f);
+            if (color == Lime || color == Amber) Sparks.Twinkle(World(0, y), 240, Color.Lerp(color, Color.white, .5f), 12, 50);
             ScreenKit.Rim(p.transform, color, 28, 4);
-            ScreenKit.Shade(ScreenKit.Txt(p.transform, big, 0, 22, 490, 70, 46, color, heavy: true));
+            if (BigNumber.Writes(big)) { var n = BigNumber.On(p.transform, 0, 24, 58, false, room: 470); n.Tint = color; n.Value = big; }
+            else ScreenKit.Shade(ScreenKit.Txt(p.transform, big, 0, 22, 490, 70, 46, color, heavy: true));
             ScreenKit.Txt(p.transform, small, 0, -38, 490, 40, 24, Color.white, heavy: true);
             var g = p.gameObject.AddComponent<CanvasGroup>();
             g.blocksRaycasts = false;
@@ -134,9 +159,12 @@ namespace Okey.Game
                 {
                     p.rectTransform.localScale = Vector3.one * ScreenKit.Back(t * 5);
                     g.alpha = Mathf.Clamp01((seconds - t) * 4);
+                    back.color = new Color(color.r, color.g, color.b, .30f * g.alpha * Mathf.Clamp01(t * 5));
+                    back.rectTransform.localRotation = Quaternion.Euler(0, 0, t * 30);
                     yield return null;
                 }
                 Destroy(p.gameObject);
+                Destroy(back.gameObject);
             }
         }
 
@@ -146,7 +174,13 @@ namespace Okey.Game
             Hidden = 0;
             if (prize <= 0) yield break;
             ScreenSound.Play(factor >= 300 ? "kazan1" : factor >= 100 ? "kazan0" : "para", .9f);
-            if (factor >= 100) Sparks.Coins(new Vector2(Side / 2, y - 60), Mathf.Clamp(8 + factor / 60, 8, 40), 900, 50, .8f);
+            if (factor >= 100)
+            {
+                Sparks.Coins(new Vector2(Side / 2, y - 60), Mathf.Clamp(6 + factor / 60, 6, 40), 900, 50, .8f);
+                Sparks.Fly(World(0, y), PurseAt, Mathf.Clamp(4 + factor / 80, 4, 22), 42, .25f);
+                if (factor is >= 500 and < Big) for (int i = 0; i < 3; i++) Sparks.Firework(World((i - 1) * SW * .3f, H * (.18f + .1f * (i % 2))), i == 1 ? Amber : Lime, 170, 26);
+                Air.Drive = 5;
+            }
             if (factor >= Big) yield return Celebrate(prize, factor);
             else if (factor < 100) Banner(ScreenKit.Coins(prize), "geri döndü, bahsin altında", Amber, y);
             else Banner("+" + ScreenKit.Coins(prize), ScreenKit.Times(factor), Lime, y);
@@ -227,7 +261,9 @@ namespace Okey.Game
             else Face(Go, Hint, "3A3560", false);
             if (!score) return;
             score.anchoredPosition = new Vector2(0, -H / 2 + (Second.gameObject.activeSelf ? 364 : 296));
+            string was = now.text;
             now.text = On ? ScreenKit.Times(Mathf.Max(100, Run.Factor)) : "–";
+            if (On && Run.Step > 0 && was != now.text) { Punch.Hit(now, .4f); Punch.Hit(after, .2f); }
             after.text = On ? ScreenKit.Times(Run.Next) : "–";
         }
 
@@ -307,7 +343,24 @@ namespace Okey.Game
             Options("MAYIN SAYISI", Array.ConvertAll(counts, c => c.ToString()), H / 2 - 160, () => pick, i => pick = i, 4);
         }
 
-        protected override void Fresh() { foreach (var t in tiles) { ScreenKit.Wipe(t.transform); t.sprite = ScreenKit.Art("q_kapali"); t.color = Color.white; } }
+        protected override void Fresh()
+        {
+            for (int i = 0; i < tiles.Length; i++)
+            {
+                var t = tiles[i];
+                ScreenKit.Wipe(t.transform);
+                t.sprite = ScreenKit.Art("q_kapali");
+                t.color = Color.white;
+                // Kutular köşeden köşeye dalga gibi dizilir.
+                StartCoroutine(Deal(t.rectTransform, (i % 5 + i / 5) * .035f));
+            }
+        }
+
+        static IEnumerator Deal(RectTransform r, float wait)
+        {
+            for (float t = -wait; t < .3f; t += Time.unscaledDeltaTime) { r.localScale = Vector3.one * ScreenKit.Back(Mathf.Clamp01(t / .3f)); yield return null; }
+            r.localScale = Vector3.one;
+        }
 
         void Open(int k)
         {
@@ -320,6 +373,8 @@ namespace Okey.Game
             {
                 ScreenSound.Play("elmas", .8f, 1 + Run.Step * .035f);
                 Sparks.Burst(At(k), ScreenKit.Hex("5AE8F0"), 60, 7);
+                Sparks.Spray(At(k), Vector2.up, 3.14f, 12, 520, ScreenKit.Hex("8AF0FF"), 42);
+                Sparks.Twinkle(At(k), cell * .45f, Color.white, 6, 44);
                 StartCoroutine(After());
                 return;
             }
@@ -327,6 +382,8 @@ namespace Okey.Game
             Shake(22);
             Sparks.Burst(At(k), ScreenKit.Hex("FF6A2A"), 120, 18);
             Sparks.Flash(At(k), ScreenKit.Hex("FFC080"), 500, .5f);
+            Sparks.Wave(At(k), ScreenKit.Hex("FFB060"), 900, .7f);
+            Sparks.Spray(At(k), Vector2.up, 3.14f, 34, 980, ScreenKit.Hex("FF8A3A"), 64);
             for (int i = 0; i < 6; i++) Sparks.Smoke(At(k), UnityEngine.Random.insideUnitCircle * 130, 120, 1.2f);
             StartCoroutine(Close(false));
         }
@@ -335,15 +392,39 @@ namespace Okey.Game
 
         void Reveal(int k, bool faint)
         {
-            tiles[k].sprite = ScreenKit.Art("q_acik");
-            var p = ScreenKit.Pic(tiles[k].transform, G.Mine[k] ? "q_mayin" : "q_elmas", 0, 0, cell * .7f, cell * .7f);
-            if (faint) { p.color = new Color(.6f, .6f, .7f, .55f); p.rectTransform.sizeDelta *= .8f; return; }
-            StartCoroutine(Over(.28f, t => { if (p) p.rectTransform.localScale = Vector3.one * ScreenKit.Back(t); }));
+            var tile = tiles[k];
+            tile.sprite = ScreenKit.Art("q_acik");
+            var halo = faint ? null : ScreenKit.Pic(tile.transform, "isin", 0, 0, cell * 1.7f, cell * 1.7f);
+            if (halo) { halo.material = ScreenKit.Glow; halo.color = ScreenKit.Hex(G.Mine[k] ? "FF6A2A" : "5AE8F0", .5f); halo.gameObject.AddComponent<SlowTurn>().Speed = 30; }
+            var p = ScreenKit.Pic(tile.transform, G.Mine[k] ? "q_mayin" : "q_elmas", 0, 0, cell * .7f, cell * .7f);
+            if (faint) { p.color = new Color(.6f, .6f, .7f, .55f); p.rectTransform.sizeDelta *= .8f; }
+            // Kutu kendi ekseninde döner, içindeki fırlar.
+            StartCoroutine(Turn());
+            IEnumerator Turn()
+            {
+                for (float t = 0; t < .3f && p; t += Time.unscaledDeltaTime)
+                {
+                    float q = t / .3f;
+                    tile.rectTransform.localScale = new Vector3(Mathf.Abs(Mathf.Cos((1 - ScreenKit.Out(q)) * Mathf.PI * .5f)), 1 + .08f * Mathf.Sin(q * Mathf.PI), 1);
+                    p.rectTransform.localScale = Vector3.one * ScreenKit.Back(q);
+                    yield return null;
+                }
+                tile.rectTransform.localScale = Vector3.one;
+                if (p) p.rectTransform.localScale = Vector3.one;
+            }
         }
 
         protected override IEnumerator Ending(bool won)
         {
-            for (int i = 0; i < tiles.Length; i++) if (!G.Opened[i]) Reveal(i, true);
+            // Kalanlar açılırken mayınlar sırayla patlar; kazanılınca elmaslar zıplar.
+            for (int i = 0; i < tiles.Length; i++)
+            {
+                if (G.Opened[i]) { if (won) Punch.Hit(tiles[i], .3f); continue; }
+                Reveal(i, true);
+                if (!G.Mine[i]) continue;
+                if (!won) { Sparks.Burst(At(i), ScreenKit.Hex("FF6A2A"), 50, 5); Sparks.Smoke(At(i), Vector2.up * 60, 70); ScreenSound.Play("dus", .4f, .7f); }
+                yield return Wait(.035f);
+            }
             yield return Wait(.6f);
         }
     }
@@ -366,6 +447,9 @@ namespace Okey.Game
         protected override void BuildStage()
         {
             high = (H - 40) / TowerGame.Floors;
+            // Arkadaki ay katların arasından çizgi çizgi görünmesin.
+            var wall = ScreenKit.Plate(Stage, 0, 0, 790, H - 14, ScreenKit.Hex("0D0828FA"), 24);
+            ScreenKit.Rim(wall.transform, ScreenKit.Hex("8A5AE8", .7f), 24, 4);
             tower = ScreenKit.Node(Stage, 0, 0, 760, H, "Kule");
         }
 
@@ -412,12 +496,39 @@ namespace Okey.Game
             {
                 bool now = On && !Moving && Run != null && f == Run.Step, done = On && Run != null && f < Run.Step;
                 rows[f].color = ScreenKit.Hex(now ? "6A3AD8F2" : done ? "1F7A4AF0" : "1A1240E8");
+                if (now && lit != f) { lit = f; Punch.Hit(rows[f], .06f); }
                 foreach (var d in doors[f]) if (d.sprite.name != "x") d.color = now || done || !On ? Color.white : new Color(.62f, .6f, .75f);
             }
         }
 
-        protected override void Fresh() { Raise(); }
+        int lit = -1;
+        protected override void Fresh()
+        {
+            Raise();
+            lit = -1;
+            // Katlar aşağıdan yukarı dizilir.
+            for (int f = 0; f < rows.Length; f++) StartCoroutine(Rise(rows[f].rectTransform, f * .04f));
+        }
+
+        static IEnumerator Rise(RectTransform r, float wait)
+        {
+            var to = r.anchoredPosition;
+            for (float t = -wait; t < .28f && r; t += Time.unscaledDeltaTime) { float q = ScreenKit.Back(Mathf.Clamp01(t / .28f)); r.anchoredPosition = to - new Vector2(0, 60 * (1 - q)); r.localScale = new Vector3(.7f + .3f * q, q, 1); yield return null; }
+            if (r) { r.anchoredPosition = to; r.localScale = Vector3.one; }
+        }
+
         protected override void Refresh() { base.Refresh(); if (rows != null) Light(); }
+
+        protected override void Update()
+        {
+            base.Update();
+            if (rows == null || !On || Moving || Run == null || Run.Step >= rows.Length) return;
+            // Sıradaki katın kapıları sırayla kıpırdar.
+            float now = Time.unscaledTime;
+            var line = doors[Run.Step];
+            for (int d = 0; d < line.Length; d++) line[d].rectTransform.anchoredPosition = new Vector2(line[d].rectTransform.anchoredPosition.x, 3.5f * Mathf.Max(0, Mathf.Sin(now * 5 - d * .9f)));
+            if (UnityEngine.Random.value < Time.unscaledDeltaTime * 7) Sparks.Twinkle(World(0, rows[Run.Step].rectTransform.anchoredPosition.y) + new Vector2(UnityEngine.Random.Range(-370f, 370f), 0), high * .4f, ScreenKit.Hex("D0A8FF"), 1, 34);
+        }
 
         Vector2 At(int f, int d) => (Vector2)doors[f][d].rectTransform.anchoredPosition + rows[f].rectTransform.anchoredPosition + World(0, 0);
 
@@ -434,10 +545,17 @@ namespace Okey.Game
         new IEnumerator Go(int f, int d, bool good)
         {
             Moving = true;
-            yield return Wait(.16f);
+            var door = doors[f][d].rectTransform;
+            var stands = door.anchoredPosition;
+            yield return Over(.2f, t => { door.anchoredPosition = stands + new Vector2(Mathf.Sin(t * 40) * 4 * (1 - t), 0); door.localScale = new Vector3(1 - .35f * t * t, 1, 1); });
+            door.anchoredPosition = stands;
+            door.localScale = Vector3.one;
             doors[f][d].sprite = ScreenKit.Art(good ? "q_kapi1" : "q_kapi2");
+            Punch.Hit(door, .22f);
             if (good)
             {
+                Sparks.Spray(At(f, d), Vector2.up, 3.14f, 16, 560, ScreenKit.Hex("FFE08A"), 44);
+                Sparks.Wave(At(f, d), ScreenKit.Hex("FFE8A0"), 300);
                 ScreenSound.Play("adim", .9f, 1 + f * .06f);
                 Sparks.Flash(At(f, d), ScreenKit.Hex("FFE08A"), 220, .5f);
                 Sparks.Twinkle(At(f, d), 60, ScreenKit.Hex("FFE8A0"), 10, 44);
@@ -448,7 +566,10 @@ namespace Okey.Game
             var skull = ScreenKit.Pic(doors[f][d].transform, "q_kuru", 0, 0, high * .66f, high * .66f);
             StartCoroutine(Over(.3f, t => { if (skull) skull.rectTransform.localScale = Vector3.one * ScreenKit.Back(t); }));
             ScreenSound.Play("kahkaha", .8f);
-            Shake(14);
+            Shake(16);
+            Sparks.Flash(At(f, d), ScreenKit.Hex("FF3A4A"), 420, .6f);
+            Sparks.Wave(At(f, d), ScreenKit.Hex("FF5A5A"), 520, .7f);
+            for (int i = 0; i < 6; i++) Sparks.Smoke(At(f, d), UnityEngine.Random.insideUnitCircle * 110, 80, 1.1f);
             yield return Close(false);
         }
 
@@ -553,7 +674,17 @@ namespace Okey.Game
             yield return Flip(G.Card);
             Moving = false;
             if (skipped) { Refresh(); yield break; }
-            if (!good) { Shake(12); yield return Close(false); yield break; }
+            if (!good)
+            {
+                Shake(14);
+                Sparks.Wave(World(0, 40), Rose, 620, .7f);
+                Sparks.Shed(World(0, 40), Rose, 18, 420, 26);
+                StartCoroutine(Over(.5f, t => card.color = Color.Lerp(ScreenKit.Hex("FF8A94"), Color.white, t)));
+                yield return Close(false);
+                yield break;
+            }
+            Sparks.Wave(World(0, 40), Lime, 620, .6f);
+            Sparks.Spray(World(0, 40), Vector2.up, 3.14f, 18, 760, Lime, 46);
             ScreenSound.Play("adim", .9f, 1 + Mathf.Min(12, Run.Step) * .05f);
             Sparks.Twinkle(World(0, 40), 180, ScreenKit.Hex("8AF0A0"), 14, 50);
             yield return After();
@@ -562,9 +693,14 @@ namespace Okey.Game
         IEnumerator Flip(int to)
         {
             ScreenSound.Play("kart");
-            yield return Over(.13f, t => card.rectTransform.localScale = new Vector3(1 - t, 1 + t * .05f, 1));
+            // Kart desteden kalkar, havada döner, masaya vurur.
+            var r = card.rectTransform;
+            yield return Over(.17f, t => { r.localScale = new Vector3(1 - t, 1 + t * .14f, 1); r.anchoredPosition = new Vector2(0, 46 * ScreenKit.Out(t)); r.localRotation = Quaternion.Euler(0, 0, -7 * t); });
             card.Show(Card(shown = to));
-            yield return Over(.16f, t => card.rectTransform.localScale = new Vector3(t, 1.05f - t * .05f, 1));
+            yield return Over(.20f, t => { r.localScale = new Vector3(ScreenKit.Out(t), 1.14f - t * .14f, 1); r.anchoredPosition = new Vector2(0, 46 * (1 - t * t)); r.localRotation = Quaternion.Euler(0, 0, -7 * (1 - t)); });
+            Punch.Hit(table, .05f);
+            Sparks.Spray(World(-60, -110), Vector2.left, .5f, 6, 420, new Color(.9f, .95f, 1), 30);
+            Sparks.Spray(World(60, -110), Vector2.right, .5f, 6, 420, new Color(.9f, .95f, 1), 30);
         }
 
         void PaintStrip()
@@ -582,7 +718,7 @@ namespace Okey.Game
     {
         protected override void Any() => Shoot(UnityEngine.Random.Range(0, 6));
         int level;
-        Image ball, keeper;
+        Image ball, keeper, shade;
         readonly Image[] aims = new Image[PenaltyGame.Corners];
         readonly Image[] score = new Image[PenaltyGame.Shots];
         Rect goal;
@@ -609,6 +745,7 @@ namespace Okey.Game
                 tap.Hover = 1.18f;
             }
             keeper = ScreenKit.Pic(Stage, "q_kaleci0", goal.center.x, goal.yMin + 118, 210, 262);
+            shade = ScreenKit.Plate(Stage, spot.x, Mathf.Max(-H / 2 + 74, spot.y) - 56, 108, 24, new Color(0, 0, 0, .42f), 12);
             ball = ScreenKit.Pic(Stage, "q_futbol", spot.x, Mathf.Max(-H / 2 + 74, spot.y), 124, 124);
             var plate = ScreenKit.Plate(Stage, 0, H / 2 - 100, 420, 62, ScreenKit.Hex("07060FC8"), 24);
             for (int i = 0; i < score.Length; i++) score[i] = ScreenKit.Pic(plate.transform, "q_futbol", (i - 2) * 76, 0, 46, 46);
@@ -631,6 +768,10 @@ namespace Okey.Game
         {
             ball.rectTransform.anchoredPosition = Home;
             ball.rectTransform.localScale = Vector3.one;
+            shade.rectTransform.anchoredPosition = Home + Vector2.down * 56;
+            shade.rectTransform.localScale = Vector3.one;
+            shade.color = new Color(0, 0, 0, .42f);
+            Stage.localScale = Vector3.one;
             keeper.sprite = ScreenKit.Art("q_kaleci0");
             keeper.rectTransform.anchoredPosition = new Vector2(goal.center.x, goal.yMin + 118);
             keeper.rectTransform.localRotation = Quaternion.identity;
@@ -640,9 +781,15 @@ namespace Okey.Game
         protected override void Update()
         {
             base.Update();
+            // Tribünde fotoğraf makineleri çakar.
+            if (UnityEngine.Random.value < Time.unscaledDeltaTime * 3.4f) Sparks.Flash(World(UnityEngine.Random.Range(-SW, SW) * .48f, UnityEngine.Random.Range(goal.yMax + 40, H / 2 - 10)), Color.white, 90, .16f);
             if (Moving) return;
             float beat = .82f + .18f * Mathf.Sin(Time.unscaledTime * 4);
-            foreach (var a in aims) a.color = On ? new Color(1, 1, 1, beat) : new Color(1, 1, 1, .4f);
+            for (int i = 0; i < aims.Length; i++)
+            {
+                aims[i].color = On ? new Color(1, 1, 1, beat) : new Color(1, 1, 1, .4f);
+                aims[i].rectTransform.localRotation = Quaternion.Euler(0, 0, Time.unscaledTime * 26 + i * 40);
+            }
             keeper.rectTransform.anchoredPosition = new Vector2(goal.center.x + Mathf.Sin(Time.unscaledTime * 1.7f) * 46, goal.yMin + 118 + Mathf.Abs(Mathf.Sin(Time.unscaledTime * 3.4f)) * 7);
         }
 
@@ -659,7 +806,11 @@ namespace Okey.Game
             Moving = true;
             Refresh();
             foreach (var a in aims) a.gameObject.SetActive(false);
+            // Top gerilir, sonra fırlar.
+            yield return Over(.12f, t => ball.rectTransform.localScale = new Vector3(1 + .16f * t, 1 - .18f * t, 1));
             ScreenSound.Play("vurus");
+            Sparks.Spray(Home + World(0, -40), Vector2.up, 1.3f, 12, 460, ScreenKit.Hex("8AE07A"), 36);
+            Sparks.Shed(Home + World(0, -50), ScreenKit.Hex("4AA84A"), 9, 300, 16);
             Vector2 from = Home, to = Corner(k), stand = keeper.rectTransform.anchoredPosition;
             // Kaleci kurtarıyorsa topa, kurtaramıyorsa kapattığı başka köşeye uzanır.
             int dive = k;
@@ -673,9 +824,12 @@ namespace Okey.Game
                 ball.rectTransform.anchoredPosition = Vector2.Lerp(from, to, q) + Vector2.up * 70 * Mathf.Sin(t * Mathf.PI);
                 ball.rectTransform.localScale = Vector3.one * Mathf.Lerp(1, .5f, q);
                 ball.rectTransform.localRotation = Quaternion.Euler(0, 0, t * 900);
+                shade.rectTransform.anchoredPosition = Vector2.Lerp(Home + Vector2.down * 56, new Vector2(to.x, goal.yMin + 6), q);
+                shade.rectTransform.localScale = Vector3.one * Mathf.Lerp(1, .5f, q);
+                Stage.localScale = Vector3.one * (1 + .05f * ScreenKit.InOut(t));
                 keeper.rectTransform.anchoredPosition = Vector2.Lerp(stand, Vector2.Lerp(stand, lean - Vector2.up * 60, .82f), ScreenKit.InOut(t * 1.1f));
                 keeper.rectTransform.localRotation = Quaternion.Euler(0, 0, turn * ScreenKit.InOut(t * 1.2f));
-                if (t < 1) Sparks.Trail(ball.rectTransform.anchoredPosition + World(0, 0), new Color(1, 1, 1, .35f), 60);
+                if (t < 1) { Sparks.Trail(ball.rectTransform.anchoredPosition + World(0, 0), new Color(1, 1, 1, .35f), 70); Sparks.Trail(ball.rectTransform.anchoredPosition + World(0, 0), ScreenKit.Hex("FFC84A", .5f), 44); }
             });
             if (good)
             {
@@ -683,7 +837,11 @@ namespace Okey.Game
                 ScreenSound.Play("gol");
                 Sparks.Confetti(W, H / 2, 40);
                 Sparks.Wave(to + World(0, 0), Color.white, 260);
-                Shake(6);
+                Sparks.Wave(to + World(0, 0), Color.white, 440, .7f);
+                Sparks.Spray(to + World(0, 0), Vector2.up, 3.14f, 22, 700, Color.white, 44);
+                for (int i = 0; i < 2; i++) Sparks.Firework(World((i * 2 - 1) * SW * .34f, H * .30f), i == 0 ? Amber : Lime, 150, 24);
+                for (int i = 0; i < 12; i++) Sparks.Flash(World(UnityEngine.Random.Range(-SW, SW) * .48f, UnityEngine.Random.Range(goal.yMax + 40, H / 2)), Color.white, 110, UnityEngine.Random.Range(.15f, .5f));
+                Shake(8);
                 Banner("GOL!", ScreenKit.Times(Run.Factor), Lime, 60, 1.1f);
                 yield return Over(.5f, t => ball.rectTransform.anchoredPosition = to + Vector2.down * (to.y - goal.yMin - 34) * ScreenKit.Bounce(t));
                 yield return Wait(.5f);
@@ -694,6 +852,8 @@ namespace Okey.Game
             }
             ScreenSound.Play("direk", .5f);
             ScreenSound.Play("kacti");
+            Shake(9);
+            Sparks.Spray(to + World(0, 0), Vector2.down, 1.2f, 16, 620, ScreenKit.Hex("FFD0A0"), 42);
             Sparks.Wave(to + World(0, 0), Rose, 220);
             Banner("KURTARDI", "Kaleci köşeyi bildi", Rose, 60, 1.4f);
             yield return Over(.45f, t => ball.rectTransform.anchoredPosition = Vector2.Lerp(to, new Vector2(to.x * .7f, -H / 2 + 60), ScreenKit.InOut(t)));
@@ -712,7 +872,7 @@ namespace Okey.Game
         sealed class Car { public Image Pic; public int Lane; public float Y, Speed, Wait; public bool Halt; }
         int level;
         RectTransform road;
-        Image bird;
+        Image bird, shade;
         readonly List<Image> covers = new();
         readonly List<Text> tags = new();
         readonly List<Car> cars = new();
@@ -758,9 +918,15 @@ namespace Okey.Game
                     var c = new Car { Lane = i + 1, Y = UnityEngine.Random.Range(-H, H), Wait = UnityEngine.Random.value * 2, Speed = UnityEngine.Random.Range(420f, 720f) };
                     c.Pic = ScreenKit.Pic(road, "q_araba" + UnityEngine.Random.Range(0, 5), x, c.Y, 116, 232);
                     c.Pic.rectTransform.localRotation = Quaternion.Euler(0, 0, 180);
+                    // Farlar yolu aydınlatır.
+                    var beam = QuadSheet.On(c.Pic.transform, ScreenKit.Tex("parca"), true, "Farlar");
+                    beam.Begin();
+                    for (int s = -1; s <= 1; s += 2) { beam.Add(s * 34, 150, 90, 190, QuadSheet.Cell(0, 4, 4), new Color(1, .93f, .7f, .30f)); beam.Add(s * 34, 104, 46, 46, QuadSheet.Cell(0, 4, 4), new Color(1, .97f, .85f, .9f)); }
+                    beam.End();
                     cars.Add(c);
                 }
             }
+            shade = ScreenKit.Plate(road, LaneX(0), birdY - 54, 84, 24, new Color(0, 0, 0, .4f), 12);
             bird = ScreenKit.Pic(road, "q_tavuk0", LaneX(0), birdY, 138, 138);
             view = 0;
             road.anchoredPosition = Vector2.zero;
@@ -803,8 +969,12 @@ namespace Okey.Game
                     // Tavuğun durduğu şeride yeni araba girmez; gelen araba önünde durur.
                     if (c.Y < -H / 2 - 160) { c.Y = H / 2 + 160; c.Wait = UnityEngine.Random.Range(.2f, 2.2f); }
                 }
-                c.Pic.rectTransform.anchoredPosition = new Vector2(LaneX(c.Lane), c.Y);
+                // Süspansiyon: araba giderken hafifçe sallanır, dururken öne yatar.
+                bool rolls = !c.Halt && c.Wait <= 0 || c.Halt && c.Y > birdY + 240;
+                c.Pic.rectTransform.anchoredPosition = new Vector2(LaneX(c.Lane) + (rolls ? Mathf.Sin(Time.unscaledTime * 17 + c.Lane) * 1.6f : 0), c.Y);
+                if (rolls && UnityEngine.Random.value < Time.unscaledDeltaTime * 4) Sparks.Smoke(World(LaneX(c.Lane) + view + 28, c.Y + 124), new Vector2(0, 60), 26, .6f);
             }
+            if (!Moving) { float idle = Mathf.Sin(Time.unscaledTime * 5); bird.rectTransform.localScale = new Vector3(1 - .02f * idle, 1 + .03f * idle, 1); }
         }
 
         new IEnumerator Step()
@@ -818,16 +988,31 @@ namespace Okey.Game
             else { car.Halt = false; car.Wait = 99; car.Y = H / 2 + 200; }
             ScreenSound.Play("gidak", .6f, UnityEngine.Random.Range(.95f, 1.1f));
             Vector2 from = new(LaneX(lane - 1), birdY), to = new(LaneX(lane), birdY);
-            yield return Over(.30f, t =>
+            yield return Over(.09f, t => bird.rectTransform.localScale = new Vector3(1 + .18f * t, 1 - .24f * t, 1));
+            Sparks.Smoke(from + World(view, -46), new Vector2(-60, 20), 40, .5f);
+            yield return Over(.32f, t =>
             {
-                bird.rectTransform.anchoredPosition = Vector2.Lerp(from, to, ScreenKit.InOut(t)) + Vector2.up * 52 * Mathf.Sin(t * Mathf.PI);
+                float up = Mathf.Sin(t * Mathf.PI);
+                bird.rectTransform.anchoredPosition = Vector2.Lerp(from, to, ScreenKit.InOut(t)) + Vector2.up * 78 * up;
+                bird.rectTransform.localScale = new Vector3(1 - .08f * up, 1 + .16f * up, 1);
+                bird.rectTransform.localRotation = Quaternion.Euler(0, 0, -12 * Mathf.Sin(t * Mathf.PI * 2));
                 bird.sprite = ScreenKit.Art(t < .5f ? "q_tavuk1" : "q_tavuk2");
+                shade.rectTransform.anchoredPosition = Vector2.Lerp(from, to, ScreenKit.InOut(t)) + Vector2.down * 54;
+                shade.rectTransform.localScale = Vector3.one * (1 - .4f * up);
             });
             bird.sprite = ScreenKit.Art("q_tavuk0");
+            bird.rectTransform.localRotation = Quaternion.identity;
+            Sparks.Shed(to + World(view, 10), Color.white, 3, 130, 16);
+            Sparks.Smoke(to + World(view - 30, -46), new Vector2(-70, 14), 36, .5f);
+            Sparks.Smoke(to + World(view + 30, -46), new Vector2(70, 14), 36, .5f);
+            StartCoroutine(Over(.18f, t => { float s = Mathf.Sin(t * Mathf.PI); bird.rectTransform.localScale = new Vector3(1 + .22f * s, 1 - .26f * s, 1); }));
             if (good)
             {
                 ScreenSound.Play("adim", .8f, 1 + Mathf.Min(14, Run.Step) * .04f);
                 Sparks.Twinkle(to + World(view, 0), 60, ScreenKit.Hex("FFE08A"), 8, 40);
+                Sparks.Wave(to + World(view, 0), ScreenKit.Hex("FFD84A"), 260);
+                Sparks.Spray(to + World(view, 0), Vector2.up, 3.14f, 12, 460, ScreenKit.Hex("FFD84A"), 38);
+                Punch.Hit(covers[lane - 1], .3f);
                 Moving = false;
                 yield return After();
                 yield break;
@@ -839,6 +1024,8 @@ namespace Okey.Game
             Shake(24);
             bird.sprite = ScreenKit.Art("q_ezik");
             Sparks.Burst(to + World(view, 0), Color.white, 110, 20);
+            Sparks.Shed(to + World(view, 0), Color.white, 34, 620, 26);
+            Sparks.Wave(to + World(view, 0), ScreenKit.Hex("FF8A6A"), 620, .6f);
             for (int i = 0; i < 8; i++) Sparks.Smoke(to + World(view, 0), UnityEngine.Random.insideUnitCircle * 200, 80, 1);
             StartCoroutine(Over(.4f, t => car.Y = Mathf.Lerp(birdY + 40, -H / 2 - 260, t)));
             yield return Close(false);

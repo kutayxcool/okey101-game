@@ -113,7 +113,7 @@ namespace Okey.Game
                 {
                     app.Play(id);
                     var g = (SlotScreen)app.Game;
-                    yield return new WaitForSecondsRealtime(.8f);
+                    yield return new WaitForSecondsRealtime(1.5f); // açılış perdesi kalksın
                     long before = wallet.Cents, rounds = wallet.Data.rounds;
                     if (part == "slot")
                     {
@@ -140,7 +140,7 @@ namespace Okey.Game
                 {
                     app.Play(id);
                     var g = (QuickScreen)app.Game;
-                    yield return new WaitForSecondsRealtime(.8f);
+                    yield return new WaitForSecondsRealtime(1.5f); // açılış perdesi kalksın
                     yield return Shot($"h{id:00}_0");
                     long before = wallet.Cents, rounds = wallet.Data.rounds;
                     for (int k = 0; k < 2; k++)
@@ -152,6 +152,34 @@ namespace Okey.Game
                     yield return Shot($"h{id:00}_son");
                     Check(wallet.Data.rounds > rounds, $"{MobileGame.Names[id]} {wallet.Data.rounds - rounds} tur, para hareketi {(wallet.Cents - before) / 100m}");
                 }
+            // Efektler açıkken kare süresi: ekran görüntüsü alınmaz, kare sınırı kaldırılır.
+            if (part == "hiz")
+            {
+                QualitySettings.vSyncCount = 0;
+                Application.targetFrameRate = -1;
+                foreach (int id in picks)
+                {
+                    app.Play(id);
+                    yield return new WaitForSecondsRealtime(1.5f);
+                    var times = new System.Collections.Generic.List<float>();
+                    float end = Time.realtimeSinceStartup + 8;
+                    for (int k = 0; Time.realtimeSinceStartup < end;)
+                    {
+                        if (!app.Game.Busy)
+                        {
+                            if (app.Game is SlotScreen s) s.Try(k == 0 ? BuyKind.Free : BuyKind.None); else ((QuickScreen)app.Game).Try(k % 2);
+                            k++;
+                        }
+                        times.Add(Time.unscaledDeltaTime * 1000);
+                        yield return null;
+                    }
+                    times.Sort();
+                    float sum = 0;
+                    foreach (float t in times) sum += t;
+                    float slow = times[(int)(times.Count * .99f)];
+                    Check(sum / times.Count < 9 && slow < 25, $"hız {MobileGame.Names[id]}: ortalama {sum / times.Count:F1} ms, %99 {slow:F1} ms, en kötü {times[^1]:F1} ms");
+                }
+            }
             // Kapatırken yarım kalan tur para kaybettirmez.
             app.Play(picks.Length > 0 ? picks[0] : 0);
             yield return null;

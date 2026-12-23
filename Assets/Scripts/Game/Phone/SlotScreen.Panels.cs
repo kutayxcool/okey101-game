@@ -11,7 +11,9 @@ namespace Okey.Game
     internal sealed partial class SlotScreen
     {
         RectTransform normal, bonus, badge, chosenBox;
-        Image mood, spinFace;
+        Image mood, spinFace, spinGlow, winGlow;
+        LightRing spinRing;
+        float spinTurn;
         Tap spinButton, turboButton, autoButton, freeButton, superButton, anteButton;
         Text autoLabel, freePrice, superPrice, anteText, badgeTitle, badgeNote;
         BigNumber win, badgeNumber, leftNumber, totalNumber;
@@ -24,14 +26,14 @@ namespace Okey.Game
             float x = -W / 2 + left / 2 + 4, top = H / 2;
             // Logo
             normal = ScreenKit.Node(Root, x, 0, left, H, "Sol");
-            var logo = ScreenKit.Pic(normal, "l" + Id, 36, top - 82, 214, 136);
-            ScreenKit.Shade(logo, -4, .5f);
+            Shiny.On(normal, "l" + Id, 36, top - 82, 214, 136, 5);
             Tap Buy(float y, string title, string hex, Action click, out Text price)
             {
                 var b = ScreenKit.Btn(normal, 0, y, 268, 88, "", ScreenKit.Hex(hex), click, 22, 20);
                 ScreenKit.Rim(b.transform, ScreenKit.Hex("FFD873", .9f), 20, 3);
                 ScreenKit.Shade(ScreenKit.Txt(b.transform, title, 0, 19, 246, 30, 21, Color.white, heavy: true));
                 price = ScreenKit.Shade(ScreenKit.Txt(b.transform, "", 0, -16, 246, 36, 28, ScreenKit.Hex("FFE48A"), heavy: true));
+                Gloss.On(b.transform, 268, 88, 5);
                 return b;
             }
             freeButton = Buy(top - 212, gold ? "KİLİTLE KAZAN AL" : "BEDAVA DÖNÜŞ AL", "C8286AF2", () => BuyPanel(BuyKind.Free), out freePrice);
@@ -41,7 +43,7 @@ namespace Okey.Game
 
             // Bedava dönüş sayacı
             bonus = ScreenKit.Node(Root, x, 0, left, H, "Bedava");
-            ScreenKit.Pic(bonus, gold ? "y7" : "y3", 34, top - 84, 212, 124);
+            Shiny.On(bonus, gold ? "y7" : "y3", 34, top - 84, 212, 124, 2.5f);
             var box = ScreenKit.Plate(bonus, 0, top - 292, 268, 270, ScreenKit.Hex(SlotLook.Panel[Id], .88f), 22);
             ScreenKit.Rim(box.transform, ScreenKit.Hex(accent), 22, 3);
             leftTitle = ScreenKit.Txt(box.transform, "KALAN DÖNÜŞ", 0, 106, 240, 30, 19, ScreenKit.Hex("E6E0FF"), heavy: true);
@@ -63,6 +65,9 @@ namespace Okey.Game
 
             // Sağ: çevirme, hız, otomatik
             float rx = W / 2 - right / 2 - 4;
+            spinGlow = ScreenKit.Pic(Root, "isin", rx, -34, 330, 330);
+            spinGlow.material = ScreenKit.Glow;
+            spinRing = LightRing.Round(Root, rx, -34, 101, 20, ScreenKit.Hex(accent), 8);
             spinButton = ScreenKit.PicBtn(Root, "d_cevir", rx, -34, 186, 186, Hit);
             spinFace = (Image)spinButton.Face;
             spinButton.Sound = null;
@@ -80,10 +85,10 @@ namespace Okey.Game
             float y = -H / 2 + foot / 2;
             ScreenKit.Plate(Root, 0, y, W + 40, foot, ScreenKit.Hex("05040CB8"), 0);
             PurseBox(Root, -W / 2 + 164, y, 292);
-            var winBox = ScreenKit.Plate(Root, (left - right) / 2, y, 480, 62, ScreenKit.Hex("07060FE0"), 18);
-            ScreenKit.Rim(winBox.transform, ScreenKit.Hex(accent, .8f), 18, 2.4f);
-            ScreenKit.Txt(winBox.transform, "KAZANÇ", -186, 0, 90, 40, 17, ScreenKit.Hex("B9B4D8"), heavy: true);
-            win = BigNumber.On(winBox.transform, 34, 0, 34, room: 340);
+            winBox = ScreenKit.Plate(Root, (left - right) / 2, y, 480, 62, ScreenKit.Hex("07060FE0"), 18).rectTransform;
+            winGlow = ScreenKit.Rim(winBox, ScreenKit.Hex(accent, .8f), 18, 2.4f);
+            ScreenKit.Txt(winBox, "KAZANÇ", -186, 0, 90, 40, 17, ScreenKit.Hex("B9B4D8"), heavy: true);
+            win = BigNumber.On(winBox, 34, 0, 34, room: 340);
             BetBox(Root, W / 2 - 146, y, 258);
         }
 
@@ -97,6 +102,15 @@ namespace Okey.Game
                 PaintWin();
             }
             if (mood.color.a > .01f) mood.rectTransform.localRotation = Quaternion.Euler(0, 0, Time.unscaledTime * 5);
+            // Çevirme düğmesi: beklerken soluk alır ve ok ağır ağır döner, basılınca hızla döner.
+            float now = Time.unscaledTime;
+            spinTurn = running ? 0 : spinTurn - Time.unscaledDeltaTime * (22 + 60 * Mathf.Pow(Mathf.Max(0, Mathf.Sin(now * .9f)), 8) * 4);
+            spinFace.rectTransform.localRotation = Quaternion.Euler(0, 0, spinTurn);
+            spinGlow.rectTransform.localRotation = Quaternion.Euler(0, 0, now * 18);
+            spinGlow.color = ScreenKit.Hex(running ? "FF4A4A" : "8AF0A0", running ? .22f : .26f + .14f * Mathf.Sin(now * 3.2f));
+            spinRing.Now = running ? LightRing.Beat.Spin : LightRing.Beat.Idle;
+            bool counting = winShown != winTo;
+            winGlow.color = counting ? Color.Lerp(ScreenKit.Hex("FFD873"), Color.white, .5f + .5f * Mathf.Sin(now * 24)) : ScreenKit.Hex(accent, .8f);
         }
 
         void PaintWin()
@@ -119,6 +133,7 @@ namespace Okey.Game
             bool idle = !running;
             RefreshBet();
             spinFace.sprite = ScreenKit.Art(running ? "d_dur" : "d_cevir");
+            if (running) spinFace.rectTransform.localRotation = Quaternion.identity;
             turboButton.Face.color = turbo ? Color.white : new Color(.55f, .55f, .62f);
             ((Image)autoButton.Face).sprite = ScreenKit.Art(auto > 0 ? "d_dur" : "d_oto");
             autoLabel.text = auto > 0 ? $"{auto} çevirme kaldı" : "";
@@ -129,7 +144,7 @@ namespace Okey.Game
             anteText.text = (ante ? "<color=#8AF0A0>AÇIK</color>  " : "<color=#FFD873>KAPALI</color>  ") + $"İki kat bonus şansı\n<size=15><color=#CFC8F0>Çevirme {ScreenKit.Coins(SlotGame.Cost(BuyKind.Ante, Bet))}</color></size>";
         }
 
-        protected override void BetChanged() { ShowWin(0, true); StopCycle(); dirty = true; Refresh(); }
+        protected override void BetChanged() { ShowWin(0, true); StopCycle(); Refresh(); }
 
         void Badge(int factor, bool pop = false)
         {
@@ -168,11 +183,27 @@ namespace Okey.Game
         {
             ScreenSound.Play("bonus", .8f);
             Sparks.Confetti(W, H / 2, 60);
-            Rise(World(new Vector2(0, 30)), "+" + added, 120, over);
-            var t = ScreenKit.Shade(ScreenKit.Txt(over, "BEDAVA DÖNÜŞ DAHA!", World(default).x, World(default).y - 80, 700, 60, 42, Color.white, heavy: true), -3, .8f);
+            Sparks.Firework(World(new Vector2(-bw * .3f, 40)), ScreenKit.Hex(accent), 190);
+            Sparks.Firework(World(new Vector2(bw * .3f, 40)), ScreenKit.Hex("FFD873"), 190);
+            var at = World(default);
+            var box = ScreenKit.Node(over, at.x, at.y, 10, 10, "Yeni dönüşler");
+            var group = box.gameObject.AddComponent<CanvasGroup>();
+            var rays = ScreenKit.Pic(box, "isin", 0, 0, 900, 900);
+            rays.material = ScreenKit.Glow;
+            rays.color = ScreenKit.Hex(accent, .5f);
+            var word = Shiny.On(box, "y3", 0, -84, 380, 190, .5f);
+            word.Flash = 1;
+            BigNumber.On(box, 0, 92, 150).Value = "+" + added;
             leftNumber.Value = (int.Parse(leftNumber.Value) + added).ToString();
-            yield return Wait(1.5f);
-            Destroy(t.gameObject);
+            Punch.Hit(leftNumber, .5f);
+            yield return Over(1.6f, t =>
+            {
+                float gone = Mathf.Clamp01((t - .85f) / .15f);
+                box.localScale = Vector3.one * (ScreenKit.Back(t * 5) + gone * .25f);
+                group.alpha = 1 - gone;
+                rays.rectTransform.localRotation = Quaternion.Euler(0, 0, t * 50);
+            });
+            Destroy(box.gameObject);
         }
 
         // ---------- Bedava dönüş kapısı ----------
@@ -185,6 +216,11 @@ namespace Okey.Game
             rays = ScreenKit.Pic(layer, "isin", 0, 20, W, W);
             rays.material = ScreenKit.Glow;
             rays.color = ScreenKit.Hex(accent, .55f);
+            var second = ScreenKit.Pic(layer, "isin", 0, 20, W * 1.2f, W * 1.2f);
+            second.material = ScreenKit.Glow;
+            second.color = ScreenKit.Hex("FFD873", .22f);
+            second.gameObject.AddComponent<SlowTurn>().Speed = -9;
+            Warp.On(layer, ScreenKit.Hex(accent), W * .62f, count: 46).Power = .35f;
             Sparks.transform.SetAsLastSibling();
             return layer;
         }
@@ -210,11 +246,26 @@ namespace Okey.Game
             ScreenSound.Play("bonus");
             foreach (var p in grid) if (p != null) { p.Dim = p.Symbol == key ? 1 : .35f; if (p.Symbol == key) Sparks.Twinkle(World(p.At), cw * .5f, Color.white, 8, cw * .5f); }
             Rush = false;
-            yield return Over(1.3f, t => { foreach (var p in grid) if (p != null && p.Symbol == key) { p.Scale = 1 + .2f * Mathf.Abs(Mathf.Sin(t * Mathf.PI * 3)); p.Glow = .8f; } });
+            cheer = true;
+            yield return Over(1.3f, t =>
+            {
+                foreach (var p in grid)
+                {
+                    if (p == null) continue;
+                    if (p.Symbol != key) { p.Grey = Mathf.Clamp01(t * 4) * .7f; continue; }
+                    p.Scale = 1 + .26f * Mathf.Abs(Mathf.Sin(t * Mathf.PI * 3));
+                    p.Turn = .16f * Mathf.Sin(t * Mathf.PI * 6);
+                    p.Shine = Mathf.Repeat(t * 3, 1);
+                    p.Glow = .9f;
+                }
+            });
+            cheer = false;
+            yield return Tunnel();
 
             bool super = round.Buy == BuyKind.Super;
             var layer = Curtain(out var dark, out var rays);
-            var word = ScreenKit.Pic(layer, gold ? "y7" : super ? "y5" : "y3", 0, 130, 640, 320);
+            var word = Shiny.On(layer, gold ? "y7" : super ? "y5" : "y3", 0, 130, 640, 320, 1.4f);
+            word.Flash = 1;
             int count = gold ? GoldSlot.Respins : round.Spins[1].Of;
             var number = BigNumber.On(layer, 0, -90, 130);
             number.Value = count.ToString();
@@ -223,8 +274,9 @@ namespace Okey.Game
             Sparks.Confetti(W, H / 2, 110);
             Sparks.Coins(new Vector2(-W * .34f, -H / 2), 26, H * 1.6f);
             Sparks.Coins(new Vector2(W * .34f, -H / 2), 26, H * 1.6f);
-            Shake(12);
-            yield return Over(.5f, t => { word.rectTransform.localScale = Vector3.one * ScreenKit.Back(t); number.transform.localScale = Vector3.one * ScreenKit.Back(t * 1.6f - .6f); });
+            for (int i = 0; i < 4; i++) Sparks.Firework(new Vector2((i - 1.5f) * W * .24f, H * (.16f + .1f * (i % 2))), papers[i], 200);
+            Shake(16);
+            yield return Over(.5f, t => { word.Rect.localScale = Vector3.one * ScreenKit.Back(t); number.transform.localScale = Vector3.one * ScreenKit.Back(t * 1.6f - .6f); });
             yield return Pause(layer, dark, rays, auto > 0 ? 2 : 3.6f);
 
             free = true;
@@ -235,15 +287,37 @@ namespace Okey.Game
             leftNumber.Value = count.ToString();
             totalNumber.Value = ScreenKit.Coins(winShown);
             mood.color = ScreenKit.Hex(accent, .30f);
-            foreach (var p in grid) if (p != null) { p.Dim = 1; p.Glow = 0; p.Scale = 1; }
+            Settle();
             if (G is ClusterSlot { Spots: true }) spots = round.Spins[1].Frames[0].Spots;
             if (gold) for (int i = 0; i < grid.Length; i++) if (grid[i] != null && grid[i].Symbol != G.Special) grid[i] = null;
             if (G is FruitSlot) Badge(super ? 10 : 3);
             if (G is WaysSlot w && super) Badge(w.SuperStart);
             if (G is FishingSlot) Meter(new SlotSpin { Meter = super ? FishingSlot.LevelUp : 0 });
-            yield return Over(.3f, t => { layer.localScale = Vector3.one * (1 + t * .15f); dark.color = ScreenKit.Hex(SlotLook.Panel[Id], .8f * (1 - t)); word.color = rays.color = new Color(1, 1, 1, 1 - t); });
+            yield return Over(.3f, t => { layer.localScale = Vector3.one * (1 + t * .15f); dark.color = ScreenKit.Hex(SlotLook.Panel[Id], .8f * (1 - t)); rays.color = new Color(1, 1, 1, 1 - t); word.Alpha = 1 - t; word.Draw(); });
             Destroy(layer.gameObject);
             if (round.Chosen >= 0) yield return Choose();
+        }
+
+        // Bedava dönüşe geçiş: simgeler ışık tünelinden üstüne üstüne gelir.
+        IEnumerator Tunnel()
+        {
+            var layer = ScreenKit.Node(Root, 0, 0, W + 60, H + 60, "Geçiş");
+            var dark = layer.gameObject.AddComponent<Image>();
+            var warp = Warp.On(layer, ScreenKit.Hex(accent), W * .62f, art.mainTexture, G.Regular);
+            var core = ScreenKit.Pic(layer, "isin", 0, 0, W * .8f, W * .8f);
+            core.material = ScreenKit.Glow;
+            ScreenSound.Play("vin");
+            Air.Drive = 6;
+            yield return Over(1.25f, t =>
+            {
+                dark.color = ScreenKit.Hex(SlotLook.Panel[Id], Mathf.Clamp01(t * 3) * .92f);
+                warp.Power = ScreenKit.InOut(t * 1.7f);
+                core.color = Color.Lerp(ScreenKit.Hex(accent), Color.white, t) * new Color(1, 1, 1, .8f * t);
+                core.rectTransform.localScale = Vector3.one * (.3f + 1.5f * t * t);
+                core.rectTransform.localRotation = Quaternion.Euler(0, 0, t * 200);
+            });
+            ScreenSound.Play("patlama", .5f);
+            Destroy(layer.gameObject);
         }
 
         // Kitap açılır, simgeler hızla geçer ve biri seçilir.
@@ -257,6 +331,7 @@ namespace Okey.Game
             var text = ScreenKit.Shade(ScreenKit.Txt(layer, "Simge seçiliyor…", 0, -200, 900, 60, 36, Color.white, heavy: true), -3, .7f);
             for (int i = 0; i < 26; i++)
             {
+                Punch.Hit(plate, .02f);
                 Show(face, Id, i == 25 ? round.Chosen : (i * 4 + 1) % G.Regular);
                 ScreenSound.Play("cita", .6f, 1 + i * .02f);
                 yield return Wait(.045f + i * i * .0005f);
@@ -283,7 +358,7 @@ namespace Okey.Game
             yield return Wait(.5f);
             yield return Celebrate(round.Prize(Bet), (int)round.Pay, round.Capped);
             var layer = Curtain(out var dark, out var rays, .86f);
-            var word = ScreenKit.Pic(layer, "y4", 0, 170, 640, 150);
+            var word = Shiny.On(layer, "y4", 0, 170, 640, 150, 1.6f);
             ScreenKit.Shade(ScreenKit.Txt(layer, "KAZANDIN", 0, 62, 600, 50, 32, ScreenKit.Hex("E6E0FF"), heavy: true));
             var number = BigNumber.On(layer, 0, -36, 110, room: W * .8f);
             string note = gold ? $"{round.FreeSpins} çevirmede" : $"{round.FreeSpins} bedava dönüşte";
@@ -292,7 +367,18 @@ namespace Okey.Game
             ScreenSound.Play("ozet");
             long prize = round.Prize(Bet);
             if (prize > 0) Sparks.Confetti(W, H / 2, 90);
-            yield return Over(1.1f, t => { word.rectTransform.localScale = Vector3.one * ScreenKit.Back(t * 2); number.Value = ScreenKit.Coins((long)(prize * (double)ScreenKit.Out(t)), prize); });
+            if (round.Pay >= Big) for (int i = 0; i < 5; i++) Sparks.Firework(new Vector2((i - 2) * W * .2f, H * (.2f + .1f * (i % 2))), papers[i], 200);
+            float ticked = 0;
+            yield return Over(1.1f, t =>
+            {
+                word.Rect.localScale = Vector3.one * ScreenKit.Back(t * 2);
+                number.Value = ScreenKit.Coins((long)(prize * (double)ScreenKit.Out(t)), prize);
+                if (t < ticked || prize == 0) return;
+                ticked = t + .07f;
+                ScreenSound.Play("say", .5f, 1 + t * .5f);
+                Punch.Hit(number, .02f);
+            });
+            if (prize > 0) { Punch.Hit(number, .12f); Sparks.Wave(new Vector2(0, -36), ScreenKit.Hex("FFD873"), W * .4f, .7f); }
             yield return Pause(layer, dark, rays, auto > 0 ? 2 : 6);
             free = false;
             held.Clear();

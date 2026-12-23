@@ -28,6 +28,8 @@ namespace Okey.Game
         float noticeUntil;
         int tab;
         float listAt = 1;
+        ScreenAir air;
+        bool entered;                                      // kartlar ilk açılışta sırayla gelir
 
         internal static MobileCasino Open(RectTransform screen, float w, float h, MobileWallet wallet, Bank bank, Action leave, Action changed)
         {
@@ -43,6 +45,7 @@ namespace Okey.Game
             var cover = ScreenKit.Cover(root, "lobi", w, h);
             cover.color = new Color(.62f, .6f, .72f);
             cover.raycastTarget = true; // arkaya tıklama geçmesin
+            a.air = ScreenAir.On(root, cover, 14, w, h);
             a.notice = ScreenKit.Plate(root, 0, h / 2 - 62, 760, 60, ScreenKit.Hex("0A0818F2"), 24).rectTransform;
             ScreenKit.Rim(a.notice, ScreenKit.Hex("FFD873", .8f), 24, 2);
             a.noticeText = ScreenKit.Txt(a.notice, "", 0, 0, 720, 50, 24, Color.white, heavy: true);
@@ -113,12 +116,46 @@ namespace Okey.Game
             ClosePop();
             if (Game) CloseGame();
             if (lobby) { Destroy(lobby.gameObject); lobby = null; purse = null; }
+            air.gameObject.SetActive(false);
             var root = ScreenKit.Node(transform, 0, 0, W, H, MobileGame.Names[id]);
             Game = id < SlotLibrary.Count ? root.gameObject.AddComponent<SlotScreen>() : QuickScreens.Add(root.gameObject, id);
             Game.Init(this, id);
             notice.SetAsLastSibling();
-            ScreenSound.Play("ac");
+            ScreenSound.Play("vin", .7f);
             StartCoroutine(Fade(root));
+            StartCoroutine(Splash(id));
+        }
+
+        // Hızlı ve canlı oyunların açılış ışığı
+        static readonly string[] tones = { "FF6A5A", "4AC8FF", "FF6AC8", "8AE05A", "FFB84A", "4AE08A", "FF5A6A", "7AE86A", "FFC84A", "FF7AE0", "FFA04A", "5AE0A0" };
+
+        // Açılış: oyunun logosu ışık tünelinden gelir, perde ortadan açılır.
+        IEnumerator Splash(int id)
+        {
+            var layer = ScreenKit.Node(transform, 0, 0, W + 40, H + 40, "Açılış");
+            var group = layer.gameObject.AddComponent<CanvasGroup>();
+            group.blocksRaycasts = false;
+            var pic = ScreenKit.Cover(layer, "b" + id, W + 40, H + 40);
+            pic.color = new Color(.42f, .40f, .50f);
+            var tone = ScreenKit.Hex(id < SlotLibrary.Count ? SlotLook.Accent[id] : tones[id - SlotLibrary.Count]);
+            var rays = ScreenKit.Pic(layer, "isin", 0, 0, W * .8f, W * .8f);
+            rays.material = ScreenKit.Glow;
+            var warp = Warp.On(layer, tone, W * .62f, count: 60);
+            var logo = Shiny.On(layer, "l" + id, 0, 0, Mathf.Min(760, W * .46f), Mathf.Min(420, H * .5f), 9);
+            const float hold = .95f, open = .35f;
+            for (float t = 0; t < hold + open && layer; t += Time.unscaledDeltaTime)
+            {
+                float q = Mathf.Clamp01(t / .42f), o = ScreenKit.InOut(Mathf.Clamp01((t - hold) / open));
+                if (t > .34f && logo.Phase == 0 && o == 0) logo.Glint();
+                logo.Rect.localScale = Vector3.one * (ScreenKit.Back(q) + o * .9f);
+                rays.color = new Color(tone.r, tone.g, tone.b, .5f * q);
+                rays.rectTransform.localRotation = Quaternion.Euler(0, 0, t * 50);
+                warp.Power = q;
+                pic.rectTransform.localScale = Vector3.one * (1.12f - .06f * t + o * .3f);
+                group.alpha = 1 - o;
+                yield return null;
+            }
+            if (layer) Destroy(layer.gameObject);
         }
 
         IEnumerator Fade(RectTransform r)
@@ -187,6 +224,7 @@ namespace Okey.Game
         void Lobby()
         {
             if (lobby) Destroy(lobby.gameObject);
+            air.gameObject.SetActive(true);
             lobby = ScreenKit.Node(transform, 0, 0, W, H, "Lobi");
             notice.SetAsLastSibling();
             ScreenSound.Tune("m_salon");
@@ -235,6 +273,9 @@ namespace Okey.Game
                     p.raycastTarget = true;
                     Pin(p.rectTransform, x, cy);
                     ScreenKit.Rim(p.transform, new Color(1, 1, 1, .35f), 18, 2.4f);
+                    // Işık kartların üstünden sırayla geçer.
+                    Gloss.On(p.transform, card, high, 7, .26f).Hold(1.2f + (k % columns) * .16f + k / columns * .3f);
+                    p.gameObject.AddComponent<Lift>().Enter(entered ? -1 : (k % columns) * .05f + k / columns * .09f);
                     var tap = Tap.On(p, () => { listAt = list.verticalNormalizedPosition; Play(id); }, null);
                     tap.Hover = 1.05f;
                     string tag = i < SlotLibrary.Count ? $"{SlotLibrary.Get(i).MaxWin:N0}x" : i == 20 ? "1.000x" : i == 14 ? "970x" : i == 21 ? "410x" : i == 22 ? "36x" : i == 23 ? "2,5x" : i == 18 ? "48x" : "5.000x";
@@ -248,6 +289,7 @@ namespace Okey.Game
             if (tab is 0 or 3) Section("Canlı masalar", 22, 24);
             list.content.sizeDelta = new Vector2(listW, Mathf.Max(listH, -y + 6));
             list.verticalNormalizedPosition = listAt;
+            entered = true;
 
             // Sağ sütun: seviye, çark, iade, kazananlar
             float sx = W / 2 - side / 2 - 4, sy = H / 2 - head - 12;
@@ -269,16 +311,19 @@ namespace Okey.Game
             ScreenKit.Plate(vip, 0, -4, cwid - 40, 12, new Color(0, 0, 0, .4f), 6);
             float barW = Mathf.Max(12, (cwid - 40) * full);
             ScreenKit.Plate(vip, -(cwid - 40) / 2 + barW / 2, -4, barW, 12, amber, 6);
+            Gloss.On(vip, cwid, 94, 6, .22f);
             ScreenKit.Txt(vip, next == 0 ? "En üst seviyedesin" : $"{MobileWallet.Levels[l + 1]} için {ScreenKit.Cash(next)} daha oyna", 0, -29, cwid - 40, 26, 17, new Color(1, 1, 1, .85f), TextAnchor.MiddleLeft);
             ScreenKit.Txt(vip, "›", cwid / 2 - 24, 22, 30, 40, 32, Color.white);
 
             var wheel = Card(98, Wallet.WheelReady ? "C81A78" : "3A2A58", WheelPanel);
+            if (Wallet.WheelReady) Gloss.On(wheel, cwid, 98, 2.4f, .34f);
             var pic = ScreenKit.Pic(wheel, "q_cark", -cwid / 2 + 56, 0, 88, 88);
             if (Wallet.WheelReady) pic.gameObject.AddComponent<SlowTurn>();
             ScreenKit.Shade(ScreenKit.Txt(wheel, "Günlük bedava çark", 44, 18, cwid - 130, 34, 23, Color.white, TextAnchor.MiddleLeft, true));
             ScreenKit.Txt(wheel, Wallet.WheelReady ? $"Çevir, {ScreenKit.Cash(Wallet.WheelPrize(7))} kazanabilirsin" : "Bugün çevirdin, yarın yine gel", 44, -16, cwid - 130, 28, 17, new Color(1, 1, 1, .85f), TextAnchor.MiddleLeft);
 
             var back = Card(84, Wallet.Data.cashback > 0 ? "1F8A4A" : "1C1838", Wallet.Data.cashback > 0 ? TakeBack : null);
+            if (Wallet.Data.cashback > 0) Gloss.On(back, cwid, 84, 2.4f, .34f);
             ScreenKit.Pic(back, "q_altin", -cwid / 2 + 46, 0, 58, 58);
             string saved = Wallet.Data.cashback > 0 ? $"{ScreenKit.Cash(Wallet.Data.cashback)} iaden hazır" : Wallet.Data.bonus > 0 ? $"Bonus {ScreenKit.Cash(Wallet.Data.bonus)}" : $"Kayıp iadesi %{MobileWallet.CashbackRate[l]}";
             string note = Wallet.Data.cashback > 0 ? "Almak için dokun" : Wallet.Data.bonus > 0 ? $"Açılması için {ScreenKit.Cash(Wallet.Data.bonusLeft)} daha oyna"
@@ -381,6 +426,7 @@ namespace Okey.Game
                 n.Value = Wallet.WheelPrize(i).ToString("N0", ScreenKit.Turkish);
                 n.transform.localRotation = Quaternion.Euler(0, 0, a * Mathf.Rad2Deg);
             }
+            var bulbs = LightRing.Round(holder, 0, 0, r + 16, 32, amber, 12);
             ScreenKit.Pic(holder, "q_altin", 0, 0, 96, 96);
             ScreenKit.Pic(holder, "q_ok", 0, r + 8, 76, 76);
             var sparks = Sparks.On(p);
@@ -401,15 +447,21 @@ namespace Okey.Game
             IEnumerator Turn(int slot, long prize)
             {
                 float to = 360 * 6 + (slot + .5f) * 45 + UnityEngine.Random.Range(-16f, 16f), tick = 0;
+                bulbs.Now = LightRing.Beat.Spin;
+                ScreenSound.Play("vin", .5f);
                 for (float t = 0; t < 1 && spin; t += Time.unscaledDeltaTime / 5.2f)
                 {
                     float at = to * (1 - Mathf.Pow(1 - t, 3.2f));
                     spin.localRotation = Quaternion.Euler(0, 0, at);
-                    if (Mathf.Floor(at / 45) != tick) { tick = Mathf.Floor(at / 45); ScreenSound.Play("cita", .6f); }
+                    if (Mathf.Floor(at / 45) != tick) { tick = Mathf.Floor(at / 45); ScreenSound.Play("cita", .6f); sparks.Spray(new Vector2(-230, r - 20), new Vector2(-1, .2f), .5f, 3, 380, amber, 34); }
                     yield return null;
                 }
                 if (!spin) yield break;
                 spin.localRotation = Quaternion.Euler(0, 0, to);
+                bulbs.Now = LightRing.Beat.Win;
+                Punch.Hit(holder, .06f);
+                for (int i = 0; i < 4; i++) sparks.Firework(new Vector2(-380 + i * 250, 150 + 60 * (i % 2)), slices[i], 170, 28);
+                Punch.Hit(won, .3f);
                 won.Value = ScreenKit.Cash(prize);
                 text.text = "Bakiyene geçti!";
                 ScreenSound.Play(prize >= 1000 ? "kazan2" : "kazan1");

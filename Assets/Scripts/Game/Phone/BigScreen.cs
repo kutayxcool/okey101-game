@@ -21,6 +21,7 @@ namespace Okey.Game
             c.renderMode = RenderMode.ScreenSpaceOverlay;
             c.sortingOrder = order;
             c.pixelPerfect = false;
+            c.additionalShaderChannels = AdditionalCanvasShaderChannels.TexCoord1 | AdditionalCanvasShaderChannels.TexCoord2; // EkranSimge
             var s = o.AddComponent<CanvasScaler>();
             s.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             s.referenceResolution = new Vector2(1920, 1080);

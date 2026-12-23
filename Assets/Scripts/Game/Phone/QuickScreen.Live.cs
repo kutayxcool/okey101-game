@@ -92,9 +92,10 @@ namespace Okey.Game
         float cw, ch;                                      // sayı kutusu
         RectTransform board, chips, wheel;
         Image ball;
-        QuadSheet shine;
+        QuadSheet shine, trail;
+        LightRing bulbs;
         Text hint;
-        float spin, ballTurn, ballR, wheelR;
+        float spin, ballTurn, ballR, wheelR, ballWas, tail;
         bool resting = true;
         int rest;
 
@@ -107,7 +108,9 @@ namespace Okey.Game
             wheelR = Mathf.Min(168, (H - bh - 80) / 2);
             float wy = H / 2 - wheelR - 24, wx = SW / 2 - wheelR - 40;
             wheel = ScreenKit.Pic(Stage, "q_rulet", wx, wy, wheelR * 2, wheelR * 2).rectTransform;
+            trail = QuadSheet.On(Stage, ScreenKit.Tex("parca"), true, "Topun izi");
             ball = ScreenKit.Pic(Stage, "q_civi", wx, wy, wheelR * .085f, wheelR * .085f);
+            bulbs = LightRing.Round(Stage, wx, wy, wheelR + 11, 30, Amber, 9);
             rest = Luck.Next(37);
             float edge = by + bh / 2 + 12, tall = Mathf.Min(390, (H / 2 - edge) * 1.02f);
             Broadcast(-40, edge + tall * .42f, tall);
@@ -230,7 +233,7 @@ namespace Okey.Game
             hint.text = $"{Roulette.BetName(kind, a)}\n<size=19><color=#8AF0A0>{36 / numbers.Length} kat döner</color></size>";
             if (!click) return;
             Sync();
-            if (table.Place(0, new RouletteBet(kind, a, Bet))) { ScreenSound.Play("klik", .8f, UnityEngine.Random.Range(.95f, 1.08f)); PaintChips(); Refresh(); }
+            if (table.Place(0, new RouletteBet(kind, a, Bet))) { ScreenSound.Play("klik", .8f, UnityEngine.Random.Range(.95f, 1.08f)); PaintChips(); Refresh(); if (chips.childCount > 0) Punch.Hit(chips.GetChild(chips.childCount - 1), .4f); Sparks.Wave(Spot(kind, a) + board.anchoredPosition + World(0, 0), Amber, 110, .35f); }
             else if (table.Staked(0) + Bet > Wallet.Balance) App.Short((table.Staked(0) + Bet) * 100L);
             else App.Say($"Bir turda en çok {ScreenKit.Cash(MostStaked)} oynanır.", "FF9E94");
         }
@@ -295,6 +298,7 @@ namespace Okey.Game
             Give(prize, factor);
             Talk("Bahisler kapandı.", "kapandi");
             Pose(1, 1.6f);
+            bulbs.Now = LightRing.Beat.Spin;
             ScreenSound.Play("top_doner", .7f);
             resting = false;
             // Top tekerleğin tersine döner, yavaşlayınca sonuç gözüne düşer.
@@ -311,14 +315,31 @@ namespace Okey.Game
                 ballTurn = from + go * (1 - Mathf.Pow(1 - t, 2.3f));
                 float fall = Mathf.Clamp01((t - .74f) / .2f);
                 ballR = Mathf.Lerp(.93f, .72f, fall) + .045f * Mathf.Abs(Mathf.Sin(fall * Mathf.PI * 3)) * (1 - fall);
-                if (fall > 0 && !dropped) { dropped = true; ScreenSound.Play("top_duser", .8f); }
+                if (fall > 0 && !dropped) { dropped = true; bulbs.Now = LightRing.Beat.Hot; ScreenSound.Play("top_duser", .8f); }
+                if (fall is > 0 and < 1 && UnityEngine.Random.value < Time.unscaledDeltaTime * 24) Sparks.Spray(ball.rectTransform.anchoredPosition + World(0, 0), Vector2.up, 3.14f, 2, 240, Color.white, 22);
             });
             rest = result;
             resting = true;
             Color c = result == 0 ? ScreenKit.Hex("3AE07A") : Roulette.IsRed(result) ? ScreenKit.Hex("FF5A6A") : ScreenKit.Hex("E6E2F4");
             Past(result.ToString(), c);
             Talk($"{result}, {Roulette.ColorName(result).ToLower(ScreenKit.Turkish)}.", null, 3);
+            bulbs.Now = LightRing.Beat.Win;
             Sparks.Wave((Vector2)wheel.anchoredPosition + World(0, 0), c, wheelR * 3);
+            var cell = board.anchoredPosition + Num(result) + World(0, 0);
+            Sparks.Wave(cell, ScreenKit.Hex("FFE08A"), 300, .6f);
+            Sparks.Spray(cell, Vector2.up, 3.14f, 18, 520, ScreenKit.Hex("FFE08A"), 40);
+            // Kazanan fişler parlar, kaybedenler krupiyeye süpürülür.
+            var swept = new List<(RectTransform chip, Vector2 at)>();
+            for (int i = 0; i < chips.childCount && i < table.Bets(0).Count; i++)
+            {
+                var b = table.Bets(0)[i];
+                var chip = (RectTransform)chips.GetChild(i);
+                if (Array.IndexOf(Roulette.Cover(b.Kind, b.A), result) < 0) { swept.Add((chip, chip.anchoredPosition)); continue; }
+                Punch.Hit(chip, .5f);
+                Sparks.Twinkle(chip.anchoredPosition + board.anchoredPosition + World(0, 0), 30, ScreenKit.Hex("FFE08A"), 6, 38);
+                Sparks.Fly(chip.anchoredPosition + board.anchoredPosition + World(0, 0), PurseAt, 5, 40, .5f);
+            }
+            StartCoroutine(Over(.55f, t => { foreach (var (chip, at) in swept) if (chip) { chip.anchoredPosition = Vector2.Lerp(at, new Vector2(-40, ch * 4.2f), t * t); chip.localScale = Vector3.one * (1 - t); } }));
             for (int i = 0; i < 6; i++) { Light(new[] { result }, new Color(1, .9f, .3f, i % 2 == 0 ? .75f : .2f)); yield return Wait(.13f); }
             Light(new[] { result }, new Color(1, .9f, .3f, .6f));
             if (prize > 0) { Pose(3, 2.2f); yield return Prize(prize, factor, 60); yield return Wait(.6f); }
@@ -327,6 +348,7 @@ namespace Okey.Game
             PaintChips();
             shine.Clear();
             On = false;
+            bulbs.Now = LightRing.Beat.Idle;
             Refresh();
             Talk("Bahisler açık.", "bahisler");
         }
@@ -341,6 +363,18 @@ namespace Okey.Game
             wheel.localRotation = Quaternion.Euler(0, 0, spin);
             float a = (90 + ballTurn) * Mathf.Deg2Rad;
             ball.rectTransform.anchoredPosition = wheel.anchoredPosition + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * wheelR * ballR;
+            // Hızlı dönerken topun arkasında ışık kuyruğu kalır.
+            float moved = Mathf.Clamp(Mathf.DeltaAngle(ballWas, ballTurn), -40, 40);
+            ballWas = ballTurn;
+            tail = Mathf.Lerp(tail, resting ? 0 : Mathf.Abs(moved) / Mathf.Max(.001f, Time.unscaledDeltaTime) * .12f, 1 - Mathf.Exp(-Time.unscaledDeltaTime * 8));
+            trail.Begin();
+            if (tail > 2)
+                for (int i = 1; i <= 12; i++)
+                {
+                    float b = a + Mathf.Min(90, tail) * i / 12 * Mathf.Deg2Rad, c = a + Mathf.Min(90, tail) * (i - 1) / 12 * Mathf.Deg2Rad;
+                    trail.Beam(wheel.anchoredPosition + new Vector2(Mathf.Cos(c), Mathf.Sin(c)) * wheelR * ballR, wheel.anchoredPosition + new Vector2(Mathf.Cos(b), Mathf.Sin(b)) * wheelR * ballR, wheelR * .06f * (1 - i / 14f), new Color(1, 1, 1, .7f * (1 - i / 12f)));
+                }
+            trail.End();
         }
 
         internal override void Shut() => Hidden = 0;
@@ -353,7 +387,7 @@ namespace Okey.Game
         protected override int PastColumns => 2;
         protected override int PastRows => 4;
         internal override void Try(int round) { Press(); StartCoroutine(Hand()); IEnumerator Hand() { while (On) { answer ??= round == 1; if (Playing && !dealing) { var h = game.Hands(0)[game.TurnHand]; Do(game.CanSplit(0) ? 3 : h.Total is 10 or 11 && game.CanDouble(0) ? 2 : h.Total < 16 ? 0 : 1); } yield return null; } } }
-        sealed class View { public RoundPic Pic; public Vector2 To; public float Turn; }
+        sealed class View { public RoundPic Pic; public Vector2 To; public float Turn; public bool Down; }
 
         Shoe shoe;
         Blackjack game;
@@ -500,6 +534,17 @@ namespace Okey.Game
             {
                 var h = game.Hands(0)[i];
                 bool win = h.Outcome is BjOutcome.Win or BjOutcome.Blackjack;
+                Punch.Hit(labels[i].transform.parent, .3f);
+                Vector2 hand = default;
+                foreach (var v in mine[i]) hand += v.To / mine[i].Count;
+                if (win)
+                {
+                    Sparks.Wave(hand + World(0, 0), Lime, 420, .6f);
+                    Sparks.Twinkle(hand + World(0, 0), 130, ScreenKit.Hex("FFE8A0"), 14, 54);
+                    Sparks.Fly(hand + World(0, 0), PurseAt, 8, 42, .3f);
+                    foreach (var v in mine[i]) Punch.Hit(v.Pic, .14f);
+                }
+                else if (h.Outcome != BjOutcome.Push) foreach (var v in mine[i]) { var pic = v.Pic; StartCoroutine(Over(.4f, t => { if (pic) pic.color = Color.Lerp(Color.white, new Color(.72f, .55f, .58f), t); })); }
                 labels[i].text = Blackjack.OutcomeText(h.Outcome);
                 labels[i].color = win ? Lime : h.Outcome == BjOutcome.Push ? Amber : Rose;
                 ((RectTransform)labels[i].transform.parent).sizeDelta = new Vector2(170, 44);
@@ -507,6 +552,11 @@ namespace Okey.Game
             long net = prize - spent;
             bool natural = game.Hands(0)[0].Outcome == BjOutcome.Blackjack;
             Past(net > 0 ? "+" + Brief(net) : net == 0 ? "0" : "−" + Brief(-net), net > 0 ? Lime : net == 0 ? Amber : Rose);
+            if (natural)
+            {
+                Shake(8);
+                for (int i = 0; i < 4; i++) Sparks.Firework(World((i - 1.5f) * SW * .24f, H * (.1f + .12f * (i % 2))), i % 2 == 0 ? Amber : Lime, 180, 28);
+            }
             if (natural) Talk("Blackjack! Tebrikler.", "blackjack");
             else if (net > 0) Talk(Blackjack.Value(game.Dealer).total > 21 ? "Battım, kazandın." : "Kazandın, tebrikler!", Blackjack.Value(game.Dealer).total > 21 ? "battim" : "bol");
             else if (net == 0) Talk("Berabere, bahsin sende.", "tuttu");
@@ -625,6 +675,16 @@ namespace Okey.Game
                 v.Pic.rectTransform.anchoredPosition = Vector2.Lerp(v.Pic.rectTransform.anchoredPosition, v.To, k);
                 v.Turn = Mathf.Lerp(v.Turn, 0, k);
                 v.Pic.rectTransform.localRotation = Quaternion.Euler(0, 0, v.Turn);
+                float far = (v.Pic.rectTransform.anchoredPosition - v.To).magnitude;
+                // Havadaki kart büyük görünür, masaya değince küçük bir toz kaldırır.
+                if (v.Down) return;
+                v.Pic.rectTransform.localScale = Vector3.one * (1 + .22f * Mathf.Clamp01(far / 420));
+                if (far > 14) return;
+                v.Down = true;
+                v.Pic.rectTransform.localScale = Vector3.one;
+                Punch.Hit(v.Pic, .06f);
+                Sparks.Spray(v.To + World(0, -CardH * .45f), Vector2.left, .4f, 4, 260, new Color(.8f, 1, .85f), 24);
+                Sparks.Spray(v.To + World(0, -CardH * .45f), Vector2.right, .4f, 4, 260, new Color(.8f, 1, .85f), 24);
             }
             foreach (var h in mine) foreach (var v in h) Glide(v);
             foreach (var v in house) Glide(v);

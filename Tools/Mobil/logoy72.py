@@ -3,7 +3,8 @@ import re,sys,os; import numpy as np; from PIL import Image; from scipy.ndimage 
 S=os.path.dirname(os.path.abspath(__file__)); src=open(S+'/logoy7.py',encoding='utf-8').read()
 def rgb(h): h=h.lstrip('#'); return np.array([int(h[i:i+2],16) for i in (0,2,4)],float)
 sheet=Image.new('RGB',(1350,840),(70,90,130))
-for i in (7,):
+for i in (7, 8):
+    if not os.path.exists(f'{S}/out/y{i}.png'): continue
     m=re.search(rf"    y{i}=logo\((.*)\),\n",src).group(1); cols=re.findall(r"#[0-9A-F]{6}",m); back=rgb(cols[-1]); rim=(rgb(cols[-3]),rgb(cols[-2]))
     a=np.asarray(Image.open(f'{S}/out/y{i}.png').convert('RGBA')).astype(float); al=a[...,3]/255; H,W=al.shape
     d=edt(al<.5); d=np.where(al>=.5,0,d); g=np.linspace(0,1,H)[:,None,None]

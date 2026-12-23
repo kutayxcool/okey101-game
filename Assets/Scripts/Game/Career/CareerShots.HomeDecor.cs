@@ -125,8 +125,34 @@ namespace Okey.Game
             yield return View("r1_salon", H(-5.4f, 1.62f, -.4f), H(-2.2f, .6f, -3.0f));
             var tv = Thing("Televizyonu", H(-3.6f, 1, -.6f));
             Check(tv && (HouseMode.Root.InverseTransformPoint(tv.transform.position) - H(-3.6f, 1, -.6f)).magnitude < 1.2f, "televizyonun düğmesi yanında");
+            // Düğme çalışır ve denemenin kalanında ekran açık kalır.
+            var set55 = HouseMode.Layout.TvScreen.GetComponent<HouseTv>();
+            bool lit = set55.On;
             if (tv) tv.Use();
+            Check(set55.On != lit, "televizyon düğmeyle açılıp kapanıyor");
+            if (tv && !set55.On) tv.Use();
             yield return new WaitForSeconds(1.4f);
+            // Eski kasalı ve yeni televizyonun ikisinde de bakılır.
+            for (int set = 0; set < 2; set++)
+            {
+                if (set == 1 && !s.Owns(CareerGoods.Tv)) { s.Data.goods.Add(CareerGoods.Tv); Runner.Home.Refresh(); yield return null; }
+                // Görüntü camın üstünde durur: kasanın önünden ölçülen boşluk bir santimi geçmez.
+                var screen = HouseMode.Layout.TvScreen;
+                float front = float.MinValue;
+                foreach (var m in Runner.Home.Decor.Anchor(HomePieces.Tv).GetComponentsInChildren<MeshFilter>())
+                {
+                    if (m.transform.IsChildOf(screen) || !m.sharedMesh || !m.sharedMesh.isReadable) continue;
+                    foreach (var v in m.sharedMesh.vertices)
+                    {
+                        var at = screen.InverseTransformPoint(m.transform.TransformPoint(v));
+                        if (Mathf.Abs(at.x) < .42f && Mathf.Abs(at.y) < .33f) front = Mathf.Max(front, at.z);
+                    }
+                }
+                Check(front > -.012f && front < .002f, $"{(s.Owns(CareerGoods.Tv) ? "yeni" : "eski")} televizyonun görüntüsü camda (boşluk {-front * 1000:F1} mm)");
+                // Önden çapraz ve neredeyse tam yandan: havada duran görüntü en iyi buradan görünür.
+                yield return View($"r3_tv_yan{set}", screen.position + screen.rotation * new Vector3(.75f, .25f, .8f), screen.position);
+                yield return View($"r4_tv_yan{set}", screen.position + screen.rotation * new Vector3(-.85f, .12f, .22f), screen.position);
+            }
             var seat = Thing("Otur", H(-3.3f, .4f, -3.4f));
             Check(seat, "kanepede oturma yeri");
             if (seat)

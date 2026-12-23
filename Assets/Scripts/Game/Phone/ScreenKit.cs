@@ -15,7 +15,7 @@ namespace Okey.Game
         static readonly Dictionary<string, Texture2D> textures = new();
         static readonly Dictionary<string, Sprite> sprites = new();
         static Font font, bold;
-        static Material glow;
+        static Material glow, rich;
 
         internal static readonly System.Globalization.CultureInfo Turkish = new("tr-TR");
 
@@ -45,6 +45,8 @@ namespace Okey.Game
         }
 
         internal static Material Glow => glow ? glow : glow = new Material(Resources.Load<Shader>("Shaders/EkranIsik")) { name = "Ekran ışığı" };
+        /// <summary>Bulanıklık, ışık süzmesi ve parlama bilen çizim (QuadSheet.Rich).</summary>
+        internal static Material Rich => rich ? rich : rich = new Material(Resources.Load<Shader>("Shaders/EkranSimge")) { name = "Ekran simgesi" };
 
         internal static Color Hex(string hex, float alpha = 1)
         {
@@ -279,11 +281,21 @@ namespace Okey.Game
     /// <summary>Tek dokudan çok sayıda dörtgeni bir seferde çizer: slot simgeleri, rakamlar, parçacıklar.</summary>
     internal sealed class QuadSheet : MaskableGraphic
     {
-        struct Quad { public float X, Y, W, H, Turn; public Vector4 Uv; public Color32 Tint; }
+        struct Quad { public float X, Y, W, H, Turn; public Vector4 Uv, Cell, Fx; public Color32 Tint; }
         readonly List<Quad> quads = new();
         Texture sheet;
+        bool rich;
         public override Texture mainTexture => sheet ? sheet : s_WhiteTexture;
         internal int Count => quads.Count;
+
+        /// <summary>Simgelerin çizimi: her dörtgen bulanıklık, ışık süzmesi, parlama ve soluklaşma taşıyabilir.</summary>
+        internal static QuadSheet Rich(Transform parent, Texture sheet, string name = "Simgeler")
+        {
+            var q = On(parent, sheet, false, name);
+            q.rich = true;
+            q.material = ScreenKit.Rich;
+            return q;
+        }
 
         internal static QuadSheet On(Transform parent, Texture sheet, bool glow = false, string name = "Çizim")
         {
@@ -302,7 +314,31 @@ namespace Okey.Game
 
         /// <summary>uv: sol, alt, sağ, üst.</summary>
         internal void Add(float x, float y, float w, float h, Vector4 uv, Color32 tint, float turn = 0) =>
-            quads.Add(new Quad { X = x, Y = y, W = w, H = h, Uv = uv, Tint = tint, Turn = turn });
+            quads.Add(new Quad { X = x, Y = y, W = w, H = h, Uv = uv, Cell = uv, Tint = tint, Turn = turn });
+
+        /// <summary>fx: bulanıklık (simge boyu cinsinden), ışık süzmesi (0-1), beyaz parlama, soluklaşma.</summary>
+        internal void Add(float x, float y, float w, float h, Vector4 uv, Color32 tint, float turn, Vector4 fx)
+        {
+            var cell = uv;
+            if (fx.x > .002f)
+            {
+                // Bulanıklık simgenin üstüne ve altına taşar.
+                float more = fx.x * .5f, tall = uv.w - uv.y;
+                uv.y -= tall * more;
+                uv.w += tall * more;
+                h *= 1 + 2 * more;
+            }
+            quads.Add(new Quad { X = x, Y = y, W = w, H = h, Uv = uv, Cell = cell, Tint = tint, Turn = turn, Fx = fx });
+        }
+
+        /// <summary>İki nokta arasında yumuşak kenarlı ışık çizgisi; dokusu "parca" olmalı.</summary>
+        internal void Beam(Vector2 a, Vector2 b, float thick, Color32 tint)
+        {
+            var d = b - a;
+            // Işık çubuğunun yalnız orta dilimi kullanılır: uçlarda solmaz, parçalar birleşir.
+            quads.Add(new Quad { X = (a.x + b.x) / 2, Y = (a.y + b.y) / 2, W = thick * 4, H = d.magnitude + thick * .3f, Uv = streak, Cell = streak, Tint = tint, Turn = Mathf.Atan2(d.y, d.x) - Mathf.PI / 2 });
+        }
+        static readonly Vector4 streak = new(.75f, .865f, 1, .885f);
 
         /// <summary>Izgara dokusunun k. karesi; kareler sol üstten sayılır.</summary>
         internal static Vector4 Cell(int k, int columns, int rows)
@@ -320,7 +356,12 @@ namespace Okey.Game
             {
                 float hw = q.W * .5f, hh = q.H * .5f, c = 1, s = 0;
                 if (q.Turn != 0) { c = Mathf.Cos(q.Turn); s = Mathf.Sin(q.Turn); }
-                void V(float x, float y, float u, float v) => vh.AddVert(new Vector3(q.X + x * c - y * s, q.Y + x * s + y * c), q.Tint, new Vector4(u, v));
+                void V(float x, float y, float u, float v)
+                {
+                    var at = new Vector3(q.X + x * c - y * s, q.Y + x * s + y * c);
+                    if (rich) vh.AddVert(at, q.Tint, new Vector4(u, v), q.Cell, q.Fx, Vector4.zero, Vector3.back, Vector4.zero);
+                    else vh.AddVert(at, q.Tint, new Vector4(u, v));
+                }
                 V(-hw, -hh, q.Uv.x, q.Uv.y);
                 V(-hw, hh, q.Uv.x, q.Uv.w);
                 V(hw, hh, q.Uv.z, q.Uv.w);
@@ -329,6 +370,56 @@ namespace Okey.Game
                 vh.AddTriangle(n, n + 2, n + 3);
                 n += 4;
             }
+        }
+    }
+
+    /// <summary>Üstünden ara ara ışık geçen resim: logolar, büyük kazanç yazıları.</summary>
+    internal sealed class Shiny : MonoBehaviour
+    {
+        QuadSheet sheet;
+        float w, h, wait;
+        internal float Phase, Flash, Every = 4, Alpha = 1;
+
+        internal static Shiny On(Transform parent, string art, float x, float y, float w, float h, float every = 4)
+        {
+            var t = ScreenKit.Tex(art);
+            var q = QuadSheet.Rich(parent, t, art);
+            q.rectTransform.anchoredPosition = new Vector2(x, y);
+            var s = q.gameObject.AddComponent<Shiny>();
+            s.sheet = q;
+            s.Every = every;
+            s.wait = UnityEngine.Random.value * every * .5f + .4f;
+            s.Size(w, h, t);
+            s.Draw();
+            return s;
+        }
+
+        void Size(float width, float height, Texture t)
+        {
+            float k = Mathf.Min(width / t.width, height / t.height);
+            (w, h) = (t.width * k, t.height * k);
+        }
+
+        internal RectTransform Rect => sheet.rectTransform;
+        internal void Show(string art, float width, float height) { var t = ScreenKit.Tex(art); sheet.Sheet(t); Size(width, height, t); Draw(); }
+        internal void Glint() => wait = 0;
+
+        void Update()
+        {
+            bool live = Flash > 0 || Phase > 0;
+            Flash = Mathf.Max(0, Flash - Time.unscaledDeltaTime * 3.2f);
+            if (Phase > 0) { Phase += Time.unscaledDeltaTime * 1.15f; if (Phase >= 1) { Phase = 0; wait = Every; } }
+            else if ((wait -= Time.unscaledDeltaTime) <= 0) Phase = .001f;
+            if (live || Phase > 0) Draw();
+        }
+
+        internal void Draw()
+        {
+            sheet.Begin();
+            var full = new Vector4(0, 0, 1, 1);
+            sheet.Add(0, -h * .03f, w, h, full, new Color(0, 0, 0, .45f * Alpha), 0, default);
+            sheet.Add(0, 0, w, h, full, new Color(1, 1, 1, Alpha), 0, new Vector4(0, Phase, Flash, 0));
+            sheet.End();
         }
     }
 
@@ -382,6 +473,20 @@ namespace Okey.Game
             b.Room = room;
             return b;
         }
+
+        /// <summary>Rengi değiştirir ve yeniden çizer.</summary>
+        internal void Paint(Color c)
+        {
+            Color32 to = c;
+            if (to.r == Tint.r && to.g == Tint.g && to.b == Tint.b && to.a == Tint.a) return;
+            Tint = to;
+            string was = shown;
+            shown = null;
+            Value = was;
+        }
+
+        /// <summary>Yazının tamamı kabartma rakamlarla yazılabiliyor mu?</summary>
+        internal static bool Writes(string text) { foreach (char c in text) if ("0123456789.,x$+%-/ ".IndexOf(c) < 0) return false; return text.Length > 0; }
 
         internal string Value
         {
@@ -496,8 +601,10 @@ namespace Okey.Game
     internal sealed class Sparks : MonoBehaviour
     {
         internal enum Kind { Dot, Star, Ring, Streak, Smoke, Paper, Ball, Shard, Coin }
-        struct Bit { public Vector2 At, Speed; public float Age, Life, Size, Grow, Turn, Spin, Pull, Drag, Delay; public Kind Kind; public Color Tint; }
-        const int Most = 700;
+        struct Bit { public Vector2 At, Speed, From, Goal; public float Age, Life, Size, Grow, Turn, Spin, Pull, Drag, Delay, Bend; public bool Homing, Aim; public Kind Kind; public Color Tint; }
+        const int Most = 1100;
+        /// <summary>Bir yere uçan para vardı.</summary>
+        internal Action<Vector2> Arrived;
         readonly List<Bit> bits = new();
         QuadSheet light, plain, coins;
 
@@ -564,6 +671,48 @@ namespace Okey.Game
                 });
         }
 
+        /// <summary>Paralar kavis çizerek hedefe uçar; her varışta Arrived çağrılır.</summary>
+        internal void Fly(Vector2 from, Vector2 to, int count, float size = 44, float delay = 0)
+        {
+            for (int i = 0; i < count; i++)
+                Put(new Bit
+                {
+                    At = from, From = from + UnityEngine.Random.insideUnitCircle * size * .5f, Goal = to, Homing = true, Bend = UnityEngine.Random.Range(-.45f, .45f), Kind = Kind.Coin, Life = UnityEngine.Random.Range(.55f, .78f),
+                    Delay = delay + i * .035f, Size = size * UnityEngine.Random.Range(.8f, 1.1f), Turn = UnityEngine.Random.value * 8, Spin = UnityEngine.Random.Range(14f, 26f), Tint = Color.white
+                });
+        }
+
+        /// <summary>Havai fişek: uçlarını çeken ışık demetleri.</summary>
+        internal void Firework(Vector2 at, Color tint, float power, int count = 34)
+        {
+            var bright = Color.Lerp(tint, Color.white, .5f);
+            Put(new Bit { At = at, Kind = Kind.Dot, Life = .45f, Size = power * 1.1f, Grow = .4f, Tint = bright });
+            for (int i = 0; i < count; i++)
+            {
+                float a = (i + UnityEngine.Random.value * .7f) / count * 6.283f, v = power * (i % 2 == 0 ? UnityEngine.Random.Range(1.7f, 2.3f) : UnityEngine.Random.Range(.8f, 1.5f));
+                Put(new Bit { At = at, Speed = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * v, Kind = Kind.Streak, Aim = true, Life = UnityEngine.Random.Range(.7f, 1.15f), Size = power * .24f, Grow = -.5f, Pull = power * 1.1f, Drag = 2.4f, Tint = i % 3 == 0 ? bright : tint });
+            }
+            Twinkle(at, power * .8f, bright, 12, power * .14f);
+        }
+
+        /// <summary>Yönüne uzayan kıvılcımlar: çarpma, sürtme, kaynak.</summary>
+        internal void Spray(Vector2 at, Vector2 way, float spread, int count, float power, Color tint, float size = 40)
+        {
+            float mid = Mathf.Atan2(way.y, way.x);
+            for (int i = 0; i < count; i++)
+            {
+                float a = mid + UnityEngine.Random.Range(-spread, spread), v = power * UnityEngine.Random.Range(.4f, 1.2f);
+                Put(new Bit { At = at, Speed = new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * v, Kind = Kind.Streak, Aim = true, Life = UnityEngine.Random.Range(.25f, .6f), Size = size * UnityEngine.Random.Range(.6f, 1.2f), Grow = -.4f, Pull = power * 1.4f, Drag = 1.6f, Tint = Color.Lerp(tint, Color.white, UnityEngine.Random.value * .6f) });
+            }
+        }
+
+        /// <summary>Tüy, yaprak, çip gibi düz parçalar; ağır ağır iner.</summary>
+        internal void Shed(Vector2 at, Color tint, int count, float power, float size)
+        {
+            for (int i = 0; i < count; i++)
+                Put(new Bit { At = at, Speed = UnityEngine.Random.insideUnitCircle * power + Vector2.up * power * .4f, Kind = Kind.Paper, Life = UnityEngine.Random.Range(.9f, 1.6f), Size = size * UnityEngine.Random.Range(.6f, 1.2f), Pull = power * .7f, Drag = 2.2f, Turn = UnityEngine.Random.value * 6, Spin = UnityEngine.Random.Range(-7f, 7f), Tint = tint });
+        }
+
         internal void Flash(Vector2 at, Color tint, float size, float life = .4f, float grow = 1) =>
             Put(new Bit { At = at, Kind = Kind.Dot, Life = life, Size = size, Grow = grow, Tint = tint });
         internal void Wave(Vector2 at, Color tint, float size, float life = .5f) =>
@@ -586,10 +735,26 @@ namespace Okey.Game
                 var b = bits[i];
                 if (b.Delay > 0) { b.Delay -= dt; bits[i] = b; continue; }
                 b.Age += dt;
-                if (b.Age >= b.Life) { bits[i] = bits[^1]; bits.RemoveAt(bits.Count - 1); continue; }
-                b.Speed.y -= b.Pull * dt;
-                if (b.Drag > 0) b.Speed *= Mathf.Exp(-b.Drag * dt);
-                b.At += b.Speed * dt;
+                if (b.Age >= b.Life)
+                {
+                    bits[i] = bits[^1];
+                    bits.RemoveAt(bits.Count - 1);
+                    if (b.Homing) Arrived?.Invoke(b.Goal);
+                    continue;
+                }
+                if (b.Homing)
+                {
+                    float q = b.Age / b.Life;
+                    q = q * q * (2.2f - 1.2f * q);
+                    var way = b.Goal - b.From;
+                    b.At = b.From + way * q + new Vector2(-way.y, way.x) * (b.Bend * Mathf.Sin(q * Mathf.PI)) + Vector2.up * (60 * Mathf.Sin(q * Mathf.PI));
+                }
+                else
+                {
+                    b.Speed.y -= b.Pull * dt;
+                    if (b.Drag > 0) b.Speed *= Mathf.Exp(-b.Drag * dt);
+                    b.At += b.Speed * dt;
+                }
                 b.Turn += b.Spin * dt;
                 bits[i] = b;
                 float t = b.Age / b.Life, size = b.Size * (1 + b.Grow * ScreenKit.Out(t));
@@ -597,12 +762,19 @@ namespace Okey.Game
                 if (b.Kind == Kind.Coin)
                 {
                     // Sekiz kare yarım turu verir; ikinci yarı aynı karelerle sürer.
-                    c.a *= Mathf.Clamp01((1 - t) * 5);
+                    if (b.Homing) size *= 1 - .35f * t; else c.a *= Mathf.Clamp01((1 - t) * 5);
                     coins.Add(b.At.x, b.At.y, size, size, QuadSheet.Cell((int)Mathf.Repeat(b.Turn, 8), 4, 2), c);
                     continue;
                 }
                 bool star = b.Kind == Kind.Star;
                 c.a *= star ? Mathf.Sin(t * Mathf.PI) : b.Kind == Kind.Paper ? Mathf.Clamp01((1 - t) * 4) : 1 - t * t;
+                if (b.Aim)
+                {
+                    // Işık çubuğu gittiği yöne uzar, yavaşladıkça kısalır.
+                    float v = b.Speed.magnitude;
+                    light.Add(b.At.x, b.At.y, size * .8f, size * .5f + Mathf.Min(size * 3, v * .10f), QuadSheet.Cell((int)Kind.Streak, 4, 4), c, Mathf.Atan2(b.Speed.y, b.Speed.x) - Mathf.PI / 2);
+                    continue;
+                }
                 float w = size * (b.Kind == Kind.Paper ? Mathf.Abs(Mathf.Cos(b.Age * b.Spin)) * .8f + .2f : 1);
                 var to = b.Kind is Kind.Dot or Kind.Star or Kind.Ring or Kind.Streak ? light : plain;
                 to.Add(b.At.x, b.At.y, w, size, QuadSheet.Cell((int)b.Kind, 4, 4), c, b.Kind is Kind.Ring or Kind.Dot ? 0 : b.Turn);

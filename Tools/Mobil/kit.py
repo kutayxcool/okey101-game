@@ -184,14 +184,14 @@ def add(f, material, smooth_=True):
     me.shade_smooth()
     me.materials.append(material); o = bpy.data.objects.new('a', me); bpy.context.scene.collection.objects.link(o); return o
 
-def text(body, material, font='ariblk.ttf', size=1.5, depth=.16, bevel=.045, at=(0, 0, 0), fit=None, tilt=0, rim=None, rim_width=.07, shear=0, spacing=1):
+def text(body, material, font='ariblk.ttf', size=1.5, depth=.16, bevel=.045, at=(0, 0, 0), fit=None, tilt=0, rim=None, rim_width=.07, shear=0, spacing=1, grow=0):
     objs = []
     f = bpy.data.fonts.load(FONTS + font, check_existing=True)
     def make(m, offset, d, bev, y):
         c = bpy.data.curves.new('t', 'FONT'); c.body = body; c.font = f; c.size = size; c.extrude = d; c.bevel_depth = bev; c.bevel_resolution = 5; c.offset = offset; c.align_x = 'CENTER'; c.align_y = 'CENTER'; c.shear = shear; c.space_character = spacing; c.resolution_u = 16
         o = bpy.data.objects.new('t', c); bpy.context.scene.collection.objects.link(o); c.materials.append(m)
         o.rotation_euler = (math.pi / 2, math.radians(tilt), 0); o.location = (at[0], at[1] + y, at[2]); objs.append(o); return o
-    o = make(material, 0, depth, bevel, 0)
+    o = make(material, grow, depth, bevel, 0)  # grow < 0: pah payı kadar incelir, Ü ve İ noktaları harfe yapışmaz
     if rim: make(rim, rim_width, depth * .55, bevel * .8, depth * .8)
     bpy.context.view_layer.update()
     # Gerçek kutusuna göre ortala, istenen boya getir.

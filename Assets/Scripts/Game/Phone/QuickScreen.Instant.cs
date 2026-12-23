@@ -19,9 +19,13 @@ namespace Okey.Game
         int auto, point, stake, left;
         float time;
         bool gone;
-        QuadSheet curve, light;
+        QuadSheet curve, light, clouds, stars;
+        readonly Vector3[] drift = new Vector3[52];        // yer ve yakınlık
+        float speed;
         Image plane;
-        Text big, small;
+        BigNumber big;
+        Color bigTone = Color.white;
+        Text small;
         readonly List<(float at, string who)> others = new();
 
         protected override void BuildStage()
@@ -33,11 +37,45 @@ namespace Okey.Game
                 ScreenKit.Plate(Stage, 0, -H / 2 + 60 + i * (H - 120) / 7, SW - 80, 1.5f, new Color(1, 1, 1, .10f), 0);
                 ScreenKit.Plate(Stage, -SW / 2 + 40 + i * (SW - 80) / 7, 0, 1.5f, H - 100, new Color(1, 1, 1, .07f), 0);
             }
+            clouds = QuadSheet.On(Stage, ScreenKit.Tex("parca"));
+            stars = QuadSheet.On(Stage, ScreenKit.Tex("parca"), true);
+            for (int i = 0; i < drift.Length; i++) drift[i] = new Vector3(UnityEngine.Random.Range(-.6f, .6f) * SW, UnityEngine.Random.Range(-.6f, .6f) * H, UnityEngine.Random.Range(.35f, 1));
             curve = QuadSheet.On(Stage, ScreenKit.Tex("ekran"));
             light = QuadSheet.On(Stage, ScreenKit.Tex("parca"), true);
             plane = ScreenKit.Pic(Stage, "q_ucak", -SW / 2 + 120, -H / 2 + 90, 230, 130);
-            big = ScreenKit.Shade(ScreenKit.Txt(Stage, "1,00x", 0, 70, SW, 170, 130, Color.white, heavy: true), -5, .6f);
-            small = ScreenKit.Shade(ScreenKit.Txt(Stage, "Uçak pistte, bahsini koy", 0, -28, SW, 50, 30, Color.white, heavy: true), -3, .7f);
+            big = BigNumber.On(Stage, 0, 84, 150, false, room: SW * .8f);
+            big.Value = "1,00x";
+            small = ScreenKit.Shade(ScreenKit.Txt(Stage, "Uçak pistte, bahsini koy", 0, -62, SW, 50, 30, Color.white, heavy: true), -3, .7f);
+        }
+
+        // Gökyüzü: bulutlar uçağın hızıyla geriye akar, hız arttıkça yıldızlar çizgiye döner.
+        protected override void Update()
+        {
+            base.Update();
+            float dt = Mathf.Min(.05f, Time.unscaledDeltaTime);
+            speed = Mathf.Lerp(speed, On ? 1 + Mathf.Min(5, time * .32f) : .22f, 1 - Mathf.Exp(-dt * 2.2f));
+            var way = new Vector2(-1, -.42f);
+            clouds.Begin();
+            stars.Begin();
+            for (int i = 0; i < drift.Length; i++)
+            {
+                ref var d = ref drift[i];
+                bool cloud = i < 14;
+                float v = (cloud ? 120 : 260) * d.z * speed * dt, edge = cloud ? 340 : 90;
+                d.x += way.x * v;
+                d.y += way.y * v;
+                if (d.x < -SW / 2 - edge) d = new Vector3(SW / 2 + edge, UnityEngine.Random.Range(-.4f, .9f) * H, d.z);
+                if (d.y < -H / 2 - edge) d = new Vector3(UnityEngine.Random.Range(-.3f, .6f) * SW, H / 2 + edge, d.z);
+                if (cloud) clouds.Add(d.x, d.y, 560 * d.z, 300 * d.z, QuadSheet.Cell(4, 4, 4), new Color(.72f, .68f, 1, .16f * d.z), i);
+                else
+                {
+                    float len = 5 + v / Mathf.Max(.001f, dt) * .055f * Mathf.Clamp01(speed - 1);
+                    var at = new Vector2(d.x, d.y);
+                    stars.Beam(at, at - way.normalized * len, 2.4f * d.z, new Color(.85f, .9f, 1, .25f + .45f * d.z));
+                }
+            }
+            clouds.End();
+            stars.End();
         }
 
         protected override void BuildPanel()
@@ -72,7 +110,7 @@ namespace Okey.Game
             left = Math.Min(factor, point);
             long prize = PlaneGame.Prize(left, point, stake);
             Give(prize, left);
-            StartCoroutine(Prize(prize, left, 180));
+            StartCoroutine(Prize(prize, left, 268));
             ScreenSound.Play("cek");
             Refresh();
         }
@@ -88,9 +126,9 @@ namespace Okey.Game
                 time = Mathf.Min(end, time + Time.unscaledDeltaTime * speed);
                 int now = Math.Min(point, PlaneGame.At(time));
                 if (left == 0 && autos[auto] > 0 && now >= autos[auto] && autos[auto] <= point) Leave(autos[auto]);
-                big.text = ScreenKit.Times(now);
-                big.color = left > 0 ? Lime : Color.Lerp(Color.white, Amber, Mathf.Clamp01((now - 200) / 800f));
-                if (now / 100 != last) { last = now / 100; if (last > 1) { ScreenSound.Play("say", .5f, 1 + Mathf.Min(1, last * .04f)); big.transform.localScale = Vector3.one * 1.12f; } }
+                big.Value = ScreenKit.Times(now);
+                big.Paint(bigTone = left > 0 ? Lime : Color.Lerp(Color.white, Amber, Mathf.Clamp01((now - 200) / 800f)));
+                if (now / 100 != last) { last = now / 100; if (last > 1) { ScreenSound.Play("say", .5f, 1 + Mathf.Min(1, last * .04f)); big.transform.localScale = Vector3.one * 1.22f; Sparks.Wave(World(0, 70), bigTone, 620, .6f); } }
                 big.transform.localScale = Vector3.Lerp(big.transform.localScale, Vector3.one, Time.unscaledDeltaTime * 8);
                 while (others.Count > 0 && others[^1].at < time)
                 {
@@ -107,16 +145,22 @@ namespace Okey.Game
             On = false;
             Past(ScreenKit.Times(point), point < 200 ? Rose : point < 1000 ? Lime : Amber);
             ScreenSound.Play(won ? "simsek" : "patlama", .45f);
-            big.color = Rose;
-            big.text = ScreenKit.Times(point);
+            big.Paint(ScreenKit.Hex("FF6A7A"));
+            big.Value = ScreenKit.Times(point);
+            big.transform.localScale = Vector3.one * 1.3f;
+            Sparks.Wave(World(0, 70), Rose, 900, .7f);
+            if (!won) { Sparks.Flash(World(0, 0), new Color(1, .2f, .3f, .5f), SW * 1.4f, .45f, 0); Sparks.Spray(World(0, 70), Vector2.up, 3.14f, 26, 900, Rose, 54); }
             small.text = won ? $"Uçak gitti, sen {ScreenKit.Times(left)} çektin" : "UÇUP GİTTİ!";
-            if (!won) Shake(10);
+            if (!won) Shake(14);
             Refresh();
             var from = plane.rectTransform.anchoredPosition;
             yield return Over(.5f, t =>
             {
+                big.transform.localScale = Vector3.one * (1.3f - .3f * ScreenKit.Out(t));
                 plane.rectTransform.anchoredPosition = from + new Vector2(SW, H * .7f) * t * t;
-                Sparks.Trail(plane.rectTransform.anchoredPosition + World(0, 0), new Color(1, 1, 1, .4f), 60);
+                plane.rectTransform.localScale = new Vector3(1 + .5f * t, 1 - .2f * t, 1);
+                Sparks.Trail(plane.rectTransform.anchoredPosition + World(-90, -20), ScreenKit.Hex("FF9A3A", .8f), 90);
+                Sparks.Trail(plane.rectTransform.anchoredPosition + World(-60, -10), new Color(1, 1, 1, .5f), 60);
                 Paint(1 - t);
             });
             yield return Wait(.7f);
@@ -126,6 +170,7 @@ namespace Okey.Game
             if (On) yield break;
             curve.Clear();
             light.Clear();
+            plane.rectTransform.localScale = Vector3.one;
             yield return Over(.45f, t => { if (!On) plane.rectTransform.anchoredPosition = new Vector2(-SW / 2 - 140 + 260 * ScreenKit.Out(t), -H / 2 + 90); });
         }
 
@@ -154,25 +199,27 @@ namespace Okey.Game
             light.Begin();
             const int n = 56;
             var solid = new Vector4(.45f, .45f, .55f, .55f);
-            var beam = new Vector4(.36f, .61f, .39f, .64f);
             var last = On(0);
+            // Çizginin rengi çarpanla ısınır; üstünden ışık akar.
+            float heat = Mathf.Clamp01(time / 14), run = Mathf.Repeat(Time.unscaledTime * 1.1f, 1.25f);
+            var tone = Color.Lerp(ScreenKit.Hex("FF4A6A"), ScreenKit.Hex("FFB03A"), heat);
             for (int i = 1; i <= n; i++)
             {
                 var p = On(time * i / n);
-                float w = p.x - last.x, mid = (p.y + last.y) / 2;
-                curve.Add((p.x + last.x) / 2, (mid + y0) / 2, w + .8f, Mathf.Max(1, mid - y0), solid, new Color(1, .25f, .35f, .30f * alpha));
-                var d = p - last;
-                float turn = Mathf.Atan2(d.y, d.x);
-                light.Add((p.x + last.x) / 2, mid, d.magnitude + 5, 8, beam, new Color(1, .35f, .42f, alpha), turn);
-                light.Add((p.x + last.x) / 2, mid, d.magnitude + 12, 22, beam, new Color(1, .3f, .4f, .35f * alpha), turn);
+                float w = p.x - last.x, mid = (p.y + last.y) / 2, near = Mathf.Clamp01(1 - Mathf.Abs(i / (float)n - run) * 9);
+                curve.Add((p.x + last.x) / 2, (mid + y0) / 2, w + .8f, Mathf.Max(1, mid - y0), solid, new Color(tone.r, tone.g, tone.b, (.16f + .22f * i / n) * alpha));
+                light.Beam(last, p, 24 + 16 * near, new Color(tone.r, tone.g, tone.b, .5f * alpha));
+                light.Beam(last, p, 7 + 5 * near, new Color(1, .9f - .3f * (1 - near), .85f - .4f * (1 - near), alpha));
                 last = p;
             }
+            light.Add(last.x, last.y, 210, 210, QuadSheet.Cell(0, 4, 4), new Color(tone.r, tone.g, tone.b, .55f * alpha));
             curve.End();
             light.End();
             if (alpha < 1) return;
             plane.rectTransform.anchoredPosition = last + new Vector2(76, 26 + Mathf.Sin(Time.unscaledTime * 3) * 7);
             plane.rectTransform.localRotation = Quaternion.Euler(0, 0, 6 + Mathf.Sin(Time.unscaledTime * 2) * 3);
-            if (UnityEngine.Random.value < .5f) Sparks.Smoke(last + World(-30, 20), new Vector2(-180, -20), 46, .7f);
+            if (UnityEngine.Random.value < Time.unscaledDeltaTime * 40) Sparks.Smoke(last + World(-30, 20), new Vector2(-180 - 60 * speed, -40), 46, .7f);
+            if (UnityEngine.Random.value < Time.unscaledDeltaTime * 14 * speed) Sparks.Spray(last + World(-24, 16), new Vector2(-1, -.35f), .3f, 1, 520, tone, 46);
         }
 
         protected override void Refresh()
@@ -206,6 +253,9 @@ namespace Okey.Game
         Image[] slots;
         QuadSheet pegs, glow;
         readonly List<(Vector2 at, float t)> hits = new();
+        readonly List<RectTransform> flying = new();
+        readonly List<(float x, float t, Color tone)> beams = new();
+        bool lit;
         int Rows => PlinkoGame.RowChoices[size];
 
         protected override void BuildStage()
@@ -271,25 +321,37 @@ namespace Okey.Game
             float side = Mathf.Clamp(gap * .46f, 18, 38);
             var ball = ScreenKit.Pic(Stage, "q_top", 0, H / 2, side, side);
             Vector2 at = new(UnityEngine.Random.Range(-6f, 6f), H / 2 + 10);
+            flying.Add(ball.rectTransform);
             int right = 0;
             for (int r = 0; r <= path.Length; r++)
             {
                 if (r > 0 && path[r - 1]) right++;
                 bool last = r == path.Length;
                 Vector2 from = at, to = new(X(r, right) + (last ? 0 : UnityEngine.Random.Range(-.06f, .06f) * gap), Y(r) + (last ? 0 : side * .28f));
-                float hop = r == 0 ? 0 : gap * .24f, seconds = r == 0 ? .22f : .15f;
+                float hop = r == 0 ? 0 : gap * .30f, seconds = r == 0 ? .22f : .16f;
                 for (float t = 0; t < 1; t += Time.unscaledDeltaTime / seconds)
                 {
                     float fall = r == 0 ? t * t : t * t * .55f + t * .45f;
                     ball.rectTransform.anchoredPosition = new Vector2(Mathf.Lerp(from.x, to.x, t), Mathf.Lerp(from.y, to.y, fall) + hop * Mathf.Sin(t * Mathf.PI) * (1 - t * .4f));
                     ball.rectTransform.localRotation = Quaternion.Euler(0, 0, -(to.x - from.x) * t * 5);
+                    // Çiviye çarpınca ezilir, düşerken uzar.
+                    float squash = r == 0 ? 0 : Mathf.Max(0, 1 - t * 4) * .28f;
+                    ball.rectTransform.localScale = new Vector3(1 + squash - .06f * t, 1 - squash + .10f * t, 1);
                     yield return null;
                 }
                 at = to;
-                if (!last) { hits.Add((to - new Vector2(0, gap * .3f + side * .28f), 1)); ScreenSound.Play("civi", .28f, .9f + r * .05f); }
+                if (!last) { hits.Add((to - new Vector2(0, gap * .3f + side * .28f), 1)); ScreenSound.Play("civi", .28f, .9f + r * .05f); if (balls < 8) Sparks.Spray(to + World(0, -side * .4f), Vector2.up, 1.2f, 3, gap * 4, ScreenKit.Hex("FFA8E0"), gap * .3f); }
             }
             int bin = right;
+            flying.Remove(ball.rectTransform);
             Destroy(ball.gameObject);
+            if (bin < slots.Length && slots[bin])
+            {
+                beams.Add((slots[bin].rectTransform.anchoredPosition.x, 1, slots[bin].color));
+                Sparks.Spray(slots[bin].rectTransform.anchoredPosition + World(0, 20), Vector2.up, .7f, 8 + Mathf.Min(16, factor / 40), gap * 8, slots[bin].color, gap * .6f);
+                Punch.Hit(slots[bin], .22f);
+                if (factor >= 500) { Shake(6); Sparks.Fly(slots[bin].rectTransform.anchoredPosition + World(0, 0), PurseAt, Mathf.Clamp(factor / 100, 4, 20), 40); }
+            }
             Hidden = Math.Max(0, Hidden - prize);
             balls--;
             On = balls > 0;
@@ -314,8 +376,24 @@ namespace Okey.Game
                 nextAuto = Time.unscaledTime + .42f;
                 if (balls < 30) { int before = balls; Press(); if (balls == before) { auto = false; Refresh(); } }
             }
-            if (hits.Count == 0) return;
+            if (hits.Count + flying.Count + beams.Count == 0) { if (lit) { glow.Clear(); lit = false; } return; }
+            lit = true;
             glow.Begin();
+            // Topların ışığı ve gözden yükselen ışık sütunu
+            foreach (var b in flying)
+            {
+                var p = b.anchoredPosition;
+                glow.Add(p.x, p.y, gap * 1.5f, gap * 1.5f, QuadSheet.Cell(0, 4, 4), new Color(1, .45f, .75f, .55f));
+                if (UnityEngine.Random.value < Time.unscaledDeltaTime * 30) Sparks.Trail(p + World(0, 0), new Color(1, .55f, .8f, .5f), gap * .5f);
+            }
+            for (int i = beams.Count - 1; i >= 0; i--)
+            {
+                var (x, t, tone) = beams[i];
+                var foot = new Vector2(x, Y(Rows));
+                glow.Beam(foot, foot + Vector2.up * H * .42f * (1.3f - t * .3f), gap * .8f, new Color(tone.r, tone.g, tone.b, t * .5f));
+                t -= Time.unscaledDeltaTime * 2.4f;
+                if (t <= 0) beams.RemoveAt(i); else beams[i] = (x, t, tone);
+            }
             for (int i = hits.Count - 1; i >= 0; i--)
             {
                 var (at, t) = hits[i];
@@ -357,14 +435,16 @@ namespace Okey.Game
         bool under = true;
         float bar;
         RectTransform track, low, high, knob, mark;
-        Text number, facts, markText;
+        BigNumber number;
+        Text facts, markText;
         Image dice;
         bool rolling;
 
         protected override void BuildStage()
         {
             dice = ScreenKit.Pic(Stage, "q_zar", 0, 240, 176, 176);
-            number = ScreenKit.Shade(ScreenKit.Txt(Stage, "50,00", 0, 104, SW, 130, 104, Color.white, heavy: true), -5, .6f);
+            number = BigNumber.On(Stage, 0, 104, 112, false);
+            number.Value = "50,00";
             bar = SW - 200;
             var box = ScreenKit.Plate(Stage, 0, -90, bar + 70, 92, ScreenKit.Hex("05040CC8"), 40);
             ScreenKit.Rim(box.transform, new Color(1, 1, 1, .25f), 40, 3);
@@ -440,22 +520,34 @@ namespace Okey.Game
             float from = mark.anchoredPosition.x, to = (roll / 10000f - .5f) * bar;
             ScreenSound.Play("zar");
             int tick = 0;
-            number.color = Color.white;
-            yield return Over(.62f, t =>
+            number.Paint(Color.white);
+            markText.color = Color.white;
+            bool half = false;
+            yield return Over(.74f, t =>
             {
-                float q = ScreenKit.Out(t);
-                dice.rectTransform.localRotation = Quaternion.Euler(0, 0, 720 * q);
-                dice.rectTransform.anchoredPosition = new Vector2(0, 240 + 50 * Mathf.Abs(Mathf.Sin(t * Mathf.PI * 2)) * (1 - t));
+                float q = ScreenKit.Out(t), up = Mathf.Abs(Mathf.Sin(t * Mathf.PI * 2)) * (1 - t), press = Mathf.Max(0, 1 - Mathf.Abs(t - .5f) * 14);
+                dice.rectTransform.localRotation = Quaternion.Euler(0, 0, 900 * q);
+                dice.rectTransform.anchoredPosition = new Vector2(-150 * Mathf.Sin(q * Mathf.PI), 240 + 96 * up);
+                dice.rectTransform.localScale = new Vector3(1 + .22f * press, 1 - .26f * press, 1);
+                if (!half && t > .5f) { half = true; Sparks.Spray(dice.rectTransform.anchoredPosition + World(0, -80), Vector2.up, 1.4f, 10, 460, new Color(.9f, .95f, 1), 36); }
+                if (t < .8f) Sparks.Trail(mark.anchoredPosition + World(0, -90), new Color(1, 1, 1, .4f), 54);
                 mark.anchoredPosition = new Vector2(Mathf.Lerp(from, to, q), 0);
                 int show = t >= 1 ? roll : (roll + (tick++ * 1873)) % 10000;
-                number.text = markText.text = (show / 100f).ToString("0.00", ScreenKit.Turkish);
+                number.Value = markText.text = (show / 100f).ToString("0.00", ScreenKit.Turkish);
             });
-            number.color = markText.color = won ? Lime : Rose;
+            markText.color = won ? Lime : Rose;
+            number.Paint(won ? Lime : ScreenKit.Hex("FF7A88"));
+            Punch.Hit(number, .22f);
+            Punch.Hit(mark, .4f);
+            Punch.Hit(dice, .14f);
+            var spotAt = mark.anchoredPosition + World(0, -90);
+            Sparks.Spray(spotAt, Vector2.up, 3.14f, 18, 620, won ? Lime : Rose, 44);
+            Sparks.Wave(spotAt, won ? Lime : Rose, 260);
             Past((roll / 100f).ToString("0.00", ScreenKit.Turkish), won ? Lime : Rose);
             if (won) Sparks.Wave(World(0, 40), Lime, 460);
             else { ScreenSound.Play("kaybet", .6f); Shake(5); }
             On = false;
-            if (won) { Hidden = 0; Sparks.Coins(World(0, -60), Mathf.Clamp(6 + factor / 80, 6, 40), 900); ScreenSound.Play("kazan0"); Rise(World(0, 120), "+" + ScreenKit.Coins(prize), 64); if (factor >= Big) yield return Celebrate(prize, factor); }
+            if (won) { Hidden = 0; Sparks.Coins(World(0, -60), Mathf.Clamp(6 + factor / 80, 6, 40), 900); Sparks.Fly(spotAt, PurseAt, Mathf.Clamp(4 + factor / 80, 4, 20), 42, .1f); ScreenSound.Play("kazan0"); Rise(World(Mathf.Min(370, SW * .32f), 236), "+" + ScreenKit.Coins(prize), 60); if (factor >= Big) yield return Celebrate(prize, factor); }
             else yield return Wait(.12f);
             rolling = false;
             Refresh();
@@ -505,6 +597,8 @@ namespace Okey.Game
             var pad = ScreenKit.Node(card, 0, -30, cell * 3 + 20, cell * 3 + 20, "Kazıma").gameObject.AddComponent<Image>();
             pad.color = Color.clear;
             pad.gameObject.AddComponent<DragBar>().Moved = Rub;
+            Gloss.On(card, w, cell * 3 + 140, 3.4f, .22f);
+            LightRing.On(card, w + 6, cell * 3 + 146, 30, Amber, 44, 10);
             table = ScreenKit.Plate(Stage, SW / 2 - 156, -18, 268, cell * 3 + 140, ScreenKit.Hex("140A2AE0"), 26).rectTransform;
             ScreenKit.Rim(table, new Color(1, 1, 1, .2f), 26, 2);
             Coat();
@@ -580,7 +674,8 @@ namespace Okey.Game
                 ScreenKit.Txt(boxes[i], ScreenKit.Cash((long)ScratchGame.Prizes[ticket[i]] * stake), 0, -cell * .34f, cell - 10, 40, Mathf.RoundToInt(cell * .15f), ScreenKit.Hex("5A1020"), heavy: true);
             }
             ScreenSound.Play("ac");
-            StartCoroutine(Over(.3f, t => card.localScale = Vector3.one * (.9f + .1f * ScreenKit.Back(t))));
+            // Yeni bilet yukarıdan kayıp masaya oturur.
+            StartCoroutine(Over(.42f, t => { float q = ScreenKit.Back(t); card.localScale = Vector3.one * (.86f + .14f * q); card.anchoredPosition = new Vector2(-130, -18 + 260 * (1 - q)); card.localRotation = Quaternion.Euler(0, 0, 7 * (1 - q)); }));
             last = new Vector2(9999, 0);
             Refresh();
         }
@@ -606,7 +701,7 @@ namespace Okey.Game
             last = at;
             foreach (int i in touched) { coats[i].SetPixels32(pixels[i]); coats[i].Apply(false); if (gone[i] > Px * Px * .5f) Clean(i); }
             if (touched.Count > 0 && Time.unscaledTime > heard) { heard = Time.unscaledTime + .09f; ScreenSound.Play("kazi", .5f, UnityEngine.Random.Range(.9f, 1.15f)); }
-            if (touched.Count > 0) Sparks.Burst(at + card.anchoredPosition + World(0, -30), new Color(.8f, .8f, .86f), 14, 2);
+            if (touched.Count > 0) { Sparks.Shed(at + card.anchoredPosition + World(0, -30), new Color(.82f, .82f, .88f), 3, 210, 13); Sparks.Spray(at + card.anchoredPosition + World(0, -30), Vector2.up, 1.6f, 1, 300, Color.white, 26); }
         }
 
         void Erase(int i, Vector2 uv)
@@ -633,7 +728,13 @@ namespace Okey.Game
             opened++;
             ScreenSound.Play("sacilim" + Mathf.Min(4, ticket[i] / 2 + (Twin(i) ? 1 : 0)), .5f);
             var f = foils[i];
-            StartCoroutine(Over(.25f, t => { if (f) f.color = new Color(1, 1, 1, 1 - t); }));
+            StartCoroutine(Over(.25f, t => { if (f) { f.color = new Color(1, 1, 1, 1 - t); f.rectTransform.localScale = Vector3.one * (1 + .22f * t); } }));
+            StartCoroutine(Over(.3f, t => { if (f && t >= 1) f.rectTransform.localScale = Vector3.one; }));
+            var mid = boxes[i].anchoredPosition + card.anchoredPosition + World(0, 0);
+            Sparks.Shed(mid, new Color(.82f, .82f, .88f), 10, 300, 18);
+            Punch.Hit(boxes[i], .16f);
+            // Aynısı ikinci kez çıkınca ikisi birden parlar.
+            if (Twin(i)) for (int j = 0; j < 9; j++) if (gone[j] < 0 && ticket[j] == ticket[i]) { Punch.Hit(boxes[j], .2f); Sparks.Twinkle(boxes[j].anchoredPosition + card.anchoredPosition + World(0, 0), cell * .4f, ScreenKit.Hex("FFE08A"), 7, 46); }
             if (opened == 9) StartCoroutine(Finish());
         }
 
@@ -660,6 +761,7 @@ namespace Okey.Game
                     var at = boxes[i].anchoredPosition + card.anchoredPosition + World(0, 0);
                     Sparks.Flash(at, ScreenKit.Hex("FFE08A"), cell * 2);
                     Sparks.Burst(at, ScreenKit.Hex("FFC72B"), 80, 8);
+                    Sparks.Fly(at, PurseAt, 5, 44, .3f);
                     var b = boxes[i];
                     StartCoroutine(Over(.7f, t => b.localScale = Vector3.one * (1 + .12f * Mathf.Abs(Mathf.Sin(t * Mathf.PI * 2)))));
                 }
@@ -687,9 +789,11 @@ namespace Okey.Game
         readonly Text[] amounts = new Text[WheelGame.Kinds];
         readonly Image[] tiles = new Image[WheelGame.Kinds];
         RectTransform wheel, boost;
+        LightRing bulbs;
         Text boostKind;
         BigNumber boostBy;
         Image arrow;
+        Wedge wedge;
         float turn, r;
         int gift = -1;
         long Total { get { long s = 0; foreach (long b in bets) s += b; return s; } }
@@ -705,6 +809,7 @@ namespace Okey.Game
             var rim = ScreenKit.Pic(Stage, "q_kapak", x, y, r * 2 + 66, r * 2 + 66);
             rim.color = ScreenKit.Hex("FFC84A");
             wheel = ScreenKit.Node(Stage, x, y, r * 2, r * 2, "Çark");
+            bulbs = LightRing.Round(Stage, x, y, r + 17, 36, Amber, 13);
             var ring = WheelGame.Ring;
             Pie.On(wheel, r, r * .30f, Array.ConvertAll(ring, k => tones[k]));
             for (int i = 0; i < ring.Length; i++)
@@ -714,6 +819,7 @@ namespace Okey.Game
                 t.rectTransform.localRotation = Quaternion.Euler(0, 0, a * Mathf.Rad2Deg - 90);
                 ScreenKit.Shade(t, -1, .6f);
             }
+            wedge = Wedge.On(wheel, r, r * .30f, 360f / ring.Length);
             ScreenKit.Pic(Stage, "q_altin", x, y, r * .62f, r * .62f);
             arrow = ScreenKit.Pic(Stage, "q_ok", x, y + r + 14, 74, 74);
             // Güçlenen dilim göstergesi
@@ -822,16 +928,27 @@ namespace Okey.Game
             float each = 360f / WheelGame.Slots, from = turn % 360, to = 360 * 5 + (t.Slot + .5f) * each + UnityEngine.Random.Range(-.36f, .36f) * each;
             if (to - from < 360 * 4) to += 360;
             int tick = 0;
+            bulbs.Now = LightRing.Beat.Spin;
+            wedge.color = Color.clear;
+            ScreenSound.Play("vin", .5f);
             yield return Over(6.2f, q =>
             {
+                if (q > .72f) bulbs.Now = LightRing.Beat.Hot;
                 turn = Mathf.Lerp(from, to, 1 - Mathf.Pow(1 - q, 3.4f));
                 wheel.localRotation = Quaternion.Euler(0, 0, turn);
                 int now = Mathf.FloorToInt(turn / each);
-                if (now != tick) { tick = now; ScreenSound.Play("cita", .4f, UnityEngine.Random.Range(.95f, 1.05f)); arrow.rectTransform.localRotation = Quaternion.Euler(0, 0, 14); }
+                if (now != tick) { tick = now; ScreenSound.Play("cita", .4f, UnityEngine.Random.Range(.95f, 1.05f)); arrow.rectTransform.localRotation = Quaternion.Euler(0, 0, 22); if (q > .35f) Sparks.Spray((Vector2)arrow.rectTransform.anchoredPosition + World(0, -34), new Vector2(-1, .2f), .5f, 3, 380, Amber, 34); }
                 arrow.rectTransform.localRotation = Quaternion.Slerp(arrow.rectTransform.localRotation, Quaternion.identity, Time.unscaledDeltaTime * 14);
             });
             arrow.rectTransform.localRotation = Quaternion.identity;
             int kind = t.Kind;
+            bulbs.Now = LightRing.Beat.Win;
+            Punch.Hit(wheel, .04f);
+            Shake(5);
+            wedge.transform.localRotation = Quaternion.Euler(0, 0, Pie.Angle(t.Slot, WheelGame.Slots) * Mathf.Rad2Deg - 90);
+            StartCoroutine(Over(2.4f, q => wedge.color = new Color(1, 1, 1, q >= 1 ? 0 : .55f * Mathf.Pow(Mathf.Sin(q * Mathf.PI * 5), 2))));
+            Sparks.Spray((Vector2)arrow.rectTransform.anchoredPosition + World(0, -30), Vector2.up, 3.14f, 24, 640, tones[kind], 50);
+            if (prize > 0) for (int i = 0; i < 2; i++) Sparks.Firework(World((i * 2 - 1) * SW * .36f - 40, H * .22f), i == 0 ? tones[kind] : Amber, 160, 26);
             Past(Name(kind) == "HEDİYE" ? "★" : Name(kind), tones[kind]);
             Sparks.Wave((Vector2)wheel.anchoredPosition + World(0, r), tones[kind], 400);
             var tile = tiles[kind].rectTransform;
@@ -841,6 +958,7 @@ namespace Okey.Game
             yield return Prize(prize, factor, 70);
             Array.Clear(bets, 0, bets.Length);
             On = false;
+            bulbs.Now = LightRing.Beat.Idle;
             Refresh();
         }
 
@@ -860,7 +978,18 @@ namespace Okey.Game
                 pics[i].raycastTarget = true;
                 Tap.On(pics[i], () => { if (gift < 0) gift = k; }, null).Hover = 1.1f;
             }
-            for (float w = 0; gift < 0 && w < 20; w += Time.unscaledDeltaTime) yield return null;
+            for (float w = 0; gift < 0 && w < 20; w += Time.unscaledDeltaTime)
+            {
+                // Kutular sırayla zıplar, seçilmeyi bekler.
+                for (int i = 0; i < 3; i++)
+                {
+                    float hop = Mathf.Max(0, Mathf.Sin(w * 4.4f - i * 1.1f));
+                    pics[i].rectTransform.anchoredPosition = new Vector2((i - 1) * 300, 26 * hop);
+                    pics[i].rectTransform.localRotation = Quaternion.Euler(0, 0, 5 * hop * Mathf.Sin(w * 22));
+                }
+                yield return null;
+            }
+            for (int i = 0; i < 3; i++) { pics[i].rectTransform.anchoredPosition = new Vector2((i - 1) * 300, 0); pics[i].rectTransform.localRotation = Quaternion.identity; }
             if (gift < 0) gift = 0;
             int other = 1;
             for (int n = 0; n < 3; n++)

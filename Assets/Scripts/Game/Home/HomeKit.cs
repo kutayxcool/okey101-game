@@ -412,7 +412,9 @@ namespace Okey.Game
 
         // ---------- Televizyon ----------
 
-        internal static readonly Vector3 TvScreenAt = new(-5.22f, 1.005f, -2.2f); // evin uzayında ekranın ortası
+        // Çerçevenin ön yüzü (televizyonun kendi uzayında z). Görüntü bunun hemen önündedir; kasa değişirse birlikte kayar.
+        const float TvFrame = .213f, TvFrameDeep = .03f, TvGlass = TvFrame + TvFrameDeep / 2;
+        internal static readonly Vector3 TvScreenAt = new(-5.60f + TvGlass + .001f, 1.005f, -2.2f); // evin uzayında ekranın ortası
         internal static readonly Vector2 TvSize = new(.74f, .555f);
 
         static void Television(Transform g, HouseLayout d)
@@ -436,7 +438,7 @@ namespace Okey.Game
             var body = Finish(0x3a3c42, .55f);
             Soft(t, P(0, 1.0f, .06f), P(1.06f, .78f, .30f), .035f, body, "Kasa");
             Soft(t, P(0, 1.0f, -.13f), P(.80f, .60f, .22f), .07f, body, "Tüp");
-            Soft(t, P(0, 1.005f, .213f), P(.82f, .64f, .03f), .02f, Finish(0x16171a, .75f), "Çerçeve");
+            Soft(t, P(0, 1.005f, TvFrame), P(.82f, .64f, TvFrameDeep), .02f, Finish(0x16171a, .75f), "Çerçeve");
             foreach (int s in new[] { -1, 1 })
                 for (int i = 0; i < 16; i++) Box(t, P(s * .47f, .74f + i * .034f, .212f), P(.075f, .012f, .008f), 0x1c1d20);
             for (int i = 0; i < 6; i++) Box(t, P(-.16f + i * .05f, .655f, .212f), P(.03f, .014f, .008f), 0xb8bcc2);
