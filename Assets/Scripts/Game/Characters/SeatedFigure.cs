@@ -23,9 +23,10 @@ namespace Okey.Game
         public Transform Grip => right.Socket;
         public Transform TeaGrip => left.Socket;
         public Vector3 LeftForearmDir => left.ForearmWorld;
-        public Vector3 Eye => Landmark(.092f, .084f);
-        public Vector3 Mouth => Landmark(.033f, .097f);
-        public Vector3 HeadTop => seat.InverseTransformPoint(head.position) + Vector3.up * (.32f * scale);
+        // Kendi gözümüz kameradır: baş görünmez, ekranı eller ve masa doldurur.
+        public Vector3 Eye => face == null ? Landmark(.092f, .084f) : Landmark(FaceRig.EyeUp, FaceRig.EyeOut);
+        public Vector3 Mouth => face == null ? Landmark(.033f, .097f) : Landmark(FaceRig.MouthUp, FaceRig.MouthOut);
+        public Vector3 HeadTop => seat.InverseTransformPoint(head.position) + Vector3.up * (FaceRig.Top * scale);
         public Quaternion Gaze => gaze;
 
         static readonly string[] Required =
@@ -35,12 +36,11 @@ namespace Okey.Game
             "LeftHand", "RightUpperArm", "RightLowerArm", "RightHand"
         };
 
-        public static SeatedFigure Create(Transform seat, int style, bool local, float bodyScale = BodyScale)
+        public static SeatedFigure Create(Transform seat, int style, bool local, float bodyScale = BodyScale, int look = 0)
         {
-            var catalog = RoomArt.Current;
-            var entries = catalog ? catalog.characters : null;
-            if (entries == null || (uint)style >= entries.Length || !entries[style]) return null;
-            var model = Object.Instantiate(entries[style], seat, false);
+            var entry = RoomArt.Person(style, look);
+            if (!entry) return null;
+            var model = Object.Instantiate(entry, seat, false);
             var bones = new Dictionary<string, Transform>();
             foreach (var t in model.GetComponentsInChildren<Transform>(true)) bones[t.name] = t;
             foreach (var key in Required)
@@ -57,7 +57,7 @@ namespace Okey.Game
                         (part is SkinnedMeshRenderer skin && skin.sharedMesh && skin.sharedMesh.name.Contains("_Portrait")))
                         part.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
             // Kendi yüzümüzü görmeyiz; kamera da gövdeyle sallanmasın.
-            var face = local ? null : FaceRig.Attach(model.transform, bones["Head"]);
+            var face = local ? null : FaceRig.Attach(model.transform);
             return new SeatedFigure(seat, model.transform, bones, bodyScale, face, local ? .4f : 1f);
         }
 
@@ -122,6 +122,7 @@ namespace Okey.Game
             seat.InverseTransformPoint(head.position) + gaze * new Vector3(0, height, depth) * scale;
 
         public void Talk(float level) => face?.Talk(level);
+        public void Feel(float mood) => face?.Feel(mood);
 
         // lean: gövdenin ek öne eğilmesi (derece); eksi değer arkaya yaslanma.
         public void Pose(Vector2 look, float blend, Vector3 reachTarget = default, float lean = 0f)
@@ -139,6 +140,11 @@ namespace Okey.Game
             spine.rotation = seat.rotation * Quaternion.Euler(11 + leanPitch + idle * (1.05f * breath + 1.2f * shift),
                 leanYaw + idle * 3.2f * turn, idle * (.5f * Mathf.Sin(.57f * time) + 2.3f * shift)) * spineRest;
             var aim = Quaternion.Euler(-Mathf.Clamp(look.y, -49, 31), Mathf.Clamp(look.x, -72, 72), 0);
+            if (face != null)
+            {
+                var ahead = (Quaternion.Inverse(gaze) * aim).eulerAngles;
+                face.Glance(new Vector2(Mathf.DeltaAngle(0, ahead.y), -Mathf.DeltaAngle(0, ahead.x)));
+            }
             gaze = Quaternion.Slerp(gaze, aim, blend);
             head.rotation = seat.rotation * gaze * headRest;
         }
@@ -339,7 +345,7 @@ namespace Okey.Game
                 upperLength = upperAxis.magnitude;
                 lowerLength = lowerAxis.magnitude;
                 hint = new Vector3(sign * .7f, -1, -.38f);
-                palm = .081f * scale;
+                palm = bones.TryGetValue(side + "Middle1", out var knuckle) ? 1.04f * Vector3.Distance(hand.position, knuckle.position) : .081f * scale;
                 // Preserve metre units even when the importer applies a scale on the armature.
                 Socket = Shapes.Root(null, "Avuç");
                 Socket.SetParent(hand, true);

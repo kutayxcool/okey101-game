@@ -495,8 +495,8 @@ namespace Okey.Game
             int Look(int outfit, int hair = Hat) => Cosmetics.Set(Cosmetics.Set(0, Cosmetics.Slot.Outfit, outfit), Cosmetics.Slot.Hair, hair);
             Bystander Person(Transform p, string name, Vector3 at, float yaw, int style, int outfit, int hands, int hair = 0)
             {
-                var who = Stand(p, name, at, yaw, style, outfit, hands);
-                if (who && hair > 0) { who.Figure.Dress(Look(outfit, hair)); SalonDress.Gown(who, Cosmetics.OutfitColor(outfit)); }
+                var who = Stand(p, name, at, yaw, style, outfit, hands, hair);
+                if (who && hair > 0) SalonDress.Gown(who, Cosmetics.OutfitColor(outfit));
                 if (who && name == "Koruma") SalonDress.Shades(who);
                 return who;
             }

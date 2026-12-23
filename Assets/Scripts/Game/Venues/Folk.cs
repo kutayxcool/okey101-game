@@ -33,9 +33,13 @@ namespace Okey.Game
         internal bool Eating;            // bardak yerine lokma
         internal bool Talking;
         internal float Bend;             // işe eğilme, derece
+        internal float Mood;             // -1 üzgün, 1 neşeli
+        internal Vector3? RightGoal, LeftGoal; // elin özel yeri (kökün yerelinde): askılı tepsi, çay uzatma
+        Vector3 rightHeld, leftHeld;
+        float rightHold, leftHold;
         internal float Walked => phase;
-        internal Vector3 Mouth => head.position + Frame.rotation * gaze * new Vector3(0, .033f, .097f) * size;
-        internal Vector3 HeadTop => head.position + Vector3.up * (.30f * size);
+        internal Vector3 Mouth => head.position + Frame.rotation * gaze * new Vector3(0, FaceRig.MouthUp, FaceRig.MouthOut) * size;
+        internal Vector3 HeadTop => head.position + Vector3.up * (FaceRig.Top * size);
         internal Transform Bone(string name) => bones.TryGetValue(name, out var t) ? t : null;
 
         sealed class Limb
@@ -81,22 +85,27 @@ namespace Okey.Game
 
         internal static Folk Create(Transform parent, int style, int look, int seed)
         {
-            var entries = RoomArt.Current ? RoomArt.Current.characters : null;
-            if (entries == null || entries.Length == 0 || !entries[style % entries.Length]) return null;
-            var frame = Root(parent, "Kişi");
-            return new Folk(frame, Object.Instantiate(entries[style % entries.Length], frame, false).transform, look, seed);
+            return Create(parent, RoomArt.Person(style, look), look, seed);
         }
 
-        Folk(Transform frame, Transform body, int look, int seedling)
+        internal static Folk Create(Transform parent, GameObject prefab, int look, int seed, float scale = 1)
+        {
+            if (!prefab) return null;
+            var frame = Root(parent, "Kişi");
+            return new Folk(frame, Object.Instantiate(prefab, frame, false).transform, look, seed, scale);
+        }
+
+        Folk(Transform frame, Transform body, int look, int seedling, float scale)
         {
             Frame = frame;
             model = body;
+            model.localScale *= scale;
             foreach (var a in model.GetComponentsInChildren<Animator>()) a.enabled = false;
             foreach (var t in model.GetComponentsInChildren<Transform>(true)) bones[t.name] = t;
             hips = bones["Hips"];
             spine = bones["Spine"];
             head = bones["Head"];
-            face = FaceRig.Attach(model, head);
+            face = FaceRig.Attach(model);
             var forward = Vector3.ProjectOnPlane(bones["LeftToes"].position - bones["LeftFoot"].position, frame.up);
             model.rotation = Quaternion.AngleAxis(Vector3.SignedAngle(forward, frame.forward, frame.up), frame.up) * model.rotation;
             // Kalça tam kökün üstünde dursun.
@@ -117,18 +126,94 @@ namespace Okey.Game
             Curl();
             left = new(-.24f, .9f, .1f);
             right = new(.24f, .9f, .1f);
+            // Oturunca dizler ayağın üstünde kalsın: uyluğun öne düşen boyu ayağın yerini verir.
+            float drop = .47f + .089f * size - leftLeg.EndRest.y - leftLeg.B;
+            footOut = -.05f + Mathf.Sqrt(Mathf.Max(.01f, leftLeg.A * leftLeg.A - drop * drop));
         }
 
-        // Parmaklar hafif kıvrık dursun.
+        // Parmakların dinlenme duruşu ve kıvrılma ekseni saklanır; Grip her duruşa göre kıvırır.
         void Curl()
         {
             foreach (var side in new[] { "Left", "Right" })
             {
+                int from = side == "Left" ? 0 : 8;
                 if (!bones.TryGetValue(side + "Index1", out var i1) || !bones.TryGetValue(side + "Pinky1", out var p1) || !bones.TryGetValue(side + "Middle1", out var m1) || !bones.TryGetValue(side + "Middle2", out var m2)) continue;
                 if (!SeatedFigure.ComputeHandBasis(bones[side + "Hand"].position, i1.position, p1.position, m1.position, m2.position, out _, out _, out _, out var axis)) continue;
                 foreach (var finger in new[] { "Index", "Middle", "Ring", "Pinky" })
                     foreach (var part in new[] { "1", "2" })
-                        if (bones.TryGetValue(side + finger + part, out var b)) b.rotation = Quaternion.AngleAxis(24, axis) * b.rotation;
+                    {
+                        if (bones.TryGetValue(side + finger + part, out var b))
+                        {
+                            fingers[from] = b;
+                            fingerRest[from] = b.localRotation;
+                            fingerAxis[from] = b.parent.InverseTransformDirection(axis).normalized;
+                        }
+                        from++;
+                    }
+            }
+            Fingers(0, 24, 24);
+            Fingers(8, 24, 24);
+        }
+
+        readonly Transform[] fingers = new Transform[16];
+        readonly Quaternion[] fingerRest = new Quaternion[16];
+        readonly Vector3[] fingerAxis = new Vector3[16];
+        readonly float[] bent = { -99, -99, -99, -99 }; // sol işaret, sol ötekiler, sağ işaret, sağ ötekiler
+        float footOut;
+
+        void Fingers(int from, float index, float rest)
+        {
+            int k = from / 4;
+            if (Mathf.Abs(bent[k] - index) < .3f && Mathf.Abs(bent[k + 1] - rest) < .3f) return;
+            bent[k] = index;
+            bent[k + 1] = rest;
+            for (int i = 0; i < 8; i++)
+                if (fingers[from + i]) fingers[from + i].localRotation = Quaternion.AngleAxis((i < 2 ? index : rest) * (i % 2 == 0 ? 1 : .9f), fingerAxis[from + i]) * fingerRest[from + i];
+        }
+
+        // Duruşun el biçimi: yumruk, sap tutuş, düz avuç, işaret parmağı. Derece olarak kıvrım.
+        void Shape(float ease)
+        {
+            var (l, r) = Hands switch
+            {
+                FolkHands.Table => (12f, 12f),
+                FolkHands.Tray => (10f, 10f),
+                FolkHands.Work => (42f, 42f),
+                FolkHands.Broom => (74f, 74f),
+                FolkHands.Fold => (34f, 34f),
+                FolkHands.Fist => (46f, 84f),
+                FolkHands.Shove => (8f, 8f),
+                FolkHands.Point => (30f, 80f),
+                FolkHands.Sleeve => (20f, 46f),
+                FolkHands.Chin => (14f, 56f),
+                FolkHands.Up => (6f, 6f),
+                FolkHands.Clap => (5f, 5f),
+                FolkHands.Wide => (12f, 12f),
+                FolkHands.Mic => (18f, 70f),
+                FolkHands.Wand => (14f, 64f),
+                FolkHands.Sax => (38f, 38f),
+                FolkHands.Drum => (70f, 70f),
+                _ => (30f, 30f)
+            };
+            float li = l, ri = Hands == FolkHands.Point ? 3 : r;
+            if (RightGoal.HasValue) r = ri = 62;
+            if (LeftGoal.HasValue) l = li = 40;
+            if (Sip is > .3f and < 3.3f) r = ri = 54;
+            Fingers(0, Mathf.Lerp(bent[0], li, ease), Mathf.Lerp(bent[1], l, ease));
+            Fingers(8, Mathf.Lerp(bent[2], ri, ease), Mathf.Lerp(bent[3], r, ease));
+        }
+
+        /// <summary>Eli bu sınıfın yönetmediği gövdelerde (krupiye) parmakları hafif kıvırır.</summary>
+        internal static void Relax(IReadOnlyDictionary<string, Transform> bones, float angle)
+        {
+            foreach (var side in new[] { "Left", "Right" })
+            {
+                if (!bones.TryGetValue(side + "Hand", out var hand) || !bones.TryGetValue(side + "Index1", out var i1) || !bones.TryGetValue(side + "Pinky1", out var p1) ||
+                    !bones.TryGetValue(side + "Middle1", out var m1) || !bones.TryGetValue(side + "Middle2", out var m2)) continue;
+                if (!SeatedFigure.ComputeHandBasis(hand.position, i1.position, p1.position, m1.position, m2.position, out _, out _, out _, out var axis)) continue;
+                foreach (var finger in new[] { "Index", "Middle", "Ring", "Pinky" })
+                    foreach (var part in new[] { "1", "2" })
+                        if (bones.TryGetValue(side + finger + part, out var b)) b.rotation = Quaternion.AngleAxis(angle, axis) * b.rotation;
             }
         }
 
@@ -141,7 +226,7 @@ namespace Okey.Game
             var cloth = PlaceKit.Finish(rgb, .62f, .18f);
             SalonDress.Top(model, cloth);
             var skirt = PlaceKit.Put(Frame, "Etek", SalonDress.Skirt, cloth);
-            skirt.localScale = new Vector3(1, size, 1);
+            skirt.localScale = new Vector3(1, SalonDress.Waist * size, 1);
             skirt.SetParent(hips, true);
             gown = skirt.gameObject;
         }
@@ -150,6 +235,7 @@ namespace Okey.Game
         internal void Tick(float dt, float speed)
         {
             face?.Tick();
+            face?.Feel(Mood);
             face?.Talk(Talking ? Mathf.Abs(Mathf.Sin(Time.time * 7.3f + seed)) * (.35f + .5f * Mathf.PerlinNoise(Time.time * 2.1f, seed)) : 0);
             float cycle = Mathf.Lerp(.95f, 1.75f, Mathf.InverseLerp(.4f, 2.4f, speed)) * size;
             phase = (phase + speed * dt / cycle) % 1;
@@ -196,7 +282,7 @@ namespace Okey.Game
             pitch *= walk;
             float ankle = leg.EndRest.y, x = leg.Side * .092f * size;
             var foot = new Vector3(x, ankle + (lift + Mathf.Max(0, Mathf.Sin(pitch * Mathf.Deg2Rad)) * .12f * size) * walk, z * walk + (1 - walk) * leg.Side * .03f);
-            var rest = new Vector3(leg.Side * .13f, ankle, .36f * size);
+            var rest = new Vector3(leg.Side * .13f, ankle, footOut);
             var target = Vector3.Lerp(foot, rest, s);
             leg.Reach(target, new Vector3(leg.Side * (.06f + .10f * s), 0, 1), Quaternion.Euler(pitch * (1 - s), leg.Side * 7, 0));
         }
@@ -210,6 +296,8 @@ namespace Okey.Game
                 float yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, pitch = -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg;
                 aim = Quaternion.Euler(Mathf.Clamp(pitch, -30, 46), Mathf.Clamp(yaw, -68, 68), 0);
             }
+            var ahead = (Quaternion.Inverse(gaze) * aim).eulerAngles;
+            face?.Glance(new Vector2(Mathf.DeltaAngle(0, ahead.y), -Mathf.DeltaAngle(0, ahead.x)));
             gaze = Quaternion.Slerp(gaze, aim, 1 - Mathf.Exp(-dt * 4.5f));
             head.rotation = Frame.rotation * gaze * headRest;
         }
@@ -241,24 +329,24 @@ namespace Okey.Game
                 case FolkHands.Broom:
                 {
                     float sway = Mathf.Sin(time * 3.1f);
-                    l = new(-.02f + .10f * sway, 1.02f, .30f);
-                    r = new(.10f + .02f * sway, 1.22f, .22f);
+                    l = new(-.02f + .10f * sway, .92f, .34f);
+                    r = new(.10f + .02f * sway, 1.10f, .28f);
                     break;
                 }
                 case FolkHands.Fold:
-                    l = new(-.10f, 1.00f, -.17f);
-                    r = new(.10f, .99f, -.18f);
+                    l = new(-.10f, .84f, -.21f);
+                    r = new(.10f, .83f, -.22f);
                     hintL = new(-1, -.1f, -.2f);
                     hintR = new(1, -.1f, -.2f);
                     break;
                 case FolkHands.Fist:
-                    l = new(-.26f, .84f, .06f);
-                    r = new(.24f, 1.46f + .10f * Mathf.Sin(time * 11), .26f + .05f * Mathf.Sin(time * 11 + .7f));
+                    l = new(-.30f, .72f, .06f);
+                    r = new(.27f, 1.30f + .10f * Mathf.Sin(time * 11), .28f + .05f * Mathf.Sin(time * 11 + .7f));
                     hintR = new(1, -.6f, -.1f);
                     break;
                 case FolkHands.Shove:
-                    l = new(-.14f, 1.24f, .42f + .10f * Mathf.Sin(time * 8));
-                    r = new(.14f, 1.26f, .42f + .10f * Mathf.Sin(time * 8 + 2.4f));
+                    l = new(-.14f, 1.10f, .42f + .10f * Mathf.Sin(time * 8));
+                    r = new(.14f, 1.12f, .42f + .10f * Mathf.Sin(time * 8 + 2.4f));
                     break;
                 case FolkHands.Sleeve:                        // sağ el sol manşetin içine gider: hilecinin ele veren hareketi
                     l = new(-.10f, .84f, .34f);
@@ -266,42 +354,44 @@ namespace Okey.Game
                     break;
                 case FolkHands.Chin:                          // düşünürken el çenede
                     l = new(-.16f, .80f, .33f);
-                    r = new(.06f, Mathf.Lerp(1.40f, 1.12f, s) + .008f * Mathf.Sin(time * 1.9f), .19f);
+                    r = new(.06f, Mathf.Lerp(1.27f, 1.12f, s) + .008f * Mathf.Sin(time * 1.9f), .25f);
                     hintR = new(.5f, -1, .2f);
                     break;
                 case FolkHands.Up:
-                    l = new(-.30f, 1.70f + .02f * Mathf.Sin(time * 6), .12f);
-                    r = new(.30f, 1.70f + .02f * Mathf.Sin(time * 6 + 1), .12f);
+                    l = new(-.34f, 1.60f + .02f * Mathf.Sin(time * 6), .12f);
+                    r = new(.34f, 1.60f + .02f * Mathf.Sin(time * 6 + 1), .12f);
                     hintL = new(-1, -.4f, -.1f);
                     hintR = new(1, -.4f, -.1f);
                     break;
                 case FolkHands.Clap:
                 {
-                    float gap = .035f + .11f * Mathf.Abs(Mathf.Sin(time * 8.4f)), y = Mathf.Lerp(1.16f, .98f, s);
-                    l = new(-gap, y, .36f);
-                    r = new(gap, y + .02f, .36f);
+                    float gap = .035f + .11f * Mathf.Abs(Mathf.Sin(time * 8.4f)), y = Mathf.Lerp(1.06f, .95f, s);
+                    l = new(-gap, y, .39f);
+                    r = new(gap, y + .02f, .39f);
+                    rollL = -80;
+                    rollR = 80;
                     break;
                 }
                 case FolkHands.Wide:                          // dansçının açılıp kapanan kolları
-                    l = new(-.62f - .10f * Mathf.Sin(Time.time * 2.1f), 1.32f + .30f * Mathf.Sin(Time.time * 2.1f), .10f);
-                    r = new(.62f + .10f * Mathf.Sin(Time.time * 2.1f), 1.32f - .30f * Mathf.Sin(Time.time * 2.1f), .10f);
+                    l = new(-.62f - .10f * Mathf.Sin(Time.time * 2.1f), 1.18f + .30f * Mathf.Sin(Time.time * 2.1f), .10f);
+                    r = new(.62f + .10f * Mathf.Sin(Time.time * 2.1f), 1.18f - .30f * Mathf.Sin(Time.time * 2.1f), .10f);
                     hintL = new(-.3f, -1, -.4f);
                     hintR = new(.3f, -1, -.4f);
                     break;
                 case FolkHands.Mic:
-                    l = new(-.38f - .10f * Mathf.Sin(time * .9f), 1.10f + .16f * Mathf.Sin(time * 1.3f), .28f);
-                    r = new(.07f, 1.40f, .20f);
+                    l = new(-.38f - .10f * Mathf.Sin(time * .9f), .98f + .16f * Mathf.Sin(time * 1.3f), .28f);
+                    r = new(.07f, 1.21f, .27f);
                     hintR = new(.8f, -1, -.1f);
                     break;
                 case FolkHands.Wand:                          // sihirbazın havada çizdiği yaylar
-                    l = new(-.40f, 1.22f + .16f * Mathf.Sin(time * 1.7f), .30f);
-                    r = new(.34f + .16f * Mathf.Sin(time * 2.3f), 1.42f + .18f * Mathf.Sin(time * 1.7f + 1), .34f);
+                    l = new(-.40f, 1.08f + .16f * Mathf.Sin(time * 1.7f), .30f);
+                    r = new(.34f + .16f * Mathf.Sin(time * 2.3f), 1.26f + .18f * Mathf.Sin(time * 1.7f + 1), .34f);
                     hintL = new(-1, -.6f, 0);
                     hintR = new(1, -.6f, 0);
                     break;
                 case FolkHands.Sax:
-                    l = new(-.02f, 1.22f + .008f * Mathf.Sin(time * 8), .33f);
-                    r = new(.12f, .98f + .008f * Mathf.Sin(time * 7), .33f);
+                    l = new(-.02f, 1.10f + .008f * Mathf.Sin(time * 8), .38f);
+                    r = new(.12f, .87f + .008f * Mathf.Sin(time * 7), .38f);
                     hintR = new(.9f, -.8f, -.2f);
                     break;
                 case FolkHands.Drum:                          // bageti sırayla iner
@@ -309,8 +399,8 @@ namespace Okey.Game
                     r = new(.30f, 1.02f + .13f * Mathf.Abs(Mathf.Sin(time * 8.8f + .6f)), .42f);
                     break;
                 case FolkHands.Point:
-                    l = new(-.24f, .84f, .06f);
-                    r = new(.20f + .04f * Mathf.Sin(time * 2.2f), 1.12f + .05f * Mathf.Sin(time * 3.1f), .40f);
+                    l = new(-.30f, .72f, .06f);
+                    r = new(.20f + .04f * Mathf.Sin(time * 2.2f), 1.04f + .05f * Mathf.Sin(time * 3.1f), .40f);
                     break;
                 default:
                     l = left;
@@ -319,6 +409,7 @@ namespace Okey.Game
             }
             armed = Mathf.MoveTowards(armed, Hands == FolkHands.Swing ? 0 : 1, dt * 3.4f);
             float ease = 1 - Mathf.Exp(-dt * 11);
+            Shape(ease);
             left = Vector3.Lerp(left, l, ease);
             right = Vector3.Lerp(right, r, ease);
             float k = Mathf.SmoothStep(0, 1, armed), sw = Mathf.Sin(wave) * walk * .21f;
@@ -329,13 +420,30 @@ namespace Okey.Game
                 goalL = Vector3.Lerp(goalL, new(-.14f, .63f, .24f), s);
                 goalR = Vector3.Lerp(goalR, new(.14f, .63f, .24f), s);
             }
+            Own(ref goalR, RightGoal, ref rightHeld, ref rightHold, ease, dt);
+            Own(ref goalL, LeftGoal, ref leftHeld, ref leftHold, ease, dt);
             if (Sip >= 0) Sipping(ref goalR, dt);
             leftArm.Reach(goalL, Vector3.Lerp(new(-.25f, 0, -1), hintL, k), null, rollL * k);
             rightArm.Reach(goalR, Vector3.Lerp(new(.25f, 0, -1), hintR, k), null, rollR * k);
         }
 
+        static void Own(ref Vector3 goal, Vector3? special, ref Vector3 held, ref float hold, float ease, float dt)
+        {
+            if (special is { } to) held = hold < .01f ? to : Vector3.Lerp(held, to, ease);
+            hold = Mathf.MoveTowards(hold, special.HasValue ? 1 : 0, dt * 3);
+            goal = Vector3.Lerp(goal, held, Mathf.SmoothStep(0, 1, hold));
+        }
+
+        /// <summary>Avucun içi, dünyada. side: -1 sol, 1 sağ.</summary>
+        internal Vector3 Grip(int side)
+        {
+            string s = side < 0 ? "Left" : "Right";
+            var hand = bones[s + "Hand"].position;
+            return bones.TryGetValue(s + "Middle1", out var m) ? Vector3.Lerp(hand, m.position, .9f) : hand;
+        }
+
         /// <summary>İki elle taşınan tepsinin yeri, kökün yerelinde.</summary>
-        internal Vector3 TrayAt => new(0, 1.12f, .40f);
+        internal Vector3 TrayAt => new(0, 1.02f, .42f);
 
         Vector3 Hang(Limb arm, float swing)
         {
@@ -491,11 +599,15 @@ namespace Okey.Game
             uniform.Add(piece.gameObject);
         }
 
-        /// <summary>İşçi kıyafeti: 0 önlük, 1 yelek, 2 uzun önlük, 3 papyon ve yelek. Model dinlenme duruşundayken (Tick'ten önce) çağrılır.</summary>
+        readonly Dictionary<Renderer, Material[]> plain = new();
+
+        /// <summary>İşçi kıyafeti: 0 önlük, 1 dükkânın renginde ceket, 2 uzun önlük, 3 papyonlu ceket. Model dinlenme duruşundayken (Tick'ten önce) çağrılır.</summary>
         internal void Uniform(int style, Material cloth, Material trim)
         {
             foreach (var u in uniform) if (u) { u.transform.SetParent(null); Object.Destroy(u); }
             uniform.Clear();
+            foreach (var r in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                if (plain.TryGetValue(r, out var own)) r.sharedMaterials = own; else plain[r] = r.sharedMaterials;
             Rest();
             var fit = Pattern();
             float waist = hipsRest.y + .10f, chest = hipsRest.y + .40f * size;
@@ -515,23 +627,24 @@ namespace Okey.Game
                 Wear("Hips", PlaceKit.Put(Frame, "Cep", PlaceKit.Tube(PlaceKit.Smooth(4, On(fit, -30, waist - .12f, .035f), On(fit, 0, waist - .115f, .035f), On(fit, 30, waist - .12f, .035f)), .005f, 5), trim));
                 return;
             }
-            // Yelek: önü V açık, kolları kesik.
-            float Arm(float y) => Mathf.Lerp(180, 58, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(chest - .10f, chest - .02f, y)));
-            Cloth("Spine", "Yelek", fit, waist - .08f, chest + .07f, Arm, y => .008f, cloth, 5);
-            // V yaka çıtaları ve düğmeler.
-            foreach (int s in new[] { -1, 1 })
-                Wear("Spine", PlaceKit.Put(Frame, "Yaka", PlaceKit.Tube(PlaceKit.Smooth(4, On(fit, s * 5, waist + .08f, .028f), On(fit, s * 7, waist + .2f, .028f), On(fit, s * 20, chest + .07f, .028f)), .009f, 6), trim));
-            for (int i = 0; i < 4; i++) Wear("Spine", Ball(Frame, On(fit, 7, waist - .03f + i * .055f, .030f), Vector3.one * .014f, 0xd8b060));
+            // Kendi ceketi dükkânın kumaşına boyanır; göğsüne isimlik, papyonluda yakasına papyon takılır.
+            SalonDress.Top(model, cloth);
+            float badge = hipsRest.y + .30f * size;
+            var tag = PlaceKit.Put(Frame, "İsimlik", PlaceKit.Rounded(new(.062f, .024f, .008f), .004f), trim, On(fit, -27, badge, .006f));
+            tag.localRotation = Quaternion.Euler(-8, -27, 0);
+            Wear("Spine", tag);
             if (style != 3) return;
-            var knot = On(fit, 0, chest + .10f, .032f);
+            foreach (var r in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                foreach (var m in r.sharedMaterials) if (m && m.name.Contains("_Tie")) return; // kravatlıya papyon takılmaz
+            var knot = On(fit, 0, hipsRest.y + .405f * size, .014f);
             var dark = PlaceKit.Finish(0x1a1418, .5f);
             foreach (int s in new[] { -1, 1 })
             {
-                var wing = PlaceKit.Put(Frame, "Papyon", PlaceKit.Rounded(new(.058f, .040f, .018f), .008f), dark, knot + new Vector3(s * .034f, 0, 0));
-                wing.localEulerAngles = new(0, 0, s * 9);
+                var wing = PlaceKit.Put(Frame, "Papyon", PlaceKit.Rounded(new(.062f, .044f, .020f), .009f), dark, knot + new Vector3(s * .036f, 0, 0));
+                wing.localEulerAngles = new(0, s * 14, s * 9);
                 Wear("Spine", wing);
             }
-            Wear("Spine", PlaceKit.Put(Frame, "Papyon", PlaceKit.Rounded(new(.020f, .026f, .024f), .007f), dark, knot));
+            Wear("Spine", PlaceKit.Put(Frame, "Papyon", PlaceKit.Rounded(new(.022f, .028f, .026f), .008f), dark, knot));
         }
 
         static Vector3 On(float[] fit, float degrees, float y, float off)

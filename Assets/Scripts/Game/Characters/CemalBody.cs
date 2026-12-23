@@ -4,87 +4,44 @@ using static Okey.Game.Shapes;
 
 namespace Okey.Game
 {
-    // Cemal Dayı'nın gövdesi: modeli kurar, verilen yolda yürütür, çay uzatma ve bekleme duruşlarını verir.
+    // Cemal Dayı'nın gövdesi: verilen yolda yürür, askılı tepsiyi taşır, çayı uzatır, bekler.
     // Okey masasında CemalDayiNpc, Çiçek Kıraathanesi'nde TeaMan kullanır. Yol ve hedefler üst nesnenin yerelindedir.
     internal sealed class CemalBody
     {
         const float WalkSpeed = 1.10f;
         const float TurnSpeed = 7.5f;
+        static readonly Vector3 CarryAt = new(.27f, 1.02f, .27f), ServeAt = new(.30f, 1.06f, .36f); // tepsiyi tutan el
 
         public readonly Transform Frame;
-        readonly Transform bodyPivot, upperBody, headPivot, rightArmPivot, leftArmPivot, teaProp, leftFoot, rightFoot;
-        readonly Transform leftLegPivot, leftShinPivot, rightLegPivot, rightShinPivot;
-        readonly Transform tray, glasses; // sağ elinden sarkan askılı çay tepsisi
-        readonly float facing = 1;
-        float stridePhase, carry;
-        static readonly Vector3 Palm = new(.14f, -.54f, 0); // kol ekleminin yerelinde avuç içi
+        readonly Folk folk;
+        readonly Transform tray, glasses, cup; // sağ elinden sarkan askılı çay tepsisi, sol eliyle uzattığı bardak
+        readonly float scale;
+        float swing;
+        bool full;
 
-        public Vector3 HeadWorld => Frame.TransformPoint(new Vector3(0f, 1.84f, 0f));
-        public Vector3 TeaWorld => teaProp ? teaProp.position : Frame.TransformPoint(new Vector3(0.16f, 1.18f, 0.32f));
+        public Vector3 HeadWorld => folk != null ? folk.HeadTop : Frame.TransformPoint(new Vector3(0, 1.84f * scale, 0));
+        public Vector3 TeaWorld => Frame.TransformPoint(new Vector3(.16f, 1.10f, .34f) * scale);
 
         public CemalBody(Transform parent, Vector3 at, float yaw, float scale)
         {
+            this.scale = scale;
             Frame = Root(parent, "CemalDayi", at);
             Frame.localRotation = Quaternion.Euler(0, yaw, 0);
-            Frame.localScale = Vector3.one * scale;
-
-            var prefab = RoomArt.Current ? RoomArt.Current.cemalDayi : null;
-            if (prefab)
-            {
-                var inst = Object.Instantiate(prefab, Frame, false).transform;
-                inst.localPosition = Vector3.zero;
-                inst.localRotation = Quaternion.identity;
-                bodyPivot = FindDeep(inst, "BodyPivot") ?? inst;
-                upperBody = FindDeep(inst, "UpperBody");
-                headPivot = FindDeep(inst, "HeadPivot");
-                rightArmPivot = FindDeep(inst, "RightArmPivot");
-                leftArmPivot = FindDeep(inst, "LeftArmPivot");
-                teaProp = FindDeep(inst, "TeaProp");
-                leftFoot = FindDeep(inst, "LeftFoot");
-                rightFoot = FindDeep(inst, "RightFoot");
-                leftLegPivot = FindDeep(inst, "LeftLegPivot");
-                leftShinPivot = FindDeep(inst, "LeftShinPivot");
-                rightLegPivot = FindDeep(inst, "RightLegPivot");
-                rightShinPivot = FindDeep(inst, "RightShinPivot");
-
-                // Guarantee the character mesh faces Frame's local +Z forward (never walks backwards!).
-                if (teaProp && Frame.InverseTransformPoint(teaProp.position).z < 0f)
-                    inst.localRotation = Quaternion.Euler(0f, 180f, 0f);
-                facing = inst.localRotation.y > .5f ? -1 : 1;
-                Matte(inst);
-            }
-            else
-            {
-                bodyPivot = Root(Frame, "BodyPivot");
-                upperBody = Root(bodyPivot, "UpperBody", new(0, .99f, 0));
-                headPivot = Root(upperBody, "HeadPivot", new(0, .46f, 0));
-                rightArmPivot = Root(upperBody, "RightArmPivot", new(.21f, .34f, 0));
-                leftArmPivot = Root(upperBody, "LeftArmPivot", new(-.21f, .34f, 0));
-                teaProp = Root(rightArmPivot, "TeaProp", new(0, -.12f, .28f));
-                if (Bootstrap.Current)
-                {
-                    Box(upperBody, new(0, .22f, 0), new(.36f, .44f, .22f), 0x3b3129);
-                    Ball(headPivot, new(0, .11f, 0), new(.20f, .23f, .20f), 0xc79272);
-                    Disc(teaProp, Vector3.zero, .09f, .012f, 0xeae5dc);
-                }
-            }
-
+            folk = Folk.Create(Frame, RoomArt.Current ? RoomArt.Current.cemalDayi : null, 0, 7, scale);
             if (!Bootstrap.Current) return;
+            if (folk == null)
+            {
+                Box(Frame, new(0, 1.0f, 0), new(.36f, 1.1f, .22f), 0x3b3129);
+                Ball(Frame, new(0, 1.66f, 0), new(.20f, .23f, .20f), 0xc79272);
+            }
+            else folk.Mood = .45f;
             tray = Tray(Frame, out glasses);
             tray.gameObject.SetActive(false);
-        }
-
-        // Modelin kumaşı ve teni lambaların altında ıslak gibi parlamasın.
-        static void Matte(Transform model)
-        {
-            foreach (var r in model.GetComponentsInChildren<Renderer>(true))
-            {
-                var mats = r.materials;
-                foreach (var m in mats)
-                    foreach (var (key, value) in new[] { ("_Smoothness", .12f), ("roughnessFactor", 1f), ("_Metallic", 0f), ("metallicFactor", 0f) })
-                        if (m && m.HasProperty(key)) m.SetFloat(key, value);
-                r.materials = mats;
-            }
+            cup = Root(Frame, "Uzatılan çay");
+            Disc(cup, new Vector3(0, .003f, 0), .085f, .006f, 0xeeeeee);
+            Disc(cup, new Vector3(0, .034f, 0), .042f, .056f, 0x8a2a10);
+            Disc(cup, new Vector3(0, .07f, 0), .044f, .018f, 0xd6dcd8);
+            cup.gameObject.SetActive(false);
         }
 
         static Transform Tray(Transform parent, out Transform glasses)
@@ -109,16 +66,18 @@ namespace Okey.Game
             return t;
         }
 
-        // Tepsi avuçtan sarkar, kol sallansa da düz durur.
-        void Hang(float dt)
-        {
-            carry = Mathf.MoveTowards(carry, tray && tray.gameObject.activeSelf ? 1 : 0, dt * 3);
-            if (!tray || !rightArmPivot) return;
-            tray.position = rightArmPivot.TransformPoint(Palm);
-            tray.localRotation = Quaternion.Euler(1.5f * Mathf.Sin(stridePhase), 0, 1.2f * Mathf.Cos(stridePhase));
-        }
+        bool Carrying => tray && tray.gameObject.activeSelf;
 
-        float CarryPitch => -26 * carry * facing;
+        // Duruşu yerleştirir; tepsi avuçtan sarkar, kol sallansa da düz durur.
+        void Pose(float dt, float speed)
+        {
+            folk?.Tick(dt, speed);
+            swing += dt * (speed > .08f ? 7.6f : 1.4f);
+            if (!Carrying) return;
+            tray.position = folk != null ? folk.Grip(1) : Frame.TransformPoint(CarryAt * scale);
+            float sway = speed > .08f ? 1 : .35f;
+            tray.localRotation = Quaternion.Euler(1.8f * sway * Mathf.Sin(swing), 0, 1.4f * sway * Mathf.Cos(swing * .5f));
+        }
 
         public void DropTray()
         {
@@ -178,111 +137,52 @@ namespace Okey.Game
 
         void AnimateWalk(float dt, float speedRatio = 1f, float stepMeters = 0f)
         {
-            // Advance stride phase in lockstep with actual ground distance (~0.82 m full cycle) so feet don't slide.
-            float phaseStep = stepMeters > 0.0001f ? (stepMeters / 0.82f) * Mathf.PI * 2f : dt * 4.8f * speedRatio;
-            stridePhase += phaseStep;
-            float s = Mathf.Sin(stridePhase);
-            float c = Mathf.Cos(stridePhase);
-            float amp = Mathf.Clamp01(speedRatio);
-            float smooth = Mathf.Min(1f, dt * 14f);
-
-            // Grounded walk: zero vertical hopping, natural leg stride + knee bend + subtle arm & torso counter-swing.
-            if (bodyPivot)
+            if (folk != null)
             {
-                bodyPivot.localPosition = Vector3.Lerp(bodyPivot.localPosition, Vector3.zero, smooth);
-                bodyPivot.localRotation = Quaternion.Slerp(bodyPivot.localRotation,
-                    Quaternion.Euler(1.2f * amp, 0f, s * 0.65f * amp), smooth);
+                folk.Hands = FolkHands.Swing;
+                folk.Bend = 0;
+                folk.LeftGoal = null;
+                folk.RightGoal = Carrying ? CarryAt * scale : null;
             }
-            if (leftLegPivot)
-                leftLegPivot.localRotation = Quaternion.Slerp(leftLegPivot.localRotation,
-                    Quaternion.Euler(s * 24f * amp, 0f, 0f), smooth);
-            if (rightLegPivot)
-                rightLegPivot.localRotation = Quaternion.Slerp(rightLegPivot.localRotation,
-                    Quaternion.Euler(-s * 24f * amp, 0f, 0f), smooth);
-            if (leftShinPivot)
-            {
-                float bend = Mathf.Max(0f, -c) * 28f * amp;
-                leftShinPivot.localRotation = Quaternion.Slerp(leftShinPivot.localRotation,
-                    Quaternion.Euler(bend, 0f, 0f), smooth);
-            }
-            if (rightShinPivot)
-            {
-                float bend = Mathf.Max(0f, c) * 28f * amp;
-                rightShinPivot.localRotation = Quaternion.Slerp(rightShinPivot.localRotation,
-                    Quaternion.Euler(bend, 0f, 0f), smooth);
-            }
-            if (upperBody)
-                upperBody.localRotation = Quaternion.Slerp(upperBody.localRotation,
-                    Quaternion.Euler(0f, -s * 2.8f * amp, 0f), smooth);
-            if (headPivot)
-                headPivot.localRotation = Quaternion.Euler(1.5f, s * 1.8f * amp, 0f);
-            if (leftArmPivot)
-                leftArmPivot.localRotation = Quaternion.Slerp(leftArmPivot.localRotation,
-                    Quaternion.Euler(-s * 14f * amp, 0f, 0f), smooth);
-            if (rightArmPivot)
-                rightArmPivot.localRotation = Quaternion.Slerp(rightArmPivot.localRotation,
-                    Quaternion.Euler(CarryPitch + s * 7f * amp, 0f, 0f), smooth);
-            if (leftFoot) leftFoot.localPosition = new Vector3(leftFoot.localPosition.x, 0f, s * 0.06f * amp);
-            if (rightFoot) rightFoot.localPosition = new Vector3(rightFoot.localPosition.x, 0f, -s * 0.06f * amp);
-            Hang(dt);
+            if (cup) cup.gameObject.SetActive(false);
+            Pose(dt, dt > 0 && stepMeters > 0 ? stepMeters / dt : .35f * speedRatio);
         }
 
+        /// <summary>Tepsiyle: sol eliyle bardağı masaya uzatır. Tepsisizken ocakta demliği tutar, bardak çalkalar.</summary>
         public void Serve(float dt, float blend)
         {
-            float k = Mathf.Min(1f, dt * 8f);
-            if (bodyPivot)
+            if (folk != null)
             {
-                bodyPivot.localPosition = Vector3.Lerp(bodyPivot.localPosition, Vector3.zero, k);
-                bodyPivot.localRotation = Quaternion.Slerp(bodyPivot.localRotation, Quaternion.Euler(blend * 7f, 0f, 0f), k);
+                bool offer = Carrying;
+                folk.Hands = offer ? FolkHands.Swing : FolkHands.Work;
+                folk.Bend = offer ? blend * 13 : 5;
+                folk.RightGoal = offer ? Vector3.Lerp(CarryAt, ServeAt, blend) * scale : null;
+                folk.LeftGoal = offer ? Vector3.Lerp(new Vector3(.10f, .86f, .30f), new Vector3(-.06f, .93f, .50f), blend) * scale : null;
+                if (cup) cup.gameObject.SetActive(offer && full && blend > .2f);
             }
-            if (leftLegPivot) leftLegPivot.localRotation = Quaternion.Slerp(leftLegPivot.localRotation, Quaternion.identity, k);
-            if (rightLegPivot) rightLegPivot.localRotation = Quaternion.Slerp(rightLegPivot.localRotation, Quaternion.identity, k);
-            if (leftShinPivot) leftShinPivot.localRotation = Quaternion.Slerp(leftShinPivot.localRotation, Quaternion.identity, k);
-            if (rightShinPivot) rightShinPivot.localRotation = Quaternion.Slerp(rightShinPivot.localRotation, Quaternion.identity, k);
-            if (upperBody) upperBody.localRotation = Quaternion.Slerp(upperBody.localRotation, Quaternion.Euler(blend * 6f, -blend * 4f, 0f), k);
-            if (headPivot) headPivot.localRotation = Quaternion.Slerp(headPivot.localRotation, Quaternion.Euler(blend * 10f, 0f, 0f), k);
-            if (rightArmPivot) rightArmPivot.localRotation = Quaternion.Slerp(rightArmPivot.localRotation, Quaternion.Euler(CarryPitch - blend * 14f, -blend * 5f, 0f), k);
-            if (leftArmPivot) leftArmPivot.localRotation = Quaternion.Slerp(leftArmPivot.localRotation, Quaternion.Euler(-blend * 6f, 0f, 0f), k);
-            Hang(dt);
+            Pose(dt, 0);
+            if (cup && cup.gameObject.activeSelf) cup.position = folk.Grip(-1) + Vector3.up * .01f;
         }
 
         public void Idle(float dt)
         {
-            float k = Mathf.Min(1f, dt * 6f);
-            if (bodyPivot)
+            if (folk != null)
             {
-                bodyPivot.localPosition = Vector3.Lerp(bodyPivot.localPosition, Vector3.zero, k);
-                bodyPivot.localRotation = Quaternion.Slerp(bodyPivot.localRotation, Quaternion.identity, k);
+                folk.Hands = FolkHands.Swing;
+                folk.Bend = 0;
+                folk.LeftGoal = null;
+                folk.RightGoal = Carrying ? CarryAt * scale : null;
             }
-            if (leftLegPivot) leftLegPivot.localRotation = Quaternion.Slerp(leftLegPivot.localRotation, Quaternion.identity, k);
-            if (rightLegPivot) rightLegPivot.localRotation = Quaternion.Slerp(rightLegPivot.localRotation, Quaternion.identity, k);
-            if (leftShinPivot) leftShinPivot.localRotation = Quaternion.Slerp(leftShinPivot.localRotation, Quaternion.identity, k);
-            if (rightShinPivot) rightShinPivot.localRotation = Quaternion.Slerp(rightShinPivot.localRotation, Quaternion.identity, k);
-            if (upperBody) upperBody.localRotation = Quaternion.Slerp(upperBody.localRotation, Quaternion.identity, k);
-            if (headPivot) headPivot.localRotation = Quaternion.Slerp(headPivot.localRotation, Quaternion.identity, k);
-            if (rightArmPivot) rightArmPivot.localRotation = Quaternion.Slerp(rightArmPivot.localRotation, Quaternion.Euler(CarryPitch, 0, 0), k);
-            if (leftArmPivot) leftArmPivot.localRotation = Quaternion.Slerp(leftArmPivot.localRotation, Quaternion.identity, k);
-            Hang(dt);
+            if (cup) cup.gameObject.SetActive(false);
+            Pose(dt, 0);
         }
 
         public void ShowTea(bool visible)
         {
-            if (teaProp) teaProp.gameObject.SetActive(visible);
+            full = visible;
             if (!tray) return;
             glasses.gameObject.SetActive(visible);
             if (visible) tray.gameObject.SetActive(true); // boşalan tepsi ocağa dönene kadar elinde kalır
-        }
-
-        static Transform FindDeep(Transform parent, string name)
-        {
-            if (!parent) return null;
-            if (parent.name == name) return parent;
-            for (int i = 0; i < parent.childCount; i++)
-            {
-                var found = FindDeep(parent.GetChild(i), name);
-                if (found) return found;
-            }
-            return null;
         }
     }
 }

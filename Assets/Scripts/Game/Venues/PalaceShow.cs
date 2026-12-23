@@ -264,14 +264,16 @@ namespace Okey.Game
         void Gown(Player p, int tone, int trim, float hem, float wide)
         {
             if (p == null) return;
+            hem *= .88f; // etek kişinin beline göre
+            const float top = .97f, slim = .164f, hips = .206f;
             int key = Mathf.RoundToInt(hem * 100) * 1000 + Mathf.RoundToInt(wide * 100);
             if (!gowns.TryGetValue(key, out var mesh) || !mesh)
             {
                 var pts = new List<Vector2>();
                 for (int i = 0; i <= 10; i++)
                 {
-                    float u = i / 10f, y = Mathf.Lerp(1.10f, hem, u);
-                    pts.Add(new Vector2(1000 * (.148f + .045f * Mathf.Sin(Mathf.Min(1, u * 3) * Mathf.PI / 2) + (wide - .19f) * u * u), 1000 * y));
+                    float u = i / 10f, y = Mathf.Lerp(top, hem, u);
+                    pts.Add(new Vector2(1000 * (slim + (hips - slim) * Mathf.Sin(Mathf.Min(1, u * 3) * Mathf.PI / 2) + (wide - hips) * u * u), 1000 * y));
                 }
                 for (int i = 10; i >= 0; i--) pts.Add(pts[i] - new Vector2(9, 0));
                 gowns[key] = mesh = Turned(pts.ToArray());
@@ -279,13 +281,13 @@ namespace Okey.Game
             var cloth = Finish(tone, .72f, .35f);
             SalonDress.Top(p.Folk.Frame, cloth);
             var skirt = Put(p.Folk.Frame, "Etek", mesh, cloth);
-            foreach (var (y, r) in new[] { (1.09f, .158f), (hem + .01f, wide) }) Put(skirt, "Biye", Tube(RiskRich.Hoop(P(0, y, 0), r, 30), .011f, 6, true), Finish(trim, .8f, .5f));
+            foreach (var (y, r) in new[] { (top - .01f, slim + .010f), (hem + .01f, wide) }) Put(skirt, "Biye", Tube(RiskRich.Hoop(P(0, y, 0), r, 30), .011f, 6, true), Finish(trim, .8f, .5f));
             // Işığı tutan pullar.
             var rng = new System.Random(tone);
             for (int i = 0; i < 46; i++)
             {
-                float u = (float)rng.NextDouble(), a = (float)rng.NextDouble() * 360, y = Mathf.Lerp(1.05f, hem + .04f, u);
-                float r = .148f + .045f * Mathf.Sin(Mathf.Min(1, u * 3) * Mathf.PI / 2) + (wide - .19f) * u * u + .004f;
+                float u = (float)rng.NextDouble(), a = (float)rng.NextDouble() * 360, y = Mathf.Lerp(top - .05f, hem + .04f, u);
+                float r = slim + (hips - slim) * Mathf.Sin(Mathf.Min(1, u * 3) * Mathf.PI / 2) + (wide - hips) * u * u + .004f;
                 Ball(skirt, Quaternion.Euler(0, a, 0) * P(0, y, r), Vector3.one * .014f, trim, i % 3 == 0);
             }
             Weld(skirt, 0);
@@ -369,11 +371,13 @@ namespace Okey.Game
             {
                 // Silindir şapka ve astarı kırmızı pelerin.
                 var head = lead.Folk.Bone("Head");
-                var top = Put(set, "Silindir şapka", Tall(), Finish(0x101014, .7f), head.position - set.position + P(0, .165f, -.005f));
+                var top = Put(set, "Silindir şapka", Tall(), Finish(0x101014, .7f), head.position - set.position + P(0, .315f, 0));
+                top.localScale = Vector3.one * 1.5f;
                 Put(top, "Kuşak", Tube(RiskRich.Hoop(P(0, .035f, 0), .101f, 24), .011f, 6, true), Finish(0xb01c30, .5f));
                 top.SetParent(head, true);
                 var cape = new List<Vector3>();
                 for (int i = 0; i <= 22; i++) { float a = Mathf.Lerp(112, 248, i / 22f) * Mathf.Deg2Rad, r = .25f + .018f * Mathf.Sin(i * 1.9f); cape.Add(P(Mathf.Sin(a) * r * 1.15f, 1.46f, Mathf.Cos(a) * r)); }
+                for (int i = 0; i < cape.Count; i++) cape[i] = P(cape[i].x, 1.23f, cape[i].z);
                 var cloak = Root(lead.Folk.Frame, "Pelerin");
                 for (int side = 0; side < 2; side++)
                 {
@@ -385,7 +389,7 @@ namespace Okey.Game
                         foreach (var q in cape)
                         {
                             float u = (float)j / Rows, k = 1 + u * .75f;
-                            v.Add(P(q.x * k, Mathf.Lerp(1.46f, .16f, u), q.z * k) * 1f + (side == 0 ? default : P(-q.x, 0, -q.z).normalized * .012f));
+                            v.Add(P(q.x * k, Mathf.Lerp(1.23f, .14f, u), q.z * k) * 1f + (side == 0 ? default : P(-q.x, 0, -q.z).normalized * .012f));
                         }
                     int n = cape.Count;
                     for (int j = 0; j < Rows; j++) for (int i = 0; i + 1 < n; i++)
@@ -493,7 +497,7 @@ namespace Okey.Game
             lead = Cast(2, 6, 2, 45, P(-.5f, Floor, -28.6f), 0, FolkHands.Fold);
             Gown(lead, 0x9a1020, 0xffc0a0, .10f, .40f);
             if (lead != null) lead.Folk.Hands = FolkHands.Mic;
-            Microphone(set, P(-.44f, Floor, -28.26f), 0);
+            Microphone(set, P(-.47f, Floor, -28.17f), 0).localScale = P(1, .885f, 1);
             // Nota sehpaları ve neon yazı.
             foreach (float x in new[] { -1.1f, 1.0f })
             {
@@ -514,7 +518,7 @@ namespace Okey.Game
         void Saxophone(Folk f)
         {
             var brass = Finish(0xd8a840, .9f, .75f);
-            var g = Root(f.Frame, "Saksafon");
+            var g = Root(f.Frame, "Saksafon", f.Frame.InverseTransformPoint(f.Mouth) - P(.01f, 1.50f, .14f));
             Put(g, "Ağızlık", Tube(new[] { P(.01f, 1.50f, .13f), P(.02f, 1.49f, .22f) }, .011f, 10), Finish(0x101014, .8f));
             Put(g, "Boyun", Tube(Smooth(5, P(.02f, 1.49f, .22f), P(.03f, 1.47f, .30f), P(.05f, 1.38f, .33f)), .013f, 10), brass);
             // Aşağı doğru genişleyen gövde, dipte kıvrılıp yukarı açılan kalak.
@@ -539,7 +543,7 @@ namespace Okey.Game
                 int tone = tones[i];
                 Gown(d, tone, 0xfff0c0, .56f, .36f);
                 foreach (string h in new[] { "LeftHand", "RightHand" }) d.Things.Add(Plumes(d.Folk.Bone(h), d.Folk.Frame, P(0, .02f, .05f), 9, 72, .62f, tone, 0xfff4e4));
-                Plumes(d.Folk.Bone("Head"), d.Folk.Frame, P(0, .20f, -.05f), 7, 48, .46f, tone, 0xfff4e4);
+                Plumes(d.Folk.Bone("Head"), d.Folk.Frame, P(0, .37f, -.03f), 7, 48, .50f, tone, 0xfff4e4);
                 if (i == 1) lead = d;
             }
             // Arkada parlayan büyük deniz yıldızları ve inci dizileri.
@@ -573,7 +577,7 @@ namespace Okey.Game
                 Ball(mic, P(0, .085f, -.005f), P(.05f, .06f, .05f), 0x2a2c34);
                 mic.SetPositionAndRotation(hand.position + lead.Folk.Frame.rotation * P(0, .02f, .035f), lead.Folk.Frame.rotation);
                 mic.SetParent(hand, true);
-                Plumes(lead.Folk.Bone("Head"), lead.Folk.Frame, P(0, .19f, -.06f), 9, 62, .34f, 0xf4f0ff, 0xc8d8ff);
+                Plumes(lead.Folk.Bone("Head"), lead.Folk.Frame, P(0, .36f, -.04f), 9, 62, .42f, 0xf4f0ff, 0xc8d8ff);
             }
             RiskRich.GrandPiano(set, P(5.2f, Floor, -31.2f), 200);
             var seat = P(5.2f, Floor, -31.2f) + Quaternion.Euler(0, 200, 0) * P(0, 0, -.75f);

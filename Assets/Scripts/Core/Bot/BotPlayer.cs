@@ -54,7 +54,7 @@ namespace Okey.Core.Bot
                 return new BotAction(ActionKind.Wait, seat);
             if (view.Phase == Phase.MustDraw)
                 return new BotAction(ShouldTakeDiscard(view) ? ActionKind.TakeDiscard : ActionKind.Draw, seat);
-            var play = Play(view, view.Hand.ToArray(), view.Taken);
+            var play = Play(view, view.Hand.ToArray(), view.Taken is { } t && !t.IsJoker(view.Okey) ? view.Taken : null);
             if (play != null) return play;
             return new BotAction(ActionKind.Discard, seat, ChooseDiscard(view).Id);
         }
@@ -64,6 +64,7 @@ namespace Okey.Core.Bot
             var pile = view.Seats[view.Previous].Discards;
             if (view.MustDrawStack || view.StackCount == 0 || pile.Length == 0) return false;
             var top = pile[pile.Length - 1];
+            if (top.IsJoker(view.Okey)) return true; // atılmış okey alınıp elde tutulur
             return Play(view, view.Hand.Append(top).ToArray(), top) != null;
         }
 
@@ -90,8 +91,8 @@ namespace Okey.Core.Bot
                     return new BotAction(ActionKind.Open, v.Seat, groups: plan.Groups);
             }
 
-            bool allowPairs = first ? difficulty != Difficulty.Easy :
-                v.Seats.Any(s => s.Opening == Opening.Pairs);
+            // Aynı elde hem per hem çift açılmaz: perle açan çift ekleyemez.
+            bool allowPairs = first ? difficulty != Difficulty.Easy : v.Seats[v.Seat].Opening == Opening.Pairs;
             if (allowPairs)
             {
                 var pairs = HandPlanner.BestPairs(hand, v.Okey, required?.Id);
@@ -291,7 +292,7 @@ namespace Okey.Core.Bot
                     return cost + easyVal;
                 }
                 cost += worth[t.Id];
-                // Sıradaki açmadıysa: elini açtıracak canlı bir taş bana +100 yazdırır.
+                // Sıradaki açmadıysa: elini açtıracak canlı bir taş bana sayısının on katını yazdırır.
                 if (feeds) cost += care * Live(v, face) * (K[1] + K[7] * face.Number / 13);
                 // Açmadan önce yüksek taş (10..13) açılışa yarar ve rakibe verilmemeli; açtıktan sonra elde kalan sayı cezadır.
                 double highGuard = !opened && face.Number >= 10 ? (face.Number - 9) * 4.0 : 0.0;

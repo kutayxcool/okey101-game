@@ -34,7 +34,7 @@ namespace Okey.Game
         }
 
         /// <summary>Masanın verilen sandalyesine bir müşteri oturtur.</summary>
-        internal static Patron Seat(Transform table, int chair, int style, int outfit, int tableIndex, int index, bool okey)
+        internal static Patron Seat(Transform table, int chair, int style, int outfit, int tableIndex, int index, bool okey, int look = -1)
         {
             Transform at = null;
             int n = 0;
@@ -44,9 +44,10 @@ namespace Okey.Game
             // Oturan figürün kökü masanın içindedir; kalçası sandalyenin üstüne gelir.
             var seat = Root(table, "Müşteri", at.localPosition + at.localRotation * new Vector3(0, 0, SeatedFigure.HipDepth - .05f));
             seat.localRotation = at.localRotation;
-            var figure = SeatedFigure.Create(seat, style, false, 1);
+            if (look < 0) look = Cosmetics.Set(0, Cosmetics.Slot.Outfit, outfit);
+            var figure = SeatedFigure.Create(seat, style, false, 1, look);
             if (figure == null) { Object.Destroy(seat.gameObject); return null; }
-            figure.Dress(Cosmetics.Set(0, Cosmetics.Slot.Outfit, outfit));
+            figure.Dress(look);
             var guest = seat.gameObject.AddComponent<Patron>();
             guest.Init(figure, tableIndex, index, okey);
             return guest;

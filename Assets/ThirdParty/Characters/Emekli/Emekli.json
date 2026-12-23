@@ -1,0 +1,95 @@
+{
+ "materials": [
+  {
+   "name": "Emekli_Skin",
+   "atlas": "Bas",
+   "color": "ffffff",
+   "smooth": 0.34,
+   "metal": 0
+  },
+  {
+   "name": "Emekli_Eye",
+   "atlas": "Bas",
+   "color": "ffffff",
+   "smooth": 0.86,
+   "metal": 0
+  },
+  {
+   "name": "Emekli_Hair",
+   "atlas": "Bas",
+   "color": "ffffff",
+   "smooth": 0.36,
+   "metal": 0
+  },
+  {
+   "name": "Emekli_Frame",
+   "atlas": "Bas",
+   "color": "6b4326",
+   "smooth": 0.74,
+   "metal": 0
+  },
+  {
+   "name": "Emekli_Jacket",
+   "atlas": "Govde",
+   "color": "566684",
+   "smooth": 0.1,
+   "metal": 0
+  },
+  {
+   "name": "Emekli_Metal",
+   "atlas": "Govde",
+   "color": "e3ae45",
+   "smooth": 0.72,
+   "metal": 0.85
+  },
+  {
+   "name": "Emekli_Trim",
+   "atlas": "Govde",
+   "color": "f4efe4",
+   "smooth": 0.2,
+   "metal": 0
+  },
+  {
+   "name": "Emekli_Shirt",
+   "atlas": "Govde",
+   "color": "dce8f0",
+   "smooth": 0.14,
+   "metal": 0
+  },
+  {
+   "name": "Emekli_Tie",
+   "atlas": "Govde",
+   "color": "8e2f35",
+   "smooth": 0.3,
+   "metal": 0
+  },
+  {
+   "name": "Emekli_Hand",
+   "atlas": "Govde",
+   "color": "ffffff",
+   "smooth": 0.34,
+   "metal": 0
+  },
+  {
+   "name": "Emekli_Pants",
+   "atlas": "Govde",
+   "color": "3f4656",
+   "smooth": 0.1,
+   "metal": 0
+  },
+  {
+   "name": "Emekli_Shoes",
+   "atlas": "Govde",
+   "color": "3b2820",
+   "smooth": 0.55,
+   "metal": 0
+  },
+  {
+   "name": "Emekli_Sole",
+   "atlas": "Govde",
+   "color": "2a1a12",
+   "smooth": 0.3,
+   "metal": 0
+  }
+ ]
+}

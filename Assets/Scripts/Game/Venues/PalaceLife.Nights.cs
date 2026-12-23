@@ -136,7 +136,7 @@ namespace Okey.Game
                 if (robbers.Count == 0)
                     for (int i = 0; i < 3; i++)
                     {
-                        var e = Bring(new[] { 0, 7, 3 }[i], Cosmetics.BlackSuit, 800 + i, P(6.4f - i * .9f, 0, 10.0f + i * .5f), 2.9f);
+                        var e = Bring(new[] { 3, 1, 3 }[i], Cosmetics.BlackSuit, 800 + i, P(6.4f - i * .9f, 0, 10.0f + i * .5f), 2.9f);
                         if (e == null) return;
                         Mask(e.W.Folk);
                         e.Thing = Bag(e.W.Folk.Frame);
@@ -223,16 +223,16 @@ namespace Okey.Game
 
         void Send(Extra e) => e.W.Go(Nav.Path(e.W.At, e.Tour[e.Stop].at));
 
-        // Kar maskesi: yalnız gözleri açıkta.
-        static void Mask(Folk f)
+        // Kar maskesi: baş ve eller koyu yün, yalnız gözleri açıkta.
+        internal static void Mask(Folk f)
         {
+            SalonDress.Woollen(f.Frame, 0x39425c); // kapkara yüz ışıkta kaybolur: lacivert yün
             var head = f.Bone("Head");
             if (!head) return;
-            var m = Root(f.Frame, "Maske");
-            m.position = head.position + Vector3.up * .085f;
-            Ball(m, P(0, .01f, .005f), P(.235f, .30f, .262f), 0x121316);
-            Soft(m, P(0, .035f, .122f), P(.135f, .040f, .03f), .012f, Finish(0xd8a888, .2f));
-            foreach (int s in new[] { -1, 1 }) { Ball(m, P(s * .034f, .036f, .134f), P(.026f, .018f, .012f), 0xf4f0e8); Ball(m, P(s * .034f, .036f, .139f), P(.011f, .012f, .008f), 0x1a1410); }
+            var m = Root(f.Frame, "Bere");
+            m.position = head.position + Vector3.up * .285f;
+            Put(m, "Tepe", Turned(new Vector2(0, 140), new Vector2(60, 134), new Vector2(120, 106), new Vector2(160, 52), new Vector2(172, 0), new Vector2(160, -4)), Finish(0x24252c, .12f));
+            Put(m, "Kıvrık kenar", Tube(RiskRich.Hoop(P(0, .004f, 0), .170f, 36), .022f, 8, true), Finish(0x8a1f24, .12f));
             m.SetParent(head, true);
         }
 

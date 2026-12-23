@@ -125,7 +125,7 @@ namespace Okey.Game
             careerMoney = Line(23, 22, Cream, 30, FontStyle.Bold);
             careerDebt = Line(-2, 13, HudText, 22);
             careerFame = Line(-24, 13, HudText, 22);
-            Line(-49, 11, HudMuted, 18).text = "T  ·  Telefon      Tab  ·  Cep defteri";
+            Line(-49, 11, HudMuted, 18).text = "T  ·  Telefon     Tab  ·  Defter     H  ·  Eve dön";
 
             var shade = Box(careerRoot, 0, 0, 0, 0, "000000");
             Stretch(shade);
@@ -265,6 +265,7 @@ namespace Okey.Game
                 "Sola dön: sokağın sonunda sağda Çiçek Kıraathanesi.",
                 "Bir masaya bakıp E'ye bas. Gece yatağında F ile uyu.",
                 "T ile telefonunu aç: bankadan borcunu öde, taksi çağır, ara.",
+                "H ile bulunduğun yerden doğruca eve dön; uzaktaysan yol parası kesilir.",
                 "Paran olunca salondaki katalogdan evini onar, döşe."
             };
             for (int i = 0; i < lines.Length; i++)

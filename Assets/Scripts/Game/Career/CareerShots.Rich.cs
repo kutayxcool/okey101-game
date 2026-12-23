@@ -196,8 +196,10 @@ namespace Okey.Game
             Check(RichFeet.z < -4, $"dışarı çıkıldı, yer={RichFeet}");
             yield return new WaitForSeconds(1.6f);
             long chips = s.Chips;
-            Runner.Travel(CareerPlace.Home);
+            Runner.GoHome(); // H tuşu: bilet kesilir, kapıdan içeri girilir
             yield return Until(() => !Runner.Busy, 25);
+            var flat = HouseMode.Root.InverseTransformPoint(HouseMode.Walker.transform.position);
+            Check(s.Place == CareerPlace.Home && Mathf.Abs(flat.x) < 6.1f && Mathf.Abs(flat.z) < 4.6f && Mathf.Abs(flat.y) < 1, $"doğruca eve dönüldü {flat}");
             Check(s.Chips == 0 && data.money == 50000 + chips - (s.BusRuns ? CareerState.BusFare : CareerState.TaxiFare), $"yolda fiş bozuldu, para={data.money}");
         }
 

@@ -307,8 +307,8 @@ namespace Okey.Game
             int n = 0;
             void Sit(int table, int chair, int style, int outfit, int regular = -1)
             {
-                var guest = KiraathanePeople.Seat(tables[table], chair, style, outfit, table, 20 + n++, Tables[table].game == RoomRules.Okey);
-                if (guest && regular >= 0) guest.Dress(Cosmetics.Of(CareerRegulars.All[regular]));
+                var guest = KiraathanePeople.Seat(tables[table], chair, style, outfit, table, 20 + n++, Tables[table].game == RoomRules.Okey,
+                    regular >= 0 ? Cosmetics.Of(CareerRegulars.All[regular]) : -1);
                 if (regular >= 0) Regulars[regular] = guest;
             }
             for (int i = 0; i < Tables.Length; i++)

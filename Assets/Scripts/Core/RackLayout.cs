@@ -88,14 +88,14 @@ namespace Okey.Core
             var pairs = Segments(v, true);
             int meldPoints = melds.Sum(g => Meld.Validate(g.Select(id => new Tile(id)), v.Okey)?.Points ?? 0);
             bool usePairs = opening == Opening.Pairs ||
-                (opening == Opening.None && pairs.Count >= 5 && (melds.Count == 0 || (!free && meldPoints < v.OpenThreshold))) ||
-                (opening == Opening.Normal && melds.Count == 0 && pairs.Count > 0 && v.Seats.Any(s => s.Opening == Opening.Pairs));
+                (opening == Opening.None && pairs.Count >= 5 && (melds.Count == 0 || (!free && meldPoints < v.OpenThreshold)));
             var groups = usePairs ? pairs : melds;
             if (!free && groups.Sum(g => g.Length) >= v.Hand.Count() && groups.Count > 0)
                 groups.RemoveAt(groups.Count - 1); // Atılacak bir taş kalmalı.
             if (groups.Count == 0)
             {
-                error = "Istakada yan yana dizili geçerli per yok. Perleri aralarında boşluk bırakarak dizin.";
+                error = opening == Opening.Normal && pairs.Count > 0 ? "Elini perle açtın, bu elde çift açamazsın." :
+                    "Istakada yan yana dizili geçerli per yok. Perleri aralarında boşluk bırakarak dizin.";
                 return null;
             }
             return groups.ToArray();

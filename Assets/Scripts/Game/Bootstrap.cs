@@ -149,6 +149,8 @@ namespace Okey.Game
             string shots = Arg("-okeyShots", "");
             string menuShot = Arg("-okeyMenuShot", "");
             string looks = Arg("-okeyLookShots", "");
+            string people = Arg("-okeyPeopleShots", "");
+            if (people.Length > 0) StartCoroutine(PeopleShots.Run(people));
             string motion = Arg("-okeyMotion", "");
             bool automated = Application.isBatchMode || shots.Length > 0 || menuShot.Length > 0 || looks.Length > 0 ||
                 args.Contains("-okeyHost") || args.Contains("-okeyJoin");

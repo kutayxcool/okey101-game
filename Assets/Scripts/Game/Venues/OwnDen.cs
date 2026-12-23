@@ -335,7 +335,7 @@ namespace Okey.Game
                 float seconds = V.Raided ? .1f : Mathf.Max(.5f, V.RaidIn / CareerMode.MinutesPerSecond);
                 for (int i = 0; i < 3; i++)
                 {
-                    var f = Folk.Create(live, i == 1 ? 7 : i == 0 ? 0 : 3, Cosmetics.Set(0, Cosmetics.Slot.Outfit, 1), 900 + i);
+                    var f = Folk.Create(live, i == 1 ? 1 : 3, Cosmetics.Set(0, Cosmetics.Slot.Outfit, 1), 900 + i);
                     if (f == null) return;
                     Cap(f);
                     var c = new Cop { Folk = f, Yaw = beats[i].yaw, Path = new List<Vector3>(shop.Life.Nav.Path(P(shop.DoorX, 0, 1.6f), steps[0])) };
@@ -399,8 +399,14 @@ namespace Okey.Game
         {
             var head = f.Bone("Head");
             if (!head) return;
-            var h = Root(f.Frame, "Şapka");
-            h.position = head.position + Vector3.up * .175f;
+            PoliceCap(f.Frame, head);
+        }
+
+        internal static void PoliceCap(Transform frame, Transform head)
+        {
+            var h = Root(frame, "Şapka");
+            h.position = head.position + Vector3.up * .295f;
+            h.localScale = Vector3.one * 1.56f;
             Disc(h, P(0, -.01f, 0), .215f, .05f, 0x141c33);
             Put(h, "Tepe", capTop = capTop ? capTop : Turned(new Vector2(0, 62), new Vector2(120, 58), new Vector2(138, 42), new Vector2(108, 8)), Finish(0x141c33, .4f));
             Block(h, P(0, -.028f, .115f), P(.17f, .008f, .075f), Finish(0x08090c, .85f), 0x08090c).localEulerAngles = P(14, 0, 0);

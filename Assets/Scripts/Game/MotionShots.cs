@@ -75,8 +75,8 @@ namespace Okey.Game
                         app.link.Host.ShowAvatar(front, avatar);
                         for (int i = 0; i < 22; i++) yield return null;
                         var head = app.board.RoomRoot.InverseTransformPoint(app.board.HeadWorld(front));
-                        var eye = head + new Vector3(.05f, -.12f, -.62f);
-                        var pose = (eye, Quaternion.LookRotation(head + Vector3.down * .15f - eye));
+                        var eye = head + new Vector3(.10f, -.26f, -.95f);
+                        var pose = (eye, Quaternion.LookRotation(head + Vector3.down * .32f - eye));
                         FaceRig.Force = (.8f, 0f);
                         yield return Burst("yuz" + avatar + "_konus", 1, 2, pose);
                         FaceRig.Force = (0f, 1f);

@@ -45,7 +45,7 @@ namespace Okey.Game
         {
             var seat = Root(parent, "Konuk", at);
             seat.localRotation = Quaternion.Euler(0, yaw, 0);
-            var figure = SeatedFigure.Create(seat, style, false, 1.04f);
+            var figure = SeatedFigure.Create(seat, style, false, 1.04f, look);
             if (figure == null) { Destroy(seat.gameObject); return null; }
             figure.Dress(look);
             var g = seat.gameObject.AddComponent<Gambler>();
@@ -124,25 +124,36 @@ namespace Okey.Game
     {
         static Mesh skirt;
 
-        /// <summary>Altındaki herkese resmî kıyafet: şeritli pantolon ve beyaz spor ayakkabı koyu kumaşa ve boyalı deriye döner.</summary>
+        // Modelin kendi dokusu (kıvrım, dikiş, gölge) kalır, yalnız rengi ve parlaklığı değişir.
+        static readonly Dictionary<(Material, Color, float), Material> dyed = new();
+        static Material Dye(Material cloth, Color color, float smooth, float metal = 0)
+        {
+            if (dyed.TryGetValue((cloth, color, smooth), out var made) && made) return made;
+            made = new Material(cloth) { name = cloth.name };
+            made.SetColor("_BaseColor", color);
+            made.SetFloat("_Smoothness", smooth);
+            made.SetFloat("_Metallic", metal);
+            return dyed[(cloth, color, smooth)] = made;
+        }
+
+        static Color Rgb(int c) => new Color32((byte)(c >> 16), (byte)(c >> 8), (byte)c, 255);
+
+        /// <summary>Altındaki herkese resmî kıyafet: koyu kumaş pantolon, boyalı deri ayakkabı; eşofman şeritleri ceketin rengine döner.</summary>
         internal static void Formal(Transform root, int legs = 0x17171c, int shoes = 0x0b0a0a)
         {
             foreach (var r in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 var mats = r.sharedMaterials;
-                bool any = false;
-                // Kol şeritleri ceketin kumaşına karışsın, eşofman gibi durmasın.
                 var jacket = System.Array.Find(mats, m => m && m.name.Contains("_Jacket"));
-                if (!jacket) jacket = Finish(0x1c1c22, .34f);
-                mats = SplitStripes(r, mats, Finish(legs, .30f));
+                var coat = jacket ? jacket.GetColor("_BaseColor") : Rgb(0x1c1c22);
+                bool any = false;
                 for (int i = 0; i < mats.Length; i++)
                 {
                     if (!mats[i]) continue;
                     string n = mats[i].name;
-                    bool sporty = n.StartsWith("Genc_") || n.StartsWith("Delikanli_");
-                    var to = n.Contains("_Pants") ? Finish(legs, .30f)
-                        : sporty && (n.Contains("_Trim") || n.Contains("_Shirt")) || n.StartsWith("Abi_Trim") ? jacket
-                        : n.Contains("_Shoes") || n.Contains("_Sole") ? Finish(shoes, .82f) : null;
+                    var to = n.Contains("_Pants") ? Dye(mats[i], Rgb(legs), .24f)
+                        : n.StartsWith("Genc_Trim") || n.StartsWith("Delikanli_Trim") || n.StartsWith("Delikanli_Shirt") ? Dye(mats[i], coat, .2f)
+                        : n.Contains("_Shoes") || n.Contains("_Sole") ? Dye(mats[i], Rgb(shoes), .72f) : null;
                     if (!to) continue;
                     mats[i] = to;
                     any = true;
@@ -151,41 +162,7 @@ namespace Okey.Game
             }
         }
 
-        // Kol ve bacak şeritleri modelde tek parçadır: bacaktakiler ayrılır ki pantolonun kumaşını alabilsin.
-        static readonly Dictionary<Mesh, Mesh> split = new();
-        static Material[] SplitStripes(SkinnedMeshRenderer r, Material[] mats, Material trousers)
-        {
-            int at = System.Array.FindIndex(mats, m => m && (m.name.StartsWith("Genc_Shirt") || m.name.StartsWith("Delikanli_Shirt")));
-            var mesh = r.sharedMesh;
-            if (at < 0 || !mesh || !mesh.isReadable || at >= mesh.subMeshCount || mats.Length != mesh.subMeshCount) return mats;
-            if (!split.TryGetValue(mesh, out var made) || !made)
-            {
-                var bones = r.bones;
-                var weights = mesh.boneWeights;
-                bool Leg(int v)
-                {
-                    int b = weights[v].boneIndex0;
-                    string n = b < bones.Length && bones[b] ? bones[b].name : "";
-                    return n.Contains("Leg") || n.Contains("Hips") || n.Contains("Foot");
-                }
-                var arms = new List<int>();
-                var legs = new List<int>();
-                var all = mesh.GetTriangles(at);
-                for (int i = 0; i < all.Length; i += 3) (Leg(all[i]) ? legs : arms).AddRange(new[] { all[i], all[i + 1], all[i + 2] });
-                made = Object.Instantiate(mesh);
-                made.name = mesh.name;
-                made.subMeshCount = mesh.subMeshCount + 1;
-                made.SetTriangles(arms, at, false);
-                made.SetTriangles(legs, mesh.subMeshCount, false);
-                split[mesh] = made;
-            }
-            r.sharedMesh = made;
-            System.Array.Resize(ref mats, mats.Length + 1);
-            mats[^1] = trousers;
-            return mats;
-        }
-
-        /// <summary>Ceketi ya da bluzu verilen kumaşa boyar: gece elbisesinin üstü, sahne kıyafeti.</summary>
+        /// <summary>Ceketi verilen kumaşın rengine boyar: gece elbisesinin üstü, sahne kıyafeti.</summary>
         internal static void Top(Transform root, Material cloth)
         {
             foreach (var r in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
@@ -193,16 +170,34 @@ namespace Okey.Game
                 var mats = r.sharedMaterials;
                 bool any = false;
                 for (int i = 0; i < mats.Length; i++)
-                    if (mats[i] && (mats[i].name.Contains("_Jacket") || mats[i].name.StartsWith("Genc_Trim") || mats[i].name.StartsWith("Genc_Line") || mats[i].name.StartsWith("Genc_Metal") || mats[i].name.StartsWith("Genc_Shirt"))) { mats[i] = cloth; any = true; }
+                    if (mats[i] && (mats[i].name.Contains("_Jacket") || mats[i].name.StartsWith("Genc_Trim")))
+                    {
+                        mats[i] = Dye(mats[i], cloth.GetColor("_BaseColor"), cloth.GetFloat("_Smoothness"), cloth.GetFloat("_Metallic"));
+                        any = true;
+                    }
                 if (any) r.sharedMaterials = mats;
+            }
+        }
+
+        /// <summary>Baştan ele koyu yün: soyguncunun maskesi ve eldivenleri. Gözler açıkta kalır.</summary>
+        internal static void Woollen(Transform root, int rgb)
+        {
+            foreach (var r in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                    if (mats[i] && (mats[i].name.Contains("_Skin") || mats[i].name.Contains("_Hand") || mats[i].name.Contains("_Hair"))) mats[i] = Dye(mats[i], Rgb(rgb), .08f);
+                r.sharedMaterials = mats;
             }
         }
 
         internal static void Gown(Bystander who, int rgb)
         {
-            Put(who.transform, "Etek", Skirt, Finish(rgb, .46f));
-            Put(who.transform, "Kemer", Tube(Arc(new(0, 1.045f, -.01f), .168f, 0, 330, 23), .012f, 6, true), Gold);
+            Put(who.transform, "Etek", Skirt, Finish(rgb, .46f)).localScale = new(1, Waist, 1);
+            Put(who.transform, "Kemer", Tube(Arc(new(0, 1.045f * Waist, -.01f), .172f, 0, 330, 23), .012f, 6, true), Gold);
         }
+
+        internal const float Waist = .886f; // eteğin beli kişinin beline iner
 
         /// <summary>Belden yere inen etek; belin altındaki köke göredir.</summary>
         internal static Mesh Skirt
@@ -239,16 +234,17 @@ namespace Okey.Game
             var head = who.Figure.Bone("Head");
             if (!head) return;
             var g = Root(who.transform, "Gözlük");
-            g.position = head.position + who.transform.up * .092f + who.transform.forward * .098f;
+            g.position = head.position + who.transform.up * FaceRig.EyeUp + who.transform.forward * .193f;
+            g.localScale = Vector3.one * 1.78f;
             var dark = Finish(0x07080a, .92f);
             foreach (int s in new[] { -1, 1 })
             {
                 Put(g, "Cam", Rounded(new(.056f, .036f, .012f), .0058f), dark, new(s * .033f, 0, 0)).localEulerAngles = new(0, s * 9, 0);
-                HouseRoom.Line(g, new(s * .061f, .008f, -.004f), new(s * .078f, .006f, -.10f), .006f, 0x07080a);
+                HouseRoom.Line(g, new(s * .061f, .008f, -.004f), new(s * .089f, .004f, -.098f), .005f, 0x07080a);
             }
             Block(g, new(0, .006f, .002f), new(.016f, .006f, .006f), dark, 0x07080a);
             // Telsiz kulaklığının kıvrık teli.
-            HouseRoom.Line(g, new(.079f, -.03f, -.085f), new(.072f, -.13f, -.075f), .005f, 0xd8d8d4);
+            HouseRoom.Line(g, new(.090f, -.03f, -.100f), new(.074f, -.115f, -.095f), .003f, 0xd8d8d4);
             g.SetParent(head, true);
         }
     }
@@ -260,6 +256,7 @@ namespace Okey.Game
         Kind kind;
         DealerFigure figure;
         Transform bow;
+        Vector3 shift;
         float phase;
 
         internal static void Add(Bystander who, Kind kind)
@@ -278,6 +275,13 @@ namespace Okey.Game
             var varnish = Finish(0x7a2f12, .82f);
             var ebony = Finish(0x120d0b, .7f);
             var g = Root(transform, "Çalgı");
+            // Üflemeli ve yaylı çalgı çalanın ağzına, çenesine göre durur; kontrbas yerdedir, gövdenin biraz önündedir.
+            var head = figure?.Bone("Head");
+            var mouth = head ? transform.InverseTransformPoint(head.position) + new Vector3(0, FaceRig.MouthUp, FaceRig.MouthOut) : new Vector3(0, 1.525f, .135f);
+            shift = kind == Kind.Bass ? new(0, 0, .07f) : mouth - new Vector3(0, 1.525f, .135f);
+            // Keman ağzı kapatmasın: çenenin altına, köprücüğe yaslanır.
+            if (kind == Kind.Violin) shift += new Vector3(0, -.062f, .012f);
+            g.localPosition = shift;
             void Fiddle(Transform p, float size)
             {
                 // Gövde: iki yuvarlak ve beli; ortası y=0, sap +Y.
@@ -303,7 +307,8 @@ namespace Okey.Game
             }
             else if (kind == Kind.Clarinet)
             {
-                Vector3 mouth = new(0, 1.525f, .135f), bell = new(0, 1.01f, .47f), along = (bell - mouth).normalized;
+                mouth = new(0, 1.525f, .135f);
+                Vector3 bell = new(0, 1.01f, .47f), along = (bell - mouth).normalized;
                 Put(g, "Klarnet", Tube(new[] { mouth, mouth + along * .06f, mouth + along * .50f }, .0125f, 12), ebony);
                 Put(g, "Ağızlık", Tube(new[] { mouth - along * .02f, mouth + along * .05f }, .008f, 10), ebony);
                 var cone = Put(g, "Kalak", Turned(new Vector2(12, 0), new Vector2(14, -60), new Vector2(22, -92), new Vector2(34, -104), new Vector2(30, -106)), ebony, mouth + along * .49f);
@@ -332,12 +337,12 @@ namespace Okey.Game
                 var hand = cross + dir * (.29f + .15f * u);
                 bow.localPosition = hand - dir * .33f;
                 bow.localRotation = Quaternion.FromToRotation(Vector3.right, dir);
-                figure.RestSides(new(-.295f, 1.44f + .006f * Mathf.Sin(t * 9), .505f), hand + new Vector3(.02f, .0f, 0));
+                figure.RestSides(shift + new Vector3(-.295f, 1.44f + .006f * Mathf.Sin(t * 9), .505f), shift + hand + new Vector3(.02f, .0f, 0));
             }
             else if (kind == Kind.Clarinet)
-                figure.RestSides(new(-.035f, 1.345f + .006f * Mathf.Sin(t * 7), .285f), new(.035f, 1.185f + .006f * Mathf.Sin(t * 6.1f), .395f));
+                figure.RestSides(shift + new Vector3(-.035f, 1.345f + .006f * Mathf.Sin(t * 7), .285f), shift + new Vector3(.035f, 1.185f + .006f * Mathf.Sin(t * 6.1f), .395f));
             else
-                figure.RestSides(new(-.13f, 1.44f - .10f * Mathf.PerlinNoise(t * .6f, 3), .36f), new(.02f + .035f * Mathf.Sin(t * 4.2f), .87f, .50f));
+                figure.RestSides(new(-.13f, 1.34f - .10f * Mathf.PerlinNoise(t * .6f, 3), .44f), new(.02f + .035f * Mathf.Sin(t * 4.2f), .87f, .57f));
         }
     }
 
@@ -351,7 +356,7 @@ namespace Okey.Game
         {
             var seat = Root(p, "Piyanist", stool + Quaternion.Euler(0, yaw, 0) * new Vector3(0, 0, SeatedFigure.HipDepth));
             seat.localRotation = Quaternion.Euler(0, yaw, 0);
-            var figure = SeatedFigure.Create(seat, style, false, 1.02f);
+            var figure = SeatedFigure.Create(seat, style, false, 1.02f, look);
             if (figure == null) { Destroy(seat.gameObject); return; }
             figure.Dress(look);
             seat.gameObject.AddComponent<Pianist>().figure = figure;

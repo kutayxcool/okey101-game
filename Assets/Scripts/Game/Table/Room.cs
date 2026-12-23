@@ -388,8 +388,8 @@ namespace Okey.Game
             var bounce = Root(p, "MasaYansımaIşığı", new(0, 1.72f, 0)).gameObject.AddComponent<Light>();
             bounce.type = LightType.Point;
             bounce.color = new Color(1f, .86f, .65f);
-            bounce.intensity = .85f;
-            bounce.range = 2.9f;
+            bounce.intensity = 1.7f;
+            bounce.range = 3.4f;
             bounce.shadows = LightShadows.None;
         }
 

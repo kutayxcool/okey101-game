@@ -39,7 +39,7 @@ $P = (Get-Location).Path
 ## Bilinen tuzaklar
 - Kum havuzlu (sandbox) ajanlarda Unity lisans servisine bağlanılamayabilir ("Licensing initialization failed"). O zaman Unity toplu komutları çalışmaz; kullanıcıdan komutu kendi terminalinde çalıştırmasını iste. Testleri Unity dışında Mono ile koşturmak `mono.exe` çökme penceresi açabilir; tercih etme.
 - Masa gerçekte olduğundan büyüktür (2,56 m). Karakterler `SeatedFigure.BodyScale` ile büyütülür, kamera `Board.CameraLift` ile yükseltilir; birini değiştirirsen diğerini de kontrol et.
-- Karakterlerde animasyon klibi yok; oturma pozu ve kollar koddan (`Characters/SeatedFigure.cs`, `TwoBoneIK.cs`). Karakter modelleri `Tools/Blender/make_characters.py` ile Blender 5.2'de üretilir (`Tools/Blender/README.md`).
+- Karakterlerde animasyon klibi yok; oturma pozu ve kollar koddan (`Characters/SeatedFigure.cs`, `TwoBoneIK.cs`). Karakter modelleri `Tools/Blender/cizgi/karakterler.py` ile Blender 5.2'de üretilir (`Tools/Blender/README.md`).
 - `Builds/`, `Library/`, `Logs/`, `Tools/Blender/out/` Git'e girmez.
 
 ## Git ve iş akışı

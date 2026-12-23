@@ -1105,6 +1105,7 @@ namespace Okey.Game
         Vector3 reach, look = new(0, 1, 0);
         float reachUntil;
         readonly Quaternion headRest;
+        readonly FaceRig face;
         Quaternion headTurn = Quaternion.identity;
 
         sealed class Arm
@@ -1118,8 +1119,10 @@ namespace Okey.Game
         {
             this.model = model;
             boneMap = bones;
+            face = FaceRig.Attach(model);
             head = bones.TryGetValue("Head", out var h) ? h : null;
             if (head) headRest = head.localRotation;
+            Folk.Relax(bones, 24);
             left = MakeArm(bones, "Left");
             right = MakeArm(bones, "Right");
             if (left != null) left.rest = new Vector3(-.2f, .95f, .32f);
@@ -1133,11 +1136,9 @@ namespace Okey.Game
             return new Arm { upper = u, lower = l, hand = hand, a = Vector3.Distance(u.position, l.position), b = Vector3.Distance(l.position, hand.position) };
         }
 
-        public static DealerFigure Create(Transform room, Vector3 pos, float yaw, int style, float bodyScale = SeatedFigure.BodyScale)
+        public static DealerFigure Create(Transform room, Vector3 pos, float yaw, int style, float bodyScale = SeatedFigure.BodyScale, int look = 0)
         {
-            var entries = RoomArt.Current ? RoomArt.Current.characters : null;
-            if (entries == null || entries.Length == 0) return null;
-            var prefab = entries[style % entries.Length];
+            var prefab = RoomArt.Person(style, look);
             if (!prefab) return null;
             var go = Object.Instantiate(prefab, room, false);
             go.name = "Krupiye";
@@ -1147,7 +1148,9 @@ namespace Okey.Game
             foreach (var anim in go.GetComponentsInChildren<Animator>()) anim.enabled = false;
             var bones = new Dictionary<string, Transform>();
             foreach (var t in go.GetComponentsInChildren<Transform>(true)) bones[t.name] = t;
-            return new DealerFigure(go.transform, bones);
+            var made = new DealerFigure(go.transform, bones);
+            if (look != 0) made.Dress(look);
+            return made;
         }
 
         readonly Dictionary<string, Transform> boneMap;
@@ -1178,6 +1181,7 @@ namespace Okey.Game
         public void Tick(float dt)
         {
             if (!model) return;
+            face?.Tick();
             float sway = Mathf.Sin(Time.time * .9f) * .015f;
             if (right != null)
             {

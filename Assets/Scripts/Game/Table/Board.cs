@@ -128,7 +128,7 @@ namespace Okey.Game
                 var seat = seats[i] = Root(room, v.chairs[i].name ?? "Boş Koltuk");
                 seat.localRotation = Quaternion.Euler(0, yaws != null ? yaws[i] : -90 * i, 0);
                 if (shifts != null) seat.localPosition = shifts[i];
-                people[i] = new PlayerFigure(seat, v.chairs[i].avatar, i == me);
+                people[i] = new PlayerFigure(seat, v.chairs[i].avatar, i == me, v.chairs[i].look);
                 var rack = racks[i] = Root(seat, "Istaka", new(0, .787f, -1.055f));
                 rack.localRotation = Quaternion.Euler(19, 0, 0);
                 if (cardMode)
@@ -321,10 +321,10 @@ namespace Okey.Game
                 for (int i = 0; i < seatCount; i++)
                 {
                     var c = v.chairs[i];
-                    if (people[i].Avatar != c.avatar && c.name != null)
+                    if (!people[i].Fits(c) && c.name != null)
                     {
                         Object.Destroy(people[i].RootObject.gameObject);
-                        people[i] = new PlayerFigure(seats[i], c.avatar, i == me);
+                        people[i] = new PlayerFigure(seats[i], c.avatar, i == me, c.look);
                     }
                     if (casinoMode || parlorMode) people[i].RootObject.gameObject.SetActive(c.name != null);
                     people[i].SyncProp(c, old?.chairs[i]);
@@ -353,10 +353,10 @@ namespace Okey.Game
             {
                 var c = v.chairs[i];
                 var prev = old?.chairs[i];
-                if (people[i].Avatar != c.avatar)
+                if (!people[i].Fits(c))
                 {
                     Object.Destroy(people[i].RootObject.gameObject);
-                    people[i] = new PlayerFigure(seats[i], c.avatar, i == me);
+                    people[i] = new PlayerFigure(seats[i], c.avatar, i == me, c.look);
                 }
                 people[i].SyncProp(c, prev);
                 if (prev != null && prev.occupied == c.occupied && prev.selected == c.selected &&

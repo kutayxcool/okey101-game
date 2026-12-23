@@ -41,8 +41,8 @@ namespace Okey.Game
             cam.farClipPlane = 20;
             cam.allowHDR = false;
             cam.aspect = (float)w / h;
-            var head = f.HeadTop - Vector3.up * .20f;
-            cam.transform.position = head + new Vector3(0, .02f, 1.75f);
+            var head = f.HeadTop - Vector3.up * .27f;
+            cam.transform.position = head + new Vector3(0, .02f, 2.15f);
             cam.transform.LookAt(head + new Vector3(0, -.03f, 0));
             var target = RenderTexture.GetTemporary(w * 2, h * 2, 24, RenderTextureFormat.ARGB32);
             cam.targetTexture = target;

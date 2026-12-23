@@ -1,16 +1,27 @@
 # Kahvehane karakterleri
 
-Depo kökünde PowerShell ile çalıştırın.
+On kişi (`Amca`, `Emekli`, `Genc`, `Abi`, `Hoca`, `Bakkal`, `Muhtar`, `Delikanli`, `CemalDayi`, `Hanim`) `Tools/Blender/cizgi/` içindeki koddan yontulur. Depo kökünde PowerShell ile:
 
 ```powershell
 $blender = "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe"
-& $blender -b --python-exit-code 1 -P Tools/Blender/make_characters.py -- "$PWD"
-& $blender -b --python-exit-code 1 -P Tools/Blender/verify_characters.py -- "$PWD"
+& $blender -b --python-exit-code 1 -P Tools/Blender/cizgi/karakterler.py -- "$PWD" --only Amca
 ```
 
-İlk komut Amca, Emekli, Genc, Abi ile bunlardan türetilen Hoca, Bakkal, Muhtar ve Delikanli dosyalarını yeniden üretir (türetilmişler `tailoring.VARIANTS` içinde: taban gövde, renk değişiklikleri, ölçü, takke/sakal/bıyık ve `face` ile yüz genişliği, çene, burun, kaş kalınlığı/eğimi, yanak ve çene ucu). Tek kişi için ilk komutun sonuna örneğin `--only Amca` ekleyin. Yeni karakter eklerseniz Unity'de `CharacterSetup.Styles` ve `Avatars.Names` listelerinin sonuna da ekleyip Okey → Kurulum çalıştırın. İkinci komut sekiz FBX'i yeniden açar ve geometriyi, ölçeği, ağırlıkları, doku yollarını ve dosya boyutlarını kontrol eder.
+`--only` verilmezse onu da üretilir. Bir kişi ekran kartıyla yaklaşık iki üç dakika sürer. Hızlı deneme için: `--px 1024 --kaba 1.5 --out <klasör> --onizle yuz yan boy` (küçük doku, kaba ızgara, resimleriyle). `--dokusuz` dokuları pişirmeden yalnız modeli yazar. `--ifade '{"Gulus":1}'` önizlemede yüz şekli açar.
 
-- Varsayılan seçim MPFB2 ve kullanıcı kitaplığını arar. Erişim yoksa `tailoring.py` ile özgün, giyinik modeller üretir. Bu depodaki ilk çıktı bu yöntemle alındı. Aynı modeller için `--source procedural` ekleyin.
-- Yalnız MPFB2 için `--source mpfb` ekleyin. Blender 5.2 içinde `bl_ext.user_default.mpfb` ve `extensions/.user/user_default/mpfb/data` altındaki CC0 paketleri gerekir. Bu yol kısıtlı ortamda denenemedi. Kod [HumanService](https://github.com/makehumancommunity/mpfb2/blob/master/src/mpfb/services/humanservice.py) ve [TargetService](https://github.com/makehumancommunity/mpfb2/blob/master/src/mpfb/services/targetservice.py) arayüzlerini kullanır.
-- FBX ve yanındaki `<Ad>.fbm` doku klasörü `Assets/ThirdParty/Characters/<Ad>/` içindedir. Unity'de Rig sekmesinde Humanoid ve Create From This Model seçimini ve kemik eşlemelerini kontrol edin.
-- `Tools/Blender/out/` içindeki `<Ad>.blend`, `preview_<Ad>.png` ve üretim yöntemini kaydeden `<Ad>.json` Git'e girmez. Sahne dosyaları dokuları FBX'in yanından okur.
+| Dosya | İş |
+|---|---|
+| `alan.py` | Uzaklık alanı (yumuşak birleştirme, kesme, boru, elips) ve ızgaradan yüzey |
+| `yuz.py` | Baş (`tumsek`: ağız ve çenenin ne kadar önde durduğu), kapaklar, göz, diş, kaş, bıyık ve yüz şekilleri |
+| `govde.py` | Gövde, gömlek, ceket, kol, el, pantolon, ayakkabı |
+| `kisi.py` | İskelet, ağırlıklar, sadeleştirme, doku açma ve pişirme, FBX yazma |
+| `karakterler.py` | Kişilerin tarifleri ve komut satırı |
+| `onizle.py` | Önizleme resimleri |
+
+- Çıktı `Assets/ThirdParty/Characters/<Ad>/` içine yazılır: `<Ad>.fbx`, `<Ad>.json` (malzemelerin rengi, parlaklığı) ve `<Ad>.fbm/` (`_Bas`, `_Govde` renk ve `_N` normal dokuları). Betik kişinin 32 binden az üçgen ve 16 MB'tan küçük olduğunu, yüzeylerin dışa baktığını denetler.
+- Sonra Unity'de Okey → Kurulum çalıştırın (`CharacterSetup`). Yeni oynanabilir kişiyi `KISILER`, `CharacterSetup.Styles` ve `Avatars.Names` listelerinin sonuna ekleyin.
+- Kıyafet dokuları gri tonludur ki oyunda rengi değişebilsin; asıl renk `<Ad>.json` içindedir.
+
+`make_card.py` oyun kâğıdının modelini üretir.
+
+`eski/`: önceki modellerin üreticileri, yalnız kayıt içindir. Çalıştırmayın, yeni modellerin üstüne yazar.

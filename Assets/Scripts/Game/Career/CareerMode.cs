@@ -239,7 +239,11 @@ namespace Okey.Game
             {
                 if (keys.tabKey.wasPressedThisFrame) ui.ToggleCareerBook();
                 if (keys.tKey.wasPressedThisFrame) Phone.Toggle();
-                if (keys.hKey.wasPressedThisFrame && keys.ctrlKey.isPressed && keys.shiftKey.isPressed) ui.ToggleCareerCheat();
+                if (keys.hKey.wasPressedThisFrame)
+                {
+                    if (keys.ctrlKey.isPressed && keys.shiftKey.isPressed) ui.ToggleCareerCheat();
+                    else if (!keys.ctrlKey.isPressed) GoHome();
+                }
             }
             // Telefona ya da bilgisayara bakarken saat akmaya devam eder.
             if (HouseHud.Paused && !Phone.IsOpen && !pc && !AtWork) return;
@@ -323,7 +327,38 @@ namespace Okey.Game
             if (!Busy && Table < 0 && S.Running && to != S.Place) StartCoroutine(Ride(to, cab));
         }
 
-        IEnumerator Ride(CareerPlace to, bool cab)
+        static bool InFlat
+        {
+            get
+            {
+                var p = HouseMode.Root.InverseTransformPoint(HouseMode.Walker.transform.position);
+                return Mathf.Abs(p.x) < 6.1f && Mathf.Abs(p.z) < 4.6f && p.y is > -.6f and < 2.4f;
+            }
+        }
+
+        /// <summary>H tuşu: bulunulan yerden doğruca eve. Mahalledeyken bedava; başka semtten durağa inmeden otobüs (gece taksi) parası kesilir, araba varsa yol bedava.</summary>
+        internal void GoHome()
+        {
+            if (Busy || Table >= 0 || !S.Running || AtWork || HouseHud.Paused && !Phone.IsOpen || DecorEditor.Current) return;
+            if (S.Place == CareerPlace.Home && InFlat) { ui.Toast("Zaten evdesin."); return; }
+            Phone.Close(true);
+            StartCoroutine(S.Place == CareerPlace.Home ? Walk() : Ride(CareerPlace.Home, false, true));
+
+            IEnumerator Walk()
+            {
+                busy = true;
+                HouseHud.SetPrompt("");
+                HouseInteraction.Instance?.Stand();
+                yield return ui.CareerFade(1, .6f, "Eve yürüyorsun…");
+                places.Enter(CareerPlace.Home, true);
+                for (int i = 0; i < 4; i++) yield return null;
+                yield return ui.CareerFade(0, .6f);
+                busy = false;
+                ui.Toast($"Evindesin, saat {S.Clock}.");
+            }
+        }
+
+        IEnumerator Ride(CareerPlace to, bool cab, bool indoors = false)
         {
             busy = true;
             string how = cab ? "Taksiyle" : S.OwnsCar ? "Arabanla" : S.BusRuns ? "Otobüsle" : "Taksiyle";
@@ -335,7 +370,7 @@ namespace Okey.Game
             int fare = cab ? CareerState.CabFare : S.RideFare;
             if (cab ? S.Cab(to) : S.Ride(to))
             {
-                places.Enter(to);
+                places.Enter(to, indoors);
                 CareerMode.Save();
                 sky.Snap(S.Data.minute);
                 Refresh();

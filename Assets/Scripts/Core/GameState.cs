@@ -305,7 +305,8 @@ namespace Okey.Core
             if (swappedOkey == id) swappedOkey = null;
         }
 
-        // Masadaki perden alınan okeyi aynı turda kullanma zorunluluğu kaldırıldı: oyuncu okeyi elinde tutabilir.
+        // Alınan okey elde tutulabilir: ne masadaki perden ne de soldaki atıktan alınan okeyi aynı turda oynamak zorunludur.
+        private Tile? Owed => taken is { } t && !t.IsJoker(Okey) ? taken : null;
         private Tile? OkeyToUse(Player p) => null;
 
         private static float ClampCoord(float v) => v < -1.18f ? -1.18f : v > 1.18f ? 1.18f : v;
@@ -331,7 +332,7 @@ namespace Okey.Core
                 return Error(seat, "Taş eksik veya birden fazla seçilmiş.");
             if (!Free && ids.Length >= p.Count) return Error(seat, "Atmak için bir taş bırakın.");
             bool first = p.Opening == Opening.None;
-            if (first && taken.HasValue && !ids.Contains(taken.Value.Id) && !Free)
+            if (first && Owed is { } owed && !ids.Contains(owed.Id) && !Free)
                 return Error(seat, "Soldan alınan taşı açılışta kullanın.");
 
             var posList = positions?.ToArray();
@@ -352,9 +353,8 @@ namespace Okey.Core
             if (melds.Any(m => m.Kind == MeldKind.Invalid)) issue = "Geçersiz per.";
             else if (first && hasPair && (!pairs || sets.Length < 5)) issue = "En az beş çiftle açılmalı.";
             else if (first && !pairs && points < threshold) issue = $"Açılış için en az {threshold} puan gerekli.";
-            else if (p.Opening == Opening.Pairs && !pairs) issue = "Çift açan yalnızca çift ekleyebilir.";
-            else if (!first && hasPair && !players.Any(x => x.Opening == Opening.Pairs))
-                issue = "Henüz çift açan yok.";
+            else if (p.Opening == Opening.Pairs && !pairs) issue = "Elini çiftle açtın, bu elde per açamazsın.";
+            else if (p.Opening == Opening.Normal && hasPair) issue = "Elini perle açtın, bu elde çift açamazsın.";
             if (issue != null && !Free) return Error(seat, issue);
 
             if (first)
@@ -362,7 +362,11 @@ namespace Okey.Core
                 p.Opening = pairs ? Opening.Pairs : Opening.Normal;
                 if (!pairs) p.OpeningPoints = points;
                 if (taken.HasValue && ids.Contains(taken.Value.Id))
-                    Charge((seat + 3) % 4, 100, "Attığınız taşla el açıldı.");
+                {
+                    // Taşı atan, taşın üstündeki sayının on katını yazar.
+                    int fine = 10 * taken.Value.Resolve(Okey).Number;
+                    Charge((seat + 3) % 4, fine, "Attığın taşla el açıldığı", "attığı taşla el açıldığı");
+                }
             }
             playedMeld = true;
             fromHand = first && ids.Length == p.Count - 1;
@@ -403,7 +407,7 @@ namespace Okey.Core
                 playedMeld = true;
                 Emit(EventKind.Swap, seat, id, index);
                 if (!rules.SameTeam(seat, meld.Owner))
-                    Charge(meld.Owner, 101, "Perindeki okey alındı! (+101 ceza)");
+                    Charge(meld.Owner, 101, "Perindeki okey alındığı", "perindeki okey alındığı");
                 return Success;
             }
             var next = meld.Extend(tile, Okey, preferLeft);
@@ -451,11 +455,19 @@ namespace Okey.Core
             return Success;
         }
 
-        private void Charge(int seat, int amount, string reason)
+        // Bildirimin iki hâli vardır: cezayı yiyene "yedin", ötekilere adıyla "yedi" ({0} yerine oyuncunun adı gelir).
+        private void Charge(int seat, int amount, string mine, string theirs)
         {
             if (Free || automatic || !rules.Penalties) return;
             players[seat].Penalties += amount;
-            Emit(EventKind.Penalty, seat, message: reason);
+            Emit(EventKind.Penalty, seat, message: $"{mine} için {amount} ceza yedin.|{{0}}, {theirs} için {amount} ceza yedi.");
+        }
+
+        /// <summary>Ceza bildirimini okuyana göre yazar.</summary>
+        public static string PenaltyText(string message, bool mine, string name)
+        {
+            var both = message.Split('|');
+            return mine || both.Length < 2 ? both[0] : string.Format(both[1], name);
         }
 
         public Result Discard(int seat, int id) => Discard(seat, id, seat);
@@ -472,7 +484,7 @@ namespace Okey.Core
             bool returnedLeft = targetSeat != seat;
             if (!Free && returnedLeft && (targetSeat != (seat + 3) % 4 || taken?.Id != id || playedMeld))
                 return Error(seat, "Yalnızca soldan aldığınız taşı işlem yapmadan geri koyabilirsiniz.");
-            if (myTurn && !returnedLeft && taken.HasValue)
+            if (myTurn && !returnedLeft && Owed.HasValue)
             {
                 const string reason = "Soldan alınan taş aynı turda kullanılmalı.";
                 if (!Free)
@@ -480,7 +492,7 @@ namespace Okey.Core
                     // İlk denemede uyar, ikinci denemede oyunun kilitlenmesini önle.
                     if (!misuseWarned)
                     {
-                        Charge(seat, 101, reason);
+                        Charge(seat, 101, "Soldan aldığın taşı kullanmadığın", "soldan aldığı taşı kullanmadığı");
                         misuseWarned = true;
                         return Error(seat, reason + (rules.Penalties ? " (+101 ceza)" : "") +
                             " Kullanamıyorsanız tekrar atın.");
@@ -496,14 +508,14 @@ namespace Okey.Core
             {
                 if (tile.IsJoker(Okey))
                 {
-                    Charge(seat, 101, "Okey atıldı! (+101 ceza)");
+                    Charge(seat, 101, "Okey attığın", "okey attığı");
                 }
                 // Bitiş taşı cezasızdır; soldan alınıp kullanılmayan taşın cezası yukarıda yazıldı.
                 // Yaygın kuralda masadaki her per, ev kuralında yalnızca sıradakinin perleri sayılır.
                 else if (taken?.Id != id && table.Any(m => (!rules.HouseRules || m.Owner == next) &&
                     (m.Extend(tile, Okey) != null || m.SwapIndex(tile, Okey) >= 0)))
                 {
-                    Charge(seat, 101, "İşlek taş atıldı! (+101 ceza)");
+                    Charge(seat, 101, "İşlek taş attığın", "işlek taş attığı");
                 }
             }
             bool wasTaken = taken?.Id == id;
@@ -552,8 +564,9 @@ namespace Okey.Core
                 table.Any(m => m.Extend(top, Okey) != null || m.SwapIndex(top, Okey) >= 0)) return true;
             if (p.Opening != Opening.Pairs &&
                 HandPlanner.PlanHand(hand, Okey, top.Id, true).Points >= (p.Opening == Opening.None ? OpenThreshold(seat) : 1)) return true;
+            if (p.Opening == Opening.Normal) return false;
             var pairs = HandPlanner.BestPairs(hand, Okey, top.Id);
-            int need = p.Opening == Opening.None ? 5 : players.Any(x => x.Opening == Opening.Pairs) ? 1 : int.MaxValue;
+            int need = p.Opening == Opening.None ? 5 : 1;
             return pairs.Length >= need && pairs[0].Contains(top.Id) && need * 2 < hand.Length;
         }
 
@@ -569,9 +582,8 @@ namespace Okey.Core
             {
                 var p = players[seat];
                 if (p.Held.HasValue) Drop(seat);
-                if (!Free && Phase == Phase.MustDiscard && taken.HasValue)
+                if (!Free && Phase == Phase.MustDiscard && Owed is { } tile)
                 {
-                    var tile = taken.Value;
                     int left = (seat + 3) % 4;
                     Remove(p, tile.Id);
                     players[left].Discards.Add(tile);

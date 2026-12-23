@@ -149,8 +149,7 @@ namespace Okey.Game
             // Tezgâhta pirinç zil ve numaralı fişler.
             Put(g, "Zil", Turned(new Vector2(0, 62), new Vector2(12, 60), new Vector2(14, 48), new Vector2(52, 40), new Vector2(66, 12), new Vector2(66, 0), new Vector2(0, 0)), Finish(0xf0d48a, .9f, .5f), P(.9f, 1.13f, 3.82f));
             for (int i = 0; i < 5; i++) Disc(g, P(-1.5f + i * .09f, 1.137f, 3.8f + i % 2 * .05f), .06f, .008f, 0xd2a142);
-            var who = Stand(live, "Vestiyer görevlisi", P(10.9f, 0, 3.02f), 0, 2, 6, 2);
-            if (who) who.Figure.Dress(Cosmetics.Set(Cosmetics.Set(0, Cosmetics.Slot.Outfit, 4), Cosmetics.Slot.Hair, 3));
+            var who = Stand(live, "Vestiyer görevlisi", P(10.9f, 0, 3.02f), 0, 2, 4, 2, 3);
             life.CoatCheck = who;
         }
 
@@ -561,8 +560,8 @@ namespace Okey.Game
             int Look(int outfit, int hair = 0) => Cosmetics.Set(Cosmetics.Set(0, Cosmetics.Slot.Outfit, outfit), Cosmetics.Slot.Hair, hair);
             Bystander Person(Transform p, string name, Vector3 at, float yaw, int style, int outfit, int hands, int hair = 0)
             {
-                var who = Stand(p, name, at, yaw, style, outfit, hands);
-                if (who && hair > 0) { who.Figure.Dress(Look(outfit, hair)); SalonDress.Gown(who, Cosmetics.OutfitColor(outfit)); }
+                var who = Stand(p, name, at, yaw, style, outfit, hands, hair);
+                if (who && hair > 0) SalonDress.Gown(who, Cosmetics.OutfitColor(outfit));
                 if (who && name == "Koruma") SalonDress.Shades(who);
                 return who;
             }

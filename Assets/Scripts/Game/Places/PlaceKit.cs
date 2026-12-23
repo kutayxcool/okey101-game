@@ -467,12 +467,11 @@ namespace Okey.Game
         // ---------- İnsanlar ----------
 
         /// <summary>Ayakta duran kişi: gelene bakar, konuşulabilir. hands: 0 yanlarda, 1 önde kavuşmuş, 2 tezgâhta.</summary>
-        internal static Bystander Stand(Transform p, string name, Vector3 at, float yaw, int style, int outfit, int hands)
+        internal static Bystander Stand(Transform p, string name, Vector3 at, float yaw, int style, int outfit, int hands, int hair = 0)
         {
-            var figure = DealerFigure.Create(p, at, yaw, style, 1);
+            var figure = DealerFigure.Create(p, at, yaw, style, 1, Cosmetics.Set(Cosmetics.Set(0, Cosmetics.Slot.Outfit, outfit), Cosmetics.Slot.Hair, hair));
             if (figure == null) return null;
-            figure.Dress(Cosmetics.Set(0, Cosmetics.Slot.Outfit, outfit));
-            figure.Rest(hands switch { 1 => new(.045f, .93f, .25f), 2 => new(.21f, 1.0f, .36f), _ => new(.29f, .80f, .06f) });
+            figure.Rest(hands switch { 1 => new(.050f, .84f, .29f), 2 => new(.21f, 1.0f, .38f), _ => new(.32f, .70f, .05f) });
             figure.Body.name = name;
             var who = figure.Body.gameObject.AddComponent<Bystander>();
             who.Figure = figure;
@@ -504,7 +503,7 @@ namespace Okey.Game
             var look = near ? eye.transform.position : transform.TransformPoint(new(Mathf.Sin(Time.time * .21f + transform.position.x) * 1.4f, 1.5f, 3));
             Figure.LookAt(transform.parent.InverseTransformPoint(look));
             if (Time.time < talkUntil)
-                Figure.Reach(transform.parent.InverseTransformPoint(transform.TransformPoint(new(.26f + .03f * Mathf.Sin(Time.time * 5), 1.16f + .05f * Mathf.Sin(Time.time * 6.7f), .34f))), .1f);
+                Figure.Reach(transform.parent.InverseTransformPoint(transform.TransformPoint(new(.28f + .03f * Mathf.Sin(Time.time * 5), 1.04f + .05f * Mathf.Sin(Time.time * 6.7f), .34f))), .1f);
             Figure.Tick(Time.deltaTime);
         }
     }

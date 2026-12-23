@@ -214,7 +214,7 @@ namespace Okey.Game
                 if (t > RaidSeconds) break;
                 while (next < posts.Length && t >= posts[next].at)
                 {
-                    var cop = PlaceKit.Stand(night, "Polis", posts[next].foot, posts[next].yaw, next % 2 == 0 ? 0 : 7, 1, 1);
+                    var cop = PlaceKit.Stand(night, "Polis", posts[next].foot, posts[next].yaw, next % 2 == 0 ? 3 : 1, 1, 1);
                     if (cop) Cap(cop);
                     police.Add(cop);
                     next++;
@@ -267,14 +267,7 @@ namespace Okey.Game
         {
             var head = cop.Figure.Bone("Head");
             if (!head) return;
-            var h = Root(cop.transform, "Şapka");
-            h.position = head.position + cop.transform.up * .175f;
-            var navy = PlaceKit.Finish(0x141c33, .4f);
-            Disc(h, new(0, -.01f, 0), .215f, .05f, 0x141c33);
-            PlaceKit.Put(h, "Tepe", PlaceKit.Turned(new Vector2(0, 62), new Vector2(120, 58), new Vector2(138, 42), new Vector2(108, 8)), navy);
-            Block(h, new(0, -.028f, .115f), new(.17f, .008f, .075f), PlaceKit.Finish(0x08090c, .85f), 0x08090c).localEulerAngles = new(14, 0, 0);
-            Disc(h, new(0, .012f, .112f), .034f, .008f, 0xd2a142).localEulerAngles = new(90, 0, 0);
-            h.SetParent(head, true);
+            OwnDen.PoliceCap(cop.transform, head);
         }
 
         void OnDestroy()

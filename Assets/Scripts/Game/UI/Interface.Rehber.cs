@@ -42,7 +42,7 @@ namespace Okey.Game
                     "Bir perde aynı renkten iki taş olamaz. Okey eksik olan taşın yerine konabilir."),
                 new("Eli açmak: 101 ya da en az 5 çift",
                     "Elini açmak için indirdiğin perlerin taş değerleri toplamı en az 101 olmalı. Taşın üstündeki sayı kadar puan sayılır; okey yerine geçtiği taşın değerini alır.\n\n" +
-                    "Diğer yol: aynı renk ve aynı sayıdan en az 5 çift ile çiftten açmak.\n\n" +
+                    "Diğer yol: aynı renk ve aynı sayıdan en az 5 çift ile çiftten açmak. Bir elde ikisi birden olmaz: perle açan çift, çiftle açan per indiremez.\n\n" +
                     "Eli açtıktan sonraki turlarda masadaki perlere uygun taşları işleyebilirsin."),
                 new("Sıran gelince",
                     "1. Ortadan bir taş çek ya da solundaki oyuncunun attığı son taşı al.\n" +
@@ -54,7 +54,7 @@ namespace Okey.Game
                 new("Puanlar ve cezalar",
                     "Biten oyuncu −101 yazar. Okey atarak ya da elden (tek seferde) biterse −202 yazar, ötekilerin puanı iki katına çıkar.\n\n" +
                     "Elini açmayan +202 yazar. Açan oyuncu elinde kalan taşların toplamını yazar; elde kalan okey 101 sayılır.\n\n" +
-                    "Cezalı masada okey atmak ya da masadaki bir pere işlenecek taşı (işlek) atmak +101 yazdırır. Çiftten açanın cezaları iki katıdır. Bitiş taşı cezasızdır."),
+                    "Cezalı masada okey atmak ya da masadaki bir pere işlenecek taşı (işlek) atmak +101 yazdırır. Attığın taşı sağındaki alıp elini açarsa taşın 10 katını yazarsın: 2 için 20, 13 için 130. Çiftten açanın cezaları iki katıdır. Bitiş taşı cezasızdır."),
                 new("Kural seti",
                     "Masayı kuran iki kural setinden birini seçer.\n\n" +
                     "Yaygın: işlek cezası masadaki her per içindir. Okeyle ya da elden bitiş ötekilerin puanını katlar.\n\n" +

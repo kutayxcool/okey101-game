@@ -1,0 +1,88 @@
+{
+ "materials": [
+  {
+   "name": "Muhtar_Skin",
+   "atlas": "Bas",
+   "color": "ffffff",
+   "smooth": 0.34,
+   "metal": 0
+  },
+  {
+   "name": "Muhtar_Eye",
+   "atlas": "Bas",
+   "color": "ffffff",
+   "smooth": 0.86,
+   "metal": 0
+  },
+  {
+   "name": "Muhtar_Hair",
+   "atlas": "Bas",
+   "color": "ffffff",
+   "smooth": 0.36,
+   "metal": 0
+  },
+  {
+   "name": "Muhtar_Jacket",
+   "atlas": "Govde",
+   "color": "2b3d66",
+   "smooth": 0.16,
+   "metal": 0
+  },
+  {
+   "name": "Muhtar_Metal",
+   "atlas": "Govde",
+   "color": "e3ae45",
+   "smooth": 0.72,
+   "metal": 0.85
+  },
+  {
+   "name": "Muhtar_Trim",
+   "atlas": "Govde",
+   "color": "b8323a",
+   "smooth": 0.3,
+   "metal": 0
+  },
+  {
+   "name": "Muhtar_Shirt",
+   "atlas": "Govde",
+   "color": "f2f5f8",
+   "smooth": 0.16,
+   "metal": 0
+  },
+  {
+   "name": "Muhtar_Tie",
+   "atlas": "Govde",
+   "color": "b8323a",
+   "smooth": 0.34,
+   "metal": 0
+  },
+  {
+   "name": "Muhtar_Hand",
+   "atlas": "Govde",
+   "color": "ffffff",
+   "smooth": 0.34,
+   "metal": 0
+  },
+  {
+   "name": "Muhtar_Pants",
+   "atlas": "Govde",
+   "color": "263554",
+   "smooth": 0.16,
+   "metal": 0
+  },
+  {
+   "name": "Muhtar_Shoes",
+   "atlas": "Govde",
+   "color": "1c1a1c",
+   "smooth": 0.62,
+   "metal": 0
+  },
+  {
+   "name": "Muhtar_Sole",
+   "atlas": "Govde",
+   "color": "2a1a12",
+   "smooth": 0.3,
+   "metal": 0
+  }
+ ]
+}

@@ -31,17 +31,21 @@ namespace Okey.Game
         public Vector3 TorsoWorld => root.TransformPoint(new Vector3(0, 1.28f, -1.78f));
         public Vector3 CigaretteWorld => cigarette.Body.position;
         public int Avatar { get; }
+        readonly bool woman;
+        /// <summary>Bu figür hâlâ koltuktaki kişiye uyuyor mu?</summary>
+        public bool Fits(Chair c) => Avatar == c.avatar && woman == Cosmetics.Woman(c.look);
         public Transform RootObject => root;
 
-        public PlayerFigure(Transform seat, int style, bool local)
+        public PlayerFigure(Transform seat, int style, bool local, int look = 0)
         {
             this.local = local;
             Avatar = style;
+            woman = Cosmetics.Woman(look);
             root = Root(seat, "Oyuncu");
             tea = new Tea(root);
             cigarette = new Cigarette(root);
             rosary = new Rosary(root);
-            figure = SeatedFigure.Create(root, style, local);
+            figure = SeatedFigure.Create(root, style, local, SeatedFigure.BodyScale, look);
             if (figure != null) return;
             style %= 4;
             int jacket = new[] { 0x614331, 0x314057, 0x21606b, 0x242225 }[style];
@@ -375,6 +379,7 @@ namespace Okey.Game
             if (figure != null)
             {
                 float cheer = Mood(cheerFrom, cheerUntil), sigh = Mood(sighFrom, sighUntil);
+                figure.Feel(cheer - sigh);
                 leftHand = Time.time < LeftUntil ? LeftReach : null;
                 if (cheer > 0)
                 {

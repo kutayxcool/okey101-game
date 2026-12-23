@@ -155,10 +155,10 @@ namespace Okey.Game
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             // Yazı malzemesi derinlik testli olmalı: yoksa yığında alttaki kartların yazısı üsttekinin üstüne biner.
             ink = TableText(font);
-            body = new Material(Bootstrap.Current.lit);
+            body = Print();
             body.SetColor("_BaseColor", new Color32(226, 220, 207, 255));
             body.SetFloat("_Smoothness", .08f);
-            back = new Material(Bootstrap.Current.lit);
+            back = Print();
             back.SetTexture("_BaseMap", BackTexture());
             back.SetColor("_BaseColor", Color.white);
             back.SetFloat("_Smoothness", .25f);
@@ -335,7 +335,7 @@ namespace Okey.Game
             var tex = Resources.Load<Texture2D>($"Cards/Faces/k{id:00}");
             if (!tex) return null;
             tex.mipMapBias = -.7f; // uzaktan bakınca yazı bulanıklaşmasın
-            var m = new Material(Bootstrap.Current.lit) { name = "KartYüzü " + id };
+            var m = Print("KartYüzü " + id);
             m.SetTexture("_BaseMap", tex);
             m.SetColor("_BaseColor", Color.white);
             m.SetFloat("_Smoothness", .22f);

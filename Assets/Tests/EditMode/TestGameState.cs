@@ -152,7 +152,8 @@ namespace Okey.Tests
             Assert.AreEqual(Phase.MustDiscard, game.Phase);
         }
 
-        [TestCase(true, 100)]
+        // Soldan alınan taşla el açılırsa taşı atan, sayısının on katını yazar.
+        [TestCase(true, 10)]
         [TestCase(false, 0)]
         public void TakenOpeningPenalty(bool penalties, int expected)
         {
@@ -170,15 +171,86 @@ namespace Okey.Tests
             Assert.AreEqual(penalties ? 1 : 0, events);
         }
 
+        [TestCase(2)]
+        [TestCase(7)]
+        [TestCase(13)]
+        public void TakenOpeningPenaltyIsTenTimesTheTile(int number)
+        {
+            // Kırmızı 1-7 ve 13: hepsi çift, biri soldan gelir.
+            int left = 2 * (number - 1);
+            var pairs = new[] { 1, 2, 3, 7, 13 }.Select(n => new[] { 2 * (n - 1), 2 * (n - 1) + 1 }).ToArray();
+            var game = Room(new RoomRules(), new[] { left }, Flatten(pairs).Where(id => id != left).ToArray());
+            Ok(game.Discard(0, left));
+            Ok(game.TakeDiscard(1));
+            Ok(game.OpenMelds(1, pairs));
+            Assert.AreEqual(number * 10, game.View(1).Seats[0].Penalties);
+            string said = null;
+            while (game.TryDequeue(out var e)) if (e.Kind == EventKind.Penalty) said = e.Message;
+            Assert.AreEqual($"Attığın taşla el açıldığı için {number * 10} ceza yedin.", GameState.PenaltyText(said, true, "Ahmet"));
+            Assert.AreEqual($"Ahmet, attığı taşla el açıldığı için {number * 10} ceza yedi.", GameState.PenaltyText(said, false, "Ahmet"));
+        }
+
+        /// <summary>Perle açan, başkası çiftle açmış olsa bile aynı elde çift ekleyemez.</summary>
+        [Test]
+        public void RunOpenerCannotAddPairs()
+        {
+            var runs = Runs(20, 46, 72);
+            var pairs = Enumerable.Range(0, 5).Select(i => new[] { 2 * i, 2 * i + 1 }).ToArray();
+            var game = Room(new RoomRules(), new[] { 100 }, Flatten(runs).Concat(new[] { 60, 61 }).ToArray(), Flatten(pairs));
+            Ok(game.Discard(0, 100));
+            Ok(game.DrawFromStack(1));
+            Ok(game.OpenMelds(1, runs));
+            Ok(game.Discard(1, game.View(1).Hand.First(t => t.Id != 60 && t.Id != 61 && !t.IsJoker(game.Okey)).Id));
+            Ok(game.DrawFromStack(2));
+            Ok(game.OpenMelds(2, pairs));
+            NextTurn(game);
+            NextTurn(game);
+            NextTurn(game);
+            Ok(game.DrawFromStack(1));
+            var tried = game.OpenMelds(1, new[] { new[] { 60, 61 } });
+            Reject(tried);
+            StringAssert.Contains("çift açamazsın", tried.Message);
+            Assert.AreEqual(8, game.View(1).Table.Length);
+            var bot = new BotPlayer(Difficulty.Hard).DecideAction(game.View(1));
+            if (bot.Kind == ActionKind.Open) Assert.True(bot.Groups.All(g => g.Length > 2), "Bot perle açtıktan sonra çift denedi.");
+        }
+
+        /// <summary>Yerden alınan okey (soldaki atıktan ya da masadaki perden) aynı turda oynanmak zorunda değildir.</summary>
+        [Test]
+        public void PickedOkeyMayStayInHand()
+        {
+            var game = Room(new RoomRules(), new[] { 78 }, new[] { 20 });
+            Ok(game.Discard(0, 78));
+            Assert.AreEqual(101, game.View(0).Seats[0].Penalties);
+            Assert.True(new BotPlayer().ShouldTakeDiscard(game.View(1)));
+            Ok(game.TakeDiscard(1));
+            Ok(game.Discard(1, 20));
+            var v = game.View(1);
+            Assert.True(v.Hand.Any(t => t.Id == 78));
+            Assert.AreEqual(0, v.Seats[1].Penalties);
+            Assert.AreEqual(2, v.Turn);
+
+            var runs = Runs(20, 46, 72);
+            runs[0][1] = 78;
+            var swap = Room(new RoomRules(), new[] { 100 }, Flatten(runs).Concat(new[] { 22, 60 }).ToArray());
+            Ok(swap.Discard(0, 100));
+            Ok(swap.DrawFromStack(1));
+            Ok(swap.OpenMelds(1, runs));
+            Ok(swap.AddToMeld(1, 0, 22));
+            Ok(swap.Discard(1, 60));
+            Assert.True(swap.View(1).Hand.Any(t => t.Id == 78));
+            Assert.AreEqual(2, swap.Turn);
+        }
+
         [Test]
         public void NoPenaltiesStillWarns()
         {
-            var game = Room(new RoomRules { Penalties = false }, new[] { 78 }, new[] { 79, 104 });
-            Ok(game.Discard(0, 78));
+            var game = Room(new RoomRules { Penalties = false }, new[] { 60 }, new[] { 78, 79, 104 });
+            Ok(game.Discard(0, 60));
             Ok(game.TakeDiscard(1));
             CollectionAssert.AreEquivalent(new[] { 78, 79 }, BotPlayer.TilesToFlip(game.View(1)));
-            Reject(game.Discard(1, 78));
-            Ok(game.Discard(1, 78));
+            Reject(game.Discard(1, 60));
+            Ok(game.Discard(1, 60));
             Assert.True(game.View(1).Seats.All(s => s.Penalties == 0));
             while (game.TryDequeue(out var e)) Assert.AreNotEqual(EventKind.Penalty, e.Kind);
         }

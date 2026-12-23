@@ -1,0 +1,88 @@
+{
+ "materials": [
+  {
+   "name": "CemalDayi_Skin",
+   "atlas": "Bas",
+   "color": "ffffff",
+   "smooth": 0.34,
+   "metal": 0
+  },
+  {
+   "name": "CemalDayi_Eye",
+   "atlas": "Bas",
+   "color": "ffffff",
+   "smooth": 0.86,
+   "metal": 0
+  },
+  {
+   "name": "CemalDayi_Hair",
+   "atlas": "Bas",
+   "color": "ffffff",
+   "smooth": 0.36,
+   "metal": 0
+  },
+  {
+   "name": "CemalDayi_Jacket",
+   "atlas": "Govde",
+   "color": "7a2430",
+   "smooth": 0.14,
+   "metal": 0
+  },
+  {
+   "name": "CemalDayi_Metal",
+   "atlas": "Govde",
+   "color": "e3ae45",
+   "smooth": 0.72,
+   "metal": 0.85
+  },
+  {
+   "name": "CemalDayi_Shirt",
+   "atlas": "Govde",
+   "color": "f8f5ee",
+   "smooth": 0.16,
+   "metal": 0
+  },
+  {
+   "name": "CemalDayi_Tie",
+   "atlas": "Govde",
+   "color": "1d1a1c",
+   "smooth": 0.3,
+   "metal": 0
+  },
+  {
+   "name": "CemalDayi_Trim",
+   "atlas": "Govde",
+   "color": "faf7f0",
+   "smooth": 0.1,
+   "metal": 0
+  },
+  {
+   "name": "CemalDayi_Hand",
+   "atlas": "Govde",
+   "color": "ffffff",
+   "smooth": 0.34,
+   "metal": 0
+  },
+  {
+   "name": "CemalDayi_Pants",
+   "atlas": "Govde",
+   "color": "2c2a30",
+   "smooth": 0.14,
+   "metal": 0
+  },
+  {
+   "name": "CemalDayi_Shoes",
+   "atlas": "Govde",
+   "color": "1f1a19",
+   "smooth": 0.62,
+   "metal": 0
+  },
+  {
+   "name": "CemalDayi_Sole",
+   "atlas": "Govde",
+   "color": "2a1a12",
+   "smooth": 0.3,
+   "metal": 0
+  }
+ ]
+}

@@ -9,9 +9,18 @@ namespace Okey.Game
         public GameObject[] models;
         // Fixed avatar indices in the same order as Settings and the network snapshot.
         public GameObject[] characters;
-        public GameObject cemalDayi;
+        public GameObject cemalDayi, lady;
 
         public static RoomArt Current => Bootstrap.Current && Bootstrap.Current.art ? Bootstrap.Current.art : null;
+
+        /// <summary>Kişinin modeli. Görünüşünde saç rengi seçiliyse (yalnız kariyer kişilerinde) kadın modelidir.</summary>
+        internal static GameObject Person(int style, int look)
+        {
+            var art = Current;
+            if (!art || art.characters == null || art.characters.Length == 0) return null;
+            if (art.lady && Cosmetics.Woman(look)) return art.lady;
+            return art.characters[Mathf.Abs(style) % art.characters.Length];
+        }
 
         public static Transform Place(Transform parent, string name, Vector3 pos, float yaw = 0)
         {

@@ -168,8 +168,7 @@ namespace Okey.Game
             {
                 if (kind == EventKind.Penalty && app.View != null && (uint)seat < app.View.chairs.Length)
                 {
-                    string who = seat == app.View.me ? "Sen" : app.View.chairs[seat].name;
-                    app.Toast($"⚠ {who}: {message}");
+                    app.Toast("⚠ " + GameState.PenaltyText(message, seat == app.View.me, app.View.chairs[seat].name));
                 }
                 else app.Toast(message);
             }
