@@ -50,7 +50,7 @@ namespace Okey.Core.Career
             Data.money -= spec.Price;
             var data = new VenueData { kind = (int)kind, shop = shop, title = title, boughtDay = Data.day, day = Data.day, clock = Clock24, racketDay = Data.day + 5 };
             data.today.ratingWas = (int)data.rating;
-            DecorShop.Furnish(data.decor, FirstTables(spec.Shops[shop]));
+            DecorShop.Furnish(data.decor, FirstTables(kind, spec.Shops[shop]), (int)kind);
             _ = Venues;
             Data.venues.Add(data);
             var v = new Venue(data, this, venueLuck);
@@ -59,14 +59,16 @@ namespace Okey.Core.Career
             data.stock[VenueMenu.Tea] = 72;
             data.stock[VenueMenu.Coffee] = data.stock[VenueMenu.Oralet] = data.stock[VenueMenu.Soda] = data.stock[VenueMenu.Gazoz] = 20;
             data.stock[VenueMenu.Simit] = 20;
+            if (kind == VenueKind.Kahvehane) data.stock[VenueMenu.Tea] = 144;
             venues.Add(v);
-            AddFame(20);
+            AddFame(kind == VenueKind.Kahvehane ? 40 : 20);
             return v;
         }
 
-        static List<(float, float)> FirstTables(ShopSpec s)
+        static List<(float, float)> FirstTables(VenueKind kind, ShopSpec s)
         {
             float x = s.Split + 1.25f;
+            if (kind == VenueKind.Kahvehane) return new List<(float, float)> { (x, -2.2f), (x + 2.9f, -2.2f), (x + 5.8f, -2.2f), (x + 1.4f, -5.4f), (x + 4.4f, -5.4f), (x + 7.4f, -5.4f) };
             return new List<(float, float)> { (x, -2.0f), (x + 2.6f, -3.6f), (x, -4.5f), (x + 2.6f, -6.2f) };
         }
 

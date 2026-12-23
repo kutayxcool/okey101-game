@@ -1,7 +1,7 @@
 namespace Okey.Core.Career
 {
-    /// <summary>Bir siparişin hazırlandığı yer. Dolap ve camekândan herkes alır, mutfak ve döner aşçı ister.</summary>
-    public enum Station { Hearth, Fridge, Case, Kitchen, Spit, Hookah }
+    /// <summary>Bir siparişin hazırlandığı yer. Dolap, camekân ve tatlı vitrininden herkes alır; mutfak, döner, fırın ve ızgara aşçı ister.</summary>
+    public enum Station { Hearth, Fridge, Case, Kitchen, Spit, Hookah, Sweets, Oven, Grill }
 
     public readonly struct MenuItem
     {
@@ -12,22 +12,26 @@ namespace Okey.Core.Career
         public readonly float Minutes;     // işçinin hazırlama süresi
         public readonly int Wish;          // ne kadar istendiği
         public readonly float Hold;        // oyuncunun elle hazırlarken tuşu basılı tuttuğu saniye
+        public readonly int Kind;          // hangi mekândan başlayarak satılır (0 kıraathane, 1 kahvehane)
 
-        public MenuItem(string name, Station at, int gear, int cost, int price, float minutes, int wish, float hold)
+        public MenuItem(string name, Station at, int gear, int cost, int price, float minutes, int wish, float hold, int kind = 0)
         {
-            Name = name; At = at; Gear = gear; Cost = cost; Price = price; Minutes = minutes; Wish = wish; Hold = hold;
+            Name = name; At = at; Gear = gear; Cost = cost; Price = price; Minutes = minutes; Wish = wish; Hold = hold; Kind = kind;
         }
 
-        public bool NeedsPower => At is Station.Kitchen or Station.Spit;
-        public bool NeedsCook => At is Station.Kitchen or Station.Spit;
-        public bool Hot => At is Station.Hearth or Station.Kitchen;
+        public bool NeedsCook => At is Station.Kitchen or Station.Spit or Station.Oven or Station.Grill;
+        public bool NeedsPower => NeedsCook || Gear is VenueGear.Brewer or VenueGear.Juicer;
+        /// <summary>Hazır durur: kimse pişirmez, garson raftan alır.</summary>
+        public bool OffShelf => At is Station.Fridge or Station.Case or Station.Sweets;
+        public bool Hot => At is Station.Hearth or Station.Kitchen or Station.Oven or Station.Grill && Gear != VenueGear.Juicer;
     }
 
-    /// <summary>Kıraathanenin menüsü. Sıra kayıt biçimidir: yeni kalem sona eklenir.</summary>
+    /// <summary>Kıraathanenin ve kahvehanenin menüsü. Sıra kayıt biçimidir: yeni kalem sona eklenir.</summary>
     public static class VenueMenu
     {
         public const int Tea = 0, Coffee = 1, Oralet = 2, Linden = 3, Salep = 4, Soda = 5, Ayran = 6, Gazoz = 7, Lemonade = 8,
-            Simit = 9, Pogaca = 10, Toast = 11, Sucuk = 12, Menemen = 13, Doner = 14, Hookah = 15;
+            Simit = 9, Pogaca = 10, Toast = 11, Sucuk = 12, Menemen = 13, Doner = 14, Hookah = 15,
+            Baklava = 16, Sutlac = 17, Kunefe = 18, Pide = 19, Lahmacun = 20, Kofte = 21, Breakfast = 22, Filter = 23, Orange = 24;
 
         public static readonly MenuItem[] All =
         {
@@ -47,6 +51,15 @@ namespace Okey.Core.Career
             new MenuItem("Menemen", Station.Kitchen, VenueGear.Stove, 42, 130, 4.6f, 22, 3.2f),
             new MenuItem("Döner", Station.Spit, VenueGear.Doner, 78, 200, 2.8f, 36, 2.4f),
             new MenuItem("Nargile", Station.Hookah, VenueGear.Hookahs, 90, 350, 4.5f, 16, 3.2f),
+            new MenuItem("Baklava", Station.Sweets, VenueGear.Sweets, 44, 140, .5f, 30, .5f, 1),
+            new MenuItem("Sütlaç", Station.Sweets, VenueGear.Sweets, 30, 95, .5f, 20, .5f, 1),
+            new MenuItem("Künefe", Station.Oven, VenueGear.Oven, 56, 180, 4.2f, 22, 2.8f, 1),
+            new MenuItem("Kaşarlı pide", Station.Oven, VenueGear.Oven, 58, 185, 4.4f, 24, 3.0f, 1),
+            new MenuItem("Lahmacun", Station.Oven, VenueGear.Oven, 38, 125, 3.2f, 28, 2.4f, 1),
+            new MenuItem("Köfte ekmek", Station.Grill, VenueGear.Grill, 68, 200, 3.8f, 26, 2.8f, 1),
+            new MenuItem("Kahvaltı tabağı", Station.Kitchen, VenueGear.Stove, 72, 220, 3.8f, 20, 2.8f, 1),
+            new MenuItem("Filtre kahve", Station.Hearth, VenueGear.Brewer, 18, 80, 1.6f, 26, 1.4f, 1),
+            new MenuItem("Portakal suyu", Station.Hearth, VenueGear.Juicer, 28, 90, 1.4f, 18, 1.3f, 1),
         };
 
         public static int Count => All.Length;
@@ -58,14 +71,15 @@ namespace Okey.Core.Career
     public readonly struct Gear
     {
         public readonly string Name, Note;
-        public readonly int Price;
-        public Gear(string name, int price, string note) { Name = name; Price = price; Note = note; }
+        public readonly int Price, Kind;   // Kind: hangi mekândan başlayarak alınır
+        public Gear(string name, int price, string note, int kind = 0) { Name = name; Price = price; Note = note; Kind = kind; }
     }
 
     /// <summary>Mekâna alınan donanım: menüyü açar ya da işi kolaylaştırır. Sıra kayıt biçimidir.</summary>
     public static class VenueGear
     {
-        public const int Samovar = 0, ToastPress = 1, Stove = 2, Doner = 3, Hookahs = 4, Screen = 5, Generator = 6, Washer = 7;
+        public const int Samovar = 0, ToastPress = 1, Stove = 2, Doner = 3, Hookahs = 4, Screen = 5, Generator = 6, Washer = 7,
+            Sweets = 8, Oven = 9, Grill = 10, Brewer = 11, Juicer = 12, Curtain = 13;
 
         public static readonly Gear[] All =
         {
@@ -77,26 +91,38 @@ namespace Okey.Core.Career
             new Gear("Dev ekran", 15000, "Maç gecesi içerisi dolar"),
             new Gear("Jeneratör", 20000, "Elektrik kesilince ışık sönmez"),
             new Gear("Bulaşık makinesi", 12000, "Masalar iki kat hızlı toplanır"),
+            new Gear("Tatlı vitrini", 28000, "Baklava ve sütlaç, buz gibi camın arkasında", 1),
+            new Gear("Taş fırın", 65000, "Künefe, kaşarlı pide ve lahmacun", 1),
+            new Gear("Izgara", 32000, "Köfte ekmek. Dumanı meydana yayılır", 1),
+            new Gear("Kahve makinesi", 22000, "Menüye filtre kahve gelir", 1),
+            new Gear("Portakal sıkacağı", 9000, "Menüye taze portakal suyu gelir", 1),
+            new Gear("Dev perde", 45000, "Maç duvarda oynar, yayın gecesi daha çok insan gelir", 1),
         };
+
+        /// <summary>Bu mekânda alınabilen donanım mı?</summary>
+        public static bool For(int id, int kind) => All[id].Kind <= kind;
+        public static int CountFor(int kind) { int n = 0; for (int i = 0; i < All.Length; i++) if (For(i, kind)) n++; return n; }
     }
 
-    public enum StaffJob { Hearth, Waiter, Cook, Cashier, Cleaner, Manager }
+    public enum StaffJob { Hearth, Waiter, Cook, Cashier, Cleaner, Manager, Dealer, Lookout }
 
     public static class VenueStaff
     {
-        public static readonly string[] JobNames = { "Ocakçı", "Garson", "Aşçı", "Kasiyer", "Temizlikçi", "Müdür" };
+        public static readonly string[] JobNames = { "Ocakçı", "Garson", "Aşçı", "Kasiyer", "Temizlikçi", "Müdür", "Krupiye", "Gözcü" };
         public static readonly string[] JobNotes =
         {
             "Çayı demler, sıcak içecekleri hazırlar",
             "Siparişi masaya götürür, masayı toplar",
-            "Tost, menemen ve döner yapar",
+            "Mutfak, döner, fırın ve ızgarayı çevirir",
             "Hesabı kapıda alır, para masada kalmaz",
             "Yerleri süpürür, masaları siler",
-            "Stoku tamamlar, olayları çözer, herkesi hızlandırır"
+            "Stoku tamamlar, olayları çözer, herkesi hızlandırır",
+            "Gizli katta iki masaya bakar",
+            "Köşede bekler, polisi gelmeden haber verir"
         };
         public static readonly string[] LevelNames = { "Çırak", "Kalfa", "Usta", "Baş usta" };
         public static readonly int[] LevelWork = { 0, 150, 500, 1200 };
-        public const int PoolSize = 6, MaxSkill = 5;
+        public const int PoolSize = 6, MaxSkill = 5, CafeJobs = 6; // sonraki işler yalnız gizli katta vardır
 
         internal static readonly string[] Names =
         {

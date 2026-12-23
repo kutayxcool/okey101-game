@@ -33,6 +33,9 @@ namespace Okey.Core.Career
             D.pool ??= new List<WorkerData>();
             D.supplies ??= new List<SupplyData>();
             D.tabs ??= new List<TabData>();
+            D.rights ??= new List<int>();
+            D.cup ??= new CupData();
+            if (D.cup.playing) { D.cup.playing = false; D.cup.mine = -1; } // maç ortasında kapanmış
             D.today = Whole(D.today);
             D.last = Whole(D.last);
             D.decor ??= new DecorData();
@@ -74,7 +77,9 @@ namespace Okey.Core.Career
         public bool HasGear(int id) => (D.gear >> id & 1) != 0;
         public bool Grown(int id) => (D.grown >> id & 1) != 0;
         public bool OnMenu(int item) => D.off[item] == 0 && Unlocked(item);
-        public bool Unlocked(int item) => VenueMenu.All[item].Gear < 0 || HasGear(VenueMenu.All[item].Gear);
+        /// <summary>Bu tür bir mekânda satılabilen kalem (donanımı alınmamış olsa da).</summary>
+        public bool Sells(int item) => VenueMenu.All[item].Kind <= D.kind;
+        public bool Unlocked(int item) => Sells(item) && (VenueMenu.All[item].Gear < 0 || HasGear(VenueMenu.All[item].Gear));
 
         public int MaxTables
         {
@@ -86,7 +91,7 @@ namespace Okey.Core.Career
             }
         }
 
-        public int MaxStaff => Spec.Staff + 2 * ((D.grown & 1) + (D.grown >> 1 & 1));
+        public int MaxStaff => Spec.Staff + 2 * ((D.grown & 1) + (D.grown >> 1 & 1) + (D.grown >> 2 & 1));
 
         // ---------- Para ----------
 
@@ -182,7 +187,7 @@ namespace Okey.Core.Career
 
         public bool BuyGear(int id, out string reason)
         {
-            reason = (uint)id >= VenueGear.All.Length ? "Böyle bir donanım yok." : HasGear(id) ? "Bu zaten var." : null;
+            reason = (uint)id >= VenueGear.All.Length || !VenueGear.For(id, D.kind) ? "Böyle bir donanım yok." : HasGear(id) ? "Bu zaten var." : null;
             if (reason != null || !Pay(VenueGear.All[id].Price, VenueGear.All[id].Name, out reason)) return false;
             D.gear |= 1 << id;
             return true;
@@ -213,7 +218,8 @@ namespace Okey.Core.Career
             D.poolDay = S.Data.day;
             D.pool.Clear();
             // Her gün en az bir ocakçı ve bir garson bulunur.
-            for (int i = 0; i < VenueStaff.PoolSize; i++) D.pool.Add(Seeker(i switch { 0 => StaffJob.Hearth, 1 => StaffJob.Waiter, _ => (StaffJob)luck.Next(6) }));
+            for (int i = 0; i < VenueStaff.PoolSize; i++) D.pool.Add(Seeker(i switch { 0 => StaffJob.Hearth, 1 => StaffJob.Waiter, _ => (StaffJob)luck.Next(VenueStaff.CafeJobs) }));
+            if (HasDen) foreach (var job in new[] { StaffJob.Dealer, StaffJob.Dealer, StaffJob.Lookout }) D.pool.Add(Seeker(job));
             return D.pool;
         }
 
@@ -233,7 +239,7 @@ namespace Okey.Core.Career
         }
 
         public static int WageFor(StaffJob job, int speed, int smile) =>
-            (220 + speed * 110 + smile * 70) * (job switch { StaffJob.Manager => 180, StaffJob.Cook => 125, StaffJob.Cleaner => 75, StaffJob.Cashier => 90, _ => 100 }) / 100 / 10 * 10;
+            (220 + speed * 110 + smile * 70) * (job switch { StaffJob.Manager => 180, StaffJob.Cook => 125, StaffJob.Cleaner => 75, StaffJob.Cashier => 90, StaffJob.Dealer => 140, StaffJob.Lookout => 85, _ => 100 }) / 100 / 10 * 10;
 
         public bool Hire(WorkerData who, out string reason)
         {
@@ -283,7 +289,10 @@ namespace Okey.Core.Career
 
         public bool CanBuyDecor(int id, out string reason)
         {
-            reason = DecorShop.IsTable(id) && TableCount >= MaxTables ? $"Buraya en çok {MaxTables} masa sığar. Yer açmak için büyüt."
+            reason = DecorShop.Items[id].Price == 0 ? "Bu satılmaz."
+                : DecorShop.IsGamble(id) && !HasDen ? "Bu masa ancak gizli kata konur."
+                : DecorShop.IsGamble(id) && DenTables >= MaxDenTables ? $"Gizli kata en çok {MaxDenTables} masa sığar."
+                : DecorShop.IsTable(id) && TableCount >= MaxTables ? $"Buraya en çok {MaxTables} masa sığar. Yer açmak için büyüt."
                 : D.decor.items.Count >= MaxDecor ? "Mekân tıklım tıklım. Önce bir şeyler kaldır."
                 : S.Data.money < DecorShop.Items[id].Price ? "Paran yetmiyor." : null;
             return reason == null;
@@ -303,7 +312,7 @@ namespace Okey.Core.Career
         /// <summary>Eşyayı yarı fiyatına geri verir. Müşterisi olan masa kaldırılamaz.</summary>
         public bool SellDecor(DecorItem item, out string reason)
         {
-            reason = Busy(item) ? "Bu masada müşteri var." : null;
+            reason = Busy(item) ? "Bu masada müşteri var." : DecorShop.Items[item.id].Price == 0 ? "Bu bir hatıra, satılmaz. Başka duvara asabilirsin." : null;
             if (reason != null || !D.decor.items.Remove(item)) return false;
             S.Note("Nakit");
             S.Data.money += DecorShop.Resale(item.id);
@@ -376,6 +385,7 @@ namespace Okey.Core.Career
         internal void Morning(bool monday)
         {
             Empty();
+            NightOver();
             long sales = D.today.sales;
             EmptyTill();
             var book = D.today;
@@ -407,7 +417,7 @@ namespace Okey.Core.Career
                 }
             }
             CollectTabs(book);
-            D.earned += sales - book.wages - book.spent - book.fines;
+            D.earned += sales + book.den - book.wages - book.spent - book.fines;
             D.last = book;
             D.today = new DayBook { ratingWas = (int)D.rating };
             D.day = S.Data.day;
@@ -415,6 +425,7 @@ namespace Okey.Core.Career
             D.dirt = Math.Max(0, D.dirt - (HasJob(StaffJob.Cleaner) ? 60 : 0));
             if (Sealed || !RunsAlone) D.open = false;
             PlanTrouble();
+            PlanStar();
         }
 
         /// <summary>Kira iki haftadır ödenmedi: ödenene kadar açılamaz.</summary>
@@ -439,6 +450,7 @@ namespace Okey.Core.Career
             int worst = -1;
             for (int i = 0; i < b.missed.Length; i++) if (b.missed[i] > 2 && (worst < 0 || b.missed[i] > b.missed[worst])) worst = i;
             if (worst >= 0) text += $" {VenueMenu.All[worst].Name} bittiği için {b.missed[worst]} kişi başka şey istedi.";
+            if (b.den != 0) text += b.den > 0 ? $" Gizli kat {b.den:N0} bıraktı." : $" Gizli kat {-b.den:N0} zarar etti.";
             if (b.wages > 0) text += $" Yevmiyeler {b.wages:N0}.";
             foreach (var n in b.notes) text += " " + n;
             return text;

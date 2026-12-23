@@ -5,7 +5,7 @@ namespace Okey.Core.Career
 {
     public enum DecorFace { Floor, Wall, Ceiling, Lamp, Curtain, Sign, Front, Uniform }
     public enum DecorMount { Floor, Wall, Rug }
-    public enum DecorGroup { Table, Rug, Picture, Ornament, Plant, Light, Seat }
+    public enum DecorGroup { Table, Rug, Picture, Ornament, Plant, Light, Seat, Gamble }
 
     /// <summary>Yüzeyin bir biçimi. Renkler oyuncu kendi rengini seçene kadar geçerlidir.</summary>
     public readonly struct FaceStyle
@@ -24,10 +24,12 @@ namespace Okey.Core.Career
         public readonly float Wide, Deep;       // kapladığı yer (duvardakinde en ve boy)
         public readonly int Hue, Hue2;          // -1: boyanmaz
         public readonly int Styles;             // seçilebilen biçim sayısı (en az 1)
+        public readonly int Kind;               // hangi mekândan başlayarak satılır (VenueKind)
+        public readonly bool Airy;              // yalnız açık havaya konur
 
-        public DecorGood(string name, DecorGroup group, DecorMount mount, int price, float wide, float deep, int hue = -1, int hue2 = -1, int styles = 1)
+        public DecorGood(string name, DecorGroup group, DecorMount mount, int price, float wide, float deep, int hue = -1, int hue2 = -1, int styles = 1, int kind = 0, bool airy = false)
         {
-            Name = name; Group = group; Mount = mount; Price = price; Wide = wide; Deep = deep; Hue = hue; Hue2 = hue2; Styles = styles;
+            Name = name; Group = group; Mount = mount; Price = price; Wide = wide; Deep = deep; Hue = hue; Hue2 = hue2; Styles = styles; Kind = kind; Airy = airy;
         }
     }
 
@@ -39,7 +41,7 @@ namespace Okey.Core.Career
     {
         public const int FaceCount = 8;
         public static readonly string[] FaceNames = { "Zemin", "Duvar", "Tavan", "Lamba", "Perde", "Tabela", "Dış cephe", "İşçi kıyafeti" };
-        public static readonly string[] GroupNames = { "Masalar", "Halılar", "Duvar", "Süsler", "Bitkiler", "Işıklar", "Oturma" };
+        public static readonly string[] GroupNames = { "Masalar", "Halılar", "Duvar", "Süsler", "Bitkiler", "Işıklar", "Oturma", "Kumar masaları" };
 
         public static readonly FaceStyle[][] Faces =
         {
@@ -96,7 +98,7 @@ namespace Okey.Core.Career
         public static readonly string[] RugNames = { "Uşak", "Kilim", "Çizgili", "Düz", "Baklava dilimi", "Osmanlı bahçesi" };
         public static readonly string[] MusicNames = { "Radyo kapalı", "Eski plak", "Boğaz havası", "Yavaş caz", "Kına gecesi", "Gece yolu" };
 
-        public const int CardTable = 0, FirstTables = 5;
+        public const int CardTable = 0, FirstTables = 5, Blackjack = 35, Roulette = 36, Poker = 37, Barbut = 38, Signed = 39;
 
         public static readonly DecorGood[] Items =
         {
@@ -136,9 +138,24 @@ namespace Okey.Core.Career
             new DecorGood("Berjer", DecorGroup.Seat, DecorMount.Floor, 3200, .85f, .85f, 0x2a5a4a, 0x4a2c18),
             new DecorGood("Sehpa", DecorGroup.Seat, DecorMount.Floor, 900, .6f, .6f, 0x5a3820),
             new DecorGood("Puf", DecorGroup.Seat, DecorMount.Floor, 600, .5f, .5f, 0xb8662a),
+            // Kumar masaları yalnız gizli kata konur.
+            new DecorGood("Yirmibir masası", DecorGroup.Gamble, DecorMount.Floor, 32000, 2.6f, 2.5f, 0x1f5a3a, 0x4a2414, kind: 1),
+            new DecorGood("Rulet masası", DecorGroup.Gamble, DecorMount.Floor, 60000, 3.5f, 2.6f, 0x1f5a3a, 0x4a2414, kind: 1),
+            new DecorGood("Poker masası", DecorGroup.Gamble, DecorMount.Floor, 38000, 3.1f, 2.5f, 0x1f4a6a, 0x3a1c12, kind: 1),
+            new DecorGood("Barbut masası", DecorGroup.Gamble, DecorMount.Floor, 24000, 2.6f, 2.1f, 0x6a1c28, 0x4a2414, kind: 1),
+            // Satılmaz: ünlü müdavimler bırakır.
+            new DecorGood("İmzalı fotoğraf", DecorGroup.Picture, DecorMount.Wall, 0, .5f, .64f, 0x1c1814, -1, 6, 1),
+            new DecorGood("Ferforje masa", DecorGroup.Table, DecorMount.Floor, 2400, 2.0f, 2.0f, 0xe8e2d4, 0x24282a, ChairStyles, 1),
+            new DecorGood("Şemsiyeli masa", DecorGroup.Table, DecorMount.Floor, 3400, 2.2f, 2.2f, 0xb8303a, 0x8a5a30, ChairStyles, 1, true),
+            new DecorGood("Bahçe ısıtıcısı", DecorGroup.Light, DecorMount.Floor, 3800, .6f, .6f, 0xb8bcc2, kind: 1, airy: true),
+            new DecorGood("Zeytin ağacı", DecorGroup.Plant, DecorMount.Floor, 2600, .9f, .9f, 0xb86a42, kind: 1),
+            new DecorGood("Yer feneri", DecorGroup.Light, DecorMount.Floor, 900, .36f, .36f, 0x24282a, kind: 1),
         };
 
         public static bool IsTable(int id) => (uint)id < Items.Length && Items[id].Group == DecorGroup.Table;
+        public static bool IsGamble(int id) => (uint)id < Items.Length && Items[id].Group == DecorGroup.Gamble;
+        /// <summary>Katalogda bu tür mekâna gösterilir mi?</summary>
+        public static bool For(int id, int kind) => Items[id].Kind <= kind && Items[id].Price > 0;
 
         /// <summary>Hazır renkler; yanında serbest renk seçici vardır.</summary>
         public static readonly int[] Swatches =
@@ -148,11 +165,19 @@ namespace Okey.Core.Career
         };
 
         /// <summary>Boş dükkânın ilk hâli: eski boya, beş masa ve bir takvim yerine tablo.</summary>
-        internal static void Furnish(DecorData d, IReadOnlyList<(float x, float z)> spots)
+        internal static void Furnish(DecorData d, IReadOnlyList<(float x, float z)> spots, int kind = 0)
         {
             if (d.ready) return;
             d.ready = true;
             for (int f = 0; f < FaceCount; f++) { d.hue[f] = d.hue2[f] = -1; d.owned[f] = 1; }
+            if (kind == (int)VenueKind.Kahvehane)
+            {
+                // Meydandaki eski kahvehane daha derli topludur: parke, lambri, emaye lamba ve ahşap cephe.
+                void Face(DecorFace f, int style) { d.style[(int)f] = style; d.owned[(int)f] |= 1 << style; }
+                Face(DecorFace.Floor, 1); Face(DecorFace.Wall, 2); Face(DecorFace.Lamp, 1); Face(DecorFace.Sign, 2); Face(DecorFace.Front, 3);
+                for (int i = 0; i < spots.Count; i++) d.items.Add(new DecorItem { id = i % 3 == 1 ? 1 : i % 3 == 2 ? 2 : CardTable, x = spots[i].x, z = spots[i].z, yaw = i * 90 % 180, style = i % 3 == 0 ? 0 : 2 });
+                return;
+            }
             for (int i = 0; i < spots.Count; i++) d.items.Add(new DecorItem { id = i % 2 == 0 ? 3 : CardTable, x = spots[i].x, z = spots[i].z, yaw = i * 90 % 180 });
         }
 

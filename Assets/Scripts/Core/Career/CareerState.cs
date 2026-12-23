@@ -211,6 +211,14 @@ namespace Okey.Core.Career
         {
             if (!Seated) return 0;
             int stake = Data.pendingStake;
+            if (CupSeat != null)
+            {
+                // Turnuva maçında bahis yoktur; ortaya konan geri döner, sonuç tabloya yazılır.
+                Data.money += stake;
+                Data.pendingStake = 0;
+                CupOver(net > 0);
+                return 0;
+            }
             Data.money = Math.Max(0, Data.money + stake + (long)net);
             Data.pendingStake = 0;
             if (net > 0) { Data.wins++; Data.won += net; }
@@ -223,6 +231,13 @@ namespace Okey.Core.Career
         public void Forfeit()
         {
             if (!Seated) return;
+            if (CupSeat != null)
+            {
+                Data.money += Data.pendingStake;
+                Data.pendingStake = 0;
+                CupOver(false);
+                return;
+            }
             Data.lost += Data.pendingStake;
             Data.pendingStake = 0;
             Note("Yarım kalan masa");
@@ -234,9 +249,12 @@ namespace Okey.Core.Career
         public void Refund(int game)
         {
             if (!Seated) return;
+            int took = CupSeat != null ? CupMinutes(game) : Duration(game);
+            CupSeat?.CupSit(false);
+            CupSeat = null;
             Data.money += Data.pendingStake;
             Data.pendingStake = 0;
-            Data.minute = Math.Max(RestedMinute, Data.minute - Duration(game));
+            Data.minute = Math.Max(RestedMinute, Data.minute - took);
             Data.games = Math.Max(0, Data.games - 1);
             if (IsDice(game)) Data.diceToday = Math.Max(0, Data.diceToday - 1);
         }

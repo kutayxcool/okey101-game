@@ -30,13 +30,14 @@ namespace Okey.Core.Career
         public int[] sold = new int[VenueMenu.Count];
         public int[] missed = new int[VenueMenu.Count];    // stokta yokken sorulan
         public List<string> notes = new List<string>();
+        public long den;                                   // gizli katın o geceki kazancı
     }
 
     [Serializable]
     public sealed class DecorItem
     {
         public int id;                                     // DecorShop.Items sırası
-        public int level;                                  // 0 zemin kat, 1 üst kat
+        public int level;                                  // 0 zemin kat, 1 üst kat ya da teras, 2 gizli kat
         public float x, y, z, yaw;                         // mekânın yerelinde
         public int hue = -1, hue2 = -1;                    // 0xRRGGBB, -1: eşyanın kendi rengi
         public int style;                                  // masada sandalye, tabloda resim, halıda desen
@@ -83,6 +84,32 @@ namespace Okey.Core.Career
         public int racketDay;                              // haraççıların bir daha gelemeyeceği gün
         public long earned;                                // açıldığından beri kazandırdığı
         public DecorData decor = new DecorData();
+        // Kahvehane: yayın hakları, turnuva, ünlü müdavimler ve gizli kat.
+        public List<int> rights = new List<int>();         // alınan maç yayınları (MatchDay.Id)
+        public CupData cup = new CupData();
+        public int stars;                                  // imzalı fotoğrafı duvarda olanlar (bit)
+        public int starWho = -1, starStep, starDay = -9;   // bu akşam gelecek ünlü, aşaması, son geldiği gün
+        public float starAt, starGlow;                     // geleceği an; geldiği duyulunca süren kalabalığın sonu
+        public bool denOn, denHidden;                      // gizli kat çalışıyor; masalar okey masasına dönük
+        public int denTier, denSealed = -1;                // bahis boyu; mühürlü olduğu son gün
+        public float heat;                                 // polisin ilgisi, 0–100
+        public float raidAt; public int raidStep;          // bu geceki baskın
+    }
+
+    /// <summary>Bir turnuva: sekiz kişi, üç tur. Oyuncu katılırsa sırası 0'dır.</summary>
+    [Serializable]
+    public sealed class CupData
+    {
+        public bool playing;                               // oyuncu maçta; kayıt böyle açılırsa maç hükmen kaybedilir
+        public int day = -1, game, fee, extra;
+        public bool joined, started, over;
+        public string[] names = new string[0];
+        public int[] skill = new int[0];
+        public int[] wins = new int[0];                    // yedi maçın galibi: 0–3 çeyrek, 4–5 yarı, 6 final (-1: oynanmadı)
+        public int round;                                  // 0 çeyrek, 1 yarı, 2 final
+        public float roundAt;                              // turun başladığı an
+        public int mine;                                   // oyuncunun bu turdaki maçı: 0 oynanmadı, 1 kazandı, -1 kaybetti
+        public int last = -9;                              // son turnuvanın günü
     }
 
     /// <summary>Satın alınabilen bir dükkân.</summary>
@@ -110,6 +137,7 @@ namespace Okey.Core.Career
         public int Bills;                  // haftalık elektrik, su ve vergi
         public float Demand = 1;           // semtin kalabalığı
         public int Staff;                  // baştaki kadro sınırı
+        public float[] Pull = new float[0]; // büyütmelerin kalabalığa katkısı
 
         public static readonly VenueSpec[] All =
         {
@@ -127,6 +155,18 @@ namespace Okey.Core.Career
                 {
                     ("Yan dükkân", 90000, 4, "Aradaki duvar kalkar, dört masalık yer açılır"),
                     ("Üst kat", 130000, 6, "Merdiven açılır, altı masalık ikinci kat")
+                }
+            },
+            new VenueSpec
+            {
+                Kind = "Kahvehane", Price = 1000000, Bills = 4000, Staff = 12, Demand = 1.25f, Pull = new[] { .22f, .28f, 0 },
+                Shops = new[] { new ShopSpec("Çınaraltı köşesi", 16000, 1.15f, 12, -6.4f, -6.4f, 6.6f, "Meydanın baş köşesi, çınarın tam karşısı. Yıllardır kapalı duruyordu.") },
+                Titles = new[] { "Çınaraltı Kahvehanesi", "Meydan Kahvehanesi", "Yedi Tepe Kahvehanesi" },
+                Grow = new[]
+                {
+                    ("Bahçe", 220000, 8, "Kapının önünde sekiz masalık bahçe, akşam ışıkları yanar"),
+                    ("Teras", 280000, 10, "Damda, meydana bakan on masalık çardaklı teras"),
+                    ("Gizli kat", 450000, 0, "Kitaplığın arkasından inilir. Kumar döner, polis koklar")
                 }
             }
         };

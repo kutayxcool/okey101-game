@@ -36,6 +36,7 @@ namespace Okey.Core.Career
             if (S.Data.day <= D.boughtDay || luck.Next(100) >= TroubleOdds) return;
             bool weekend = S.Data.day % 7 >= 4, threat = S.Data.day >= D.racketDay && S.Data.day > D.boughtDay + 3;
             int roll = luck.Next(100);
+            if (D.kind == (int)VenueKind.Kahvehane) weekend = false; // maçlar yayın takvimindedir
             Plan(roll < 20 ? VenueTrouble.Inspector : roll < 42 ? VenueTrouble.Fight : roll < 58 ? weekend ? VenueTrouble.Derby : VenueTrouble.Blackout
                 : roll < 70 ? VenueTrouble.Blackout : roll < 86 || !threat ? VenueTrouble.Tab : VenueTrouble.Racket);
         }

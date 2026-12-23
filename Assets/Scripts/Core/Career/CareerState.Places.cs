@@ -3,7 +3,7 @@ using System;
 namespace Okey.Core.Career
 {
     /// <summary>Otobüsle gidilen semtler.</summary>
-    public enum CareerPlace { Home, Beylerbeyi, RiskRich }
+    public enum CareerPlace { Home, Beylerbeyi, RiskRich, Meydan }
 
     /// <summary>Oyun oynanan yerler. Alt kat Beylerbeyi'nin altındadır; Own oyuncunun kendi mekânıdır.</summary>
     public enum CareerVenue { Cicek, Beylerbeyi, Cellar, RiskRich, RiskVip, Own }
@@ -15,7 +15,7 @@ namespace Okey.Core.Career
         public const int NightStart = 24 * 60;          // bu saatten sonra otobüs yok
         public const int CasinoEntry = 100000;          // Risk - Rich'e ilk girişte cepte görülmesi gereken para
 
-        public static readonly string[] PlaceNames = { "Bizim Sokak", "Beylerbeyi Kahvehanesi", "Risk - Rich" };
+        public static readonly string[] PlaceNames = { "Bizim Sokak", "Beylerbeyi Kahvehanesi", "Risk - Rich", "Çınaraltı Meydanı" };
         public static readonly string[] VenueNames =
             { "Çiçek Kıraathanesi", "Beylerbeyi Kahvehanesi", "Beylerbeyi'nin alt katı", "Risk - Rich", "Risk - Rich VIP", "Senin mekânın" };
 
@@ -31,11 +31,11 @@ namespace Okey.Core.Career
             new[] { RoomRules.Blackjack, RoomRules.Poker, RoomRules.Roulette },
             new[] { RoomRules.Blackjack, RoomRules.Poker, RoomRules.Roulette },
             new[] { RoomRules.Blackjack, RoomRules.Poker, RoomRules.Roulette },
-            new[] { RoomRules.Okey, RoomRules.Pisti, RoomRules.Batak, RoomRules.Tavla, RoomRules.Satranc, RoomRules.Dama, RoomRules.BuyukZar, RoomRules.Barbut }
+            new[] { RoomRules.Okey, RoomRules.Pisti, RoomRules.Batak, RoomRules.Tavla, RoomRules.Satranc, RoomRules.Dama, RoomRules.BuyukZar, RoomRules.Barbut, RoomRules.Poker }
         };
 
-        /// <summary>Oyuncunun kendi masasında kurabildiği oyunlar.</summary>
-        public static int[] OwnGames => Offered[(int)CareerVenue.Own];
+        /// <summary>Oyuncunun kendi masasında kurabildiği oyunlar. Poker yalnız gizli kattadır.</summary>
+        public static readonly int[] OwnGames = { RoomRules.Okey, RoomRules.Pisti, RoomRules.Batak, RoomRules.Tavla, RoomRules.Satranc, RoomRules.Dama, RoomRules.BuyukZar, RoomRules.Barbut };
 
         public static bool Offers(CareerVenue venue, int game) => Array.IndexOf(Offered[(int)venue], game) >= 0;
         public CareerPlace Place => (CareerPlace)Math.Max(0, Math.Min(PlaceNames.Length - 1, Data.place));
@@ -88,11 +88,13 @@ namespace Okey.Core.Career
         public bool BusRuns => Data.minute < NightStart;
         public bool OwnsCar => Owns(CareerGoods.Car);
 
-        /// <summary>Ev ile Beylerbeyi 20, ev ile Risk - Rich 40, ikisinin arası 30 dakika. Araba ve taksi dörtte bir daha hızlı.</summary>
+        /// <summary>Ev ile Beylerbeyi 20, ev ile Risk - Rich 40, ikisinin arası 30 dakika; meydan eve 15, Beylerbeyi'ne 25, Risk - Rich'e 35. Araba ve taksi dörtte bir daha hızlı.</summary>
         public static int RideMinutes(CareerPlace from, CareerPlace to, bool fast)
         {
             if (from == to) return 0;
-            int m = from != CareerPlace.Home && to != CareerPlace.Home ? 30 : from == CareerPlace.RiskRich || to == CareerPlace.RiskRich ? 40 : 20;
+            bool Between(CareerPlace a, CareerPlace b) => from == a && to == b || from == b && to == a;
+            int m = Between(CareerPlace.Meydan, CareerPlace.Home) ? 15 : Between(CareerPlace.Meydan, CareerPlace.Beylerbeyi) ? 25 : Between(CareerPlace.Meydan, CareerPlace.RiskRich) ? 35
+                : from != CareerPlace.Home && to != CareerPlace.Home ? 30 : from == CareerPlace.RiskRich || to == CareerPlace.RiskRich ? 40 : 20;
             return fast ? m * 3 / 4 : m;
         }
 

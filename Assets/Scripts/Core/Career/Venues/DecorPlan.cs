@@ -8,7 +8,8 @@ namespace Okey.Core.Career
     {
         public readonly int Level;
         public readonly float X0, X1, Z0, Z1;
-        public FloorBox(int level, float x0, float x1, float z0, float z1) { Level = level; X0 = x0; X1 = x1; Z0 = z0; Z1 = z1; }
+        public readonly bool Sky;                  // açık hava
+        public FloorBox(int level, float x0, float x1, float z0, float z1, bool sky = false) { Level = level; X0 = x0; X1 = x1; Z0 = z0; Z1 = z1; Sky = sky; }
         public bool Holds(float x, float z) => x >= X0 && x <= X1 && z >= Z0 && z <= Z1;
     }
 
@@ -39,11 +40,60 @@ namespace Okey.Core.Career
         public readonly List<WallSpan> Walls = new List<WallSpan>();
 
         public const float Depth = 11.7f, HallEnd = -8.3f, Front = -.35f, StairWide = 1.25f;
+        public const int Roof = 1, Cellar = 2;                 // kahvehanede 1 teras, 2 gizli kat
+        public const float GardenFrom = 1.0f, GardenTo = 6.3f; // kahvehanenin bahçesi
+        /// <summary>Gizli katın kolonları (x, z).</summary>
+        public static readonly (float x, float z)[] Pillars = { (-2.1f, -6), (2.4f, -6) };
         public static float DoorX(ShopSpec s) => s.Right - 2.05f;
 
-        /// <summary>Oyuncunun kıraathanesi: ana dükkân, alınmışsa yan dükkân ve üst kat.</summary>
+        /// <summary>Katın zemininin yüksekliği.</summary>
+        public static float Height(int level) => level == Cellar ? -3.5f : level * 3.5f;
+
+        static DecorPlan Cafe(VenueData v, ShopSpec s)
+        {
+            var p = new DecorPlan();
+            bool garden = (v.grown & 1) != 0, roof = (v.grown & 2) != 0, den = (v.grown & 4) != 0;
+            float left = s.Left, right = s.Right, door = DoorX(s);
+            p.Floors.Add(new FloorBox(0, left, right, HallEnd, Front));
+            p.Kept.Add(new FloorBox(0, door - .75f, door + .75f, -1.6f, 0));
+            p.Kept.Add(new FloorBox(0, right - StairWide - .05f, right, HallEnd, -2.3f));
+            p.Kept.Add(new FloorBox(0, left, right, HallEnd, HallEnd + .75f));
+            p.Kept.Add(new FloorBox(0, left, left + 1.15f, HallEnd, HallEnd + 2.0f));             // kitaplığın önü
+            var windows = new List<(float, float, float, float)> { (door - .8f, door + .8f, 0, 2.6f) };
+            foreach (var (a, b) in Windows(s, false)) windows.Add((a, b, .6f, 2.7f));
+            p.Walls.Add(new WallSpan { AlongX = true, At = Front + .05f, From = left, To = right, Yaw = 180, Holes = windows.ToArray() });
+            p.Walls.Add(new WallSpan { At = left + .001f, From = HallEnd + 2, To = Front, Yaw = 90 });
+            p.Walls.Add(new WallSpan { At = right - .001f, From = -2.3f, To = Front, Yaw = -90 });
+            if (garden)
+            {
+                p.Floors.Add(new FloorBox(0, left + .15f, right - .15f, GardenFrom, GardenTo, true));
+                p.Kept.Add(new FloorBox(0, door - .75f, door + .75f, 0, GardenTo + .3f));
+            }
+            if (roof)
+            {
+                p.Floors.Add(new FloorBox(Roof, left + .25f, right - .25f, -Depth + .3f, Front - .1f, true));
+                p.Kept.Add(new FloorBox(Roof, right - StairWide - .35f, right, HallEnd - 1.3f, -2.0f));  // merdiven kulesi
+                p.Kept.Add(new FloorBox(Roof, right - StairWide - 1.5f, right - StairWide - .3f, HallEnd - 1.3f, HallEnd + .1f)); // kulenin kapısı
+            }
+            if (den)
+            {
+                const float back = -Depth + .2f, front = -.5f;
+                p.Floors.Add(new FloorBox(Cellar, left + .15f, right - .15f, back, front));
+                p.Kept.Add(new FloorBox(Cellar, left, left + 1.5f, -1.8f, 0));                      // merdivenin ağzı
+                p.Kept.Add(new FloorBox(Cellar, right - 1.75f, right, back, back + 3.0f));          // kasa ve içki tezgâhı
+                foreach (var (x, z) in Pillars) p.Kept.Add(new FloorBox(Cellar, x - .3f, x + .3f, z - .3f, z + .3f));
+                p.Walls.Add(new WallSpan { Level = Cellar, AlongX = true, At = back + .001f, From = left + .15f, To = right - 1.75f, Yaw = 0, High = 2.7f });
+                p.Walls.Add(new WallSpan { Level = Cellar, AlongX = true, At = front - .001f, From = left + 1.5f, To = right - .15f, Yaw = 180, High = 2.7f });
+                p.Walls.Add(new WallSpan { Level = Cellar, At = left + .151f, From = back, To = -1.8f, Yaw = 90, High = 2.7f });
+                p.Walls.Add(new WallSpan { Level = Cellar, At = right - .151f, From = back + 3, To = front, Yaw = -90, High = 2.7f });
+            }
+            return p;
+        }
+
+        /// <summary>Oyuncunun mekânı: kıraathanede ana dükkân, yan dükkân ve üst kat; kahvehanede salon, bahçe, teras ve gizli kat.</summary>
         public static DecorPlan Of(VenueData v)
         {
+            if (v.kind == (int)VenueKind.Kahvehane) return Cafe(v, VenueSpec.All[v.kind].Shops[v.shop]);
             var p = new DecorPlan();
             var s = VenueSpec.All[v.kind].Shops[v.shop];
             bool side = (v.grown & 1) != 0, upper = (v.grown & 2) != 0;
@@ -153,10 +203,14 @@ namespace Okey.Core.Career
             Corners(item, Slack, x, z);
             for (int k = 0; k < 4; k++)
             {
-                bool inside = false;
-                foreach (var f in Floors) inside |= f.Level == item.level && f.Holds(x[k], z[k]);
+                bool inside = false, sky = false;
+                foreach (var f in Floors)
+                    if (f.Level == item.level && f.Holds(x[k], z[k])) { inside = true; sky |= f.Sky; }
                 if (!inside) { reason = "Duvara giriyor."; return false; }
+                if (good.Airy && !sky) { reason = "Bu yalnız açık havaya, bahçeye ya da terasa konur."; return false; }
             }
+            if (good.Group == DecorGroup.Gamble && item.level != Cellar) { reason = "Kumar masası göz önünde durmaz, gizli kata koy."; return false; }
+            if (good.Group == DecorGroup.Table && item.level == Cellar) { reason = "Gizli kata yalnız kumar masası konur."; return false; }
             if (good.Mount == DecorMount.Rug)
             {
                 foreach (var b in Kept) if (b.Level == item.level && b.Level == 1 && Over(b, x, z)) { reason = "Merdiven boşluğu orada."; return false; }

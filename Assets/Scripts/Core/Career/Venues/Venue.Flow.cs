@@ -5,7 +5,7 @@ namespace Okey.Core.Career
 {
     public enum GuestStep { Walking, Deciding, Waiting, Carried, Having, Done, Angry }
     public enum StaffTask { Idle, Brew, Make, Carry, Clear, Sweep, Calm }
-    public enum VenueNews { PartyIn, Asked, Served, Angry, Paid, PartyOut, Turned, Brewed, Supplies, LevelUp, Trouble, Over, Closed }
+    public enum VenueNews { PartyIn, Asked, Served, Angry, Paid, PartyOut, Turned, Brewed, Supplies, LevelUp, Trouble, Over, Closed, Match, Goal, Cup, Star, Den }
 
     public sealed class Guest
     {
@@ -26,6 +26,7 @@ namespace Okey.Core.Career
         public readonly List<Guest> Guests = new List<Guest>();
         public float Arrives, Leaves;    // masaya vardıkları an; kapıdan çıkacakları an (0: oturuyorlar)
         public bool Fighting;
+        public int Star = -1;            // ünlü müdavim (VenueStars.All sırası)
         public bool Leaving => Leaves > 0;
     }
 
@@ -151,6 +152,7 @@ namespace Okey.Core.Career
                 Tell(VenueNews.Closed, null, 0, "Başında kimse kalmayınca kepenk indi.");
             }
             TroubleStep(dt);
+            if (D.kind == (int)VenueKind.Kahvehane) { MatchStep(); CupStep(); StarStep(); DenStep(dt); }
             if (D.open)
             {
                 if (luck.NextDouble() < Traffic * dt) Arrive();
@@ -202,6 +204,7 @@ namespace Okey.Core.Career
                 float have = 0, all = 0;
                 for (int i = 0; i < VenueMenu.Count; i++)
                 {
+                    if (!Sells(i)) continue;
                     all += VenueMenu.All[i].Wish;
                     if (OnMenu(i) && (D.stock[i] > 0 || i == VenueMenu.Tea && D.pot > 0)) have += VenueMenu.All[i].Wish;
                 }
@@ -213,17 +216,28 @@ namespace Okey.Core.Career
         public static float PriceDraw(float level) => (float)Math.Max(.1, Math.Min(1.3, 1.5 - .5 * Math.Pow(level, 1.7)));
 
         /// <summary>Dakikada gelen grup sayısı.</summary>
-        public float Traffic => Spec.Demand * Shop.Demand * Crowd(Minute / 60) * (S.Data.day % 7 >= 5 ? 1.2f : 1) * (.35f + .9f * D.rating / 100)
+        public float Traffic => Spec.Demand * Shop.Demand * RoomPull * NightPull * Crowd(Minute / 60) * (S.Data.day % 7 >= 5 ? 1.2f : 1) * (.35f + .9f * D.rating / 100)
             * PriceDraw(PriceLevel) * Variety * (1 + .06f * S.Title) * TroubleDraw / 7.5f;
 
-        void Arrive()
+        VenueTable FreeTable()
         {
-            int size = luck.Next(20) switch { < 5 => 1, < 12 => 2, < 15 => 3, _ => 4 };
             VenueTable free = null;
             int seen = 0;
             foreach (var t in tables)
                 if (t.Guests == null && !t.Dirty && luck.Next(++seen) == 0) free = t;
+            return free;
+        }
+
+        void Arrive()
+        {
+            int size = luck.Next(20) switch { < 5 => 1, < 12 => 2, < 15 => 3, _ => 4 };
+            var free = FreeTable();
             if (free == null) { D.today.turned++; Tell(VenueNews.Turned); return; }
+            Seat(free, size);
+        }
+
+        Party Seat(VenueTable free, int size)
+        {
             var p = new Party { Id = ++nextParty, Table = free, Arrives = D.clock + WalkMinutes };
             for (int i = 0; i < size; i++)
                 p.Guests.Add(new Guest { Seat = size == 2 ? i * 2 : i, Face = luck.Next(1000), Until = p.Arrives + .5f + (float)luck.NextDouble() * 2 });
@@ -232,6 +246,7 @@ namespace Okey.Core.Career
             D.today.guests += size;
             D.dirt = Math.Min(100, D.dirt + size * .22f);
             Tell(VenueNews.PartyIn, free, size);
+            return p;
         }
 
         // ---------- Müşteri ----------
@@ -273,7 +288,7 @@ namespace Okey.Core.Career
         // Sipariş: pahalı ve biten kalem daha az istenir.
         void Ask(Party p, Guest g)
         {
-            int pick = Choose(false);
+            int pick = p.Star >= 0 ? StarPick(p, g) : Choose(false);
             if (pick < 0) { g.Mood = 0; Storm(p, g); return; }
             if (!Has(pick))
             {
@@ -311,8 +326,10 @@ namespace Okey.Core.Career
         {
             if (!OnMenu(i) || stocked && !Has(i) || Dark && VenueMenu.All[i].NeedsPower) return 0;
             float level = (float)D.price[i] / VenueMenu.All[i].Price, hour = Minute / 60;
-            bool meal = VenueMenu.All[i].At is Station.Kitchen or Station.Spit, bun = VenueMenu.All[i].At == Station.Case;
-            float when = meal ? hour is > 11.5f and < 14.5f or > 18 and < 21 ? 1.6f : .7f : bun && hour < 11 ? 2 : 1;
+            var at = VenueMenu.All[i].At;
+            float when = i == VenueMenu.Breakfast ? hour < 12 ? 2.4f : .3f
+                : VenueMenu.All[i].NeedsCook ? hour is > 11.5f and < 14.5f or > 18 and < 21 ? 1.6f : .7f
+                : at == Station.Case && hour < 11 ? 2 : at == Station.Sweets && hour > 14 ? 1.4f : 1;
             return VenueMenu.All[i].Wish * when * Math.Max(.08f, 1.7f - .7f * level);
         }
 
@@ -353,6 +370,7 @@ namespace Okey.Core.Career
                 bill += g.Bill;
                 if (g.Step == GuestStep.Done) Rate(g.Mood - Math.Max(0, D.dirt - 20) * .5f, 1);
             }
+            if (p.Star >= 0) StarLeaves(p);
             p.Leaves = D.clock + WalkMinutes;
             p.Table.Dirty = true;
             if (HasJob(StaffJob.Cashier)) { bill += bill * 3 / 100; D.till += bill; }
@@ -559,7 +577,7 @@ namespace Okey.Core.Career
                 {
                     if (g.Step != GuestStep.Waiting || first != null && g.Since >= first.Since) continue;
                     var it = VenueMenu.All[g.Item];
-                    if (it.At is Station.Fridge or Station.Case || it.NeedsCook != cook || Dark && it.NeedsPower) continue;
+                    if (it.OffShelf || it.NeedsCook != cook || Dark && it.NeedsPower) continue;
                     if (g.Item == VenueMenu.Tea ? D.pot == 0 : D.stock[g.Item] == 0) continue;
                     int making = Ready[g.Item];
                     foreach (var o in crew) if (o.Task == StaffTask.Make && o.Item == g.Item) making++;
@@ -572,7 +590,7 @@ namespace Okey.Core.Career
             return true;
         }
 
-        bool Handy(int item) => Ready[item] > 0 || VenueMenu.All[item].At is Station.Fridge or Station.Case && D.stock[item] > 0;
+        bool Handy(int item) => Ready[item] > 0 || VenueMenu.All[item].OffShelf && D.stock[item] > 0;
 
         bool CarryNext(Worker w)
         {
