@@ -103,7 +103,7 @@ namespace Okey.Core.Career
 
         // ---------- Krupiyeli kart masaları (bakara, üç kart poker, kart savaşı) ----------
 
-        public static readonly int[] TableBets = { 1000, 2500, 5000, 10000, 25000, 50000 };
+        public static readonly int[] TableBets = { 250, 500, 1000, 2500, 5000, 10000, 25000, 50000 };
         long standStart;
         int standPeak;
         bool standing;

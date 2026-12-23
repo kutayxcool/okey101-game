@@ -274,11 +274,12 @@ namespace Okey.Game
             Instantiate(sessionPrefab).GetComponent<NetworkObject>().Spawn();
         }
 
-        /// <summary>Kurucunun "Yeni Maç" düğmeleri: kariyerde önce yeni bahis cepten çıkar.</summary>
-        internal void NewMatch()
+        /// <summary>Kurucunun "Yeni Maç" düğmeleri: kariyerde önce yeni bahis cepten çıkar. Bahis 0 ise öncekiyle oynanır.</summary>
+        internal void NewMatch(int stake = 0)
         {
-            if (!link || CareerMode.AtTable && !CareerMode.Rematch()) return;
-            link.Send(Intent.NewMatch);
+            if (stake <= 0 && CareerMode.AtTable) stake = CareerMode.State.Data.lastStake;
+            if (!link || CareerMode.AtTable && !CareerMode.Rematch(stake)) return;
+            link.Send(Intent.NewMatch, stake);
         }
 
         /// <summary>Online (Masa Kodu) via Unity Relay. Reuses the same NGO host/client + Session flow as LAN.</summary>

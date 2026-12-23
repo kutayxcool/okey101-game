@@ -48,7 +48,8 @@ namespace Okey.Game
         }
         static AudioClip[] wood, cloth;
 
-        float DieSize => game == RoomRules.Tavla ? .024f : .026f;
+        // Gerçek zardan iri: karşı koltuğun attığı da okunsun.
+        float DieSize => game == RoomRules.Tavla ? .038f : .070f;
 
         // Fildişi zar: yuvarlatılmış gövde ve kakma noktalar. Yüz düzeni: +Y 1, -Y 6, +Z 2, -Z 5, +X 3, -X 4.
         Die NewDie(Vector3 pos)
@@ -56,12 +57,15 @@ namespace Okey.Game
             float s = DieSize;
             var body = Root(root, "Zar", pos);
             var face = Root(body, "Yüzler");
-            var cube = Box(face, default, Vector3.one * s * .94f, 0xf3ecdc);
-            cube.GetComponent<Renderer>().sharedMaterial = Paint(0xf3ecdc);
-            // Yuvarlak kenar izlenimi: üç eksende biraz daha ince ikinci kutular.
-            Box(face, default, new Vector3(s, s * .8f, s * .8f), 0xf3ecdc);
-            Box(face, default, new Vector3(s * .8f, s, s * .8f), 0xf3ecdc);
-            Box(face, default, new Vector3(s * .8f, s * .8f, s), 0xf3ecdc);
+            var cube = Root(face, "Gövde");
+            cube.localScale = Vector3.one * s;
+            cube.gameObject.AddComponent<MeshFilter>().sharedMesh = dieMesh ? dieMesh : dieMesh = RoundedCube(.14f, 5);
+            if (!ivory)
+            {
+                ivory = new Material(Paint(0xf3ecdc)) { name = "Fildişi" };
+                ivory.SetFloat("_Smoothness", .62f);
+            }
+            cube.gameObject.AddComponent<MeshRenderer>().sharedMaterial = ivory;
             var pips = new (Vector3 n, Vector3 u, Vector3 v, int count)[]
             {
                 (Vector3.up, Vector3.right, Vector3.forward, 1), (Vector3.down, Vector3.right, Vector3.forward, 6),
@@ -71,10 +75,56 @@ namespace Okey.Game
             foreach (var (n, u, v, count) in pips)
                 foreach (var (a, b) in PipLayout(count))
                 {
-                    var p = Part(face, PrimitiveType.Cylinder, n * s * .5f + (u * a + v * b) * s * .27f, new Vector3(s * .17f, .00025f, s * .17f), count == 1 ? 0x9c1c1c : 0x1a1410);
+                    var p = Part(face, PrimitiveType.Cylinder, n * s * .5f + (u * a + v * b) * s * .255f, new Vector3(s * (count == 1 ? .26f : .185f), .00025f, s * (count == 1 ? .26f : .185f)), count == 1 ? 0x9c1c1c : 0x1a1410);
                     p.localRotation = Quaternion.FromToRotation(Vector3.up, n);
                 }
             return new Die { body = body, face = face };
+        }
+
+        static Mesh dieMesh;
+        static Material ivory;
+
+        // Kenarları yuvarlatılmış birim küp: yüzeydeki her nokta içteki küçük küpten yarıçap kadar dışarı itilir.
+        static Mesh RoundedCube(float radius, int round)
+        {
+            float flat = .5f - radius;
+            var line = new List<float>();
+            for (int i = 0; i <= round; i++) line.Add(-flat - radius * Mathf.Tan((1 - i / (float)round) * Mathf.PI * .25f));
+            for (int i = 0; i <= round; i++) line.Add(-line[round - i]);
+            int n = line.Count;
+            var points = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var faces = new List<int>();
+            foreach (var up in new[] { Vector3.up, Vector3.down, Vector3.left, Vector3.right, Vector3.forward, Vector3.back })
+            {
+                var side = new Vector3(up.y, up.z, up.x);
+                var along = Vector3.Cross(up, side);
+                int start = points.Count;
+                foreach (float a in line)
+                    foreach (float b in line)
+                    {
+                        var p = up * .5f + side * a + along * b;
+                        var core = new Vector3(Mathf.Clamp(p.x, -flat, flat), Mathf.Clamp(p.y, -flat, flat), Mathf.Clamp(p.z, -flat, flat));
+                        var normal = (p - core).normalized;
+                        points.Add(core + normal * radius);
+                        normals.Add(normal);
+                    }
+                for (int i = 0; i + 1 < n; i++)
+                    for (int j = 0; j + 1 < n; j++)
+                    {
+                        int k = start + i * n + j;
+                        faces.AddRange(new[] { k, k + n, k + 1, k + 1, k + n, k + n + 1 });
+                    }
+            }
+            var mesh = new Mesh { name = "Zar" };
+            mesh.SetVertices(points);
+            mesh.SetNormals(normals);
+            mesh.SetTriangles(faces, 0);
+            // Üçgenlerin yönü dışarı baksın.
+            var sample = Vector3.Cross(points[faces[1]] - points[faces[0]], points[faces[2]] - points[faces[0]]);
+            if (Vector3.Dot(sample, normals[0]) < 0) { faces.Reverse(); mesh.SetTriangles(faces, 0); }
+            mesh.RecalculateBounds();
+            return mesh;
         }
 
         static IEnumerable<(float, float)> PipLayout(int n) => n switch

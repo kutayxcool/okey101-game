@@ -545,22 +545,33 @@ namespace Okey.Game
         {
             yield return new WaitForSeconds(delay);
             var s = CareerMode.State;
+            string why = null;
             if (!CareerMode.AtTable || s.Seated) yield break;
             HideCareerResult();
-            careerBar = Surface(careerRoot, 0, 0, 820, 54, "0C100EF4", radius: 14, rimHex: net > 0 ? "7CE6B8AA" : "F5C47866", shadow: true, gradient: .04f);
+            var spot = careerRunner.Tables[careerRunner.Table];
+            int min = s.MinStakeAt(spot.Venue), max = (int)Math.Min(s.StakeCap(spot.Game), s.Money);
+            bool again = !careerRunner.CupTable && s.CanPlay(spot.Game, min, out why, spot.Venue);
+            careerBar = Surface(careerRoot, 0, 0, 860, careerRunner.CupTable ? 54 : 108, "0C100EF4", radius: 14, rimHex: net > 0 ? "7CE6B8AA" : "F5C47866", shadow: true, gradient: .04f);
             careerBar.anchorMin = careerBar.anchorMax = careerBar.pivot = new Vector2(.5f, 0);
             careerBar.anchoredPosition = new Vector2(0, 12);
             careerBar.GetComponent<Image>().raycastTarget = true;
             var text = Label(careerBar, careerRunner.CupTable ? $"{careerRunner.CupLine}     Saat {s.Clock}" : (net > 0 ? $"Kazandın  +{Cash(net)}" : net < 0 ? $"Kaybettin  -{Cash(-net)}" : "Bahsini geri aldın") +
-                (careerRunner.LastFame > 0 ? $"  ·  +{careerRunner.LastFame} ün" : "") + $"     Cebinde {Cash(s.Money)}     Saat {s.Clock}", -180, 0, 15, 430, net > 0 ? "9BE3B0" : net < 0 ? "FF9E94" : HudText, 40, FontStyle.Bold);
-            text.alignment = TextAnchor.MiddleLeft;
+                (careerRunner.LastFame > 0 ? $"  ·  +{careerRunner.LastFame} ün" : "") + $"     Cebinde {Cash(s.Money)}     Saat {s.Clock}", careerRunner.CupTable ? -200 : 0, careerRunner.CupTable ? 0 : 29, 16, careerRunner.CupTable ? 430 : 820, net > 0 ? "9BE3B0" : net < 0 ? "FF9E94" : HudText, 40, FontStyle.Bold);
+            text.alignment = careerRunner.CupTable ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter;
             if (careerRunner.CupTable)
             {
                 Action(careerBar, "Salona Dön", 0, () => app.Leave(), x: 300, w: 180, bg: Pine, h: 36, accentHex: null, fontSize: 15);
                 yield break;
             }
-            Action(careerBar, $"Bir Maç Daha ({Cash(s.Data.lastStake)})", 0, app.NewMatch, x: 144, w: 210, bg: Pine, h: 36, accentHex: null, fontSize: 14);
-            Action(careerBar, "Masadan Kalk", 0, () => app.Leave(), x: 326, w: 140, bg: Crimson, h: 36, accentHex: null, fontSize: 14);
+            // Yeni maçın bahsi burada değişir; masadan kalkmaya gerek yok.
+            if (again)
+            {
+                app.casinoChip = Mathf.Clamp(s.Data.lastStake, min, max);
+                AmountPicker(careerBar, -186, -20, 460, min, max, "Bahis", max < s.Money ? "masa sınırı" : "cebin", Cash);
+                Action(careerBar, "Bir Maç Daha", -20, () => app.NewMatch(app.casinoChip), x: 144, w: 180, bg: Pine, h: 42, accentHex: null, fontSize: 16);
+            }
+            else Label(careerBar, why, -130, -20, 15, 560, "FFC98A", 40, FontStyle.Bold);
+            Action(careerBar, "Masadan Kalk", -20, () => app.Leave(), x: 332, w: 170, bg: Crimson, h: 42, accentHex: null, fontSize: 16);
         }
 
         internal void HideCareerResult()

@@ -773,6 +773,47 @@ namespace Okey.Tests
         }
 
         [Test]
+        public void HostCanChangeTheStakeForTheNextDiceMatch()
+        {
+            var seen = new Output();
+            var table = new Match(seen, RuleMode.Strict, Difficulty.Normal, new Random(3), new RoomRules { Game = RoomRules.BuyukZar, Stake = 100 });
+            Assert.True(table.Join(0, "A", 0));
+            Assert.True(table.Join(1, "B", 0));
+            table.Handle(0, new Command { kind = Intent.Start });
+            Assert.AreEqual(100, seen.views[0].parlor.stake);
+
+            table.Handle(0, new Command { kind = Intent.NewMatch, value = 5000 });
+            Assert.AreEqual(100, seen.views[0].parlor.stake, "Maç sürerken bahis değişmez");
+            for (int i = 0; i < 400 && seen.views[0].parlor.winners.Length == 0; i++)
+            {
+                int turn = seen.views[0].parlor.turnSeat;
+                if (turn is 0 or 1) table.Handle(turn, new Command { kind = Intent.DiceRoll });
+                seen.Now += 3f;
+                table.Tick(false);
+            }
+            Assert.AreEqual(1, seen.views[0].parlor.winners.Length);
+            seen.Now += 5f;
+            table.Tick(false);
+
+            int wallet = seen.views[0].chairs[0].wallet;
+            table.Handle(1, new Command { kind = Intent.NewMatch, value = 2000 });
+            Assert.AreEqual(1, seen.views[0].parlor.winners.Length, "Yeni maçı yalnız kurucu açar");
+            table.Handle(0, new Command { kind = Intent.NewMatch, value = 750 });
+            Assert.AreEqual(750, seen.views[0].parlor.stake);
+            Assert.AreEqual(wallet - 750, seen.views[0].chairs[0].wallet);
+            Assert.AreEqual(3000, seen.views[0].parlor.pot);
+        }
+
+        [Test]
+        public void TableKeepsTheOpponentSkillOfTheRoom()
+        {
+            var rules = new RoomRules { Game = RoomRules.Satranc, Skill = 1 };
+            var table = new Match(new Output(), RuleMode.Strict, Difficulty.Normal, new Random(3), rules);
+            var copy = (RoomRules)typeof(Match).GetField("rules", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(table);
+            Assert.AreEqual(1, copy.Skill, "Kariyerdeki rakibin gücü masaya geçmeli");
+        }
+
+        [Test]
         public void PistiStakeDeductsAndSettlesAtMatchEnd()
         {
             var pOut = new Output();

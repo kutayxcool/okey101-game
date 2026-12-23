@@ -84,7 +84,7 @@ namespace Okey.Game
                     break;
             }
             NoteLabel(card, about, 0, rules.Game == RoomRules.Batak ? 98 : 140, 16, 556, NotebookMuted, 54, FontStyle.Bold);
-            if ((RoomRules.IsDiceGame(rules.Game) || RoomRules.IsBoardGame(rules.Game)) && rules.Stake <= 0) rules.Stake = 500;
+            if ((RoomRules.IsDiceGame(rules.Game) || RoomRules.IsBoardGame(rules.Game)) && rules.Stake <= 0) rules.Stake = ParlorHost.MinStake;
         }
 
         internal string ParlorLobbyLine(Snapshot v) => RoomRules.GameNames[v.game] +
@@ -116,7 +116,8 @@ namespace Okey.Game
             next.gameObject.SetActive(false);
             if (p.winners.Length == 0) pendingJack = -1;
             string key = ParlorBarKey(v);
-            if (key != parlorKey) { parlorKey = key; BuildParlorBar(v); }
+            // Aynı durumda yeni bir masaya oturulduysa çubuk eski sayfayla birlikte silinmiştir, yeniden kurulur.
+            if (key != parlorKey || !parlorBar) { parlorKey = key; BuildParlorBar(v); }
             if (parlorInfo) parlorInfo.text = ParlorContext(v);
         }
 
@@ -293,7 +294,15 @@ namespace Okey.Game
                 resignArmed = false;
                 // Kariyerde maç sonunu kariyerin kendi sonuç çubuğu gösterir.
                 if (CareerMode.AtTable) { parlorBar.gameObject.SetActive(false); return; }
-                if (app.Host) Action(parlorBar, "Yeni Maç", -20, () => { konkenGroups.Clear(); app.NewMatch(); }, 0, 220, Go, 42, null, 17);
+                if (app.Host)
+                {
+                    int max = Mathf.Clamp(v.chairs[me].wallet, ParlorHost.MinStake, ParlorHost.MaxStake);
+                    app.casinoChip = Mathf.Clamp(p.stake, ParlorHost.MinStake, max);
+                    AmountPicker(parlorBar, boardGame ? -132 : -210, boardGame ? -16 : -20, boardGame ? 360 : 440, ParlorHost.MinStake, max);
+                    Action(parlorBar, "Yeni Maç", boardGame ? -16 : -20, () => { konkenGroups.Clear(); app.NewMatch(app.casinoChip); }, boardGame ? 120 : 120, boardGame ? 126 : 190, Go, 42, null, 16);
+                    Action(parlorBar, "Masadan Kalk", boardGame ? -16 : -20, () => app.Leave(), boardGame ? 256 : 330, boardGame ? 130 : 190, Warn, 42, null, 16);
+                }
+                else Action(parlorBar, "Masadan Kalk", -20, () => app.Leave(), 0, 220, Warn, 42, null, 16);
                 return;
             }
             if (RoomRules.IsDiceGame(v.game)) { BuildDiceBar(v); return; }

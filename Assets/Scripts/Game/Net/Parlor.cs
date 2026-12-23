@@ -54,7 +54,7 @@ namespace Okey.Game
     {
         public const float BotDelayMin = .8f, BotDelayMax = 1.6f, TrickShow = 1.5f, HandPause = 8f;
         public const int BotBank = 1_000_000;
-        public const int MinStake = 500; // kart ve zar masalarında en az masa bahsi (para limiti)
+        public const int MinStake = 100, MaxStake = 100000; // kart ve zar masalarının para sınırı
         // İstemcide ses ve söz için olay kodları (CardEventKind + 1).
         public static int Cue(CardEventKind k) => (int)k + 1;
 
@@ -156,6 +156,7 @@ namespace Okey.Game
 
         bool HandOverNow => batak?.Stage == BatakStage.HandOver || king?.Stage == KingStage.HandOver ||
             pis?.Stage == PisStage.HandOver || konken?.Stage == KonkenStage.HandOver || DiceHandOver;
+        public bool MatchOver => MatchOverNow;
         bool MatchOverNow => batak?.Stage == BatakStage.MatchOver || king?.Stage == KingStage.MatchOver ||
             pis?.Stage == PisStage.MatchOver || konken?.Stage == KonkenStage.MatchOver || boardGame?.Over == true || DiceMatchOver;
         bool TrickComplete => batak != null ? batak.TrickComplete : king != null && king.TrickComplete;

@@ -83,6 +83,7 @@ namespace Okey.Game
             if (Runs("gece")) yield return Nights();
             if (Runs("un")) yield return Fame();
             if (part == "hile") yield return Cheats();
+            if (part == "zar") yield return DiceTable();
             if (Runs("beyler")) yield return Beyler();
             if (Runs("isler")) yield return Errands();
             if (Runs("mudavim")) yield return RegularTables();
@@ -104,6 +105,7 @@ namespace Okey.Game
                 yield return new WaitForSecondsRealtime(1);
                 yield return Shot("61_zor_oynayis");
             }
+            if (part == "zar") yield return DiceRoom();
             Debug.Log($"OKEY kariyer denemesi bitti hata={errors}");
             yield return new WaitForSecondsRealtime(1);
             Application.Quit();

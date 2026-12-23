@@ -22,7 +22,7 @@ namespace Okey.Core.Career
         // Açılış ve kapanış, günün 08:00'inden sayılan dakikayla (24:00'ten sonra artmaya devam eder).
         static readonly (int open, int close)[] Hours =
             { (0, CloseMinute), (0, CloseMinute), (18 * 60, 28 * 60), (20 * 60, 29 * 60), (20 * 60, 29 * 60), (0, CloseMinute) };
-        static readonly int[] MinStakes = { MinStake, MinStake, 1000, 1000, 10000, MinStake };
+        static readonly int[] MinStakes = { MinStake, MinStake, 250, 500, 5000, MinStake };
 
         static readonly int[][] Offered =
         {

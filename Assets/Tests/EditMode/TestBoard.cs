@@ -119,6 +119,16 @@ namespace Okey.Tests
         }
 
         [Test]
+        public void EasyChessBotSometimesFallsForAGuardedPawn()
+        {
+            // d5'teki piyonu e6 korur: alan vezirini kaptırır. Kolay rakip arada bu tuzağa düşer, en güçlüsü hiç düşmez.
+            int Falls(int level) => Enumerable.Range(0, 60).Count(seed => ChessBot.Choose(new ChessBoard("4k3/8/4p3/3p4/8/8/3Q4/4K3 w - - 0 1"), level, new Random(seed))
+                == BoardGame.EncodeMove(Sq("d2"), Sq("d5")));
+            Assert.That(Falls(0), Is.InRange(4, 50));
+            Assert.AreEqual(0, Falls(5));
+        }
+
+        [Test]
         public void StrongChessBotBeatsWeakOne()
         {
             int points = 0;
@@ -128,7 +138,7 @@ namespace Okey.Tests
                 var r = new Random(5 + i);
                 while (!g.Over && g.Plies < 300)
                 {
-                    int m = ChessBot.Choose(g.Position, g.Turn == 0 ? 3 : 0, r);
+                    int m = ChessBot.Choose(g.Position, g.Turn == 0 ? 4 : 0, r);
                     var (from, to, promote) = BoardGame.DecodeMove(m);
                     Assert.IsTrue(g.Move(g.Turn, from, to, promote), g.LastError);
                 }

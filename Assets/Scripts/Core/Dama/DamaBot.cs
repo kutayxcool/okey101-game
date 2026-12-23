@@ -5,7 +5,7 @@ using Okey.Core.Bot;
 namespace Okey.Core.Dama
 {
     /// <summary>
-    /// Türk Daması yapay zekâsı: Alpha-Beta budamalı Minimax (Orta: derinlik 4, Zor: derinlik 5).
+    /// Türk Daması yapay zekâsı: Alpha-Beta budamalı Minimax (güç 0..5).
     /// Her turu tam yeme zinciri olarak değerlendirir; taş sayısı, Dama değeri, terfi ilerlemesi ve hareketlilik puanlanır.
     /// </summary>
     public static class DamaBot
@@ -18,7 +18,19 @@ namespace Okey.Core.Dama
         static readonly int[] BlackAdvanceBonus = { 0, 58, 38, 24, 14, 6, 0, 0 };
         static readonly int[] ColBonus = { 0, 3, 6, 8, 8, 6, 3, 0 };
 
-        public static DamaTurnMove ChooseMove(DamaGame game, Difficulty difficulty = Difficulty.Normal, Random random = null)
+        // Güç başına: kaç hamle ileri baktığı, değerlendirme hatası (taş = 100) ve gözden kaçırma olasılığı.
+        static readonly (int depth, int noise, double miss)[] Levels =
+        {
+            (1, 30, .20), (1, 22, .08), (2, 24, .16), (2, 14, .07), (3, 12, .06), (3, 6, .02)
+        };
+
+        /// <summary>Oda zorluğunun 0..5 güçteki karşılığı.</summary>
+        public static int LevelFor(Difficulty d) => d == Difficulty.Easy ? 0 : d == Difficulty.Hard ? 4 : 2;
+
+        public static DamaTurnMove ChooseMove(DamaGame game, Difficulty difficulty = Difficulty.Normal, Random random = null) =>
+            ChooseMove(game, LevelFor(difficulty), random);
+
+        public static DamaTurnMove ChooseMove(DamaGame game, int level, Random random = null)
         {
             if (game == null || game.Stage != DamaStage.Playing) return null;
             var moves = game.GetLegalTurnMoves();
@@ -26,44 +38,30 @@ namespace Okey.Core.Dama
             if (moves.Count == 1) return moves[0];
 
             int side = game.Turn;
-            int depth = difficulty switch
-            {
-                Difficulty.Easy => 2,
-                Difficulty.Hard => 5,
-                _ => 4
-            };
-
-            if (difficulty == Difficulty.Easy && random != null && random.Next(4) == 0)
-                return moves[random.Next(moves.Count)];
-
+            var (depth, noise, miss) = Levels[Math.Max(0, Math.Min(Levels.Length - 1, level))];
             var board = game.CopyBoard();
             OrderMoves(moves, board, side);
 
-            int bestScore = int.MinValue + 1;
-            var bestMoves = new List<DamaTurnMove>(4);
-            int alpha = int.MinValue + 1;
-            const int beta = int.MaxValue - 1;
-
-            for (int i = 0; i < moves.Count; i++)
+            const int far = int.MaxValue - 1;
+            int bestScore = int.MinValue, alpha = -far;
+            var best = moves[0];
+            foreach (var move in moves)
             {
-                var move = moves[i];
                 var next = ApplyTurnClone(board, side, move);
-                int score = -Negamax(next, 1 - side, depth - 1, -beta, -alpha, game.MaxCaptureRule, game.OneVsOneDraw, 1);
-                if (score > bestScore)
-                {
-                    bestScore = score;
-                    bestMoves.Clear();
-                    bestMoves.Add(move);
-                }
-                else if (score == bestScore)
-                {
-                    bestMoves.Add(move);
-                }
+                // Hata payı olan bot her hamlenin gerçek değerini bilmeli; kusursuz bot aramayı daraltır.
+                int score = -Negamax(next, 1 - side, depth, -far, random == null ? -alpha : far, game.MaxCaptureRule, game.OneVsOneDraw, 1);
                 if (score > alpha) alpha = score;
+                if (random != null)
+                {
+                    // Gözden kaçırma: rakibin cevabını düşünmeden yalnız kendi hamlesine bakar.
+                    if (random.NextDouble() < miss) score = Evaluate(next, side);
+                    score = score * 4 + random.Next(-noise * 4, noise * 4 + 4); // eşit hamlelerden rastgele biri
+                }
+                if (score <= bestScore) continue;
+                bestScore = score;
+                best = move;
             }
-
-            if (bestMoves.Count == 0) return moves[0];
-            return random != null && bestMoves.Count > 1 ? bestMoves[random.Next(bestMoves.Count)] : bestMoves[0];
+            return best;
         }
 
         static int Negamax(DamaPiece[] board, int side, int depth, int alpha, int beta, bool maxCapture, bool oneVsOneDraw, int ply)

@@ -1516,19 +1516,20 @@ namespace Okey.Game
                 // Masa Bahsi (kumar masalarında bahis oyunun kendisi; burada sorulmaz)
                 if (!casinoHost)
                 {
-                // Kart ve zar masalarında para hep konur: en az 500 (masa limiti).
-                int minStep = parlorHost ? 1 : 0;
-                int initStep = Mathf.Clamp(Mathf.RoundToInt(rules.Stake / 500f), minStep, 20);
-                rules.Stake = initStep * 500;
+                // Kart ve zar masalarında para hep konur, en azı masa sınırıdır.
+                var steps = RoomRules.StakePresets;
+                int minStep = parlorHost ? 1 : 0, initStep = steps.Length - 1;
+                while (initStep > minStep && steps[initStep] > rules.Stake) initStep--;
+                rules.Stake = steps[initStep];
                 NoteSlider(card, "Masa Bahsi (Kişi Başı)", 0, 24, 548, 62,
-                    min: minStep, max: 20f, initial: initStep, wholeNumbers: true,
+                    min: minStep, max: steps.Length - 1, initial: initStep, wholeNumbers: true,
                     formatValue: v =>
                     {
-                        int amt = Mathf.RoundToInt(v) * 500;
+                        int amt = steps[Mathf.RoundToInt(v)];
                         int mult = pistiHost && !rules.PistiFour ? 2 : parlorHost ? RoomRules.SeatsFor(rules.Game) : 4;
                         return amt <= 0 ? "Bahissiz ($0)" : $"{FormatMoney(amt)} (Pot: {FormatMoney(amt * mult)})";
                     },
-                    onChanged: v => rules.Stake = Mathf.RoundToInt(v) * 500,
+                    onChanged: v => rules.Stake = steps[Mathf.RoundToInt(v)],
                     fillHex: "175C36");
                 }
 

@@ -89,7 +89,7 @@ namespace Okey.Core.Career
     /// </summary>
     public sealed partial class CareerState
     {
-        public const int StartMoney = 1000, DailyMoney = 1000, WeeklyDebt = 25000, Weeks = 4, MinStake = 500, MaxStake = 100000;
+        public const int StartMoney = 1000, DailyMoney = 1000, WeeklyDebt = 25000, Weeks = 4, MinStake = 100, MaxStake = 100000;
         public static readonly int[] HardDebts = { 25000, 40000, 60000, 100000 };
         public const int WakeMinute = 8 * 60;      // sabah 08:00
         public const int RestedMinute = 7 * 60;    // sağlam yatakta uyuyan bir saat erken kalkar
@@ -168,9 +168,9 @@ namespace Okey.Core.Career
 
         public static readonly string[] SkillNames = { "Yeni öğreniyor", "Acemi", "Orta", "İyi", "Usta", "Çok usta" };
 
-        /// <summary>Satranç rakibinin gücü (ChessBot): boş masaya her gün başka biri oturur, müdavim rövanşa çalışıp gelir.</summary>
+        /// <summary>Satranç ve dama rakibinin gücü: boş masaya her gün başka biri oturur, müdavim rövanşa çalışıp gelir.</summary>
         public int OpponentSkill(int game, int regular, bool asRematch) =>
-            game != RoomRules.Satranc ? -1 : regular >= 0 ? asRematch ? 5 : 4 : 1 + (Data.day * 5 + 1) % 3;
+            !RoomRules.HasSkill(game) ? -1 : regular >= 0 ? asRematch ? 4 : 3 : (Data.day * 5 + 1) % 3;
 
         /// <summary>Bu bahisle masaya oturulabilir mi? Oturulamıyorsa sebebini söyler.</summary>
         public bool CanPlay(int game, int stake, out string reason, CareerVenue venue = CareerVenue.Cicek)

@@ -6,7 +6,7 @@ namespace Okey.Core
     public sealed class RoomRules
     {
         public const int MaxRounds = 7;
-        public static readonly int[] StakePresets = { 0, 500, 1000, 2500, 5000, 10000 };
+        public static readonly int[] StakePresets = { 0, 100, 250, 500, 1000, 2500, 5000, 10000 };
 
         private int rounds = 5;
         private int stake = 1000;
@@ -52,6 +52,8 @@ namespace Okey.Core
         public static bool IsParlorGame(int game) => game >= Batak && game <= Tavla || game == Satranc;
         public static bool IsDiceGame(int game) => game >= BuyukZar && game <= Tavla;
         public static bool IsBoardGame(int game) => game == Satranc;
+        /// <summary>Rakibin gücü kişiye göre ayarlanabilen (0..5) oyunlar.</summary>
+        public static bool HasSkill(int game) => game is Satranc or Dama;
         public bool IsDama => game == Dama;
         public static bool IsDamaGame(int game) => game == Dama;
         // Türk Daması kuralları: varsayılan resmi kurallar (en çok taş alma zorunlu, 1'e 1 otomatik beraberlik).
@@ -63,11 +65,9 @@ namespace Okey.Core
         public const int MaxSeats = 6;
 
         // Kumar masaları: masa limiti (en düşük bahis ya da poker büyük körü) ve poker türü.
-        public static readonly int[] CasinoLimits = { 100, 500, 1000, 5000 };
-        /// <summary>Kariyerdeki VIP salonun masa limiti; oda kurarken seçilmez.</summary>
-        public const int VipLimit = 10000;
+        public static readonly int[] CasinoLimits = { 100, 250, 500, 1000, 5000 };
         private int casinoLimit = 100;
-        public int CasinoLimit { get => casinoLimit; set => casinoLimit = value == VipLimit || CasinoLimits.Contains(value) ? value : CasinoLimits[0]; }
+        public int CasinoLimit { get => casinoLimit; set => casinoLimit = CasinoLimits.Contains(value) ? value : CasinoLimits[0]; }
         public bool PokerTournament { get; set; }
         // Tahta oyunlarında bot gücü 0..5 (kariyerde rakibe göre değişir); -1 ise bot zorluğundan gelir.
         public int Skill { get; set; } = -1;

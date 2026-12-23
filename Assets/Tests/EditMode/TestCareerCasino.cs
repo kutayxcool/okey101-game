@@ -25,12 +25,12 @@ namespace Okey.Tests
         [Test]
         public void CasinoTableNeedsHoursAndMoney()
         {
-            var c = Down(3999);
+            var c = Down(999);
             Assert.IsTrue(c.CanJoin(RoomRules.Blackjack, CareerVenue.Cellar, out _));
-            Assert.IsFalse(c.CanJoin(RoomRules.Poker, CareerVenue.Cellar, out _), "Pokere 4.000 gerekir");
+            Assert.IsFalse(c.CanJoin(RoomRules.Poker, CareerVenue.Cellar, out _), "Pokere 1.000 gerekir");
             Assert.IsFalse(c.CanJoin(RoomRules.Okey, CareerVenue.Cellar, out _));
             Assert.IsFalse(c.CanJoin(RoomRules.Roulette, CareerVenue.Beylerbeyi, out _), "Üst katta rulet yok");
-            c.Data.money = 999;
+            c.Data.money = 249;
             Assert.IsFalse(c.CanJoin(RoomRules.Roulette, CareerVenue.Cellar, out _));
             c.Data.money = 5000;
             c.Data.minute = 17 * 60;
@@ -45,7 +45,7 @@ namespace Okey.Tests
             var rules = c.CasinoRules(RoomRules.Poker, CareerVenue.Cellar);
             var table = new PokerGame(new Random(1), rules.PokerTournament, Math.Max(20, rules.CasinoLimit / 5));
             Assert.AreEqual(c.CasinoMinimum(RoomRules.Poker, CareerVenue.Cellar), table.MinBuyIn);
-            Assert.AreEqual(1000, c.CasinoRules(RoomRules.Blackjack, CareerVenue.Cellar).CasinoLimit);
+            Assert.AreEqual(250, c.CasinoRules(RoomRules.Blackjack, CareerVenue.Cellar).CasinoLimit);
             Assert.IsTrue(rules.IsCasino);
         }
 

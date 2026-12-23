@@ -15,7 +15,7 @@ namespace Okey.Core.Career
 
         public static RoomRules CupRules(int game, int skill)
         {
-            var r = RulesFor(game, CupToken, game == RoomRules.Satranc ? Math.Max(1, Math.Min(5, skill)) : -1);
+            var r = RulesFor(game, CupToken, RoomRules.HasSkill(game) ? Math.Max(0, Math.Min(4, skill - 1)) : -1);
             r.Rounds = 1;
             r.PistiTarget = 51;
             return r;

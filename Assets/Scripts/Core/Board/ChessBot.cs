@@ -4,20 +4,21 @@ using Okey.Core.Bot;
 namespace Okey.Core.Board
 {
     /// <summary>
-    /// Satranç rakibi: yinelemeli derinleşen alfa-beta. Güç 0..5; düşük güç az bakar ve değerlendirmesine hata katar.
+    /// Satranç rakibi: yinelemeli derinleşen alfa-beta. Güç 0..5; düşük güç az bakar, değerlendirmesine hata katar ve arada
+    /// rakibin cevabını gözden kaçırır.
     /// Konumun kopyasıyla çalışır, bu yüzden ayrı iş parçacığında çağrılabilir.
     /// </summary>
     public sealed class ChessBot
     {
         const int Mate = 100000, MaxPly = 40;
-        // Güç başına: derinlik, düğüm sınırı, değerlendirme hatası (yüzde piyon), dalgınlık olasılığı.
-        static readonly (int depth, int nodes, int noise, double slip)[] Levels =
+        // Güç başına: derinlik, düğüm sınırı, değerlendirme hatası, gözden kaçırma olasılığı ve bir gafın en çok kaça patladığı (yüzde piyon).
+        static readonly (int depth, int nodes, int noise, double miss, int worst)[] Levels =
         {
-            (1, 4000, 120, .30), (2, 12000, 70, .14), (3, 40000, 35, .06), (4, 120000, 15, .02), (6, 350000, 5, 0), (8, 900000, 0, 0)
+            (1, 4000, 110, .75, 900), (1, 4000, 90, .55, 700), (1, 4000, 70, .38, 550), (2, 12000, 55, .22, 450), (2, 12000, 40, .10, 350), (3, 40000, 20, .03, 250)
         };
         static readonly int[] Worth = { 0, 100, 320, 330, 500, 900, 0 };
 
-        public static int LevelFor(Difficulty d) => d == Difficulty.Easy ? 1 : d == Difficulty.Hard ? 4 : 3;
+        public static int LevelFor(Difficulty d) => d == Difficulty.Easy ? 0 : d == Difficulty.Hard ? 4 : 2;
 
         readonly ChessBoard board;
         readonly int[][] lists = new int[MaxPly + 2][];
@@ -38,7 +39,7 @@ namespace Okey.Core.Board
 
         int Pick(int level, Random random)
         {
-            var (depth, limit, noise, slip) = Levels[Math.Max(0, Math.Min(Levels.Length - 1, level))];
+            var (depth, limit, noise, miss, worst) = Levels[Math.Max(0, Math.Min(Levels.Length - 1, level))];
             var moves = board.LegalMoves();
             if (moves.Count == 0) return -1;
             if (moves.Count == 1) return Encode(moves[0]);
@@ -68,15 +69,25 @@ namespace Okey.Core.Board
                 if (alpha > Mate - 100 || alpha < -Mate + 100) break;
             }
             if (noise == 0) return Encode(best);
-            // Dalgınlık: iyi görünen birkaç hamleden biri. Mat ve taş kaybı farkı büyükse yine de görür.
-            if (random.NextDouble() < slip) return Encode(order[random.Next(Math.Min(4, order.Length))]);
             int top = 0, topValue = int.MinValue;
             for (int i = 0; i < order.Length; i++)
             {
-                int v = value[i] + random.Next(-noise, noise + 1);
+                int v = value[i];
+                // Gözden kaçırma: hamleye yalnız kendi gözüyle bakar, rakibin cevabını görmez. İnsan gibi taş kaptırır, fırsat atlar.
+                if (random.NextDouble() < miss) v = Glance(order[i], v, worst);
+                v += random.Next(-noise, noise + 1);
                 if (v > topValue) { topValue = v; top = i; }
             }
             return Encode(order[top]);
+        }
+
+        // Hamleden sonraki görüntü, rakibin cevabı düşünülmeden. Veziri kaptırmak ya da matı görmemek daha seyrek olur.
+        int Glance(int move, int real, int worst)
+        {
+            board.Make(move);
+            int seen = -Evaluate();
+            board.Unmake();
+            return Math.Max(real - worst, Math.Min(real + worst, seen));
         }
 
         static int Encode(int m) => BoardGame.EncodeMove(ChessBoard.From(m), ChessBoard.To(m), ChessBoard.Promotion(m));

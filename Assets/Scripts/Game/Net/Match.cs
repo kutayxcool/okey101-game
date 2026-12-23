@@ -88,7 +88,7 @@ namespace Okey.Game
                 TableSpot = rules.TableSpot, TurnSeconds = rules.TurnSeconds, HouseRules = rules.HouseRules,
                 Game = rules.Game, PistiTarget = rules.PistiTarget, PistiFour = rules.PistiFour,
                 CasinoLimit = rules.CasinoLimit, PokerTournament = rules.PokerTournament,
-                BatakVariant = rules.BatakVariant, BatakHands = rules.BatakHands,
+                BatakVariant = rules.BatakVariant, BatakHands = rules.BatakHands, Skill = rules.Skill,
                 DamaMaxCapture = rules.DamaMaxCapture, DamaOneVsOneDraw = rules.DamaOneVsOneDraw,
                 PartnerDoubling = rules.Teams && rules.Doubling && rules.PartnerDoubling
             };
@@ -171,6 +171,12 @@ namespace Okey.Game
                 seats[s] = new Chair { name = "Bot · " + Avatars.BotNames[avatar],
                     bot = true, avatar = avatar, look = Cosmetics.Random(new Random(avatar * 7919 + s)) }; // Ayrı kaynak: dağıtımın rastgele akışını değiştirmez.
             }
+        }
+
+        /// <summary>Kurucu yeni maçı başka bahisle açabilir. 0 gönderirse eski bahis kalır; bahissiz masa bahissiz kalır.</summary>
+        void Restake(int stake)
+        {
+            if (stake > 0 && rules.Stake > 0) rules.Stake = Math.Max(ParlorHost.MinStake, Math.Min(ParlorHost.MaxStake, stake));
         }
 
         void Deal(bool newMatch = false)
@@ -357,7 +363,9 @@ namespace Okey.Game
                         if (parlor.Handle(s, cmd, session.Now)) Publish();
                         return;
                     case Intent.NewMatch:
-                        if (IsHostSeat(s) && parlor.Handle(s, cmd, session.Now)) Publish();
+                        if (!IsHostSeat(s) || !parlor.MatchOver) return;
+                        Restake(cmd.value);
+                        if (parlor.Handle(s, cmd, session.Now)) Publish();
                         return;
                     case Intent.ServeTea: case Intent.Prop: case Intent.SmokeRing: case Intent.CemalReply: case Intent.Emote:
                     case Intent.Reach: case Intent.Radio: case Intent.StubCigarette: case Intent.FlickCigarette:
@@ -392,7 +400,9 @@ namespace Okey.Game
                         return;
                     case Intent.NewHand:
                     case Intent.NewMatch:
-                        if (IsHostSeat(s) && dama.Finished) Deal(true);
+                        if (!IsHostSeat(s) || !dama.Finished) return;
+                        Restake(cmd.value);
+                        Deal(true);
                         return;
                     case Intent.ServeTea: case Intent.Prop: case Intent.SmokeRing: case Intent.CemalReply: case Intent.Emote:
                     case Intent.Reach: case Intent.Radio: case Intent.StubCigarette: case Intent.FlickCigarette:
@@ -412,7 +422,9 @@ namespace Okey.Game
                         if (IsHostSeat(s) && pisti.Stage == PistiStage.HandEnd) Deal();
                         return;
                     case Intent.NewMatch:
-                        if (IsHostSeat(s) && pisti.Stage == PistiStage.MatchOver) Deal(true);
+                        if (!IsHostSeat(s) || pisti.Stage != PistiStage.MatchOver) return;
+                        Restake(cmd.value);
+                        Deal(true);
                         return;
                     case Intent.ServeTea: case Intent.Prop: case Intent.SmokeRing: case Intent.CemalReply: case Intent.Emote:
                     case Intent.Reach: case Intent.Radio: case Intent.StubCigarette: case Intent.FlickCigarette:
@@ -430,7 +442,9 @@ namespace Okey.Game
                     if (s == 0 && game.Finalized && !game.MatchOver) Deal();
                     return;
                 case Intent.NewMatch:
-                    if (s == 0 && game.MatchOver) Deal(true);
+                    if (s != 0 || !game.MatchOver) return;
+                    Restake(cmd.value);
+                    Deal(true);
                     return;
                 case Intent.AutoArrange:
                     if (!rules.Assisted)

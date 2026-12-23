@@ -114,7 +114,7 @@ namespace Okey.Game
 
             if (botQueue.Count == 0)
             {
-                var best = DamaBot.ChooseMove(Game, difficulty, random);
+                var best = DamaBot.ChooseMove(Game, rules.Skill >= 0 ? rules.Skill : DamaBot.LevelFor(difficulty), random);
                 if (best == null || best.Steps.Count == 0) return false;
                 for (int i = 0; i < best.Steps.Count; i++) botQueue.Enqueue(best.Steps[i]);
             }

@@ -101,7 +101,8 @@ namespace Okey.Game
         internal static int PocketAtTable => runner.Pocket;
         /// <summary>Oturulan masadaki müdavim (CareerRegulars.All sırası), yoksa -1.</summary>
         internal static int RegularAtTable => AtTable ? runner.Tables[runner.Table].Regular : -1;
-        internal static bool Rematch() => runner.Rematch();
+        internal static bool AtRematch => AtTable && runner.AtRematch;
+        internal static bool Rematch(int stake) => runner.Rematch(stake);
 
         /// <summary>Bağlantı kapandı: menü yerine kıraathaneye dönülür.</summary>
         internal static void TableClosed(bool started) => runner.StandUp(started);
@@ -600,14 +601,17 @@ namespace Okey.Game
             ui.CareerResult(net);
         }
 
-        internal bool Rematch()
+        internal bool AtRematch => rematch;
+
+        /// <summary>Aynı masada bir maç daha; bahis değişmiş olabilir.</summary>
+        internal bool Rematch(int stake)
         {
             if (S.Seated || cup != null) return false;
             var spot = tables[Table];
-            rematch = IsRematch(spot, S.Data.lastStake);
-            if (!S.Sit(spot.Game, S.Data.lastStake, spot.Venue))
+            rematch = IsRematch(spot, stake);
+            if (!S.Sit(spot.Game, stake, spot.Venue))
             {
-                S.CanPlay(spot.Game, S.Data.lastStake, out var why, spot.Venue);
+                S.CanPlay(spot.Game, stake, out var why, spot.Venue);
                 ui.Toast(why);
                 return false;
             }

@@ -19,7 +19,7 @@ namespace Okey.Game
             {
                 bool career = CareerMode.AtTable;
                 match = new Match(this, career ? RuleMode.Strict : app.settings.mode,
-                    career ? CareerMode.RegularAtTable >= 0 ? Okey.Core.Bot.Difficulty.Hard : Okey.Core.Bot.Difficulty.Normal : app.settings.difficulty,
+                    career ? CareerMode.AtRematch ? Okey.Core.Bot.Difficulty.Hard : Okey.Core.Bot.Difficulty.Normal : app.settings.difficulty,
                     new System.Random(), app.CareerRules ?? app.settings.rules);
                 if (career && CareerMode.RegularAtTable >= 0)
                 {

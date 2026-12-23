@@ -137,7 +137,8 @@ namespace Okey.Tests
         public void TableIsRefusedWhenPoorClosedOrOver()
         {
             Assert.IsFalse(With(499).CanPlay(RoomRules.Pisti, 500, out _));
-            Assert.IsFalse(With(5000).CanPlay(RoomRules.Pisti, 499, out _));
+            Assert.IsFalse(With(5000).CanPlay(RoomRules.Pisti, 99, out _));
+            Assert.IsTrue(With(100).CanPlay(RoomRules.Pisti, 100, out _), "100 dolarla masaya oturulur");
             Assert.IsFalse(With(5000).CanPlay(RoomRules.Pisti, 5001, out _));
             Assert.IsFalse(With(5000).CanPlay(RoomRules.Poker, 500, out _), "Kıraathanede poker masası yok");
             Assert.IsTrue(With(5000).CanPlay(RoomRules.Pisti, 5000, out _));
@@ -396,15 +397,18 @@ namespace Okey.Tests
         }
 
         [Test]
-        public void ChessOpponentStrengthFollowsThePerson()
+        public void BoardOpponentStrengthFollowsThePerson()
         {
             var c = With(1000);
-            Assert.AreEqual(-1, c.OpponentSkill(RoomRules.Dama, 1, false), "Yalnızca satrançta");
-            Assert.AreEqual(4, c.OpponentSkill(RoomRules.Satranc, 0, false));
-            Assert.AreEqual(5, c.OpponentSkill(RoomRules.Satranc, 0, true), "Rövanşa çalışıp gelir");
+            Assert.AreEqual(-1, c.OpponentSkill(RoomRules.Tavla, 1, false), "Yalnızca satranç ve damada");
+            foreach (int game in new[] { RoomRules.Satranc, RoomRules.Dama })
+            {
+                Assert.AreEqual(3, c.OpponentSkill(game, 0, false));
+                Assert.AreEqual(4, c.OpponentSkill(game, 0, true), "Rövanşa çalışıp gelir");
+            }
             var seen = new System.Collections.Generic.HashSet<int>();
             for (c.Data.day = 0; c.Data.day < 6; c.Data.day++) seen.Add(c.OpponentSkill(RoomRules.Satranc, -1, false));
-            CollectionAssert.AreEquivalent(new[] { 1, 2, 3 }, seen);
+            CollectionAssert.AreEquivalent(new[] { 0, 1, 2 }, seen);
             Assert.AreEqual(4, CareerState.RulesFor(RoomRules.Satranc, 500, 4).Skill);
             Assert.AreEqual(-1, CareerState.RulesFor(RoomRules.Okey, 500).Skill);
         }
