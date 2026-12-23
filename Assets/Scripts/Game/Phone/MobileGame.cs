@@ -13,17 +13,6 @@ namespace Okey.Game
     internal abstract class MobileGame : MonoBehaviour
     {
         internal static readonly int[] Bets = { 1, 2, 5, 10, 20, 50, 100, 200, 300, 500, 1000, 2000, 3000, 5000, 10000, 20000, 50000 };
-        internal static readonly string[] Names =
-        {
-            "Şeker Yağmuru", "Jöle Patlaması", "Şimşek Tanrısı", "Firavunun Kitabı", "Büyük Oltacı", "Patili Mahalle", "Bin Yol Madeni", "Altın Küp", "Kanunsuz Kasaba", "Alev Meyve", "Lokum Diyarı", "Meyve Şenliği",
-            "Uçak", "Mayın Tarlası", "Plinko", "Yol Geçen Tavuk", "Kule", "Yüksek mi Alçak mı", "Zar", "Penaltı", "Kazı Kazan", "Çarkıfelek", "Canlı Rulet", "Canlı Yirmibir"
-        };
-        static readonly string[] tunes =
-        {
-            "m_seker", "m_seker", "m_epik", "m_dogu", "m_bati", "m_seker", "m_epik", "m_dogu", "m_bati", "m_retro", "m_dogu", "m_seker",
-            "m_retro", "m_salon", "m_retro", "m_bati", "m_epik", "m_salon", "m_salon", "m_retro", "m_seker", "m_retro", "m_salon", "m_salon"
-        };
-
         protected MobileCasino App;
         const int FirstBet = 10;
         protected int Id, Bet = FirstBet;
@@ -59,7 +48,7 @@ namespace Okey.Game
             Build();
             if (!Sparks) Sparks = Sparks.On(Root);
             Sparks.transform.SetAsLastSibling();
-            ScreenSound.Tune(tunes[id]);
+            ScreenSound.Tune(GameList.Of(id).Tune);
             RefreshBet();
         }
 

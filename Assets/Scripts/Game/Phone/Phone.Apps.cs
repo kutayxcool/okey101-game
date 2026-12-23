@@ -396,7 +396,7 @@ namespace Okey.Game
             if (s.PhoneModel.Smart)
             {
                 var best = s.Mobile.Winners(1);
-                if (best.Count > 0) yield return ("Şans", "C81A78", $"{best[0].who}, {MobileGame.Names[best[0].game]} oyununda {ScreenKit.Cash(best[0].prize)} kazandı", "Şans Cebimde uygulamasında günün en büyük kazancı. Kaybedenler haber olmuyor, unutmayın.", null);
+                if (best.Count > 0) yield return ("Şans", "C81A78", $"{best[0].who}, {GameList.Of(best[0].game).Name} oyununda {ScreenKit.Cash(best[0].prize)} kazandı", "Şans Cebimde uygulamasında günün en büyük kazancı. Kaybedenler haber olmuyor, unutmayın.", null);
             }
         }
     }

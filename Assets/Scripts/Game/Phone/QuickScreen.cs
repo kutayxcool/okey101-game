@@ -22,7 +22,10 @@ namespace Okey.Game
             20 => on.AddComponent<ScratchScreen>(),
             21 => on.AddComponent<WheelScreen>(),
             22 => on.AddComponent<RouletteScreen>(),
-            _ => on.AddComponent<BlackjackScreen>()
+            23 => on.AddComponent<BlackjackScreen>(),
+            31 => on.AddComponent<KenoScreen>(),
+            32 => on.AddComponent<CupsScreen>(),
+            _ => on.AddComponent<RaceScreen>()
         };
     }
 
@@ -101,15 +104,17 @@ namespace Okey.Game
         {
             int per = perRow > 0 ? perRow : names.Length;
             float w = (Side - 36) / per;
+            // İki satırlı düğmeler daha yüksektir.
+            float high = Array.Exists(names, n => n.Contains('\n')) ? 60 : 44, step = high + 6, first = high / 2 + 20;
             ScreenKit.Txt(Panel, title, 0, y, Side - 44, 26, 17, Soft, TextAnchor.MiddleLeft, true);
             for (int i = 0; i < names.Length; i++)
             {
                 int k = i;
                 Tap b = null;
-                b = ScreenKit.Btn(Panel, -(Side - 36) / 2 + (i % per + .5f) * w, y - 42 - i / per * 50, w - 6, 44, names[i], ScreenKit.Hex("2A2450"), () => { if (On) return; set(k); Refresh(); }, 18, 14);
+                b = ScreenKit.Btn(Panel, -(Side - 36) / 2 + (i % per + .5f) * w, y - first - i / per * step, w - 6, high, names[i], ScreenKit.Hex("2A2450"), () => { if (On) return; set(k); Refresh(); }, 18, 14);
                 paint.Add(() => { b.Face.color = ScreenKit.Hex(get() == k ? "8A3AF0" : "2A2450"); b.Enabled = !On || get() == k; });
             }
-            return y - 42 - (names.Length - 1) / per * 50 - 50;
+            return y - first - (names.Length - 1) / per * step - high / 2 - 28;
         }
 
         protected Text Info(float y, float h = 60, int size = 18) => ScreenKit.Txt(Panel, "", 0, y, Side - 44, h, size, Soft);

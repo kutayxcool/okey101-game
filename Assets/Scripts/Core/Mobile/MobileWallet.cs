@@ -40,7 +40,7 @@ namespace Okey.Core.Mobile
     /// </summary>
     public sealed class MobileWallet
     {
-        public const int Games = 24;
+        public const int Games = 34;
         public const int WelcomeCap = 5000, WelcomeTurnover = 20, MinDeposit = 1;
         public static readonly string[] Levels = { "Bronz", "Gümüş", "Altın", "Platin", "Elmas" };
         public static readonly long[] LevelAt = { 0, 250000, 1000000, 5000000, 25000000 };
@@ -222,7 +222,7 @@ namespace Okey.Core.Mobile
             {
                 int game = luck.Next(Games), bet = 100 * (1 + luck.Next(20));
                 int factor = (int)(5000 * Math.Pow(1 - luck.Unit() * .97, -1.1));
-                if (game < SlotLibrary.Count) factor = (int)Math.Min(factor, SlotLibrary.Get(game).MaxWin * 100L);
+                if (SlotLibrary.Has(game)) factor = (int)Math.Min(factor, SlotLibrary.Get(game).MaxWin * 100L);
                 string who = names[luck.Next(names.Length)];
                 list.Add(new BigWin { who = who.Substring(0, 3) + "***" + who.Substring(who.Length - 2), game = game, factor = factor, prize = (long)bet * factor / 100 });
             }

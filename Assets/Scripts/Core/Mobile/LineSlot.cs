@@ -22,9 +22,10 @@ namespace Okey.Core.Mobile
         }
 
         /// <summary>
-        /// Çizgilerin kazancı. value verilirse jökerlerin üstündeki çarpanlar çizgide toplanır.
+        /// Çizgilerin kazancı. value verilirse jökerlerin üstündeki çarpanlar çizgide toplanır. back, çizgileri sağdan okur;
+        /// boydan boya tutan çizgi soldan zaten ödendiği için orada sayılmaz.
         /// </summary>
-        protected long Score(int[] grid, int[] value, List<SlotWin> wins, bool quiet)
+        protected long Score(int[] grid, int[] value, List<SlotWin> wins, bool quiet, bool back = false)
         {
             long total = 0;
             for (int l = 0; l < Lines.Length; l++)
@@ -33,13 +34,13 @@ namespace Okey.Core.Mobile
                 int symbol = -1, n = 0, factor = 0;
                 for (; n < Reels; n++)
                 {
-                    int at = n * Rows + line[n], s = grid[at];
+                    int c = back ? Reels - 1 - n : n, at = c * Rows + line[c], s = grid[at];
                     if (s == Wild) { if (value != null && value[at] > 1) factor += value[at]; continue; }
                     if (s < 0 || s >= Regular) break;
                     if (symbol < 0) symbol = s;
                     else if (symbol != s) break;
                 }
-                if (n < 2) continue;
+                if (n < 2 || back && n == Reels) continue;
                 if (symbol < 0) symbol = 0;
                 int pay = Pays[symbol][n - 2];
                 if (pay == 0) continue;
@@ -47,7 +48,7 @@ namespace Okey.Core.Mobile
                 total += (long)pay * factor;
                 if (quiet) continue;
                 var cells = new int[n];
-                for (int i = 0; i < n; i++) cells[i] = i * Rows + line[i];
+                for (int i = 0; i < n; i++) { int c = back ? Reels - 1 - i : i; cells[i] = c * Rows + line[c]; }
                 wins.Add(new SlotWin { Symbol = symbol, Count = n, Line = l, Pay = pay, Factor = factor, Cells = cells });
             }
             return total;
@@ -141,14 +142,14 @@ namespace Okey.Core.Mobile
 
     /// <summary>
     /// Balıklar para taşır. Bedava dönüşte gelen her balıkçı ekrandaki bütün balıkları toplar; her dördüncü balıkçı on dönüş daha
-    /// verir ve ağın çarpanını büyütür.
+    /// verir ve ağın çarpanını büyütür. Cast verilen oyunda balık yokken gelen balıkçı ağını atıp balık çıkarabilir.
     /// </summary>
     public sealed class FishingSlot : LineSlot
     {
         const double ScatterReel = .1;
         public static readonly int[] LevelFactor = { 1, 2, 3, 10 };
         public const int LevelUp = 4;
-        public double FishCell = .085;
+        public double FishCell = .085, Cast;
         public int Spins = 10;
         public int[] Values;
         public double[] ValueWeights;
@@ -195,6 +196,18 @@ namespace Okey.Core.Mobile
                 }
                 foreach (int v in value) sum += v;
                 var shot = Shot(r, spin, grid, value);
+                if (men > 0 && sum == 0 && luck.Chance(Cast))
+                {
+                    for (int n = 2 + luck.Next(3); n > 0;)
+                    {
+                        int at = luck.Next(Cells);
+                        if (grid[at] == Wild || value[at] > 0) continue;
+                        grid[at] = Special;
+                        sum += value[at] = Values[values.Pick(luck)];
+                        n--;
+                    }
+                    shot = Shot(r, spin, grid, value);
+                }
                 long pay = shot.Pay = Score(grid, null, shot.Wins, r.Quiet);
                 if (men > 0) pay += (long)men * sum * 100 * LevelFactor[level];
                 spin.Collectors = men;
@@ -215,6 +228,7 @@ namespace Okey.Core.Mobile
         const double ScatterReel = .13;
         public double WildCell = .035;
         public int Spins = 12;
+        public override bool Sticky => true;
 
         void Kennels(int[] grid, int[] value, Luck luck, double chance)
         {
@@ -371,12 +385,14 @@ namespace Okey.Core.Mobile
 
     /// <summary>
     /// Altı ve daha çok altın küp makarayı kilitler: üç hak başlar, her yeni küp hakları tazeler. Haklar bitince küplerin
-    /// üstündeki bütün değerler ödenir; on beş hücre dolarsa büyük ikramiye eklenir.
+    /// üstündeki bütün değerler ödenir; tahta dolarsa büyük ikramiye eklenir. Boss verilen oyunda gelen ejder o an görünen bütün
+    /// değerlerin toplamını taşır.
     /// </summary>
     public sealed class GoldSlot : LineSlot
     {
-        public const int Respins = 3, Mini = 25, Minor = 50, Major = 250, Grand = 1000;
-        public double CoinCell = .055;
+        public const int Respins = 3, TopBosses = 3;
+        public double CoinCell = .055, BossChance;
+        public int Grand = 1000, Boss = -1;
         public int[] Values, SuperValues;
         public double[] ValueWeights, SuperWeights;
         Odds values, superValues;
@@ -389,6 +405,7 @@ namespace Okey.Core.Mobile
             superValues = new Odds(SuperWeights);
         }
 
+        public override bool Shows(int symbol, int value) => value > 0;
         protected override int FeatureScatters(Luck luck) { double u = luck.Unit(); return u < .72 ? 6 : u < .93 ? 7 : u < .99 ? 8 : 9; }
 
         protected override void Main(SlotRound r, Luck luck, int scatters, bool silent)
@@ -426,7 +443,7 @@ namespace Okey.Core.Mobile
         {
             var grid = new int[Cells];
             var value = r.Carry;                           // tetikleyen küpler yerinde kalır
-            int left = Respins, full = 0, played = 0;
+            int left = Respins, full = 0, played = 0, bosses = 0;
             for (int i = 0; i < grid.Length; i++) { grid[i] = value[i] > 0 ? Special : -1; if (value[i] > 0) full++; }
             SlotSpin spin = null;
             while (left > 0 && full < Cells)
@@ -437,19 +454,35 @@ namespace Okey.Core.Mobile
                 for (int i = 0; i < grid.Length; i++)
                 {
                     if (value[i] > 0 || !luck.Chance(Knob[super ? 2 : 1])) continue;
-                    value[i] = Coin(luck, super);
-                    grid[i] = Special;
+                    if (bosses < TopBosses && luck.Chance(BossChance))
+                    {
+                        bosses++;
+                        grid[i] = Boss;
+                    }
+                    else
+                    {
+                        value[i] = Coin(luck, super);
+                        grid[i] = Special;
+                    }
                     full++;
                     left = Respins;
+                }
+                // Ejderler bu çevirmede gelen sikkeleri de sayar; ikinci ejder ilkinin topladığını da alır.
+                for (int i = 0; i < grid.Length; i++)
+                {
+                    if (grid[i] != Boss || Boss < 0 || value[i] > 0) continue;
+                    int sum = 0;
+                    foreach (int v in value) sum += v;
+                    value[i] = sum;
                 }
                 spin.Meter = left;
                 Shot(r, spin, grid, value);
             }
-            long sum = 0;
-            foreach (int v in value) sum += v;
-            if (full == Cells) { sum += Grand; spin.Added = Grand; }
+            long total = 0;
+            foreach (int v in value) total += v;
+            if (full == Cells) { total += Grand; spin.Added = Grand; }
             r.FreeSpins = played;
-            r.Close(spin, sum * 100);
+            r.Close(spin, total * 100);
         }
     }
 }

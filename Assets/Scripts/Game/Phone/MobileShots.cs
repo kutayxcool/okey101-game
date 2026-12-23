@@ -133,7 +133,7 @@ namespace Okey.Game
                         g.Try(picks.Length > 0 && id % 2 == 0 ? BuyKind.Free : BuyKind.Super);
                         yield return Every($"b{id:00}", 1.6f, 24, () => !g.Busy);
                     }
-                    Check(wallet.Data.rounds > rounds, $"{MobileGame.Names[id]} {wallet.Data.rounds - rounds} tur, para hareketi {(wallet.Cents - before) / 100m}");
+                    Check(wallet.Data.rounds > rounds, $"{GameList.Of(id).Name} {wallet.Data.rounds - rounds} tur, para hareketi {(wallet.Cents - before) / 100m}");
                 }
             if (part == "hizli")
                 foreach (int id in picks)
@@ -146,11 +146,11 @@ namespace Okey.Game
                     for (int k = 0; k < 2; k++)
                     {
                         g.Try(k);
-                        yield return Every($"h{id:00}_{k + 1}", .55f, 9, () => !g.Busy);
+                        yield return Every($"h{id:00}_{k + 1}", .55f, id == 33 ? 24 : 9, () => !g.Busy);
                     }
                     yield return new WaitForSecondsRealtime(.4f);
                     yield return Shot($"h{id:00}_son");
-                    Check(wallet.Data.rounds > rounds, $"{MobileGame.Names[id]} {wallet.Data.rounds - rounds} tur, para hareketi {(wallet.Cents - before) / 100m}");
+                    Check(wallet.Data.rounds > rounds, $"{GameList.Of(id).Name} {wallet.Data.rounds - rounds} tur, para hareketi {(wallet.Cents - before) / 100m}");
                 }
             // Efektler açıkken kare süresi: ekran görüntüsü alınmaz, kare sınırı kaldırılır.
             if (part == "hiz")
@@ -177,7 +177,7 @@ namespace Okey.Game
                     float sum = 0;
                     foreach (float t in times) sum += t;
                     float slow = times[(int)(times.Count * .99f)];
-                    Check(sum / times.Count < 9 && slow < 25, $"hız {MobileGame.Names[id]}: ortalama {sum / times.Count:F1} ms, %99 {slow:F1} ms, en kötü {times[^1]:F1} ms");
+                    Check(sum / times.Count < 9 && slow < 25, $"hız {GameList.Of(id).Name}: ortalama {sum / times.Count:F1} ms, %99 {slow:F1} ms, en kötü {times[^1]:F1} ms");
                 }
             }
             // Kapatırken yarım kalan tur para kaybettirmez.

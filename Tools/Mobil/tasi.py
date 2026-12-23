@@ -13,11 +13,13 @@ def put(src,name,maxw=None):
     bleed(four(im)).save(D+name+'.png',optimize=True)
 only=sys.argv[1:]
 want=lambda k: not only or k in only
-if want('l'): [put(f'{O}L{i}.png',f'l{i}',560) for i in range(24)]
+if want('l'): [put(f'{O}L{i}.png',f'l{i}',560) for i in range(34)]
 if want('y'): [put(f'{O}Y{i}.png',f'y{i}',760) for i in range(9) if os.path.exists(f'{O}Y{i}.png')]
 if want('q'):
-    for f in glob.glob(O+'q_*.png'): put(f,os.path.basename(f)[:-4])
+    for f in glob.glob(O+'q_*.png'):
+        if 'q_at' not in f: put(f,os.path.basename(f)[:-4])
     for n in ('cevir','dur','hiz','oto'): put(f'{O}d_{n}.png','d_'+n)
+    a=Image.new('RGBA',(2048,1152)); [a.paste(Image.open(f'{O}q_at{h}_{k}.png').convert('RGBA'),(k*256,h*192)) for h in range(6) for k in range(8)]; bleed(a).save(D+'q_atlar.png',optimize=True)
     c=Image.new('RGBA',(512,256)); [c.paste(Image.open(f'{O}d_para{k}.png').convert('RGBA'),(k%4*128,k//4*128)) for k in range(8)]; bleed(c).save(D+'para.png',optimize=True)
 if want('i'): [put(f,os.path.basename(f)[:-4]) for f in glob.glob(O+'i_*.png')]
 if want('t'): [put(O+f't_{n}.png','t_'+n) for n in ('el0','el1','tuslu')]; [put(O+n+'.png',n) for n in ('kenar','siyah','ekran')]
@@ -26,7 +28,7 @@ if want('b'):
 if want('k'):
     for f in glob.glob(N+'k*.jpg'): shutil.copy(f,D)
 if want('s'):
-    for i in range(12): bleed(Image.open(f'{N}s{i}.png')).save(D+f's{i}.png',optimize=True)
+    for i in (*range(12),*range(24,31)): bleed(Image.open(f'{N}s{i}.png')).save(D+f's{i}.png',optimize=True)
 if want('p'):
     for n in ('rakam0','rakam1','parca','isin','vinyet'): bleed(Image.open(N+n+'.png')).save(D+n+'.png',optimize=True) if n[:3]=='rak' else shutil.copy(N+n+'.png',D)
 if want('ses'):

@@ -1,10 +1,12 @@
 namespace Okey.Core.Mobile
 {
-    /// <summary>On iki slotun tanımı. Ödemeler bahsin yüzde biri cinsindendir; Knob değerleri ölçülerek bulunmuştur.</summary>
+    /// <summary>Slotların tanımı. Oyunların numarası kayda yazıldığı için değişmez; yeni slotlar 24'ten başlar. Ödemeler bahsin yüzde biri cinsindendir; Knob değerleri ölçülerek bulunmuştur.</summary>
     public static class SlotLibrary
     {
-        public const int Count = 12;
-        static readonly SlotGame[] made = new SlotGame[Count];
+        public static readonly int[] Ids = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 24, 25, 26, 27, 28, 29, 30 };
+        static readonly SlotGame[] made = new SlotGame[MobileWallet.Games];
+
+        public static bool Has(int id) => System.Array.IndexOf(Ids, id) >= 0;
 
         public static SlotGame Get(int id) => made[id] ??= Create(id);
 
@@ -120,12 +122,74 @@ namespace Okey.Core.Mobile
                     new[] { 40, 100, 400 }, new[] { 25, 70, 300 }, new[] { 20, 50, 200 } },
                 Ladder = new[] { 1, 2, 3, 5 }, FreeLadder = new[] { 3, 6, 9, 15, 30 }, SuperLadder = new[] { 10, 20, 30, 50, 100 }
             },
-            _ => new ClusterSlot
+            11 => new ClusterSlot
             {
                 Name = "Meyve Şenliği", Tagline = "Çarpanlar birbiriyle çarpılır", Reels = 7, Rows = 7, MaxWin = 10000, Volatility = 4,
                 Symbols = new[] { "Çilek", "Portakal", "Erik", "Elma", "Üzüm", "Limon", "Yaban Mersini", "Altın Ananas" },
                 Regular = 7, Scatter = 7, ScatterNeed = 3, Knob = new[] { 0.0524, 0.13046, 0.31819 }, Luckies = new[] { .04 },
                 Scale = new[] { 1.5, 1.1, .75, .6, .45, .35, .3 }
+            },
+            24 => new FishingSlot
+            {
+                Name = "Oltacı Açık Denizde", Tagline = "Daha büyük deniz, sekiz çeşit balık", Rows = 4, MaxWin = 10000, Volatility = 5, Lines = SlotGame.Lines4, FishCell = .07, Cast = .5,
+                Symbols = new[] { "Yat", "Dalgıç Başlığı", "Ahtapot", "Pelikan", "Yengeç", "Çapa", "Can Simidi", "Deniz Kabuğu", "Makara", "As", "Papaz", "Kız", "Vale", "On", "Balıkçı Reis", "Dümen", "Para Balığı" },
+                Regular = 14, Wild = 14, Scatter = 15, Special = 16, Knob = new[] { 0.3444, 0.0495, 0.07599 },
+                Pays = new[] { new[] { 50, 400, 2000, 20000 }, new[] { 0, 250, 1200, 7500 }, new[] { 0, 200, 1000, 5000 }, new[] { 0, 150, 750, 4000 }, new[] { 0, 125, 600, 3000 },
+                    new[] { 0, 100, 500, 2500 }, new[] { 0, 100, 500, 2500 }, new[] { 0, 75, 400, 2000 }, new[] { 0, 75, 400, 2000 },
+                    new[] { 0, 30, 150, 750 }, new[] { 0, 30, 150, 750 }, new[] { 0, 25, 125, 600 }, new[] { 0, 25, 100, 500 }, new[] { 0, 25, 100, 500 } },
+                Values = new[] { 2, 3, 5, 8, 10, 15, 20, 25, 50, 100, 250, 1000, 2500 }, ValueWeights = new[] { 34, 22, 15, 9, 7, 5, 3.5, 2.4, 1.3, .5, .15, .03, .008 }
+            },
+            25 => new PirateSlot
+            {
+                Name = "Korsan Koyu", Tagline = "Üç harita parçası bir sandık açar", MaxWin = 10000, Volatility = 5, Lines = SlotGame.Lines3,
+                Symbols = new[] { "Kaptan", "Papağan", "Kalyon", "Top", "Rom Fıçısı", "Pusula", "As", "Papaz", "Kız", "Vale", "On", "Korsan Bayrağı", "Hazine Sandığı", "Harita Parçası" },
+                Regular = 11, Wild = 11, Scatter = 12, Special = 13, Knob = new[] { 0.29277, 0.03752, 0.10862 },
+                Pays = new[] { new[] { 20, 200, 800, 4000 }, new[] { 0, 150, 500, 2500 }, new[] { 0, 125, 400, 2000 }, new[] { 0, 100, 250, 1200 }, new[] { 0, 75, 200, 1000 }, new[] { 0, 60, 150, 800 },
+                    new[] { 0, 30, 80, 400 }, new[] { 0, 25, 60, 300 }, new[] { 0, 20, 50, 250 }, new[] { 0, 15, 40, 200 }, new[] { 0, 10, 30, 150 } },
+                Values = new[] { 3, 5, 8, 10, 15, 25, 50, 100, 500 }, ValueWeights = new[] { 30, 26, 16, 12, 8, 5, 2.2, .7, .05 }
+            },
+            26 => new NudgeSlot
+            {
+                Name = "Viking Baltası", Tagline = "Her itiş çarpanı büyütür", MaxWin = 10000, Volatility = 5, Lines = SlotGame.Lines4,
+                Symbols = new[] { "Kurt Başı", "Miğfer", "Balta", "Kalkan", "Boynuz Kadeh", "Kızıl Rün", "Mavi Rün", "Yeşil Rün", "Mor Rün", "Turuncu Rün", "Dev Viking", "Uzun Gemi" },
+                Regular = 10, Wild = 10, Scatter = 11, Knob = new[] { 0.25966, 0.19415, 0.3476 },
+                Pays = new[] { new[] { 0, 200, 800, 3000 }, new[] { 0, 125, 500, 2000 }, new[] { 0, 100, 400, 1500 }, new[] { 0, 80, 300, 1000 }, new[] { 0, 60, 200, 800 },
+                    new[] { 0, 25, 100, 400 }, new[] { 0, 25, 100, 400 }, new[] { 0, 20, 75, 300 }, new[] { 0, 15, 60, 250 }, new[] { 0, 15, 60, 250 } }
+            },
+            27 => new HerdSlot
+            {
+                Name = "Bozkır Sürüsü", Tagline = "4.096 yol, üst üste bizonlar", MaxWin = 12500, Volatility = 5,
+                Symbols = new[] { "Bizon", "Kartal", "Bozkurt", "Geyik", "Yılkı Atı", "Vaşak", "As", "Papaz", "Kız", "Vale", "On", "Dokuz", "Gün Batımı", "Altın Madalyon" },
+                Regular = 12, Wild = 12, Scatter = 13, Knob = new[] { 0.1365, 0.0824, 0.10485 },
+                Pays = new[] { new[] { 20, 80, 150, 250 }, new[] { 12, 50, 110, 180 }, new[] { 12, 45, 90, 150 }, new[] { 10, 35, 75, 120 }, new[] { 8, 30, 60, 100 }, new[] { 6, 25, 50, 90 },
+                    new[] { 4, 12, 30, 60 }, new[] { 4, 12, 30, 60 }, new[] { 3, 10, 25, 50 }, new[] { 3, 10, 20, 40 }, new[] { 2, 8, 20, 40 }, new[] { 2, 8, 20, 40 } }
+            },
+            28 => new StarSlot
+            {
+                Name = "Elmas Yıldızı", Tagline = "İki yandan öder, yıldız yeniden çevirir", MaxWin = 5000, Volatility = 2, Lines = Ten,
+                Symbols = new[] { "Yedi", "Altın Bar", "Elmas", "Yakut", "Safir", "Zümrüt", "Ametist", "Topaz", "Yıldız", "Kuyruklu Yıldız" },
+                Regular = 8, Wild = 8, Scatter = 9, Knob = new[] { 0.00852, 0.07385, 0.11768 },
+                Pays = new[] { new[] { 0, 250, 1000, 5000 }, new[] { 0, 150, 600, 2500 }, new[] { 0, 100, 400, 1200 }, new[] { 0, 80, 250, 800 }, new[] { 0, 70, 200, 600 },
+                    new[] { 0, 50, 150, 500 }, new[] { 0, 50, 100, 400 }, new[] { 0, 50, 100, 400 } }
+            },
+            29 => new ClusterSlot
+            {
+                Name = "Uzay Madencisi", Tagline = "Lazerler satırları siler", Reels = 7, Rows = 7, MaxWin = 10000, Volatility = 4,
+                Symbols = new[] { "Halkalı Gezegen", "Uzaylı", "Enerji Küpü", "Mavi Kristal", "Kızıl Gezegen", "Mor Kristal", "Göktaşı", "Roket", "Lazer" },
+                Regular = 7, Scatter = 7, Special = 8, ScatterNeed = 3, Lasers = true, Knob = new[] { 0.06711, 0.01326, 0.0324 }, Luckies = new[] { .005 },
+                Scale = new[] { 1.5, 1.1, .75, .6, .45, .35, .3 }
+            },
+            _ => new GoldSlot
+            {
+                Name = "Zümrüt Ejder", Tagline = "Ejder bütün altınları toplar", Rows = 4, MaxWin = 10000, Volatility = 4, Lines = SlotGame.Lines4, CoinCell = .045, BossChance = .07, Grand = 2000,
+                Symbols = new[] { "Kaplumbağa", "Koi Balığı", "Yelpaze", "Nilüfer", "Kâğıt Fener", "Çaydanlık", "As", "Papaz", "Kız", "Vale", "On", "Ejder İncisi", "Altın Sikke", "Zümrüt Ejder" },
+                Regular = 11, Wild = 11, Special = 12, Boss = 13, Knob = new[] { 0.41531, 0.05794, 0.06738 },
+                Pays = new[] { new[] { 20, 150, 700, 3000 }, new[] { 0, 120, 500, 2000 }, new[] { 0, 100, 400, 1500 }, new[] { 0, 80, 300, 1200 }, new[] { 0, 60, 250, 1000 }, new[] { 0, 50, 200, 800 },
+                    new[] { 0, 30, 100, 400 }, new[] { 0, 25, 90, 350 }, new[] { 0, 25, 80, 300 }, new[] { 0, 20, 75, 250 }, new[] { 0, 15, 75, 250 } },
+                Values = new[] { 1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30, 50, 100, 500 },
+                ValueWeights = new[] { 18, 18, 14, 11, 10, 7, 6, 5, 3, 2.4, 1.6, .9, .3, .03 },
+                SuperValues = new[] { 10, 15, 20, 25, 30, 50, 100, 250, 500 },
+                SuperWeights = new double[] { 26, 22, 18, 13, 9, 7, 3, 1, .3 }
             }
         };
 

@@ -173,6 +173,30 @@ def smooth(pts, n=6):
     return out
 
 # ---------- ağ ----------
+def curve(points, n=28):
+    """Noktalardan geçen yumuşak eğri (Catmull-Rom); tube'e verilir."""
+    c = np.array(points, float); c = np.vstack([2 * c[0] - c[1], c, 2 * c[-1] - c[-2]]); out = []
+    for u in np.linspace(0, len(points) - 1, n):
+        i = min(int(u), len(points) - 2); t = u - i; a, b, d, e = c[i:i + 4]
+        out.append(tuple(.5 * (2 * b + (d - a) * t + (2 * a - 5 * b + 4 * d - e) * t * t + (3 * b - a - 3 * d + e) * t ** 3)))
+    return out
+
+def stone(outline, rings, dark, mid, light, at=(0, 0, 0), s=1):
+    """Kesme taş: dış çizgiden içeri doğru halkalar (oran, derinlik); dışbükey zarf, her yüz yönüne göre ayrı ton."""
+    import bmesh
+    bm = bmesh.new(); tw = 0
+    for k, (q, y) in enumerate(rings):
+        for i, (x_, z_) in enumerate(outline):
+            if k % 2: nx, nz = outline[(i + 1) % len(outline)]; x_, z_ = (x_ + nx) / 2, (z_ + nz) / 2
+            bm.verts.new((at[0] + x_ * q * s, at[1] + y * s, at[2] + z_ * q * s))
+    r = bmesh.ops.convex_hull(bm, input=bm.verts); inner = [e for e in r['geom_interior'] if isinstance(e, bmesh.types.BMVert)]; bmesh.ops.delete(bm, geom=inner, context='VERTS')
+    bmesh.ops.dissolve_limit(bm, angle_limit=.03, verts=bm.verts, edges=bm.edges); bm.normal_update()
+    me = bpy.data.meshes.new('taş'); tones = [dark, mid, light, '#FFFFFF']
+    for c in tones: me.materials.append(mat(c, .04, coat=1, trans=.25, ior=1.8, emit=.35 if c != '#FFFFFF' else .5, emit_color=mid if c == '#FFFFFF' else c))
+    for i, f in enumerate(bm.faces):
+        n = f.normal; g = n.z * .9 - n.x * .55 + ((i * 7919) % 11 - 5) * .06; f.material_index = 3 if g > .86 else 2 if g > .25 else 1 if g > -.35 else 0; f.smooth = False
+    bm.to_mesh(me); bm.free(); o = bpy.data.objects.new('taş', me); bpy.context.scene.collection.objects.link(o); return o
+
 def add(f, material, smooth_=True):
     g = vdb.FloatGrid(background=.1); step = _g[1] - _g[0]
     g.copyFromArray(np.clip(f, -4 * step, 4 * step).astype(np.float32), tolerance=0)
@@ -184,7 +208,7 @@ def add(f, material, smooth_=True):
     me.shade_smooth()
     me.materials.append(material); o = bpy.data.objects.new('a', me); bpy.context.scene.collection.objects.link(o); return o
 
-def text(body, material, font='ariblk.ttf', size=1.5, depth=.16, bevel=.045, at=(0, 0, 0), fit=None, tilt=0, rim=None, rim_width=.07, shear=0, spacing=1, grow=0):
+def text(body, material, font='ariblk.ttf', size=1.5, depth=.16, bevel=.045, at=(0, 0, 0), fit=None, tilt=0, rim=None, rim_width=.07, shear=0, spacing=1, grow=0, soft=False):
     objs = []
     f = bpy.data.fonts.load(FONTS + font, check_existing=True)
     def make(m, offset, d, bev, y):
@@ -192,7 +216,8 @@ def text(body, material, font='ariblk.ttf', size=1.5, depth=.16, bevel=.045, at=
         o = bpy.data.objects.new('t', c); bpy.context.scene.collection.objects.link(o); c.materials.append(m)
         o.rotation_euler = (math.pi / 2, math.radians(tilt), 0); o.location = (at[0], at[1] + y, at[2]); objs.append(o); return o
     o = make(material, grow, depth, bevel, 0)  # grow < 0: pah payı kadar incelir, Ü ve İ noktaları harfe yapışmaz
-    if rim: make(rim, rim_width, depth * .55, bevel * .8, depth * .8)
+    if rim and not soft: make(rim, rim_width, depth * .55, bevel * .8, depth * .8)
+    if soft: flat = make(material, 0, 0, 0, 0)            # yumuşak kenar: harfin çizgisinden uzaklık alanı, sivri köşe uzamaz
     bpy.context.view_layer.update()
     # Gerçek kutusuna göre ortala, istenen boya getir.
     lo = Vector((9, 9, 9)); hi = Vector((-9, -9, -9)); e = objs[-1]
@@ -201,6 +226,17 @@ def text(body, material, font='ariblk.ttf', size=1.5, depth=.16, bevel=.045, at=
     if fit: sc = min(fit[0] / (hi.x - lo.x), fit[1] / (hi.z - lo.z))
     for q in objs:
         q.location.x = at[0] + (q.location.x - c.x) * sc; q.location.z = at[2] + (q.location.z - c.z) * sc; q.location.y = at[1] + (q.location.y - at[1]) * sc; q.scale = (sc, sc, sc)
+    if soft:
+        bpy.context.view_layer.update(); e = flat.evaluated_get(bpy.context.evaluated_depsgraph_get()); me = e.to_mesh(); m = flat.matrix_world; v = [m @ q.co for q in me.vertices]; n = {}
+        for t in me.polygons:
+            for k in t.edge_keys: n[k] = n.get(k, 0) + 1
+        seg = [(v[a].x, v[a].z, v[b].x, v[b].z) for (a, b), c in n.items() if c == 1]; e.to_mesh_clear(); bpy.data.objects.remove(flat); objs.pop()
+        x, z = X[:, 0, :], Z[:, 0, :]; d = np.full(x.shape, 9., np.float32); inside = np.zeros(x.shape, bool)
+        for ax, az, bx, bz in seg:
+            dx, dz = bx - ax, bz - az; u = np.clip(((x - ax) * dx + (z - az) * dz) / max(1e-9, dx * dx + dz * dz), 0, 1); d = np.minimum(d, np.hypot(x - ax - u * dx, z - az - u * dz))
+            if az != bz: inside ^= ((az > z) != (bz > z)) & (x < ax + (z - az) * dx / dz)
+        w = np.where(inside, -d, d)[:, None, :] - rim_width; r = .05; y = np.abs(Y - at[1] - depth * .8 * sc) - depth * .8 * sc
+        add(np.sqrt(np.maximum(w + r, 0) ** 2 + np.maximum(y + r, 0) ** 2) + np.minimum(np.maximum(w, y) + r, 0) - r, rim)
     return objs
 
 def tilt(rx=0, rz=0, ry=0, scale=1):

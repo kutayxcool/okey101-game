@@ -38,8 +38,13 @@ namespace Okey.Game
         static readonly Layer[] petals = { new(16, 5, (12, 24), (-34, -8), (-64, -26), 44, .85f, 1.4f, 0, false, "FFB0D0", "FFE0EC", "FF8AB8"), new(16, 1, (14, 40), (-5, 5), (5, 20), 10, .75f, .4f, 1.7f, true, "FFFFFF", "FFE0A0") };
         static readonly Layer[] fresh = { new(24, 0, (12, 38), (-10, 10), (18, 56), 20, .5f, 0, 1.2f, true, "D8FF9A", "FFF0A0", "9AF0FF"), new(12, 1, (16, 44), (-5, 5), (6, 22), 10, .8f, .4f, 1.7f, true, "FFFFFF") };
         static readonly Layer[] bokeh = { new(13, 0, (120, 340), (-14, 14), (-10, 10), 22, .15f, 0, .6f, true, "FFB86A", "FF6A9A", "8A9AFF"), new(18, 1, (12, 34), (-5, 5), (4, 18), 8, .7f, .3f, 1.8f, true, "FFFFFF", "FFE8A0") };
+        static readonly Layer[] cove = { new(26, 0, (8, 22), (10, 50), (-8, 18), 18, .55f, 0, 1.4f, true, "FFD48A", "FFB85A"), new(6, 4, (380, 700), (-60, -20), (-3, 3), 0, .10f, .03f, .2f, false, "C8D8E8", "8AA0B8") };
+        static readonly Layer[] snow = { new(54, 0, (8, 28), (-46, 6), (-110, -40), 26, .8f, 0, .5f, true, "FFFFFF", "D8ECFF"), new(6, 4, (420, 760), (-50, -18), (-3, 3), 0, .12f, .03f, .2f, false, "C8DCF0", "9AB4D0") };
+        static readonly Layer[] stars = { new(42, 1, (10, 42), (-14, -4), (-2, 2), 0, .9f, .2f, 2.2f, true, "FFFFFF", "B8C8FF", "FFD8F8"), new(10, 0, (140, 360), (-10, 10), (-4, 4), 20, .16f, 0, .4f, true, "8A5AFF", "4A8AFF", "FF6AC8") };
+        static readonly Layer[] lotus = { new(14, 5, (12, 24), (-34, -8), (-58, -24), 44, .8f, 1.4f, 0, false, "FFB0D0", "FFE0EC"), new(26, 0, (8, 26), (-10, 10), (14, 50), 18, .75f, 0, 1.6f, true, "FFD45A", "9AF0C0") };
         static readonly Layer[] none = Array.Empty<Layer>();
-        static readonly Layer[][] airs = { sugar, jelly, storm, sand, sea, leaves, mine, gold, west, fire, petals, fresh, none, mine, bokeh, none, fire, bokeh, bokeh, none, gold, bokeh, bokeh, bokeh };
+        static readonly Layer[][] airs = { sugar, jelly, storm, sand, sea, leaves, mine, gold, west, fire, petals, fresh, none, mine, bokeh, none, fire, bokeh, bokeh, none, gold, bokeh, bokeh, bokeh,
+            sea, cove, snow, west, stars, stars, lotus, bokeh, bokeh, none };
 
         Layer[] layers;
         Mote[] motes;
@@ -60,7 +65,7 @@ namespace Okey.Game
             c.additionalShaderChannels = AdditionalCanvasShaderChannels.TexCoord1 | AdditionalCanvasShaderChannels.TexCoord2;
             var a = root.gameObject.AddComponent<ScreenAir>();
             (a.w, a.h, a.back) = (w, h, back);
-            a.sways = game is not (12 or 15 or 19);
+            a.sways = game is not (12 or 15 or 19 or 32 or 33);
             a.layers = airs[game % airs.Length];
             var tex = ScreenKit.Tex("parca");
             a.plain = QuadSheet.On(root, tex);

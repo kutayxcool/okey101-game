@@ -37,7 +37,7 @@ namespace Okey.Game
             back.color = ScreenKit.Hex(accent, .16f);
             back.gameObject.AddComponent<SlowTurn>().Speed = 3;
             ScreenKit.Plate(board, 0, -6, bw + 40, bh + 38, new Color(0, 0, 0, .34f), 30);
-            var frame = ScreenKit.Plate(board, 0, 0, bw + 26, bh + 26, ScreenKit.Hex(SlotLook.Panel[Id], .86f), 26, .30f);
+            var frame = ScreenKit.Plate(board, 0, 0, bw + 26, bh + 26, ScreenKit.Hex(look.Panel, .94f), 26, .30f);
             ScreenKit.Rim(frame.transform, ScreenKit.Hex(accent, .95f), 26, 5);
             ScreenKit.Rim(frame.transform, new Color(1, 1, 1, .5f), 26, 1.4f);
             if (!tumbles)
@@ -130,7 +130,7 @@ namespace Okey.Game
         void Shatter(Piece p, int n)
         {
             if (p.Symbol < 0 || shards.Count > 420) return;
-            var uv = QuadSheet.Cell(Look(p.Symbol, p.Value), 4, AtlasRows(art.mainTexture));
+            var uv = QuadSheet.Cell(look.Face(p.Symbol, p.Value), 4, AtlasRows(art.mainTexture));
             float s = p.Side * p.Scale, each = s / n, du = (uv.z - uv.x) / n, dv = (uv.w - uv.y) / n;
             for (int x = 0; x < n; x++)
                 for (int y = 0; y < n; y++)
@@ -166,10 +166,10 @@ namespace Okey.Game
             {
                 if (only >= 0 && k != only || wins[k].Cells.Length == 0) continue;
                 var w = wins[k];
-                var tone = w.Line >= 0 ? lineTones[w.Line % lineTones.Length] : Color.Lerp(SlotLook.Tint(Id, grid[w.Cells[0]]?.Symbol ?? 0), Color.white, .25f);
+                var tone = w.Line >= 0 ? lineTones[w.Line % lineTones.Length] : Color.Lerp(grid[w.Cells[0]] is { } lead ? Tint(lead) : Color.white, Color.white, .25f);
                 Edge(new HashSet<int>(w.Cells), tone);
                 if (w.Line < 0) continue;
-                var rows = G is DuelSlot ? SlotGame.Lines5[w.Line] : SlotGame.Lines3[w.Line];
+                var rows = ((LineSlot)G).Lines[w.Line];
                 var points = new Vector2[G.Reels + 2];
                 points[0] = Spot(rows[0]) - new Vector2(cw * .5f, 0);
                 for (int c = 0; c < G.Reels; c++) points[c + 1] = Spot(c * G.Rows + rows[c]);
@@ -198,9 +198,17 @@ namespace Okey.Game
 
         void PaintLines()
         {
-            if (shown == null) { lines.Clear(); return; }
+            if (shown == null && beams.Count == 0) { lines.Clear(); return; }
             float age = Time.unscaledTime - shownAt, reach = ScreenKit.Out(age / .34f);
             lines.Begin();
+            foreach (var (a, b, tone, power) in beams)
+            {
+                float wave = power * (.85f + .15f * Mathf.Sin(Time.unscaledTime * 60 + a.x));
+                lines.Beam(a, b, ch * .95f * wave, new Color(tone.r, tone.g, tone.b, .55f * power));
+                lines.Beam(a, b, ch * .42f * wave, new Color(tone.r, tone.g, tone.b, .9f * power));
+                lines.Beam(a, b, ch * .16f * wave, new Color(1, 1, 1, power));
+            }
+            if (shown == null) { lines.End(); return; }
             foreach (var (a, b, tone) in edges)
             {
                 float wave = .5f + .5f * Mathf.Sin(age * 9 - (a.x + b.x - a.y - b.y) * .008f);
@@ -240,6 +248,8 @@ namespace Okey.Game
                 p.Glow = p.Grey = p.Flash = p.Shine = p.Turn = 0;
             }
         }
+
+        readonly List<(Vector2 a, Vector2 b, Color tone, float power)> beams = new();
 
         // Uçan para kazanç kutusuna girdi.
         void Paid(Vector2 at) => CoinIn(winBox);

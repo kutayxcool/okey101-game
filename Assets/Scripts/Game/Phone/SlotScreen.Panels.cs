@@ -44,7 +44,7 @@ namespace Okey.Game
             // Bedava dönüş sayacı
             bonus = ScreenKit.Node(Root, x, 0, left, H, "Bedava");
             Shiny.On(bonus, gold ? "y7" : "y3", 34, top - 84, 212, 124, 2.5f);
-            var box = ScreenKit.Plate(bonus, 0, top - 292, 268, 270, ScreenKit.Hex(SlotLook.Panel[Id], .88f), 22);
+            var box = ScreenKit.Plate(bonus, 0, top - 292, 268, 270, ScreenKit.Hex(look.Panel, .88f), 22);
             ScreenKit.Rim(box.transform, ScreenKit.Hex(accent), 22, 3);
             leftTitle = ScreenKit.Txt(box.transform, "KALAN DÖNÜŞ", 0, 106, 240, 30, 19, ScreenKit.Hex("E6E0FF"), heavy: true);
             leftNumber = BigNumber.On(box.transform, 0, 48, 72, false);
@@ -148,10 +148,10 @@ namespace Okey.Game
 
         void Badge(int factor, bool pop = false)
         {
-            if (G is FishingSlot or BookSlot && free) return;
+            if (G is FishingSlot or BookSlot or HerdSlot && free) return;
             badge.gameObject.SetActive(true);
             badgeTitle.text = G is AnywhereSlot a && a.Extra == AnywhereExtra.Orbs && free ? "TOPLAM ÇARPAN" : G is FruitSlot ? "HER KAZANÇ" : "ÇARPAN";
-            badgeNote.text = G is FruitSlot ? "bu katla ödenir" : G is WaysSlot ? "her patlama +1" : "";
+            badgeNote.text = G is FruitSlot ? "bu katla ödenir" : G is WaysSlot ? "her patlama +1" : G is NudgeSlot ? "her itiş +1" : G is StarSlot ? "her yıldız +1" : G is ClusterSlot ? "her lazer +1" : "";
             badgeNumber.Value = "x" + factor;
             StartCoroutine(Go());
             IEnumerator Go()
@@ -165,8 +165,16 @@ namespace Okey.Game
         // Balıkçı sayacı ve seçilen simge aynı kutuda durur.
         void Meter(SlotSpin spin)
         {
-            if (G is not FishingSlot) return;
+            if (G is not (FishingSlot or PirateSlot)) return;
             badge.gameObject.SetActive(true);
+            if (G is PirateSlot)
+            {
+                int done = spin.Meter / PirateSlot.MapNeed;
+                badgeTitle.text = "HARİTA";
+                badgeNumber.Value = $"{spin.Meter % PirateSlot.MapNeed}/{PirateSlot.MapNeed}";
+                badgeNote.text = done == 0 ? "üç parça bir sandık açar" : done + " sandık açıldı";
+                return;
+            }
             int level = Mathf.Min(3, spin.Meter / FishingSlot.LevelUp), next = (level + 1) * FishingSlot.LevelUp;
             badgeTitle.text = "BALIKÇI";
             badgeNumber.Value = level == 3 ? "x10" : $"{spin.Meter}/{next}";
@@ -212,7 +220,7 @@ namespace Okey.Game
         {
             var layer = ScreenKit.Node(Root, 0, 0, W + 60, H + 60, "Perde");
             dark = layer.gameObject.AddComponent<Image>();
-            dark.color = ScreenKit.Hex(SlotLook.Panel[Id], strength);
+            dark.color = ScreenKit.Hex(look.Panel, strength);
             rays = ScreenKit.Pic(layer, "isin", 0, 20, W, W);
             rays.material = ScreenKit.Glow;
             rays.color = ScreenKit.Hex(accent, .55f);
@@ -269,7 +277,7 @@ namespace Okey.Game
             int count = gold ? GoldSlot.Respins : round.Spins[1].Of;
             var number = BigNumber.On(layer, 0, -90, 130);
             number.Value = count.ToString();
-            ScreenKit.Shade(ScreenKit.Txt(layer, gold ? "HAK  ·  her yeni küp hakları tazeler" : "BEDAVA DÖNÜŞ KAZANDIN", 0, -196, 900, 50, 34, Color.white, heavy: true), -3, .7f);
+            ScreenKit.Shade(ScreenKit.Txt(layer, gold ? "HAK  ·  " + look.Refill : "BEDAVA DÖNÜŞ KAZANDIN", 0, -196, 900, 50, 34, Color.white, heavy: true), -3, .7f);
             ScreenKit.Txt(layer, "Başlamak için dokun", 0, -270, 600, 40, 22, new Color(1, 1, 1, .7f));
             Sparks.Confetti(W, H / 2, 110);
             Sparks.Coins(new Vector2(-W * .34f, -H / 2), 26, H * 1.6f);
@@ -291,9 +299,10 @@ namespace Okey.Game
             if (G is ClusterSlot { Spots: true }) spots = round.Spins[1].Frames[0].Spots;
             if (gold) for (int i = 0; i < grid.Length; i++) if (grid[i] != null && grid[i].Symbol != G.Special) grid[i] = null;
             if (G is FruitSlot) Badge(super ? 10 : 3);
-            if (G is WaysSlot w && super) Badge(w.SuperStart);
-            if (G is FishingSlot) Meter(new SlotSpin { Meter = super ? FishingSlot.LevelUp : 0 });
-            yield return Over(.3f, t => { layer.localScale = Vector3.one * (1 + t * .15f); dark.color = ScreenKit.Hex(SlotLook.Panel[Id], .8f * (1 - t)); rays.color = new Color(1, 1, 1, 1 - t); word.Alpha = 1 - t; word.Draw(); });
+            int start = !super ? 1 : G is WaysSlot w ? w.SuperStart : G is NudgeSlot n ? n.SuperStart : G is StarSlot s ? s.SuperStart : G is ClusterSlot { Lasers: true } c ? c.SuperStart : 1;
+            if (start > 1) Badge(start);
+            Meter(new SlotSpin { Meter = super && G is FishingSlot ? FishingSlot.LevelUp : 0 });
+            yield return Over(.3f, t => { layer.localScale = Vector3.one * (1 + t * .15f); dark.color = ScreenKit.Hex(look.Panel, .8f * (1 - t)); rays.color = new Color(1, 1, 1, 1 - t); word.Alpha = 1 - t; word.Draw(); });
             Destroy(layer.gameObject);
             if (round.Chosen >= 0) yield return Choose();
         }
@@ -310,7 +319,7 @@ namespace Okey.Game
             Air.Drive = 6;
             yield return Over(1.25f, t =>
             {
-                dark.color = ScreenKit.Hex(SlotLook.Panel[Id], Mathf.Clamp01(t * 3) * .92f);
+                dark.color = ScreenKit.Hex(look.Panel, Mathf.Clamp01(t * 3) * .92f);
                 warp.Power = ScreenKit.InOut(t * 1.7f);
                 core.color = Color.Lerp(ScreenKit.Hex(accent), Color.white, t) * new Color(1, 1, 1, .8f * t);
                 core.rectTransform.localScale = Vector3.one * (.3f + 1.5f * t * t);
@@ -338,7 +347,7 @@ namespace Okey.Game
             }
             text.text = G.Symbols[round.Chosen] + " makaraları kaplayacak";
             ScreenSound.Play("kazan1");
-            Sparks.Burst(Vector2.zero, SlotLook.Tint(Id, round.Chosen), 160, 24);
+            Sparks.Burst(Vector2.zero, look.Tint(round.Chosen), 160, 24);
             Sparks.Wave(Vector2.zero, ScreenKit.Hex("FFD873"), 700, .7f);
             yield return Over(.4f, t => plate.rectTransform.localScale = Vector3.one * (1 + .25f * Mathf.Sin(t * Mathf.PI)));
             yield return Pause(layer, dark, rays, 1.6f);
@@ -410,7 +419,7 @@ namespace Okey.Game
         {
             var t = ScreenKit.Tex("s" + game);
             i.texture = t;
-            var c = QuadSheet.Cell(symbol, 4, AtlasRows(t));
+            var c = QuadSheet.Cell(SlotLook.Of(game).Face(symbol, 0), 4, AtlasRows(t));
             i.uvRect = new Rect(c.x, c.y, c.z - c.x, c.w - c.y);
         }
 
@@ -421,7 +430,7 @@ namespace Okey.Game
             var p = App.Pop(760, 560, null);
             ScreenKit.Pic(p, gold ? "y7" : super ? "y5" : "y3", 0, 160, 420, 190);
             var line = ScreenKit.Txt(p, "", 0, 36, 660, 60, 22, ScreenKit.Hex("D8D2F4"));
-            line.text = super ? SlotLook.Super[Id] + "." : gold ? "Altı küple başlar, küpler kilitlenir." : "Özellik hemen başlar; kaç saçılım geldiği şansına kalmış.";
+            line.text = super ? look.Super + "." : gold ? look.Lock : "Özellik hemen başlar; kaç saçılım geldiği şansına kalmış.";
             var price = BigNumber.On(p, 0, -48, 64, room: 640);
             var bet = ScreenKit.Txt(p, "", 0, -116, 300, 40, 24, ScreenKit.Hex("FFD873"), heavy: true);
             Tap go = null;
@@ -472,7 +481,7 @@ namespace Okey.Game
             string dots = new string('●', G.Volatility) + new string('○', 5 - G.Volatility);
             Line($"Geri ödeme %96,5   ·   En çok {G.MaxWin:N0} kat   ·   Dalgalanma {dots}", 40, 22, ScreenKit.Hex("FFD873"), true);
             y -= 46;
-            foreach (string rule in SlotLook.Rules[Id]) { Line("•  " + rule, 40, 21, ScreenKit.Hex("E6E0FF")); y -= 42; }
+            foreach (string rule in look.Rules) { Line("•  " + rule, 40, 21, ScreenKit.Hex("E6E0FF")); y -= 42; }
             y -= 10;
             // Özel simgeler
             var special = new List<int>();
@@ -481,7 +490,7 @@ namespace Okey.Game
             {
                 float x = -w / 2 + 70 + i * (w / Mathf.Max(3, special.Count));
                 Top(Symbol(body, Id, special[i], 0, 0, 92).rectTransform, x, y - 50);
-                var t = ScreenKit.Txt(body, G.Symbols[special[i]] + "\n<size=16><color=#B9B4D8>" + (special[i] == G.Wild && special[i] == G.Scatter ? "joker ve saçılım" : special[i] == G.Wild ? "joker" : special[i] == G.Scatter ? $"{G.ScatterNeed} tanesi özelliği açar" : "değer taşır") + "</color></size>", 0, 0, 240, 70, 21, Color.white, TextAnchor.MiddleLeft, true);
+                var t = ScreenKit.Txt(body, G.Symbols[special[i]] + "\n<size=16><color=#B9B4D8>" + (special[i] == G.Wild && special[i] == G.Scatter ? "joker ve saçılım" : special[i] == G.Wild ? "joker" : special[i] == G.Scatter ? $"{G.ScatterNeed} tanesi özelliği açar" : G is GoldSlot g && special[i] == g.Boss ? "bütün değerleri toplar" : look.Special) + "</color></size>", 0, 0, 240, 70, 21, Color.white, TextAnchor.MiddleLeft, true);
                 Top(t.rectTransform, x + 176, y - 50);
             }
             y -= 118;

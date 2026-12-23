@@ -28,8 +28,10 @@ namespace Okey.Tests
 
         // ---------- Slotlar ----------
 
+        static readonly int[] slots = SlotLibrary.Ids;
+
         [Test]
-        public void SlotsReturnTheirShare([Range(0, SlotLibrary.Count - 1)] int id)
+        public void SlotsReturnTheirShare([ValueSource(nameof(slots))] int id)
         {
             var g = SlotLibrary.Create(id);
             double main = Mean(12, 60000, l => g.MeasureMain(l)) / 100;
@@ -43,7 +45,7 @@ namespace Okey.Tests
         }
 
         [Test]
-        public void SlotRoundsAreConsistent([Range(0, SlotLibrary.Count - 1)] int id)
+        public void SlotRoundsAreConsistent([ValueSource(nameof(slots))] int id)
         {
             var g = SlotLibrary.Create(id);
             var luck = new Luck(77);
@@ -73,6 +75,150 @@ namespace Okey.Tests
                 foreach (int s in r.Spins[0].Frames[0].Grid) if (s == mark) seen++;
                 Assert.That(seen >= g.ScatterNeed, Is.EqualTo(r.Feature), $"{g.Name}: {seen} saçılım");
             }
+        }
+
+        // Oyunun özel karelerini ve kurallarını yeterince uzun bir oyunda arar.
+        static IEnumerable<(SlotRound round, SlotSpin spin)> Bonus(SlotGame g, int rounds, BuyKind buy = BuyKind.Free)
+        {
+            var luck = new Luck(4242);
+            for (int n = 0; n < rounds; n++) { var r = g.Play(luck, buy); for (int i = 1; i < r.Spins.Count; i++) yield return (r, r.Spins[i]); }
+        }
+
+        [Test]
+        public void GiantVikingPushesTheReel()
+        {
+            var g = SlotLibrary.Create(26);
+            int pushed = 0;
+            foreach (var (_, spin) in Bonus(g, 60))
+            {
+                int factor = spin.Frames[0].Factor;
+                for (int i = 1; i < spin.Frames.Count; i++)
+                {
+                    Assert.That(spin.Frames[i].Move, Is.EqualTo(FrameMove.Nudge));
+                    Assert.That(spin.Frames[i].Factor, Is.EqualTo(++factor), "her itiş çarpanı bir artırır");
+                    pushed++;
+                }
+                var last = spin.Frames[^1];
+                for (int c = 0; c < g.Reels; c++)
+                {
+                    int wild = 0;
+                    for (int row = 0; row < g.Rows; row++) if (last.Grid[c * g.Rows + row] == g.Wild) { wild++; Assert.That(last.Value[c * g.Rows + row], Is.EqualTo(row + 1), "viking bütün görünür"); }
+                    Assert.That(wild, Is.EqualTo(0).Or.EqualTo(g.Rows));
+                }
+            }
+            Assert.That(pushed, Is.GreaterThan(50));
+        }
+
+        [Test]
+        public void StarsHoldTheirReelsAndSpinAgain()
+        {
+            var g = SlotLibrary.Create(28);
+            int again = 0;
+            foreach (var (_, spin) in Bonus(g, 60))
+                for (int i = 1; i < spin.Frames.Count; i++)
+                {
+                    var f = spin.Frames[i];
+                    if (f.Move != FrameMove.Respin) continue;
+                    again++;
+                    for (int at = 0; at < g.Cells; at++) if (spin.Frames[i - 1].Value[at] > 0) Assert.That(f.Grid[at], Is.EqualTo(g.Wild), "açılan makara yerinde kalır");
+                }
+            Assert.That(again, Is.GreaterThan(30));
+        }
+
+        [Test]
+        public void ThreeMapsOpenAChest()
+        {
+            var g = SlotLibrary.Create(25);
+            int chests = 0;
+            foreach (var (round, spin) in Bonus(g, 60))
+            {
+                int before = spin.Index == 1 ? 0 : round.Spins[spin.Index - 1].Meter, opened = spin.Meter / PirateSlot.MapNeed - before / PirateSlot.MapNeed;
+                Assert.That(spin.Prize > 0, Is.EqualTo(opened > 0));
+                if (!round.Capped) Assert.That(spin.Pay, Is.EqualTo(spin.Frames[0].Pay + spin.Prize * 100L));
+                chests += opened;
+            }
+            Assert.That(chests, Is.GreaterThan(20));
+        }
+
+        [Test]
+        public void LasersClearTheirLines()
+        {
+            var g = SlotLibrary.Create(29);
+            int shots = 0;
+            foreach (var (_, spin) in Bonus(g, 60))
+                for (int i = 0; i < spin.Frames.Count; i++)
+                {
+                    var f = spin.Frames[i];
+                    if (f.Move != FrameMove.Blast) continue;
+                    shots++;
+                    Assert.That(f.Wins.Count, Is.EqualTo(1));
+                    Assert.That(f.Pay, Is.EqualTo(f.Wins[0].Pay * f.Factor));
+                    foreach (int at in f.Wins[0].Cells) Assert.That(f.Grid[at], Is.Not.EqualTo(g.Scatter));
+                    if (i > 0) Assert.That(f.Factor, Is.GreaterThan(spin.Frames[0].Move == FrameMove.Blast ? 0 : spin.Frames[0].Factor), "lazer çarpanı artırır");
+                }
+            Assert.That(shots, Is.GreaterThan(30));
+        }
+
+        [Test]
+        public void DragonCarriesTheSumOfTheCoins()
+        {
+            var g = (GoldSlot)SlotLibrary.Create(30);
+            int seen = 0;
+            foreach (var (round, spin) in Bonus(g, 200))
+            {
+                var now = spin.Frames[0];
+                int k = round.Spins.IndexOf(spin);
+                var was = k == 1 ? null : round.Spins[k - 1].Frames[0];
+                if (was == null) continue;
+                // Ekranda görünen bütün değerlerin toplamı: aynı çevirmede gelen sikkeler dâhil, sonraki ejder hariç.
+                bool Late(int at) => now.Grid[at] == g.Boss && was.Grid[at] != g.Boss;
+                long sum = 0;
+                for (int at = 0; at < g.Cells; at++) if (!Late(at)) sum += now.Value[at];
+                for (int at = 0; at < g.Cells; at++)
+                {
+                    if (Late(at)) { seen++; Assert.That(now.Value[at], Is.EqualTo(sum)); sum += now.Value[at]; }
+                    if (was.Value[at] > 0) Assert.That((now.Grid[at], now.Value[at]), Is.EqualTo((was.Grid[at], was.Value[at])), "gelen altın yerinden oynamaz");
+                }
+            }
+            Assert.That(seen, Is.GreaterThan(10));
+        }
+
+        [Test]
+        public void HerdMultipliersMultiplyEachWay()
+        {
+            // Bütün yolları tek tek sayıp oyunun toplamıyla karşılaştırır.
+            var g = (HerdSlot)SlotLibrary.Create(27);
+            int checkedRounds = 0;
+            foreach (var (_, spin) in Bonus(g, 12))
+            {
+                var f = spin.Frames[0];
+                if (f.Wins.Count == 0) continue;
+                long total = 0;
+                for (int s = 0; s < g.Regular; s++)
+                {
+                    long Walk(int c, long factor)
+                    {
+                        long sum = 0;
+                        bool any = false;
+                        if (c < g.Reels)
+                            for (int row = 0; row < g.Rows; row++)
+                            {
+                                int at = c * g.Rows + row;
+                                bool wild = f.Grid[at] == g.Wild;
+                                if (f.Grid[at] != s && !wild) continue;
+                                any = true;
+                                sum += Walk(c + 1, wild ? factor * Math.Max(1, f.Value[at]) : factor);
+                            }
+                        return any ? sum : c >= 3 ? g.Pays[s][c - 3] * factor : 0;
+                    }
+                    bool starts = false;
+                    for (int row = 0; row < g.Rows; row++) starts |= f.Grid[row] == s;
+                    if (starts) total += Walk(0, 1);
+                }
+                Assert.That(f.Pay, Is.EqualTo(total));
+                checkedRounds++;
+            }
+            Assert.That(checkedRounds, Is.GreaterThan(30));
         }
 
         [Test]
@@ -268,6 +414,76 @@ namespace Okey.Tests
             var n = new int[WheelGame.Kinds];
             foreach (int k in WheelGame.Ring) n[k]++;
             Assert.That(n, Is.EqualTo(WheelGame.Counts));
+        }
+
+        [Test]
+        public void KenoTablesAreFair([Values(0, 1, 2)] int risk, [Range(1, KenoGame.MaxPicks)] int picks)
+        {
+            double Choose(int n, int k) { if (k < 0 || k > n) return 0; double c = 1; for (int i = 0; i < k; i++) c = c * (n - i) / (i + 1); return c; }
+            double sum = 0;
+            for (int hits = 0; hits <= picks; hits++)
+            {
+                sum += Choose(picks, hits) * Choose(KenoGame.Numbers - picks, KenoGame.Balls - hits) / Choose(KenoGame.Numbers, KenoGame.Balls) * KenoGame.FactorAt(risk, picks, hits) / 100.0;
+                if (hits > 0) Assert.That(KenoGame.FactorAt(risk, picks, hits), Is.GreaterThanOrEqualTo(KenoGame.FactorAt(risk, picks, hits - 1)));
+            }
+            Assert.That(sum, Is.EqualTo(.965).Within(.004));
+        }
+
+        [Test]
+        public void KenoDrawsTenDifferentBalls()
+        {
+            var luck = new Luck(8);
+            for (int i = 0; i < 500; i++)
+            {
+                var balls = KenoGame.Draw(luck);
+                Assert.That(new HashSet<int>(balls).Count, Is.EqualTo(KenoGame.Balls));
+                foreach (int b in balls) Assert.That(b, Is.InRange(0, KenoGame.Numbers - 1));
+                Assert.That(KenoGame.Hits(new HashSet<int>(balls), balls), Is.EqualTo(KenoGame.Balls));
+            }
+        }
+
+        [Test]
+        public void CupsAreFair([Values(0, 1, 2, 3)] int level) => Fair("Bardak", 2, l =>
+        {
+            var g = new CupsGame(level, l);
+            for (int i = 0; i < 2; i++) { if (!g.Lift(i)) return 0; g.Shuffle(); }
+            return g.Factor / 100.0;
+        }, .035);
+
+        [Test]
+        public void RaceOddsMatchTheRace()
+        {
+            var g = new RaceGame(new Luck(31));
+            var luck = new Luck(6);
+            var hits = new int[RaceGame.Spots];
+            const int runs = 400000;
+            for (int i = 0; i < runs; i++)
+            {
+                var order = g.Run(luck);
+                for (int s = 0; s < hits.Length; s++) if (RaceGame.Hits(s, order)) hits[s]++;
+            }
+            double wins = 0;
+            for (int s = 0; s < hits.Length; s++)
+            {
+                double p = g.Chance(s);
+                if (s < RaceGame.Horses) wins += p;
+                Assert.That(hits[s] / (double)runs, Is.EqualTo(p).Within(.004), $"yer {s}");
+                Assert.That(p * g.Factor(s) / 100, Is.InRange(.955, .965001), $"yer {s} geri ödemesi");
+            }
+            Assert.That(wins, Is.EqualTo(1).Within(1e-9));
+        }
+
+        [Test]
+        public void RacePaysEveryWinningTicket()
+        {
+            var g = new RaceGame(new Luck(12));
+            var order = new[] { 4, 1, 0, 2, 3, 5 };
+            var bets = new long[RaceGame.Spots];
+            bets[4] = 10; bets[1] = 10; bets[RaceGame.Horses + 1] = 5; bets[RaceGame.Horses + 0] = 5;
+            int pair = -1;
+            for (int s = RaceGame.Horses * 2; s < RaceGame.Spots; s++) if (RaceGame.PairOf(s) == (1, 4)) pair = s;
+            bets[pair] = 2;
+            Assert.That(g.Prize(order, bets), Is.EqualTo(10L * g.Factor(4) + 5L * g.Factor(RaceGame.Horses + 1) + 2L * g.Factor(pair)));
         }
 
         [Test]

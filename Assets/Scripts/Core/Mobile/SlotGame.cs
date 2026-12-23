@@ -14,6 +14,9 @@ namespace Okey.Core.Mobile
         public int[] Cells;
     }
 
+    /// <summary>Karenin bir öncekinden nasıl geldiği: olağan akış, jokerler yerindeyken yeniden çevirme, itilen dev simge, lazerin sildikleri.</summary>
+    public enum FrameMove { Flow, Respin, Nudge, Blast }
+
     /// <summary>Ekranda görülen tek kare: ızgara, üstündeki değerler ve o karede ödenenler. Kazananlar patlarsa sonraki kare yeni dizilimdir.</summary>
     public sealed class SlotFrame
     {
@@ -24,6 +27,7 @@ namespace Okey.Core.Mobile
         public readonly List<SlotWin> Wins = new List<SlotWin>();
         public long Pay;                   // bu karenin kazancı (kendi çarpanlarıyla)
         public int Factor = 1;             // bu karede geçerli genel çarpan
+        public FrameMove Move;
     }
 
     /// <summary>Tek dönüş: bir ya da daha çok kare. Factor, kareler bittikten sonra toplam kazanca uygulanan çarpandır.</summary>
@@ -36,6 +40,7 @@ namespace Okey.Core.Mobile
         public long Pay;                   // dönüşün son kazancı
         public int Added;                  // bu dönüşün eklediği bedava dönüş
         public int Collectors;             // balıkçı oyununda bu dönüşte gelen balıkçı
+        public int Prize;                  // korsan oyununda açılan sandığın ödülü (bahsin katı)
     }
 
     /// <summary>Tek bahisle oynanan bütün tur. Sonuç baştan bellidir, ekran kareleri sırayla canlandırır.</summary>
@@ -96,6 +101,10 @@ namespace Okey.Core.Mobile
         /// <summary>Ucuz simgelerin ne kadar çok geldiği (Odds.Tilted).</summary>
         public double Tilt = 1;
         public int Cells => Reels * Rows;
+        /// <summary>Bedava dönüşte gelen joker sonuna kadar yerinde kalır.</summary>
+        public virtual bool Sticky => false;
+        /// <summary>Simgenin üstünde değeri yazılır mı?</summary>
+        public virtual bool Shows(int symbol, int value) => symbol == Special ? value > 0 : value > 1;
 
         /// <summary>Ayarlar değişince ağırlıkları yeniden kurar.</summary>
         public abstract void Tune();
@@ -191,6 +200,15 @@ namespace Okey.Core.Mobile
             new[] { 1, 0, 0, 0, 1 }, new[] { 1, 2, 2, 2, 1 }, new[] { 0, 0, 1, 2, 2 }, new[] { 2, 2, 1, 0, 0 }, new[] { 1, 2, 1, 0, 1 },
             new[] { 1, 0, 1, 2, 1 }, new[] { 0, 1, 1, 1, 0 }, new[] { 2, 1, 1, 1, 2 }, new[] { 0, 1, 0, 1, 0 }, new[] { 2, 1, 2, 1, 2 },
             new[] { 1, 1, 0, 1, 1 }, new[] { 1, 1, 2, 1, 1 }, new[] { 0, 0, 2, 0, 0 }, new[] { 2, 2, 0, 2, 2 }, new[] { 0, 2, 2, 2, 0 }
+        };
+
+        /// <summary>Dört satırlı oyunların yirmi çizgisi.</summary>
+        public static readonly int[][] Lines4 =
+        {
+            new[] { 1, 1, 1, 1, 1 }, new[] { 2, 2, 2, 2, 2 }, new[] { 0, 0, 0, 0, 0 }, new[] { 3, 3, 3, 3, 3 }, new[] { 1, 2, 3, 2, 1 },
+            new[] { 2, 1, 0, 1, 2 }, new[] { 0, 0, 1, 2, 3 }, new[] { 3, 3, 2, 1, 0 }, new[] { 1, 0, 0, 0, 1 }, new[] { 2, 3, 3, 3, 2 },
+            new[] { 0, 1, 2, 3, 3 }, new[] { 3, 2, 1, 0, 0 }, new[] { 1, 0, 1, 2, 1 }, new[] { 2, 3, 2, 1, 2 }, new[] { 0, 1, 0, 1, 0 },
+            new[] { 3, 2, 3, 2, 3 }, new[] { 0, 1, 1, 1, 0 }, new[] { 3, 2, 2, 2, 3 }, new[] { 1, 1, 0, 1, 1 }, new[] { 2, 2, 3, 2, 2 }
         };
 
         /// <summary>Beş satırlı düello oyununun on beş çizgisi.</summary>
