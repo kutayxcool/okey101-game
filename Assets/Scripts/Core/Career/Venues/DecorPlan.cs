@@ -1,0 +1,219 @@
+using System;
+using System.Collections.Generic;
+
+namespace Okey.Core.Career
+{
+    /// <summary>Eşya konabilen ya da konamayan dikdörtgen.</summary>
+    public readonly struct FloorBox
+    {
+        public readonly int Level;
+        public readonly float X0, X1, Z0, Z1;
+        public FloorBox(int level, float x0, float x1, float z0, float z1) { Level = level; X0 = x0; X1 = x1; Z0 = z0; Z1 = z1; }
+        public bool Holds(float x, float z) => x >= X0 && x <= X1 && z >= Z0 && z <= Z1;
+    }
+
+    /// <summary>
+    /// Tablo asılabilen duvar parçası: x ya da z boyunca uzanan bir çizgi, içeriye bakan yönü ve kapı, pencere gibi
+    /// boş bırakılacak aralıkları.
+    /// </summary>
+    public sealed class WallSpan
+    {
+        public int Level;
+        public bool AlongX;
+        public float At, From, To, Yaw;            // Yaw: asılan eşyanın içeriye baktığı yön
+        public float Low = .9f, High = 3.0f;
+        public (float a, float b, float lo, float hi)[] Holes = Array.Empty<(float, float, float, float)>();
+        public float X(float along) => AlongX ? along : At;
+        public float Z(float along) => AlongX ? At : along;
+        public float Along(DecorItem i) => AlongX ? i.x : i.z;
+    }
+
+    /// <summary>
+    /// Bir mekânın eşya konabilen yerleri. Eşya zeminde kalır, birbirinin ve sabit yerlerin (kapı önü, ocak,
+    /// merdiven) üstüne binmez; halı her şeyin altına serilebilir; tablo duvarda boş yere asılır.
+    /// </summary>
+    public sealed class DecorPlan
+    {
+        public readonly List<FloorBox> Floors = new List<FloorBox>();
+        public readonly List<FloorBox> Kept = new List<FloorBox>();
+        public readonly List<WallSpan> Walls = new List<WallSpan>();
+
+        public const float Depth = 11.7f, HallEnd = -8.3f, Front = -.35f, StairWide = 1.25f;
+        public static float DoorX(ShopSpec s) => s.Right - 2.05f;
+
+        /// <summary>Oyuncunun kıraathanesi: ana dükkân, alınmışsa yan dükkân ve üst kat.</summary>
+        public static DecorPlan Of(VenueData v)
+        {
+            var p = new DecorPlan();
+            var s = VenueSpec.All[v.kind].Shops[v.shop];
+            bool side = (v.grown & 1) != 0, upper = (v.grown & 2) != 0;
+            float left = side ? s.Left : s.Split;
+            p.Floors.Add(new FloorBox(0, left, s.Right, HallEnd, Front));
+            float door = DoorX(s);
+            p.Kept.Add(new FloorBox(0, door - .75f, door + .75f, -1.6f, 0));                          // kapı önü
+            p.Kept.Add(new FloorBox(0, s.Right - StairWide - .05f, s.Right, HallEnd, -2.3f));         // merdiven ya da depo
+            p.Kept.Add(new FloorBox(0, left, s.Right, HallEnd, HallEnd + .75f));                      // tezgâhın önü
+            float wall = s.Right - .001f, leftWall = left + .001f;
+            var windows = new List<(float, float, float, float)> { (door - .8f, door + .8f, 0, 2.6f) };
+            foreach (var (a, b) in Windows(s, side)) windows.Add((a, b, .6f, 2.7f));
+            p.Walls.Add(new WallSpan { AlongX = true, At = Front + .05f, From = left, To = s.Right, Yaw = 180, Holes = windows.ToArray() });
+            p.Walls.Add(new WallSpan { At = leftWall, From = HallEnd, To = Front, Yaw = 90 });
+            p.Walls.Add(new WallSpan { At = wall, From = -2.3f, To = Front, Yaw = -90 });
+            if (!upper) return p;
+            const float Back = -Depth + .1f;
+            p.Floors.Add(new FloorBox(1, s.Split, s.Right, Back, Front));
+            p.Kept.Add(new FloorBox(1, s.Right - StairWide - .1f, s.Right, HallEnd - 1.1f, -2.2f));   // merdiven boşluğu ve sahanlık
+            var above = new List<(float, float, float, float)>();
+            foreach (var (a, b) in UpperWindows(s)) above.Add((a, b, .8f, 2.6f));
+            p.Walls.Add(new WallSpan { Level = 1, AlongX = true, At = Front + .05f, From = s.Split, To = s.Right, Yaw = 180, High = 2.8f, Holes = above.ToArray() });
+            p.Walls.Add(new WallSpan { Level = 1, AlongX = true, At = Back, From = s.Split, To = s.Right, Yaw = 0, High = 2.8f });
+            p.Walls.Add(new WallSpan { Level = 1, At = s.Split + .001f, From = Back, To = Front, Yaw = 90, High = 2.8f });
+            p.Walls.Add(new WallSpan { Level = 1, At = wall, From = Back, To = Front, Yaw = -90, High = 2.8f });
+            return p;
+        }
+
+        /// <summary>Zemin kat vitrinleri, x aralıklarıyla.</summary>
+        public static List<(float a, float b)> Windows(ShopSpec s, bool side)
+        {
+            var list = new List<(float, float)> { (s.Split + .45f, DoorX(s) - 1.05f) };
+            if (side) list.Add((s.Left + .45f, s.Split - .55f));
+            return list;
+        }
+
+        public static List<(float a, float b)> UpperWindows(ShopSpec s)
+        {
+            var list = new List<(float, float)>();
+            int n = 3;
+            float step = (s.Right - s.Split) / n;
+            for (int i = 0; i < n; i++) { float c = s.Split + step * (i + .5f); list.Add((c - .75f, c + .75f)); }
+            return list;
+        }
+
+        // ---------- Yer denetimi ----------
+
+        static void Corners(DecorItem i, float margin, float[] x, float[] z)
+        {
+            var g = DecorShop.Items[i.id];
+            double a = i.yaw * Math.PI / 180;
+            float c = (float)Math.Cos(a), s = (float)Math.Sin(a), w = g.Wide / 2 - margin, d = g.Deep / 2 - margin;
+            for (int k = 0; k < 4; k++)
+            {
+                float lx = (k is 0 or 3 ? -1 : 1) * w, lz = (k < 2 ? -1 : 1) * d;
+                x[k] = i.x + lx * c + lz * s;
+                z[k] = i.z - lx * s + lz * c;
+            }
+        }
+
+        // Ayıran eksen: iki dönük dikdörtgen üst üste biner mi?
+        static bool Cross(float[] ax, float[] az, float[] bx, float[] bz)
+        {
+            for (int pass = 0; pass < 2; pass++)
+            {
+                var px = pass == 0 ? ax : bx;
+                var pz = pass == 0 ? az : bz;
+                for (int e = 0; e < 2; e++)
+                {
+                    float nx = pz[e + 1] - pz[e], nz = px[e] - px[e + 1];
+                    float a0 = float.MaxValue, a1 = float.MinValue, b0 = float.MaxValue, b1 = float.MinValue;
+                    for (int k = 0; k < 4; k++)
+                    {
+                        float a = ax[k] * nx + az[k] * nz, b = bx[k] * nx + bz[k] * nz;
+                        a0 = Math.Min(a0, a); a1 = Math.Max(a1, a);
+                        b0 = Math.Min(b0, b); b1 = Math.Max(b1, b);
+                    }
+                    if (a1 <= b0 || b1 <= a0) return false;
+                }
+            }
+            return true;
+        }
+
+        const float Slack = .04f; // göze değmeyen küçük taşmalar serbesttir
+
+        public bool Fits(DecorItem item, IReadOnlyList<DecorItem> others, out string reason)
+        {
+            reason = null;
+            var good = DecorShop.Items[item.id];
+            if (good.Mount == DecorMount.Wall)
+            {
+                var wall = WallAt(item);
+                if (wall == null) { reason = "Bunu bir duvara as."; return false; }
+                float at = wall.Along(item), a = at - good.Wide / 2, b = at + good.Wide / 2, lo = item.y - good.Deep / 2, hi = item.y + good.Deep / 2;
+                if (a < wall.From || b > wall.To || lo < wall.Low - .3f || hi > wall.High + .05f) { reason = "Duvarın dışına taşıyor."; return false; }
+                foreach (var h in wall.Holes) if (a < h.b && b > h.a && lo < h.hi && hi > h.lo) { reason = "Orada cam ya da kapı var."; return false; }
+                foreach (var o in others)
+                {
+                    if (o == item || DecorShop.Items[o.id].Mount != DecorMount.Wall || o.level != item.level || WallAt(o) != wall) continue;
+                    var g = DecorShop.Items[o.id];
+                    if (Math.Abs(wall.Along(o) - at) < (g.Wide + good.Wide) / 2 && Math.Abs(o.y - item.y) < (g.Deep + good.Deep) / 2) { reason = "Orada başka bir şey asılı."; return false; }
+                }
+                return true;
+            }
+            float[] x = new float[4], z = new float[4], ox = new float[4], oz = new float[4];
+            Corners(item, Slack, x, z);
+            for (int k = 0; k < 4; k++)
+            {
+                bool inside = false;
+                foreach (var f in Floors) inside |= f.Level == item.level && f.Holds(x[k], z[k]);
+                if (!inside) { reason = "Duvara giriyor."; return false; }
+            }
+            if (good.Mount == DecorMount.Rug)
+            {
+                foreach (var b in Kept) if (b.Level == item.level && b.Level == 1 && Over(b, x, z)) { reason = "Merdiven boşluğu orada."; return false; }
+                return true;
+            }
+            foreach (var b in Kept)
+                if (b.Level == item.level && Over(b, x, z)) { reason = "Orası geçiş yeri, açık kalmalı."; return false; }
+            foreach (var o in others)
+            {
+                if (o == item || o.level != item.level || DecorShop.Items[o.id].Mount != DecorMount.Floor) continue;
+                Corners(o, Slack, ox, oz);
+                if (Cross(x, z, ox, oz)) { reason = $"{DecorShop.Items[o.id].Name} ile üst üste biniyor."; return false; }
+            }
+            return true;
+        }
+
+        static bool Over(FloorBox b, float[] x, float[] z) => Cross(x, z, new[] { b.X0, b.X1, b.X1, b.X0 }, new[] { b.Z0, b.Z0, b.Z1, b.Z1 });
+
+        /// <summary>Eşyanın asılı olduğu duvar: aynı katta, çizgisi ve yönü tutan.</summary>
+        public WallSpan WallAt(DecorItem i)
+        {
+            foreach (var w in Walls)
+            {
+                if (w.Level != i.level) continue;
+                float off = Math.Abs((w.AlongX ? i.z : i.x) - w.At), turn = Math.Abs((i.yaw - w.Yaw) % 360);
+                if (off < .06f && (turn < 1 || turn > 359) && w.Along(i) >= w.From - .01f && w.Along(i) <= w.To + .01f) return w;
+            }
+            return null;
+        }
+
+        /// <summary>Verilen noktaya en yakın boş yer: yeni alınan eşya oraya konur. Yer yoksa null.</summary>
+        public DecorItem Place(int id, float x, float z, int level, IReadOnlyList<DecorItem> others)
+        {
+            var good = DecorShop.Items[id];
+            DecorItem best = null;
+            float near = float.MaxValue;
+            void Try(DecorItem c)
+            {
+                float d = (c.x - x) * (c.x - x) + (c.z - z) * (c.z - z);
+                if (d >= near || !Fits(c, others, out _)) return;
+                near = d;
+                best = c;
+            }
+            if (good.Mount == DecorMount.Wall)
+            {
+                foreach (var w in Walls)
+                    if (w.Level == level)
+                        for (float a = w.From + good.Wide / 2 + .02f; a <= w.To - good.Wide / 2; a += .2f)
+                            Try(new DecorItem { id = id, level = level, x = w.X(a), z = w.Z(a), y = Math.Min(1.75f, w.High - good.Deep / 2), yaw = w.Yaw });
+                return best;
+            }
+            foreach (var f in Floors)
+                if (f.Level == level)
+                    for (float cx = f.X0 + .2f; cx < f.X1; cx += .2f)
+                        for (float cz = f.Z0 + .2f; cz < f.Z1; cz += .2f)
+                            foreach (int yaw in good.Wide == good.Deep ? new[] { 0 } : new[] { 0, 90 })
+                                Try(new DecorItem { id = id, level = level, x = cx, z = cz, yaw = yaw });
+            return best;
+        }
+    }
+}

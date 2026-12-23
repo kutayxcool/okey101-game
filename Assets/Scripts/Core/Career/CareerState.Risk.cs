@@ -87,7 +87,7 @@ namespace Okey.Core.Career
 
         // ---------- Büyük ikramiye ----------
 
-        float Clock24 => Data.day * 1440f + Data.minute;
+        internal float Clock24 => Data.day * 1440f + Data.minute;
 
         /// <summary>Kulede yazan ikramiye. Salon açıkken konukların bahsiyle kendiliğinden büyür.</summary>
         public int JackpotNow => Jackpot.Grow(Data.jackpot, 0, Math.Max(0, Math.Min(540, Clock24 - Data.jackpotAt)));

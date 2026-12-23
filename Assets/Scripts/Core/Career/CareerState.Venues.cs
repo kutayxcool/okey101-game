@@ -1,0 +1,102 @@
+using System;
+using System.Collections.Generic;
+
+namespace Okey.Core.Career
+{
+    // Oyuncunun mekânları: satın alma, saatle birlikte yürüme, sabah hesabı ve haciz.
+    public sealed partial class CareerState
+    {
+        List<Venue> venues;
+        Random venueLuck = new Random();
+
+        /// <summary>Denemelerde aynı günü yeniden oynatmak için.</summary>
+        public void SeedVenues(int seed) { venueLuck = new Random(seed); venues = null; }
+
+        public IReadOnlyList<Venue> Venues
+        {
+            get
+            {
+                if (venues != null) return venues;
+                Data.venues ??= new List<VenueData>();
+                venues = new List<Venue>();
+                foreach (var v in Data.venues) venues.Add(new Venue(v, this, venueLuck));
+                return venues;
+            }
+        }
+
+        public Venue VenueOf(VenueKind kind)
+        {
+            foreach (var v in Venues) if (v.Kind == kind) return v;
+            return null;
+        }
+
+        public bool CanBuyVenue(VenueKind kind, out string reason)
+        {
+            reason = !Running ? "Kariyer bitti."
+                : (int)kind >= VenueSpec.All.Length ? "Burası henüz satılık değil."
+                : VenueOf(kind) != null ? "Zaten bir tane işletiyorsun."
+                : !PhoneModel.Smart ? "Dükkân işleri telefondan yürür. Önce akıllı bir telefon al."
+                : Data.money < VenueSpec.All[(int)kind].Price ? $"Bu iş {VenueSpec.All[(int)kind].Price:N0} ister." : null;
+            return reason == null;
+        }
+
+        /// <summary>Dükkânı devralır: birkaç masa, biraz stok ve kapalı bir kepenkle.</summary>
+        public Venue BuyVenue(VenueKind kind, int shop, int title, out string reason)
+        {
+            if (!CanBuyVenue(kind, out reason)) return null;
+            var spec = VenueSpec.All[(int)kind];
+            shop = Math.Max(0, Math.Min(spec.Shops.Length - 1, shop));
+            Note("Nakit");
+            Data.money -= spec.Price;
+            var data = new VenueData { kind = (int)kind, shop = shop, title = title, boughtDay = Data.day, day = Data.day, clock = Clock24, racketDay = Data.day + 5 };
+            data.today.ratingWas = (int)data.rating;
+            DecorShop.Furnish(data.decor, FirstTables(spec.Shops[shop]));
+            _ = Venues;
+            Data.venues.Add(data);
+            var v = new Venue(data, this, venueLuck);
+            Note(v.Name);
+            // Eski sahibinden kalan mal.
+            data.stock[VenueMenu.Tea] = 72;
+            data.stock[VenueMenu.Coffee] = data.stock[VenueMenu.Oralet] = data.stock[VenueMenu.Soda] = data.stock[VenueMenu.Gazoz] = 20;
+            data.stock[VenueMenu.Simit] = 20;
+            venues.Add(v);
+            AddFame(20);
+            return v;
+        }
+
+        static List<(float, float)> FirstTables(ShopSpec s)
+        {
+            float x = s.Split + 1.25f;
+            return new List<(float, float)> { (x, -2.0f), (x + 2.6f, -3.6f), (x, -4.5f), (x + 2.6f, -6.2f) };
+        }
+
+        /// <summary>Saat ilerledikçe çağrılır: mekânlar aynı ana kadar yürür.</summary>
+        public void RunVenues()
+        {
+            foreach (var v in Venues) v.Run(Clock24);
+        }
+
+        // Günün son saatleri de işlesin: uyuyan oyuncunun dükkânı kapanışa kadar açık kalır.
+        void CloseVenues(int endedDay)
+        {
+            foreach (var v in Venues)
+            {
+                v.Present = false;
+                v.Run(endedDay * 1440f + CloseMinute + 1);
+            }
+        }
+
+        void VenueMorning()
+        {
+            foreach (var v in Venues)
+            {
+                v.D.clock = Clock24;
+                v.Morning(Data.day % 7 == 0);
+                string report = v.Report();
+                if (report != null) Receive(v.Name, report);
+            }
+        }
+
+        public long VenueWorth { get { long n = 0; foreach (var v in Venues) n += v.Worth; return n; } }
+    }
+}

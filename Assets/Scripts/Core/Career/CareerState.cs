@@ -45,6 +45,7 @@ namespace Okey.Core.Career
         public int jackpot;                                // kulenin ikramiyesi ve son sayıldığı an (toplam dakika)
         public float jackpotAt;
         public PhoneData phone;                            // telefon, banka ve mobil kumar (eski kayıtta yok)
+        public List<VenueData> venues = new List<VenueData>(); // oyuncunun kendi mekânları
     }
 
     // Bir sabahın dökümü: ekrandaki "yeni gün" kartı bunu gösterir.
@@ -58,10 +59,12 @@ namespace Okey.Core.Career
         public readonly IReadOnlyList<int> Seized; // hacze giden eşyalar (CareerGoods.All sırası)
         public readonly int Fame;                  // evin getirdiği günlük ün
         public readonly int LoanPaid;              // tefecinin adamlarının kapıda aldığı (-1: gelmediler)
+        public readonly IReadOnlyList<string> Taken; // mekândan hacze giden eşya
 
         public MorningReport(int allowance, bool debtDay, int paid, long missing, CareerPhase phase,
-            IReadOnlyList<int> seized = null, int fame = 0, int loanPaid = -1)
+            IReadOnlyList<int> seized = null, int fame = 0, int loanPaid = -1, IReadOnlyList<string> taken = null)
         {
+            Taken = taken ?? Array.Empty<string>();
             LoanPaid = loanPaid;
             Seized = seized ?? Array.Empty<int>();
             Fame = fame;
@@ -266,12 +269,14 @@ namespace Okey.Core.Career
             if (!Running) return new MorningReport(0, false, 0, 0, Phase);
             Forfeit();
             EndRiskNight();
+            CloseVenues(Data.day);
             Data.place = (int)CareerPlace.Home; // nerede sabahlarsa sabahlasın evinde uyanır
             Data.day++;
             Data.minute = slept && Owns(CareerGoods.Bed) ? RestedMinute : WakeMinute;
             Note("Nakit");
             Data.money += DailyMoney;
             Note("Günlük para");
+            VenueMorning();
             Data.diceToday = Data.casinoToday = 0;
             AtCasino = false;
             int fame = HomeFame;
@@ -284,11 +289,11 @@ namespace Okey.Core.Career
             }
 
             int paid = Pay(Data.owed);
-            var seized = Seize();
+            var seized = Seize(out var taken);
             if (Data.owed > 0)
             {
                 Data.phase = (int)CareerPhase.Lost;
-                return new MorningReport(DailyMoney, true, paid, Data.owed, Phase, seized, fame);
+                return new MorningReport(DailyMoney, true, paid, Data.owed, Phase, seized, fame, -1, taken);
             }
             Data.paidWeeks++;
             if (Data.paidWeeks >= Weeks)
@@ -300,17 +305,30 @@ namespace Okey.Core.Career
             // Haftalık borç önce gelir, tefeci kalanla yetinir, banka en sonda çeker.
             int loanPaid = CollectLoan();
             PhoneMorning();
-            return new MorningReport(DailyMoney, true, paid, 0, Phase, seized, fame, loanPaid);
+            return new MorningReport(DailyMoney, true, paid, 0, Phase, seized, fame, loanPaid, taken);
         }
 
-        // Borcu tek başına kapatan en ucuz eşya, yoksa en değerlisi alınır; artan para cebe girer.
-        List<int> Seize()
+        // Haciz önce mekândaki eşyaya gelir, yetmezse eve. Borcu tek başına kapatan en ucuz parça, yoksa en
+        // değerlisi alınır; artan para cebe girer.
+        List<int> Seize(out List<string> fromVenues)
         {
             var taken = new List<int>();
+            fromVenues = new List<string>();
             if (Data.owed == 0) return taken;
             long worth = 0;
+            foreach (var v in Venues) worth += v.SeizeWorth;
             foreach (int id in Data.goods) worth += CareerGoods.SeizeValue(id);
             if (worth < Data.owed) return taken;
+            foreach (var v in Venues)
+                while (Data.owed > 0)
+                {
+                    int value = v.SeizeOne(Data.owed, out string name);
+                    if (value == 0) break;
+                    fromVenues.Add(name);
+                    Data.money += value;
+                    Note("Haciz: " + name);
+                    Pay(Data.owed);
+                }
             while (Data.owed > 0)
             {
                 int pick = -1;
@@ -344,7 +362,7 @@ namespace Okey.Core.Career
         {
             get
             {
-                long total = Math.Min(Data.money, 100000000) / 100 + Data.fame * 5L + CareerGoods.Worth(Data.goods) / 50
+                long total = Math.Min(Data.money, 100000000) / 100 + Data.fame * 5L + CareerGoods.Worth(Data.goods) / 50 + VenueWorth / 100
                     + RegularsBeaten * 400L + WinRate * 20L + Data.paidWeeks * 500L - Data.loan / 100;
                 return (int)Math.Max(0, Math.Min(int.MaxValue, Hard ? total * 3 / 2 : total));
             }
