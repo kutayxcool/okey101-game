@@ -17,8 +17,8 @@ namespace Okey.Game
         readonly List<Light> day = new();         // vitrinlerden giren gün ışığı
         readonly List<(TextMesh text, float shade)> letters = new();
 
-        float FrontFrom => Side ? -lot.width / 2 : S - .2f;
-        float FrontTo => R + .2f;
+        float FrontFrom => Cafe ? -Wing : Side ? -lot.width / 2 : S - .2f;
+        float FrontTo => Cafe ? Wing : R + .2f;
 
         // ---------- Cephe ----------
 
@@ -29,7 +29,7 @@ namespace Okey.Game
             int style = Style(DecorFace.Front);
             const DecorFace F = DecorFace.Front;
             var g = f.Root;
-            float a = FrontFrom, b = FrontTo, top = Upstairs ? 6.72f : Upper + .02f;
+            float a = FrontFrom, b = FrontTo, top = Cafe ? 4.42f : Upstairs ? 6.72f : Upper + .02f;
             var (name, tile) = style switch { 0 => ("eski sıva", 2.6f), 2 => ("cephe tahta", 1.1f), 3 => ("taş", 1.7f), 4 => ("çini", 1.0f), 5 => ("tuğla", .86f), _ => ("sıva", 2.6f) };
             var skin = Paint(f, F, name, style == 4 ? 3 : 1).M;
             var trim = style == 2 ? Paint(f, F, "düz", 1, .45f).M : Finish(trims[style], .22f);
@@ -41,13 +41,17 @@ namespace Okey.Game
             // Su basman, köşe sütunları, saçak pervazı.
             var stone = Finish(style == 2 ? 0x2c241c : 0x5a5248, .2f);
             foreach (var (p0, p1) in new[] { (a, DoorX - .8f), (DoorX + .8f, b) }) Bar(p0, p1, 0, .32f, .03f, stone);
-            foreach (float x in new[] { a, b - .26f })
+            var pillars = new List<float> { a, b - .26f };
+            // Geniş cephede vitrin aralarına ve kapının iki yanına da sütun gelir.
+            if (Cafe) { pillars.Add(R - .10f); for (int i = 1; i + 1 < doorAndWindows.Length; i++) pillars.Add((doorAndWindows[i].b + doorAndWindows[i + 1].a) / 2 - .13f); }
+            foreach (float x in pillars)
             {
                 Bar(x, x + .26f, .32f, top - .1f, .05f, trim);
                 Bar(x - .02f, x + .28f, .32f, .46f, .075f, trim);
                 Bar(x - .02f, x + .28f, 2.62f, 2.72f, .075f, trim);
             }
             foreach (var (y0, y1, proud) in new[] { (3.40f, 3.46f, .06f), (3.46f, 3.54f, .12f), (3.54f, 3.59f, .16f) }) Bar(a - .04f, b + .04f, y0, y1, proud, trim);
+            if (Cafe) Crest(g, trim, pillars);
             // Vitrinlerin ve kapının söveleri.
             foreach (var (h0, h1, lo, hi) in holes)
             {
@@ -81,6 +85,35 @@ namespace Okey.Game
             // Kapının iki yanında fenerler.
             foreach (float x in new[] { DoorX + 1.02f }) Lantern(g, P(x, 2.16f, .02f));
             if (Side) Lantern(g, P(S - .28f, 2.16f, .02f));
+            if (Cafe) { Lantern(g, P(-6.9f, 2.16f, .02f)); Notice(g); }
+        }
+
+        // Damın ortasında kabartma alınlık: kuruluş yılı ve iki yanında kıvrımlar.
+        void Crest(Transform g, Material trim, List<float> pillars)
+        {
+            // Sütun aralarında ince çerçeveler.
+            var stops = new List<float>(pillars);
+            stops.Sort();
+            for (int i = 0; i + 1 < stops.Count; i++)
+            {
+                float x0 = stops[i] + .26f + .16f, x1 = stops[i + 1] - .16f;
+                if (x0 < 2.15f && x1 > -2.15f) { if (x1 > 2.15f) x0 = Mathf.Max(x0, 2.2f); else if (x0 < -2.15f) x1 = Mathf.Min(x1, -2.2f); else continue; }
+                if (x1 - x0 < .5f) continue;
+                const float Lo = 3.74f, Hi = 4.26f, W = .045f;
+                foreach (float y in new[] { Lo, Hi - W }) Soft(g, P((x0 + x1) / 2, y + W / 2, .032f), P(x1 - x0, W, .045f), .008f, trim);
+                foreach (float x in new[] { x0, x1 - W }) Soft(g, P(x + W / 2, (Lo + Hi) / 2, .032f), P(W, Hi - Lo, .044f), .008f, trim);
+                var q = Soft(g, P((x0 + x1) / 2, (Lo + Hi) / 2, .028f), P(.17f, .17f, .04f), .01f, trim);
+                q.localEulerAngles = P(0, 0, 45);
+            }
+            Soft(g, P(0, 4.10f, .05f), P(2.5f, .52f, .10f), .02f, trim);
+            Soft(g, P(0, 4.10f, .075f), P(2.3f, .36f, .09f), .012f, Finish(0x4a4236, .25f));
+            var tm = StreetKit.Sign(g, "MEYDAN  ·  1928", P(0, 4.10f, .123f), .22f, new Color(.95f, .84f, .58f), 180);
+            tm.font = Serif;
+            tm.GetComponent<MeshRenderer>().sharedMaterial = TableText(Serif);
+            foreach (int s in new[] { -1, 1 })
+            {
+                Put(g, "Kıvrım", Tube(Smooth(6, P(s * 1.28f, 3.90f, .06f), P(s * 1.72f, 3.94f, .06f), P(s * 1.98f, 4.12f, .06f), P(s * 1.82f, 4.26f, .06f), P(s * 1.66f, 4.14f, .06f), P(s * 1.78f, 4.06f, .06f)), .035f, 8), trim);
+            }
         }
 
         void Lantern(Transform g, Vector3 at)
@@ -190,7 +223,7 @@ namespace Okey.Game
             int style = Style(DecorFace.Sign);
             const DecorFace B = DecorFace.Sign;
             var g = f.Root;
-            float a = FrontFrom + .34f, b = Mathf.Min(FrontTo - .34f, a + 9), y = 3.06f, h = .54f, mid = (a + b) / 2, w = b - a;
+            float a = Cafe ? -4.7f : FrontFrom + .34f, b = Cafe ? 4.7f : Mathf.Min(FrontTo - .34f, a + 9), y = 3.06f, h = .54f, mid = (a + b) / 2, w = b - a;
             string title = Loud(V.Name);
             var ink = Dye.Rgb(Hue2(B));
             void Text(float dx, float dy, float z, float shade, Font font, float alpha = 1)
@@ -204,7 +237,8 @@ namespace Okey.Game
                     tm.characterSize = .3f * 10 / 96;
                 }
                 // Uzun isim tabelaya sığacak kadar daralır.
-                float wide = tm.GetComponent<MeshRenderer>().bounds.size.z; // sokak Z boyunca uzanır
+                var box = tm.GetComponent<MeshRenderer>().bounds.size;
+                float wide = Mathf.Max(box.x, box.z); // cephe dünyada X ya da Z boyunca uzanır
                 if (wide > w - .5f) tm.characterSize *= (w - .5f) / wide;
                 letters.Add((tm, alpha < 1 ? -alpha : shade));
             }
@@ -308,6 +342,7 @@ namespace Okey.Game
             }
             Add(P(DoorX + 1.0f, 1.9f, .75f), 2.2f, warm, 5.5f);
             if (Side) Add(P(S - .28f, 1.9f, .75f), 1.6f, warm, 5);
+            if (Cafe) Add(P(-6.9f, 1.9f, .75f), 1.8f, warm, 5);
             if (style == 0) return;
             foreach (float x in new[] { mid - w * .28f, mid + w * .28f })
                 Add(P(x, 3.3f, 1.05f), style == 3 ? 1.9f : 1.5f, style switch { 1 => new Color(1, .97f, .90f), 3 => Dye.Rgb(Hue2(DecorFace.Sign)), _ => warm }, 4.5f, "Tabela ışığı");
@@ -316,18 +351,63 @@ namespace Okey.Game
         void LateUpdate()
         {
             Turning();
+            if (Time.frameCount % 20 == 0) foreach (var b in Bodies) if (b) Sun(b.transform);
             float hour = CareerMode.State != null ? CareerMode.State.Data.minute / 60 % 24 : 12;
             bool dark = hour < 7.2f || hour > 17.2f;
             foreach (var l in night) if (l && l.enabled != dark) l.enabled = dark;
+            if (Cafe) { Evening(dark && !Dark); Air(); }
             // Gündüz vitrinlerden gün ışığı girer.
             float sun = Mathf.InverseLerp(6.6f, 9, hour) * Mathf.InverseLerp(18.4f, 16, hour);
             if (day.Count == 0 && doorAndWindows != null)
             {
                 void Glow(float x, float y) => day.Add(Lamp(transform, P(x, y, -1.15f), 0, new Color(.86f, .93f, 1), 7));
-                foreach (var (a, b, lo, _) in doorAndWindows) if (lo > .1f) { Glow(a + (b - a) * .25f, 1.9f); Glow(a + (b - a) * .75f, 1.9f); }
+                if (Cafe) { foreach (var (a, b, lo, _) in doorAndWindows) if (lo > .1f) { day.Add(Lamp(transform, P((a + b) / 2, 1.9f, -1.25f), 0, new Color(.90f, .95f, 1), 6.2f)); } }
+                else foreach (var (a, b, lo, _) in doorAndWindows) if (lo > .1f) { Glow(a + (b - a) * .25f, 1.9f); Glow(a + (b - a) * .75f, 1.9f); }
                 if (Upstairs) foreach (var (a, b, _, _) in upperWindows) Glow((a + b) / 2, Upper + 1.8f);
             }
-            foreach (var l in day) { l.intensity = 2.3f * sun; l.enabled = sun > .02f; }
+            foreach (var l in day) { l.intensity = (Cafe ? 3.1f : 2.3f) * sun; l.enabled = sun > .02f; }
+        }
+
+        // Kahvehanenin bahçe ve teras ışıkları ile panosu.
+        float noticeAt;
+        void Evening(bool lit)
+        {
+            if (dusk && dusk.gameObject.activeSelf != lit) { dusk.gameObject.SetActive(lit); noon.gameObject.SetActive(!lit); }
+            if (Time.time < noticeAt) return;
+            noticeAt = Time.time + 1;
+            RefreshNotice();
+        }
+
+        // Dev ekranlar yayındaki maçı ya da bu akşamın duyurusunu gösterir.
+        void Air()
+        {
+            if (!Match) return;
+            var on = V.Airing;
+            string title = V.Name.Split(' ')[0].ToUpper(ScreenKit.Turkish), note = "";
+            if (on == null)
+                foreach (var m in Okey.Core.Career.MatchDay.From(CareerMode.State.Data.day, 1))
+                    if (V.HasRight(m.Id) && D.clock < m.Starts) { title = m.Title; note = $"Bu akşam {m.Minute / 60}:{m.Minute % 60:00}, burada"; break; }
+            if (note == "" && V.CupPlanned) note = Okey.Core.RoomRules.GameNames[V.D.cup.game] + " turnuvası";
+            Match.Show(on, V.GoalsHome, V.GoalsAway, on is { } now ? D.clock - now.Starts : 0, title, note);
+        }
+
+        /// <summary>Gol: ekran ve salon sevinir. side 0 ev sahibi, 1 konuk.</summary>
+        internal void Cheer(int side)
+        {
+            if (Match) Match.Score(side == 0);
+            if (Life) Life.Cheering = Time.time + 6;
+            if (KiraathanePeople.Quiet) return;
+            roar ??= KiraathanePeople.Source(Root(Live, "Tribün", P(0, 2, -5)).gameObject, 26);
+            roar.PlayOneShot(Resources.Load<AudioClip>("Mekan/gol"), .8f * KiraathanePeople.Volume);
+        }
+        AudioSource roar;
+
+        /// <summary>Verilen noktadakinin baktığı ekran: aynı kattaki.</summary>
+        internal MatchScreen ScreenFor(Vector3 at)
+        {
+            float y = transform.InverseTransformPoint(at).y;
+            foreach (var s in Screens) if (s && Mathf.Abs(s.transform.localPosition.y - y - 1.8f) < 1.8f) return s;
+            return null;
         }
 
         // ---------- Perde ----------

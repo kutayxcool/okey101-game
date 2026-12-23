@@ -14,7 +14,7 @@ namespace Okey.Game
 
         void Crew(float dt)
         {
-            foreach (var w in V.Crew) if (!hands.Exists(h => h.Worker == w)) Hire(w);
+            foreach (var w in V.Crew) if (w.Job is not (StaffJob.Dealer or StaffJob.Lookout) && !hands.Exists(h => h.Worker == w)) Hire(w); // krupiye ve gözcü OwnDen'dedir
             for (int i = hands.Count - 1; i >= 0; i--)
             {
                 var h = hands[i];
@@ -70,7 +70,7 @@ namespace Okey.Game
             return h.Worker.Job switch
             {
                 StaffJob.Hearth => (new(s.S + 2.1f + twin * .8f, 0, -10.05f), 0),
-                StaffJob.Cook => (new(Mathf.Min(s.R - .7f, s.S + 5.3f + twin * .8f), 0, -10.05f), 0),
+                StaffJob.Cook => s.Cafe ? (new(2.9f + twin * .85f, 0, -10.2f), 180) : (new(Mathf.Min(s.R - .7f, s.S + 5.3f + twin * .8f), 0, -10.05f), 0),
                 StaffJob.Waiter => (new(s.S + 2.1f + twin * .85f, 0, -7.82f), 0),
                 StaffJob.Cashier => (new(s.Till.Stand.x + twin * .7f, 0, s.Till.Stand.z), 0),
                 StaffJob.Cleaner => (new(s.R - 1.95f - twin * .7f, 0, -7.75f), 0),
@@ -100,6 +100,7 @@ namespace Okey.Game
                 : h.W.There && w.Task is StaffTask.Clear or StaffTask.Make or StaffTask.Brew ? f.Frame.TransformPoint(new(0, .95f, .6f)) : null;
             f.Talking = w.Job == StaffJob.Manager && w.Task == StaffTask.Calm;
             f.Tick(dt, h.W.Speed);
+            Shop.Sun(f.Frame);
         }
 
         // Yeni iş: nereye gidecek, ne taşıyacak.
@@ -178,7 +179,7 @@ namespace Okey.Game
             var body = Body(t);
             yaw = 0;
             if (!body) return from;
-            var center = new Vector3(body.Item.x, body.Item.level * OwnShop.Upper, body.Item.z);
+            var center = new Vector3(body.Item.x, DecorPlan.Height(body.Item.level), body.Item.z);
             var best = center;
             float near = float.MaxValue;
             for (int i = 0; i < 4; i++)
@@ -272,7 +273,7 @@ namespace Okey.Game
                 Vector3 at = default;
                 for (int i = 0; i < 30; i++)
                 {
-                    int level = Shop.Upstairs && rng.Next(3) == 0 ? 1 : 0;
+                    int level = Shop.Stair && rng.Next(3) == 0 ? 1 : 0;
                     at = new(R((level == 0 ? Shop.L : Shop.S) + .6f, Shop.R - 1.8f), level * OwnShop.Upper, R(-7.6f, -1.2f));
                     // Masanın altına değil, başında durulup süpürülebilecek açık bir yere.
                     if (Nav.Free(at) && Nav.Free(at + Vector3.right * .45f) && Nav.Free(at + Vector3.left * .45f) && Nav.Free(at + Vector3.forward * .45f) && Nav.Free(at + Vector3.back * .45f)
@@ -318,7 +319,7 @@ namespace Okey.Game
             var now = V.Troubled(VenueTrouble.Inspector) ? VenueTrouble.Inspector : V.Troubled(VenueTrouble.Tab) ? VenueTrouble.Tab : V.Troubled(VenueTrouble.Racket) ? VenueTrouble.Racket : VenueTrouble.None;
             if (now != shownTrouble)
             {
-                foreach (var e in extras) { e.Going = true; e.W.Folk.Sitting = false; e.W.Pace = 1.35f; e.W.Go(Nav.Path(e.W.At, new(R(-9, 9) > 0 ? 9.4f : -9.4f, 0, 1.1f))); }
+                foreach (var e in extras) { e.Going = true; e.W.Folk.Sitting = false; e.W.Pace = 1.35f; e.W.Go(Shop.Cafe ? Away(e.W.At, R(-9, 9) > 0 ? 1 : -1) : Nav.Path(e.W.At, new(R(-9, 9) > 0 ? 9.4f : -9.4f, 0, 1.1f))); }
                 shownTrouble = now;
                 float front = Shop.S + 4.6f;
                 if (now == VenueTrouble.Inspector)
@@ -361,6 +362,7 @@ namespace Okey.Game
                 }
                 else f.Hands = e.Board ? FolkHands.Tray : FolkHands.Swing;
                 f.Tick(dt, e.W.Speed);
+                Shop.Sun(f.Frame);
                 if (e.Board) { e.Board.localPosition = f.TrayAt + new Vector3(0, .06f, -.04f); e.Board.localEulerAngles = new(-58, 180, 0); }
             }
         }
@@ -370,7 +372,7 @@ namespace Okey.Game
             var folk = Folk.Create(Shop.Live, style, look, 700 + style + order);
             var e = new Extra { W = new Walker { Folk = folk, Pace = 1.45f } };
             extras.Add(e);
-            e.W.At = new(9.3f + order * .8f, 0, 1.1f + order * .3f);
+            e.W.At = Shop.Cafe ? new(10.8f + order * .7f, 0, Lane - order * .3f) : new(9.3f + order * .8f, 0, 1.1f + order * .3f);
             folk.Frame.localRotation = Quaternion.Euler(0, -90, 0);
             // Yolu, ilk durağı belli olunca (bir sonraki karede) çıkar.
             StartCoroutine(Walk());

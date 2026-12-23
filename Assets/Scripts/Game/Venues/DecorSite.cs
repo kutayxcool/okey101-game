@@ -13,8 +13,13 @@ namespace Okey.Game
         internal abstract DecorData Data { get; }
         internal abstract List<DecorBody> Bodies { get; }
         internal virtual float Storey => OwnShop.Upper;
-        internal virtual int Levels => 1;
+        /// <summary>Düzenlenebilen katlar, kuş bakışı düğmelerinin sırasıyla.</summary>
+        internal virtual IReadOnlyList<int> Levels { get; } = new[] { 0 };
         internal virtual string LevelName(int level) => level == 0 ? "Zemin kat" : "Üst kat";
+        internal virtual float Height(int level) => level * Storey;
+        /// <summary>Verilen göz yüksekliğindeki kat.</summary>
+        internal virtual int Standing(float y) => Mathf.Clamp(Mathf.FloorToInt((y - .6f) / Storey), 0, Levels.Count - 1);
+        internal virtual bool Offers(int id) => true;
         /// <summary>Kuş bakışında tavanın kesildiği yükseklik (katın zemininden).</summary>
         internal virtual float Cut => 2.35f;
         /// <summary>Katın odaları: kuş bakışında yalnız bunların içi görünür.</summary>
@@ -47,7 +52,7 @@ namespace Okey.Game
         /// <summary>Düzenleme bitti: yollar ve bağlar yenilenir.</summary>
         internal abstract void Finish();
 
-        internal Vector3 At(DecorItem i) => new(i.x, i.level * Storey + i.y, i.z);
+        internal Vector3 At(DecorItem i) => new(i.x, Height(i.level) + i.y, i.z);
         internal bool Owns(DecorFace face, int style) => (Data.owned[(int)face] >> style & 1) != 0;
     }
 
@@ -62,12 +67,29 @@ namespace Okey.Game
         internal override DecorPlan Plan => shop.Plan;
         internal override DecorData Data => shop.D.decor;
         internal override List<DecorBody> Bodies => shop.Bodies;
-        internal override int Levels => shop.Upstairs ? 2 : 1;
+        internal override IReadOnlyList<int> Levels
+        {
+            get
+            {
+                var list = new List<int> { 0 };
+                if (shop.Stair) list.Add(1);
+                if (shop.Den) list.Add(DecorPlan.Cellar);
+                return list;
+            }
+        }
+        internal override string LevelName(int level) => !shop.Cafe ? base.LevelName(level) : level == 0 ? shop.Garden ? "Salon, bahçe" : "Salon" : level == 1 ? "Teras" : "Gizli kat";
+        internal override float Height(int level) => DecorPlan.Height(level);
+        internal override int Standing(float y) => shop.Cafe && y < -1 ? DecorPlan.Cellar : base.Standing(y);
+        internal override bool Offers(int id) => DecorShop.For(id, shop.D.kind);
+        internal override DecorGroup[] Groups => shop.Den ? new[] { DecorGroup.Table, DecorGroup.Gamble, DecorGroup.Rug, DecorGroup.Picture, DecorGroup.Ornament, DecorGroup.Plant, DecorGroup.Light, DecorGroup.Seat } : base.Groups;
         internal override bool Music => true;
         internal override DecorFace[] Faces { get; } = { DecorFace.Floor, DecorFace.Wall, DecorFace.Ceiling, DecorFace.Lamp, DecorFace.Curtain, DecorFace.Sign, DecorFace.Front, DecorFace.Uniform };
         internal override IReadOnlyList<Rect> Rooms(int level)
         {
             var main = Rect.MinMaxRect(shop.S, OwnShop.Back, shop.R, OwnShop.Inner);
+            if (shop.Cafe)
+                return level == 1 ? new[] { Rect.MinMaxRect(-7.65f, OwnShop.Back, 7.65f, -.35f) } : level == DecorPlan.Cellar ? new[] { Rect.MinMaxRect(-6.25f, -11.5f, 6.45f, -.5f) }
+                    : shop.Garden ? new[] { main, Rect.MinMaxRect(-6.95f, .10f, 7.15f, 6.75f) } : new[] { main };
             return level == 0 && shop.Side ? new[] { main, Rect.MinMaxRect(shop.L, DecorPlan.HallEnd, shop.S + .01f, OwnShop.Inner) } : new[] { main };
         }
         internal override bool CanBuy(int id, out string reason) => V.CanBuyDecor(id, out reason);

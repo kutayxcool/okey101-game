@@ -182,7 +182,7 @@ namespace Okey.Game
             var tap = Tap.On(all, Ok, null);
             tap.Hover = 1;
             tap.Sound = "tus";
-            tick = () => big.text = S.Clock;
+            tick = () => { if (big) big.text = S.Clock; };
         }
 
         void Menu()

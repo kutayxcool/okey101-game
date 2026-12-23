@@ -49,7 +49,7 @@ namespace Okey.Game
         void Bar()
         {
             if (bar) { bar.gameObject.SetActive(false); Destroy(bar.gameObject); }
-            bool floors = Bird && site.Levels > 1;
+            bool floors = Bird && site.Levels.Count > 1;
             float w = Bird ? floors ? 1240 : 1000 : 640;
             var b = ScreenKit.Plate(canvas, 0, 0, w, 66, ink, 20);
             bar = b.rectTransform;
@@ -68,10 +68,10 @@ namespace Okey.Game
             ScreenKit.Btn(bar, x, 0, 150, 46, "Bitir", ScreenKit.Hex("2F7A4A"), Finish, 21, 14);
             ScreenKit.Btn(bar, x - 190, 0, 210, 46, "İçinde yürü", ScreenKit.Hex("4A3828"), () => SetBird(false), 21, 14);
             if (!floors) return;
-            for (int i = 0; i < site.Levels; i++)
+            for (int i = 0; i < site.Levels.Count; i++)
             {
-                int to = i;
-                ScreenKit.Btn(bar, x - 378 - (site.Levels - 1 - i) * 152, 0, 144, 46, site.LevelName(i), i == level ? chosen : tile, () => Storey(to), 19, 14);
+                int to = site.Levels[i];
+                ScreenKit.Btn(bar, x - 378 - (site.Levels.Count - 1 - i) * 152, 0, 144, 46, site.LevelName(to), to == level ? chosen : tile, () => Storey(to), 19, 14);
             }
         }
 
@@ -209,7 +209,7 @@ namespace Okey.Game
             for (int id = 0; id < DecorShop.Items.Length; id++)
             {
                 var item = DecorShop.Items[id];
-                if (item.Group != group) continue;
+                if (item.Group != group || !site.Offers(id)) continue;
                 int which = id;
                 if (n % 2 == 0) row = Row(H);
                 var card = ScreenKit.Plate(row, (n % 2 - .5f) * (w + 10), 0, w, H, tile, 18, .12f);

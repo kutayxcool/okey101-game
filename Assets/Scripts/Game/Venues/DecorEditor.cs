@@ -86,7 +86,7 @@ namespace Okey.Game
         }
 
         Vector3 Eye => site.Root.InverseTransformPoint(HouseMode.Eye.transform.position);
-        int Standing() => Mathf.Clamp(Mathf.FloorToInt((Eye.y - .6f) / site.Storey), 0, site.Levels - 1);
+        int Standing() => site.Standing(Eye.y);
 
         /// <summary>Denemelerde fare ve klavye dinlenmez; işler doğrudan çağrılır.</summary>
         internal bool Scripted;
@@ -387,7 +387,7 @@ namespace Okey.Game
             var i = held.Item;
             var g = DecorShop.Of(i.id);
             Vector3 o = site.Root.InverseTransformPoint(world.origin), d = site.Root.InverseTransformDirection(world.direction);
-            float ground = level * site.Storey;
+            float ground = site.Height(level);
             // Işının katın zeminine değdiği yer; yukarı bakılıyorsa önünde bir nokta.
             Vector3 at;
             if (d.y < -.03f) at = o + d * ((ground - o.y) / d.y);
@@ -553,7 +553,7 @@ namespace Okey.Game
             // Oda, sağdaki sayfanın solunda kalan alana sığar.
             zoom = Mathf.Max(all.height / 2 + 1.3f, all.width / 2 / (sky.aspect * .70f) + .6f);
             sky.transform.localRotation = Quaternion.Euler(90, 180, 0);
-            sky.transform.localPosition = new Vector3(all.center.x - zoom * sky.aspect * .22f, level * site.Storey + site.Cut + 3, all.center.y - .1f);
+            sky.transform.localPosition = new Vector3(all.center.x - zoom * sky.aspect * .22f, site.Height(level) + site.Cut + 3, all.center.y - .1f);
             // Kamera kesme düzleminin 3 metre üstündedir; tavan ve lambalar yakın düzlemin gerisinde kalır.
             sky.nearClipPlane = 3;
             sky.farClipPlane = 3 + site.Cut + .4f;
@@ -567,7 +567,7 @@ namespace Okey.Game
         {
             if (mask) Destroy(mask.gameObject);
             mask = Shapes.Root(site.Root, "Kesit");
-            float y = level * site.Storey + site.Cut - .01f;
+            float y = site.Height(level) + site.Cut - .01f;
             const float Thick = .20f;
             var xs = new SortedSet<float> { -60, 60 };
             var zs = new SortedSet<float> { -60, 60 };
@@ -599,10 +599,10 @@ namespace Okey.Game
             var by = move * (Time.unscaledDeltaTime * zoom * 1.1f);
             if (mouse.middleButton.isPressed || mouse.rightButton.isPressed && !held) by -= mouse.delta.ReadValue() * (2 * zoom / Screen.height);
             var p = sky.transform.localPosition + sky.transform.localRotation * new Vector3(by.x, by.y, 0);
-            sky.transform.localPosition = new Vector3(Mathf.Clamp(p.x, -16, 16), p.y, Mathf.Clamp(p.z, -18, 6));
+            sky.transform.localPosition = new Vector3(Mathf.Clamp(p.x, -16, 16), p.y, Mathf.Clamp(p.z, -18, 10));
             float wheel = mouse.scroll.ReadValue().y;
             if (Mathf.Abs(wheel) < .01f || over) return;
-            zoom = Mathf.Clamp(zoom * (wheel > 0 ? .88f : 1.14f), 2, 11);
+            zoom = Mathf.Clamp(zoom * (wheel > 0 ? .88f : 1.14f), 2, 13);
             sky.orthographicSize = zoom;
         }
     }

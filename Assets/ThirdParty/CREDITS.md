@@ -21,7 +21,7 @@ Poly Haven textures: terracotta_floor_tiles, yellow_plaster, wood_plank_wall, wa
 
 ## Kendi mekânımız (Assets/Resources/Mekan)
 
-- Dükkânda çalan ezgiler ve duvara asılan tablolar projenin kendi üretimidir (`Tools/Mekan`, Python). Dışarıdan dosya kullanılmadı. **Project Original**
+- Dükkânda çalan ezgiler, gol sevinci ve duvara asılan tablolar projenin kendi üretimidir (`Tools/Mekan`, Python). Dışarıdan dosya kullanılmadı. **Project Original**
 
 ## Söz sesleri (Assets/Resources/Voices)
 

@@ -1,15 +1,19 @@
+using Okey.Core.Career;
 using UnityEngine;
 
 namespace Okey.Game
 {
-    // Ekrandaki maç: küçük bir saha benzetimi, doğrudan dokuya çizilir. Takımlar uydurmadır.
+    // Ekrandaki maç: küçük bir saha benzetimi, doğrudan dokuya çizilir. Takımlar uydurmadır (MatchDay.Teams sırasıyla).
+    // Kahvehanede yayını alınan maç oynar; takımlar, dakika ve goller çekirdekten gelir. Yayın yoksa ekranda duyuru durur.
     internal sealed class MatchScreen : MonoBehaviour
     {
         const int W = 256, H = 144, Wide = 430; // saha ekrandan geniştir, kamera topu izler
         static readonly (string name, Color32 shirt, Color32 trim)[] teams =
         {
             ("KIY", new(196, 34, 40, 255), new(248, 206, 60, 255)), ("LİM", new(30, 62, 150, 255), new(240, 240, 240, 255)),
-            ("DAĞ", new(24, 24, 28, 255), new(236, 236, 236, 255)), ("OVA", new(28, 130, 70, 255), new(250, 250, 250, 255))
+            ("DAĞ", new(24, 24, 28, 255), new(236, 236, 236, 255)), ("OVA", new(28, 130, 70, 255), new(250, 250, 250, 255)),
+            ("KAL", new(120, 28, 60, 255), new(120, 190, 230, 255)), ("NEH", new(60, 160, 210, 255), new(255, 255, 255, 255)),
+            ("YAY", new(240, 150, 30, 255), new(30, 30, 30, 255)), ("TER", new(90, 90, 110, 255), new(230, 60, 50, 255))
         };
         readonly Color32[] px = new Color32[W * H], pitch = new Color32[Wide * H];
         readonly Vector2[] at = new Vector2[22], home = new Vector2[22];
@@ -18,8 +22,10 @@ namespace Okey.Game
         Vector2 ball, speed;
         int left, right, goalsA, goalsB, carrier;
         float next, passAt, cheer, clock, pan;
-        internal event System.Action Goal;
-        TextMesh score, minute;
+        TextMesh score, minute, head, line;
+        MatchScreen source;       // aynı yayını gösteren öbür ekran
+        bool led;                 // yayını çekirdek yönetiyor
+        bool card;                // yayın yok, duyuru var
         Transform screen;
         Light glow;
         System.Random r;
@@ -48,6 +54,8 @@ namespace Okey.Game
             screen.GetComponent<Renderer>().sharedMaterial = mat;
             score = StreetKit.Sign(transform, "", new(w * .27f, h * .42f, .008f), h * .062f, Color.white, 180);
             minute = StreetKit.Sign(transform, "", new(-w * .42f, h * .42f, .008f), h * .055f, new Color(1, .92f, .5f), 180);
+            head = StreetKit.Sign(transform, "", new(0, h * .10f, .008f), h * .15f, new Color(1, .86f, .48f), 180);
+            line = StreetKit.Sign(transform, "", new(0, -h * .12f, .008f), h * .075f, new Color(.92f, .94f, 1), 180);
             glow = HouseRoom.Lamp(transform, new(0, -.1f, .9f), .9f, new Color(.62f, 1, .66f), 4.6f);
             // Çim şeritleri ve çizgiler: kamera tribünden bakar, saha perspektifte daralır.
             for (int y = 0; y < H; y++)
@@ -89,21 +97,74 @@ namespace Okey.Game
             ball = new(.5f, .5f);
         }
 
+        /// <summary>İkinci ekran kendi maçını oynatmaz, ötekinin görüntüsünü gösterir.</summary>
+        internal void Share(MatchScreen other)
+        {
+            source = other;
+            mat.SetTexture("_BaseMap", other.tex);
+        }
+
+        /// <summary>Yayındaki maçı gösterir; null ise duyuru kartı durur.</summary>
+        internal void Show(MatchDay? on, int home, int away, float at, string title, string note)
+        {
+            if (on is not { } m)
+            {
+                if (!led || !card) { led = card = true; Poster(); }
+                (score.text, minute.text, head.text, line.text) = ("", "", title, note);
+                return;
+            }
+            if (!led || card || left != m.Home || right != m.Away)
+            {
+                led = true;
+                card = false;
+                Kick();
+                (left, right) = (m.Home, m.Away);
+                head.text = line.text = "";
+            }
+            (goalsA, goalsB) = (home, away);
+            clock = at < 47 ? at : at < 62 ? 45 : at - 15; // 15 dakika devre arası
+        }
+
+        /// <summary>Çekirdekte gol oldu: top ağlara gider, ekran sevinir.</summary>
+        internal void Score(bool home)
+        {
+            ball = new(home ? .985f : .015f, .5f);
+            cheer = 5;
+        }
+
+        // Duyuru kartının zemini: lacivertten kızıla, çapraz ışık şeritleri.
+        void Poster()
+        {
+            for (int y = 0; y < H; y++)
+                for (int x = 0; x < W; x++)
+                {
+                    float u = x / (float)W, v = y / (float)H, band = Mathf.Clamp01(1 - Mathf.Abs(Mathf.Repeat(u * 3 + v * 1.4f, 1) - .5f) * 7);
+                    px[y * W + x] = Color.Lerp(new Color(.05f, .08f, .20f), new Color(.34f, .08f, .10f), u * .6f + v * .3f) + new Color(.10f, .10f, .13f) * band;
+                }
+            tex.SetPixels32(px);
+            tex.Apply(false);
+        }
+
         void Update()
         {
-            if (Time.time < next || HouseHud.Frozen) return;
+            if (source)
+            {
+                (score.text, minute.text, head.text, line.text) = (source.score.text, source.minute.text, source.head.text, source.line.text);
+                return;
+            }
+            if (Time.time < next || HouseHud.Frozen || card) return;
             float dt = Mathf.Min(.2f, Time.time - next + .07f);
             next = Time.time + .07f;
             var eye = HouseMode.Eye;
-            if (!eye || (eye.transform.position - transform.position).sqrMagnitude > 380) return;
+            if (!eye || (eye.transform.position - transform.position).sqrMagnitude > (led ? 900 : 380)) return;
             Play(dt);
             Draw();
         }
 
         void Play(float dt)
         {
-            clock += dt * .12f;
-            if (clock > 94) Kick();
+            if (!led) clock += dt * .12f;
+            if (clock > 94 && !led) Kick();
             if (cheer > 0)
             {
                 cheer -= dt;
@@ -128,12 +189,11 @@ namespace Okey.Game
             float near = a ? 1 - at[carrier].x : at[carrier].x;
             if (near < .22f)
             {
-                if (r.Next(6) == 0)
+                if (!led && r.Next(6) == 0)
                 {
                     if (a) goalsA++; else goalsB++;
                     ball = new(a ? .985f : .015f, .5f);
                     cheer = 4;
-                    Goal?.Invoke();
                 }
                 else carrier = a ? 11 : 0;
                 return;
@@ -185,6 +245,8 @@ namespace Okey.Game
             screen.gameObject.SetActive(on);
             score.gameObject.SetActive(on);
             minute.gameObject.SetActive(on);
+            head.gameObject.SetActive(on);
+            line.gameObject.SetActive(on);
             glow.enabled = on;
         }
 

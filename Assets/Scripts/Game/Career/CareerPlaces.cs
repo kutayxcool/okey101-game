@@ -29,7 +29,7 @@ namespace Okey.Game
         internal CareerScene Scene => scenes[Current];
 
         /// <summary>Otobüsün gittiği semtler.</summary>
-        internal static readonly CareerPlace[] Served = { CareerPlace.Home, CareerPlace.Beylerbeyi, CareerPlace.RiskRich };
+        internal static readonly CareerPlace[] Served = { CareerPlace.Home, CareerPlace.Beylerbeyi, CareerPlace.Meydan, CareerPlace.RiskRich };
 
         internal CareerPlaces(CareerRunner owner, HouseLayout home)
         {
@@ -52,10 +52,12 @@ namespace Okey.Game
                 {
                     CareerPlace.Beylerbeyi => Beylerbeyi.Build(HouseMode.Root, runner),
                     CareerPlace.RiskRich => RiskRich.Build(HouseMode.Root, runner),
+                    CareerPlace.Meydan => Meydan.Build(HouseMode.Root, runner),
                     _ => throw new System.ArgumentOutOfRangeException(nameof(place))
                 };
                 HouseInteraction.Instance.Bind(scene.Layout);
                 runner.Home.Park(place, scene.Root);
+                runner.Venues.Arrived(place);
             }
             if (Current != place)
             {
@@ -139,9 +141,9 @@ namespace Okey.Game
             board.GetComponent<Collider>().enabled = true;
             Box(s, new(1.392f, 1.9f, -.06f), new(.008f, .24f, .5f), Panel);
             StreetKit.Sign(s, "SEFERLER", new(1.386f, 1.9f, -.06f), .085f, Color.white, 90);
-            StreetKit.Sign(s, "Bizim Sokak\n\nBeylerbeyi\n\nRisk - Rich", new(1.386f, 1.42f, -.1f), .062f, new Color(.1f, .16f, .22f), 90);
-            Box(s, new(1.392f, 1.42f, .13f), new(.006f, .52f, .016f), 0xc23a2e);
-            for (int i = -1; i <= 1; i++) Disc(s, new(1.388f, 1.42f + i * .24f, .13f), .05f, .008f, 0xc23a2e).localEulerAngles = new(0, 0, 90);
+            StreetKit.Sign(s, "Bizim Sokak\n\nBeylerbeyi\n\nÇınaraltı\n\nRisk - Rich", new(1.386f, 1.40f, -.1f), .054f, new Color(.1f, .16f, .22f), 90);
+            Box(s, new(1.392f, 1.40f, .13f), new(.006f, .60f, .016f), 0xc23a2e);
+            for (int i = 0; i < 4; i++) Disc(s, new(1.388f, 1.67f - i * .178f, .13f), .05f, .008f, 0xc23a2e).localEulerAngles = new(0, 0, 90);
             // Kaldırım kenarında durak levhası.
             Disc(s, new(1.75f, 1.3f, .52f), .06f, 2.6f, 0x9aa0a4);
             var sign = Box(s, new(1.75f, 2.36f, .52f), new(.5f, .62f, .04f), Panel);

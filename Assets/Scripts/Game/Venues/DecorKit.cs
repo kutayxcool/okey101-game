@@ -103,6 +103,7 @@ namespace Okey.Game
                 case 32: d.A = New("kumaş", a); d.B = New("ahşap", b); Armchair(g, d); break;
                 case 33: d.A = New("ahşap", a); SideTable(g, d); break;
                 case 34: d.A = New("kumaş", a); Pouf(g, d); break;
+                default: BuildCafe(g, d, item, a, b, r); break;
             }
         }
 
@@ -350,10 +351,10 @@ namespace Okey.Game
         internal static Mesh VaseMesh => vase ? vase : vase = Turned(new Vector2(0, 128), new Vector2(20, 128), new Vector2(13, 108), new Vector2(26, 60), new Vector2(30, 34), new Vector2(17, 4), new Vector2(0, 0));
 
         // Masadaki şekerlik ve peçetelik.
-        static void Sugar(Transform g, float y)
+        static void Sugar(Transform g, float y, float side = 0)
         {
-            Put(g, "Şekerlik", sugarPot = sugarPot ? sugarPot : Turned(new Vector2(0, 74), new Vector2(7, 72), new Vector2(7, 62), new Vector2(38, 52), new Vector2(42, 44), new Vector2(40, 12), new Vector2(30, 0), new Vector2(0, 0)), Finish(0xc4cad0, .85f, .5f), P(.05f, y, -.02f));
-            Box(g, P(-.06f, y + .035f, .03f), P(.09f, .07f, .025f), 0xb8bec4).localEulerAngles = P(0, 20, 0);
+            Put(g, "Şekerlik", sugarPot = sugarPot ? sugarPot : Turned(new Vector2(0, 74), new Vector2(7, 72), new Vector2(7, 62), new Vector2(38, 52), new Vector2(42, 44), new Vector2(40, 12), new Vector2(30, 0), new Vector2(0, 0)), Finish(0xc4cad0, .85f, .5f), P(.05f + side, y, -.02f));
+            Box(g, P(-.06f - side, y + .035f, .03f), P(.09f, .07f, .025f), 0xb8bec4).localEulerAngles = P(0, 20, 0);
             Box(g, P(-.06f, y + .045f, .03f), P(.08f, .075f, .016f), 0xf8f6f0).localEulerAngles = P(0, 20, 0);
         }
 

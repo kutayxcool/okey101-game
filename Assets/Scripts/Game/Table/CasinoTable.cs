@@ -574,6 +574,8 @@ namespace Okey.Game
             marqueeList.lineSpacing = .9f;
             var head = Label(board, limit > 0 ? "RULET\nMin " + CasinoHost.Money(limit) : "RULET", new Vector3(0, .745f, -.028f), .022f, new Color(.95f, .84f, .45f));
             head.lineSpacing = .9f;
+            // Arkadan bakınca yazı panonun içinden görünmesin.
+            foreach (var tm in new[] { marqueeBig, marqueeList, head }) tm.GetComponent<MeshRenderer>().sharedMaterial = TableText(font);
         }
 
         static string Colored(int num, string text = null)

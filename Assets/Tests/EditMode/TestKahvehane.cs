@@ -238,6 +238,28 @@ namespace Okey.Tests
         }
 
         [Test]
+        public void ATableIsKeptForThePlayerOnCupNight()
+        {
+            for (int seed = 1; seed <= 4; seed++)
+            {
+                var s = Rich(seed: seed);
+                var v = Running(s, 100);
+                To(s, 17 * 60);
+                Assert.IsTrue(v.PlanCup(RoomRules.Tavla, 1000, 5000, true, out _));
+                bool full = false;
+                for (float m = 17 * 60; m < Venue.CupStart + Venue.CupWait - 2; m += 1)
+                {
+                    To(s, m);
+                    bool free = v.Tables.Any(t => t.Guests == null);
+                    full |= !free;
+                    if (m > Venue.CupStart) { Assert.IsTrue(v.CupReady); Assert.IsTrue(free, $"tohum {seed}, {m / 60:0.0}"); }
+                }
+                TestContext.Out?.WriteLine($"tohum {seed}: öncesinde dolu {full}, çevrilen {v.D.today.turned}");
+                Assert.Greater(v.D.today.turned, 0, "kalabalık gecede geri çevrilen olur");
+            }
+        }
+
+        [Test]
         public void PlayerPlaysAndWinsTheCup()
         {
             var s = Rich();
@@ -349,6 +371,27 @@ namespace Okey.Tests
                 Assert.IsFalse(v.SellDecor(photo, out _), "hatıra satılmaz");
             }
             Assert.GreaterOrEqual(signed, 8, "iyi kadro ünlüyü çoğunlukla memnun eder");
+        }
+
+        [Test]
+        public void StarFindsATableEvenOnAFullNight()
+        {
+            for (int seed = 0; seed < 8; seed++)
+            {
+                var s = Rich(seed: seed);
+                var v = Running(s, 95);
+                To(s, 17 * 60);
+                v.ExpectStar(seed % VenueStars.All.Length);
+                bool seen = false;
+                while (s.Data.minute < 24 * 60 && !seen)
+                {
+                    v.D.starGlow = v.D.clock + 60;
+                    To(s, s.Data.minute + 1);
+                    seen = v.StarInside;
+                }
+                Assert.IsTrue(seen, $"ünlü ayakta kaldı ({seed})");
+                Assert.Greater(v.D.today.turned, 0, "salon dolu olmalı");
+            }
         }
 
         [Test]

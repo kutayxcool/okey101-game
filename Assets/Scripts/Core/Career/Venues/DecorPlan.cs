@@ -126,7 +126,13 @@ namespace Okey.Core.Career
         /// <summary>Zemin kat vitrinleri, x aralıklarıyla.</summary>
         public static List<(float a, float b)> Windows(ShopSpec s, bool side)
         {
-            var list = new List<(float, float)> { (s.Split + .45f, DoorX(s) - 1.05f) };
+            var list = new List<(float, float)>();
+            // Geniş cephe tek cam olmaz: aralarında sütun kalan eşit vitrinlere bölünür.
+            float from = s.Split + .45f, to = DoorX(s) - 1.05f;
+            const float Pier = .55f;
+            int n = to - from > 7 ? 3 : 1;
+            float w = (to - from - (n - 1) * Pier) / n;
+            for (int i = 0; i < n; i++) list.Add((from + i * (w + Pier), from + i * (w + Pier) + w));
             if (side) list.Add((s.Left + .45f, s.Split - .55f));
             return list;
         }

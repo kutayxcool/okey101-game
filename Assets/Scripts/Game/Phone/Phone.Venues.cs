@@ -33,7 +33,7 @@ namespace Okey.Game
         void VenuesApp()
         {
             var all = S.Venues;
-            if (all.Count == 1) { VenuePage(all[0], Home); return; }
+            if (all.Count == 1 && S.VenueOf(VenueKind.Kahvehane) != null) { VenuePage(all[0], Home); return; }
             var c = App("Mekânlarım", VenueHue, Home, note: all.Count == 0 ? "Henüz bir yerin yok" : $"{all.Count} mekân, toplam değeri {ScreenKit.Cash(S.VenueWorth)}");
             foreach (var v in all)
             {
@@ -43,6 +43,16 @@ namespace Okey.Game
                 ScreenKit.Txt(row, v.Name, 40, 24, c.Wide - 120, 32, 21, Color.white, TextAnchor.MiddleLeft, true);
                 ScreenKit.Txt(row, v.D.open ? "Açık" : "Kapalı", -c.Wide / 2 + 128, -14, 80, 24, 16, v.D.open ? green : red, TextAnchor.MiddleLeft, true);
                 ScreenKit.Txt(row, $"Puan {Stars(v.Stars)}  ·  Kasada {ScreenKit.Cash(v.D.till)}", 78, -14, c.Wide - 200, 24, 16, soft, TextAnchor.MiddleLeft);
+            }
+            if (S.VenueOf(VenueKind.Kahvehane) == null)
+            {
+                var plan = VenueSpec.All[(int)VenueKind.Kahvehane];
+                var big = c.Card(226, ScreenKit.Hex("34225A"));
+                ScreenKit.Rim(big, new Color(1, 1, 1, .16f), 18);
+                ScreenKit.Pic(big, "i_mekan", 0, 66, 76, 76);
+                ScreenKit.Txt(big, "Meydanda kahvehane", 0, 8, c.Wide - 40, 34, 24, Color.white, heavy: true);
+                ScreenKit.Txt(big, $"Çınaraltı Meydanı'nda, {plan.Shops[0].Tables} masa. Turnuva, maç yayını, mutfak, bahçe ve teras. Bedeli {ScreenKit.Cash(plan.Price)}.", 0, -34, c.Wide - 40, 52, 16, soft);
+                ScreenKit.Btn(big, 0, -82, c.Wide - 48, 44, "Haritada göster", ScreenKit.Hex("6A3AC8"), () => MapApp(4), 18, 16);
             }
             if (S.VenueOf(VenueKind.Kiraathane) != null) return;
             var spec = VenueSpec.All[(int)VenueKind.Kiraathane];
@@ -114,6 +124,9 @@ namespace Okey.Game
             if (d.rentDue > 0) Alert(v.Sealed ? "Kepenk mühürlü" : "Kira gecikti", $"{ScreenKit.Cash(d.rentDue)} borç. {(v.Sealed ? "Ödeyince açılır." : "Haftaya da kalırsa kepenk iner.")}", "Öde", () => { if (v.PayRent()) { Spent(); again(); Snack("Kira ve faturalar ödendi."); } else Snack("Paran yetmiyor.", true); });
             if (v.Asking) Alert(v.Trouble == VenueTrouble.Tab ? $"{d.troubleWho} veresiye istiyor" : "Haraç istiyorlar", v.Trouble == VenueTrouble.Tab ? $"Hesap {ScreenKit.Cash(d.troubleSum)}, cüzdanı evdeymiş." : $"İki adam {ScreenKit.Cash(d.troubleSum)} istiyor.", "Cevapla", () => AnswerPage(v, again));
             else if (v.Troubled(VenueTrouble.Blackout) && !v.HasGear(VenueGear.Generator)) Alert("Elektrik kesik", "Tost, döner ve ekran çalışmıyor.", null, null);
+            if (v.RaidComing) Alert("Polis geliyor!", v.D.denHidden ? "Masalar okey masası gibi duruyor." : "Masaları gizleyen kol merdivenin ağzında.", null, null);
+            if (v.CupReady) Alert($"{Venue.CupRounds[v.Cup.round]} seni bekliyor", $"Rakibin {v.CupRival}. Bir masanın başına geçip otur.", "Tablo", () => CupPage(v, again));
+            if (v.StarTonight >= 0 && !v.StarInside) Alert($"{VenueStars.All[v.StarTonight].Name} bu akşam gelebilir", $"En sevdiği şey {VenueMenu.All[VenueStars.All[v.StarTonight].Wish].Name.ToLower(ScreenKit.Turkish)}.", "Kim?", () => StarsPage(v, again));
             else if (v.Troubled(VenueTrouble.Fight)) Alert("İçeride kavga var", v.HasJob(StaffJob.Manager) ? "Müdür araya giriyor." : "Koş, araya gir!", null, null);
             int empty = 0, low = 0;
             for (int i = 0; i < VenueMenu.Count; i++) if (v.OnMenu(i)) { if (v.Held(i) == 0) empty++; else if (v.Held(i) < 20) low++; }
@@ -131,6 +144,13 @@ namespace Okey.Game
             int way = 0;
             foreach (var s in d.supplies) way += s.count;
             Row("▤", "2A62D8", "Toptancı ve stok", way > 0 ? $"{way} parça yolda" : empty > 0 ? $"{empty} şey bitti" : low > 0 ? $"{low} şey azaldı" : "Depon dolu sayılır", () => StockPage(v, again), way > 0 ? green : empty > 0 ? red : low > 0 ? amber : null);
+            if (d.kind == (int)VenueKind.Kahvehane)
+            {
+                Row("♛", "B8892E", "Turnuva", v.CupOn ? $"{Venue.CupRounds[v.Cup.round]} oynanıyor" : v.CupPlanned ? $"{Core.RoomRules.GameNames[v.Cup.game]}, {(v.Cup.day == S.Data.day ? "bu akşam" : "yarın")} 20:00" : "Duyur, salon dolsun", () => CupPage(v, again), v.CupPlanned ? green : null);
+                Row("▶", "D0453A", "Maç yayını", MatchNote(v), () => MatchPage(v, again), v.Airing != null ? green : null);
+                Row("★", "C8941A", "Ünlü müdavimler", v.StarInside ? $"{VenueStars.All[v.StarTonight].Name} içeride!" : v.StarTonight >= 0 ? $"Bu akşam {VenueStars.All[v.StarTonight].Name}" : $"{StarCount(v)} / {VenueStars.All.Length} imzalı fotoğraf", () => StarsPage(v, again), v.StarTonight >= 0 ? green : null);
+                Row("♠", "5A1420", "Gizli kat", !v.HasDen ? "Kitaplığın arkasında bir merdiven boşluğu var" : v.DenShut ? "Mühürlü" : v.DenRuns ? $"{v.DenGuests} oyuncu, {v.DenServed} masa dönüyor" : v.D.denOn ? "Akşam sekizde açılır" : "Kapalı", () => DenPage(v, again), v.DenRuns ? green : v.DenShut ? red : null);
+            }
             Row("₺", "2F9A4A", "Menü ve fiyatlar", PriceNote(v), () => MenuPage(v, again), v.PriceLevel > 1.25f ? red : null);
             Row("☺", "C2557A", "İşçiler", d.staff.Count == 0 ? "Tek başınasın" : $"{d.staff.Count} / {v.MaxStaff} kişi, günlük {ScreenKit.Cash(v.DailyWages)}", () => StaffPage(v, again, false));
             Row("⚙", "5A6A8A", "Donanım ve büyütme", GearNote(v), () => GearPage(v, again));
@@ -152,8 +172,8 @@ namespace Okey.Game
         static string GearNote(Venue v)
         {
             int n = 0;
-            for (int i = 0; i < VenueGear.All.Length; i++) if (v.HasGear(i)) n++;
-            return $"{n} / {VenueGear.All.Length} donanım, {v.TableCount} / {v.MaxTables} masa";
+            for (int i = 0; i < VenueGear.All.Length; i++) if (VenueGear.For(i, v.D.kind) && v.HasGear(i)) n++;
+            return $"{n} / {VenueGear.CountFor(v.D.kind)} donanım, {v.TableCount} / {v.MaxTables} masa";
         }
 
         // ---------- Olaylar ----------
@@ -262,6 +282,7 @@ namespace Okey.Game
                 All(.85f, "Ucuz", 0); All(1, "Semt fiyatı", 1); All(1.2f, "Pahalı", 2);
                 for (int i = 0; i < VenueMenu.Count; i++)
                 {
+                    if (!v.Sells(i)) continue;
                     int id = i;
                     var it = VenueMenu.All[i];
                     bool open = v.Unlocked(i), on = v.OnMenu(i);
@@ -336,7 +357,7 @@ namespace Okey.Game
                 foreach (var w in v.D.staff) Person(w, true);
                 if (v.D.staff.Count == 0) c.Line("Kimse çalışmıyor. Çayı da sen demliyorsun, tepsiyi de sen taşıyorsun.", 60, 17, soft, TextAnchor.MiddleCenter);
                 c.Title("Kim ne iş yapar");
-                for (int i = 0; i < VenueStaff.JobNames.Length; i++)
+                for (int i = 0; i < (v.HasDen ? VenueStaff.JobNames.Length : VenueStaff.CafeJobs); i++)
                 {
                     var row = c.Card(58, ScreenKit.Hex("161B2F"), null, 6);
                     ScreenKit.Txt(row, VenueStaff.JobNames[i], 0, 12, c.Wide - 36, 24, 17, v.HasJob((StaffJob)i) ? green : Color.white, TextAnchor.MiddleLeft, true);
@@ -366,7 +387,7 @@ namespace Okey.Game
                     if (why != null) { Snack(why, true); return; }
                     Spent();
                     ScreenSound.Play("para");
-                    Runner.Venues.Rebuilt();
+                    Runner.Venues.Rebuilt(v);
                     GearPage(v, back);
                     Snack(name + " yerine kuruldu.");
                 }, 19, 16);
@@ -381,6 +402,7 @@ namespace Okey.Game
             c.Title("Donanım");
             for (int i = 0; i < VenueGear.All.Length; i++)
             {
+                if (!VenueGear.For(i, v.D.kind)) continue;
                 int id = i;
                 var g = VenueGear.All[i];
                 Good(g.Name, g.Note, g.Price, v.HasGear(i), () => v.BuyGear(id, out var why) ? null : why);
@@ -395,7 +417,7 @@ namespace Okey.Game
             void Book(string title, DayBook b, bool wages)
             {
                 c.Title(title);
-                int lines = b.fines > 0 ? 7 : 6;
+                int lines = 6 + (b.fines > 0 ? 1 : 0) + (b.den != 0 ? 1 : 0);
                 var row = c.Card(34 + lines * 28, card);
                 float y = (lines - 1) * 14 + 5;
                 void Line(string name, string value, Color col, bool heavy = false)
@@ -407,11 +429,12 @@ namespace Okey.Game
                 Line("Müşteri", $"{b.guests}" + (b.lost > 0 ? $", {b.lost} kişi küstü" : ""), b.lost > 0 ? amber : Color.white);
                 Line("Çıkan sipariş", b.served.ToString(), Color.white);
                 Line("Ciro", ScreenKit.Cash(b.sales), green);
+                if (b.den != 0) Line("Gizli kat", (b.den < 0 ? "-" : "+") + ScreenKit.Cash(Math.Abs(b.den)), b.den < 0 ? red : green);
                 string Out(long n) => n == 0 ? ScreenKit.Cash(0) : "-" + ScreenKit.Cash(n);
                 Line("Mal", Out(b.spent), Color.white);
                 Line("Yevmiye", wages ? Out(b.wages) : "sabah kesilir", Color.white);
                 if (b.fines > 0) Line("Ceza ve haraç", "-" + ScreenKit.Cash(b.fines), red);
-                long net = b.sales - b.spent - b.wages - b.fines;
+                long net = b.sales + b.den - b.spent - b.wages - b.fines;
                 y -= 10;
                 ScreenKit.Plate(row, 0, y + 19, c.Wide - 40, 1.5f, new Color(1, 1, 1, .2f), 0);
                 Line("Kalan", (net < 0 ? "-" : net > 0 ? "+" : "") + ScreenKit.Cash(Math.Abs(net)), net < 0 ? red : green, true);

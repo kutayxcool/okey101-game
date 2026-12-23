@@ -416,10 +416,23 @@ namespace Okey.Game
             StartCoroutine(SitDown(table, tables[table].Game, stake));
         }
 
+        /// <summary>Kendi kahvehanemizde turnuva maçı: bahis yok, tek parti, sonucu turnuvanın tablosuna yazılır.</summary>
+        internal void SitCup(int table, Venue v)
+        {
+            if (Busy || Table >= 0) return;
+            if (!S.CanSitCup(v, out var why)) { ui.Toast(why); return; }
+            cup = v;
+            StartCoroutine(SitDown(table, v.Cup.game, CareerState.CupToken));
+        }
+        Venue cup;                       // oturulan turnuva maçının mekânı
+        internal bool CupTable => cup != null;
+        internal string CupLine { get; private set; }
+
         IEnumerator SitDown(int table, int game, int stake)
         {
             busy = true;
-            yield return ui.CareerFade(1, .45f, RoomRules.GameNames[game] + " masasına oturuyorsun…");
+            int skill = cup != null ? CareerState.CupSkill(cup) : -1;
+            yield return ui.CareerFade(1, .45f, cup != null ? $"{Venue.CupRounds[cup.Cup.round]}\n{cup.CupRival} karşına oturdu…" : RoomRules.GameNames[game] + " masasına oturuyorsun…");
             var app = Bootstrap.Current;
             // Önceki masanın bağlantısı tamamen kapanmadan yenisi açılamaz.
             for (float until = Time.unscaledTime + 8; !app.TableReady && Time.unscaledTime < until;) yield return null;
@@ -435,6 +448,11 @@ namespace Okey.Game
                 betting = leavingTable = false;
                 S.Join(game, spot.Venue);
             }
+            else if (cup != null)
+            {
+                rematch = false;
+                if (!S.SitCup(cup)) cup = null;
+            }
             else
             {
                 rematch = IsRematch(spot, stake);
@@ -446,7 +464,7 @@ namespace Okey.Game
             spot.Clear?.Invoke(true);
             sky.Apply(S.Data.minute);
             ui.CareerHud();
-            app.OpenCareerTable(casino ? S.CasinoRules(game, spot.Venue) : CareerState.RulesFor(game, stake, S.OpponentSkill(game, spot.Regular, rematch)));
+            app.OpenCareerTable(casino ? S.CasinoRules(game, spot.Venue) : cup != null ? CareerState.CupRules(game, skill) : CareerState.RulesFor(game, stake, S.OpponentSkill(game, spot.Regular, rematch)));
             // Masa açılamazsa Bootstrap.Leave StandUp'ı çağırır ve Table yeniden -1 olur.
             while (Table >= 0 && app.board == null) yield return null;
             if (Table >= 0) yield return new WaitForSecondsRealtime(.35f);
@@ -558,6 +576,7 @@ namespace Okey.Game
 
         internal void Settle(int net)
         {
+            if (cup != null) CupLine = cup.Cup.round == 2 ? net > 0 ? "Kupa senin!" : $"Finali {cup.CupRival} aldı" : net > 0 ? $"Tur senin! {cup.CupRival} elendi" : $"{cup.CupRival} seni eledi";
             LastFame = S.Finish(net);
             int who = CareerMode.RegularAtTable;
             if (who >= 0)
@@ -572,7 +591,7 @@ namespace Okey.Game
 
         internal bool Rematch()
         {
-            if (S.Seated) return false;
+            if (S.Seated || cup != null) return false;
             var spot = tables[Table];
             rematch = IsRematch(spot, S.Data.lastStake);
             if (!S.Sit(spot.Game, S.Data.lastStake, spot.Venue))
@@ -598,6 +617,7 @@ namespace Okey.Game
             {
                 if (started)
                 {
+                    if (cup != null) CupLine = "Maçı bırakıp kalktın, hükmen elendin.";
                     S.Forfeit();
                     if (Table >= 0 && tables[Table].Regular >= 0) S.MeetRegular(tables[Table].Regular, stake, false, rematch);
                 }
@@ -610,7 +630,13 @@ namespace Okey.Game
             sky.Apply(S.Data.minute);
             MoneyChanged();
             if (!busy) StartCoroutine(Open());
-            if (casino) { if (account != null) ui.Toast(account); }
+            if (cup != null)
+            {
+                cup = null;
+                if (CupLine != null) ui.Toast(CupLine);
+                CupLine = null;
+            }
+            else if (casino) { if (account != null) ui.Toast(account); }
             else if (stake > 0 && started) ui.Toast($"Maç bitmeden kalktın; {Interface.Cash(stake)} bahis masada kaldı, ünün {CareerState.FleePenalty} düştü.");
         }
 

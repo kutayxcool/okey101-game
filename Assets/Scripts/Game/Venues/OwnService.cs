@@ -90,9 +90,10 @@ namespace Okey.Game
 
         static string Verb(int item) => VenueMenu.All[item].Name + (item == VenueMenu.Doner ? " kes" : VenueMenu.All[item].At switch
         {
-            Station.Fridge or Station.Case => " al",
+            Station.Fridge or Station.Case or Station.Sweets => " al",
             Station.Kitchen or Station.Hookah => " hazırla",
-            _ => item == VenueMenu.Coffee ? " pişir" : " doldur"
+            Station.Oven or Station.Grill => " pişir",
+            _ => item == VenueMenu.Coffee ? " pişir" : item == VenueMenu.Orange ? " sık" : " doldur"
         });
 
         string Left(int item)

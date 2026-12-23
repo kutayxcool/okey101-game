@@ -121,7 +121,9 @@ namespace Okey.Game
         {
             var eye = HouseMode.Eye;
             if (!eye || !Shop) return;
-            float far = (Shop.transform.InverseTransformPoint(eye.transform.position) - new Vector3(0, 1.6f, -4)).magnitude;
+            var stand = Shop.transform.InverseTransformPoint(eye.transform.position);
+            float far = (stand - new Vector3(0, 1.6f, -4)).magnitude;
+            if (Shop.Cafe && Mathf.Abs(stand.x) < 40 && Mathf.Abs(stand.z) < 60) far = 0; // meydanın her yerinden görünür
             bool show = near ? far < 34 : far < 28;
             // Saat atladıysa (uyku, masa, yolculuk) kimse yürüyerek gelmez: herkes yerine kurulur.
             if (near && Mathf.Abs(V.D.clock - lastClock) > 4) Clean();
@@ -141,6 +143,9 @@ namespace Okey.Game
             Counters();
             Buzz();
         }
+
+        /// <summary>Gol sevinci bu ana dek sürer.</summary>
+        internal float Cheering;
 
         internal System.Action<Transform> Soiled;   // yere kir düştü: süpürme yeri bağlanır
 
@@ -205,7 +210,7 @@ namespace Okey.Game
         // ---------- Müşteri ----------
 
         // Kadın karakterlerin saçı yalnız uyduğu modelde (CharacterSetup.Styles sırasıyla 2) kullanılır.
-        static (int style, int look) Looks(int face)
+        internal static (int style, int look) Looks(int face)
         {
             int style = face % 8, outfit = face / 8 % 6;
             int hair = style == 2 && face / 48 % 3 != 0 || face % 23 == 5 ? 1 + face / 7 % 5 : 0;
@@ -229,12 +234,39 @@ namespace Okey.Game
             float left = (p.Arrives - V.D.clock) / CareerMode.MinutesPerSecond;
             if (g.Step != GuestStep.Walking || left < 5) { SitNow(v); return; }
             float end = p.Id % 2 == 0 ? 1 : -1;
+            if (Shop.Cafe) { Stroll(v, end, left, order); return; }
             var from = new Vector3(end * R(8.4f, 9.4f), 0, R(.7f, 1.4f)) + new Vector3(end * order * .55f, 0, order % 2 * .4f - .2f);
             v.W.At = from;
             v.W.Folk.Frame.localRotation = Quaternion.Euler(0, -90 * end, 0);
             v.Wait = order * .35f;
             v.W.Go(Nav.Path(from, v.Side));
             v.W.Pace = Mathf.Clamp(ShopNav.Length(from, v.W.Path) / Mathf.Max(3, left - v.Wait), 1.15f, 1.75f);
+        }
+
+        // Meydandan gelen müşteri: vaktine göre uzaktan, yan sokakların ağzından yürür.
+        const float Lane = 8.6f, Mouth = 24.5f;
+        void Stroll(Visitor v, float end, float left, int order)
+        {
+            var gate = new Vector3(end * 10.8f, 0, Lane - order * .3f);
+            var path = Nav.Path(gate, v.Side);
+            v.Wait = order * .35f;
+            float near = ShopNav.Length(gate, path), far = Mathf.Clamp((left - v.Wait) * 1.45f - near, .5f, Mouth - 10.8f);
+            var from = gate + new Vector3(end * (far + order * .5f), 0, order % 2 * .4f);
+            path.Insert(0, gate);
+            v.W.At = from;
+            v.W.Folk.Frame.localRotation = Quaternion.Euler(0, -90 * end, 0);
+            v.W.Go(path);
+            v.W.Pace = Mathf.Clamp((near + far) / Mathf.Max(3, left - v.Wait), 1.15f, 1.75f);
+        }
+
+        // Dükkândan çıkanın kaybolacağı yer.
+        List<Vector3> Away(Vector3 at, float end)
+        {
+            if (!Shop.Cafe) return Nav.Path(at, new(end * 9.6f, 0, R(.7f, 1.5f)));
+            var gate = new Vector3(end * 10.8f, 0, Lane - R(0, .7f));
+            var path = Nav.Path(at, gate);
+            path.Add(new Vector3(end * Mouth, 0, Lane + R(-.8f, .6f)));
+            return path;
         }
 
         Vector3 SeatAt(Visitor v)
@@ -277,7 +309,7 @@ namespace Okey.Game
             v.W.Folk.Hands = FolkHands.Swing;
             float end = v.Guest.Face % 2 == 0 ? 1 : -1;
             v.W.Pace = v.Angry ? 1.75f : R(1.15f, 1.35f);
-            v.W.Go(Nav.Path(v.W.At, new(end * 9.6f, 0, R(.7f, 1.5f))));
+            v.W.Go(Away(v.W.At, end));
         }
 
         void Drop(Visitor v)
@@ -329,6 +361,7 @@ namespace Okey.Game
                     break;
             }
             f.Tick(dt, v.W.Speed);
+            Shop.Sun(f.Frame);
             v.Balloon?.Tick(f.HeadTop + Vector3.up * .20f, v.Guest, V);
             if (v.Stage == Stage.Going && v.Balloon != null && (v.W.At - v.Side).sqrMagnitude > 12) { v.Balloon.Free(); v.Balloon = null; }
         }
@@ -379,7 +412,7 @@ namespace Okey.Game
             {
                 v.NextSip = now + R(5, 10);
                 bool pipe = g.Item == VenueMenu.Hookah;
-                bool food = VenueMenu.All[g.Item].At is Station.Kitchen or Station.Spit or Station.Case;
+                bool food = VenueMenu.All[g.Item].At is Station.Kitchen or Station.Spit or Station.Case or Station.Sweets or Station.Oven or Station.Grill;
                 f.Eating = food || pipe;
                 f.Cup = food || pipe ? null : v.Setting.Cup;
                 f.CupHome = f.Cup ? f.Cup.position : v.Setting.Thing.position + Vector3.up * (pipe ? .55f : .02f);
@@ -405,7 +438,11 @@ namespace Okey.Game
                 f.Hands = FolkHands.Table;
                 if (close && roll < (waits ? .7 : .35)) f.Look = eye;
                 else if (waits && Impatient(g) && roll < .8) { f.Look = Shop.transform.TransformPoint(new(Shop.S + 3, 1.4f, -9)); if (roll < .3) f.Hands = FolkHands.Point; }
-                else if (Shop.Match && !Shop.Dark && V.Trouble == VenueTrouble.Derby && roll < .8) f.Look = Shop.Match.transform.position;
+                else if (Shop.Match && !Shop.Dark && (V.Trouble == VenueTrouble.Derby || V.Airing != null) && roll < .8 && Shop.ScreenFor(f.Frame.position) is { } screen)
+                {
+                    f.Look = screen.transform.position;
+                    if (Time.time < Cheering) { f.Hands = g.Face % 3 == 0 ? FolkHands.Point : FolkHands.Fist; f.Talking = true; }
+                }
                 else if (friend != null && roll < .85)
                 {
                     f.Look = friend.W.Folk.HeadTop - Vector3.up * .15f;
@@ -440,6 +477,7 @@ namespace Okey.Game
             bool pipe = item == VenueMenu.Hookah;
             var at = pipe ? turn * new Vector3(.40f, 0, .62f) : turn * new Vector3(-.10f, 0, .275f) + Vector3.up * body.Top;
             s.Thing = VenueProps.Put(item, level, body.transform, at, v.Guest.Seat * 90 + 180);
+            StreetBuilder.SetLayer(s.Thing, body.gameObject.layer);
             s.Cup = s.Thing.Find("El");
             if (!pipe) { if (smoke) Destroy(smoke.gameObject); return; }
             s.Smoke = smoke ? smoke : HouseVices.Smoke(Shop.Live, Vector3.zero, 0);

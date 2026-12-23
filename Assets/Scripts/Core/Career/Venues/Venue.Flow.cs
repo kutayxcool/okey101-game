@@ -219,6 +219,11 @@ namespace Okey.Core.Career
         public float Traffic => Spec.Demand * Shop.Demand * RoomPull * NightPull * Crowd(Minute / 60) * (S.Data.day % 7 >= 5 ? 1.2f : 1) * (.35f + .9f * D.rating / 100)
             * PriceDraw(PriceLevel) * Variety * (1 + .06f * S.Title) * TroubleDraw / 7.5f;
 
+        int FreeTables { get { int n = 0; foreach (var t in tables) if (t.Guests == null && !t.Dirty) n++; return n; } }
+
+        /// <summary>Müşteriye verilmeyen son masalar: biri yoldaki ünlüye, biri turnuvadaki oyuncunun kendisine ayrılır.</summary>
+        public int Reserved => (D.starStep == StarTold && D.clock > D.starAt - StarHold ? 1 : 0) + (CupHolds ? 1 : 0);
+
         VenueTable FreeTable()
         {
             VenueTable free = null;
@@ -231,7 +236,7 @@ namespace Okey.Core.Career
         void Arrive()
         {
             int size = luck.Next(20) switch { < 5 => 1, < 12 => 2, < 15 => 3, _ => 4 };
-            var free = FreeTable();
+            var free = FreeTables <= Reserved ? null : FreeTable();
             if (free == null) { D.today.turned++; Tell(VenueNews.Turned); return; }
             Seat(free, size);
         }

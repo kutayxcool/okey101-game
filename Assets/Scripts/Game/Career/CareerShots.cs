@@ -90,6 +90,7 @@ namespace Okey.Game
             if (part == "ev") yield return Evim();
             if (part == "plan") yield return Plans();
             if (part == "dukkan") yield return OwnShell();
+            if (part == "meydan") yield return Cafe();
             if (part == "telefon") yield return Runner.Phone.Parade(Shot, Check, folder, false);
             ui.LeaveHouse();
             yield return new WaitForSecondsRealtime(1.5f);

@@ -367,11 +367,12 @@ namespace Okey.Game
         {
             var s = CareerMode.State;
             string title = s.OwnsCar ? "Nereye Sürüyorsun?" : s.BusRuns ? "Otobüs Durağı" : "Gece Taksisi";
-            var p = CareerPaper(660, 460, title, CloseCareerPage);
+            float lift = (CareerPlaces.Served.Length - 3) * 39; // her semt bir satır
+            var p = CareerPaper(660, 460 + lift * 2, title, CloseCareerPage);
             CareerLine(p, s.OwnsCar ? $"Saat {s.Clock}. Araban kapıda, yol parası yok."
                 : s.BusRuns ? $"Saat {s.Clock}. Otobüs gelmek üzere, bilet {Cash(CareerState.BusFare)}."
-                : $"Saat {s.Clock}. Gece yarısından sonra otobüs yok, taksi {Cash(CareerState.TaxiFare)}.", 118, 22, 520, NotebookDeep, FontStyle.Bold);
-            float y = 56;
+                : $"Saat {s.Clock}. Gece yarısından sonra otobüs yok, taksi {Cash(CareerState.TaxiFare)}.", 118 + lift, 22, 520, NotebookDeep, FontStyle.Bold);
+            float y = 56 + lift;
             foreach (var place in CareerPlaces.Served)
             {
                 if (place == s.Place) continue;
@@ -384,8 +385,8 @@ namespace Okey.Game
                 y -= 78;
             }
             if (!s.OwnsCar && s.Money < (s.BusRuns ? CareerState.BusFare : CareerState.TaxiFare))
-                CareerLine(p, "Paran eksik ama şoför yolda bırakmaz: cebinde ne varsa onu alır.", -112, 19, 520, NotebookRed);
-            Action(p, "Vazgeç", -164, CloseCareerPage, x: 20, w: 180, bg: Crimson, h: 42, fontSize: 17);
+                CareerLine(p, "Paran eksik ama şoför yolda bırakmaz: cebinde ne varsa onu alır.", -112 - lift, 19, 520, NotebookRed);
+            Action(p, "Vazgeç", -164 - lift, CloseCareerPage, x: 20, w: 180, bg: Crimson, h: 42, fontSize: 17);
         }
 
         CareerRunner careerRunner => HouseMode.Root ? HouseMode.Root.GetComponent<CareerRunner>() : null;
@@ -532,9 +533,14 @@ namespace Okey.Game
             careerBar.anchorMin = careerBar.anchorMax = careerBar.pivot = new Vector2(.5f, 0);
             careerBar.anchoredPosition = new Vector2(0, 12);
             careerBar.GetComponent<Image>().raycastTarget = true;
-            var text = Label(careerBar, (net > 0 ? $"Kazandın  +{Cash(net)}" : net < 0 ? $"Kaybettin  -{Cash(-net)}" : "Bahsini geri aldın") +
+            var text = Label(careerBar, careerRunner.CupTable ? $"{careerRunner.CupLine}     Saat {s.Clock}" : (net > 0 ? $"Kazandın  +{Cash(net)}" : net < 0 ? $"Kaybettin  -{Cash(-net)}" : "Bahsini geri aldın") +
                 (careerRunner.LastFame > 0 ? $"  ·  +{careerRunner.LastFame} ün" : "") + $"     Cebinde {Cash(s.Money)}     Saat {s.Clock}", -180, 0, 15, 430, net > 0 ? "9BE3B0" : net < 0 ? "FF9E94" : HudText, 40, FontStyle.Bold);
             text.alignment = TextAnchor.MiddleLeft;
+            if (careerRunner.CupTable)
+            {
+                Action(careerBar, "Salona Dön", 0, () => app.Leave(), x: 300, w: 180, bg: Pine, h: 36, accentHex: null, fontSize: 15);
+                yield break;
+            }
             Action(careerBar, $"Bir Maç Daha ({Cash(s.Data.lastStake)})", 0, app.NewMatch, x: 144, w: 210, bg: Pine, h: 36, accentHex: null, fontSize: 14);
             Action(careerBar, "Masadan Kalk", 0, () => app.Leave(), x: 326, w: 140, bg: Crimson, h: 36, accentHex: null, fontSize: 14);
         }

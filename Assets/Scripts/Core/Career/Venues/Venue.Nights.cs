@@ -54,12 +54,12 @@ namespace Okey.Core.Career
     {
         public static readonly Star[] All =
         {
-            new Star("Nermin Saygılı", "sanat müziği sanatçısı", VenueMenu.Coffee, 2, true, "Sade kahveniz meşhurmuş, sesim açılsın.", "Bu kahvenin hatırı kırk yıl sürer."),
+            new Star("Nermin Saygılı", "sanat müziği sanatçısı", VenueMenu.Coffee, 98, true, "Sade kahveniz meşhurmuş, sesim açılsın.", "Bu kahvenin hatırı kırk yıl sürer."),
             new Star("Golcü Cevdet", "eski santrfor", VenueMenu.Kunefe, 11, false, "Antrenör duymasın, bir künefe alırım.", "Bu künefe doksandan girdi, eline sağlık."),
             new Star("Tuğra Kandemir", "dizi oyuncusu", VenueMenu.Filter, 37, false, "Sete dönmeden bir filtre kahve içeyim.", "Bu köşeyi bizim yönetmene göstereceğim."),
             new Star("Şair Rüstem", "şair", VenueMenu.Tea, 20, false, "Çay varsa şiir de vardır.", "Peçeteye iki dize bıraktım, saklayın."),
             new Star("Selma Ergüven", "televizyoncu tarihçi", VenueMenu.Sutlac, 50, true, "Meydanın tarihini anlatırım ama önce sütlaç.", "Sütlacınız da tarihe geçer."),
-            new Star("Haydar Kaptan", "dünyayı dolaşmış denizci", VenueMenu.Pide, 28, false, "Yedi deniz gezdim, pidenizi duydum da demirledim.", "Böylesini Lizbon'da bile yemedim."),
+            new Star("Haydar Kaptan", "dünyayı dolaşmış denizci", VenueMenu.Pide, 30, false, "Yedi deniz gezdim, pidenizi duydum da demirledim.", "Böylesini Lizbon'da bile yemedim."),
         };
     }
 
@@ -151,7 +151,7 @@ namespace Okey.Core.Career
 
         // ---------- Turnuva ----------
 
-        public const int CupSize = 8, CupStart = 20 * 60, CupRound = 40, CupWait = 150, CupRest = 2;
+        public const int CupSize = 8, CupStart = 20 * 60, CupRound = 40, CupWait = 150, CupRest = 2, CupHold = 75;
         public static readonly int[] CupGames = { RoomRules.Okey, RoomRules.Pisti, RoomRules.Batak, RoomRules.Tavla, RoomRules.Satranc, RoomRules.Dama };
         public static readonly int[] CupFees = { 250, 1000, 5000 }, CupExtras = { 0, 5000, 25000 };
         public static readonly string[] CupRounds = { "Çeyrek final", "Yarı final", "Final" };
@@ -197,6 +197,8 @@ namespace Okey.Core.Career
 
         /// <summary>Oyuncu hâlâ turnuvada.</summary>
         public bool CupAlive => CupOn && Cup.joined && Cup.mine >= 0 && (Cup.round == 0 || Cup.wins[FirstMatch(Cup.round - 1)] == 0);
+        // Turnuva gecesi salon dolar; oyuncu kendi maçına oturacak yer bulsun diye bir masa ona ayrılır.
+        bool CupHolds => CupAlive || CupPlanned && !Cup.started && Cup.joined && Cup.day == S.Data.day && Minute > CupStart - CupHold;
         /// <summary>Oyuncunun bu turda oynayacağı maç var mı?</summary>
         public bool CupReady => CupAlive && Cup.mine == 0;
         public string CupRival { get { int b = CupPair(FirstMatch(Cup.round)).b; return b < 0 ? "" : Cup.names[b]; } }
@@ -310,8 +312,10 @@ namespace Okey.Core.Career
             D.starStep = StarTold;
             D.starAt = S.Data.day * 1440f + 18 * 60 + 30 + luck.Next(210);
             var s = VenueStars.All[who];
-            S.Receive(Name, $"Kulağıma geldi: {s.Job} {s.Name} bu akşam uğrayacakmış. En sevdiği şey {VenueMenu.All[s.Wish].Name.ToLowerInvariant()}. Hazır olsun, bir masa da boş dursun.");
+            S.Receive(Name, $"Kulağıma geldi: {s.Job} {s.Name} bu akşam uğrayacakmış. En sevdiği şey {VenueMenu.All[s.Wish].Name.ToLowerInvariant()}. Hazır olsun; gelmesine yakın bir masa ona ayrılır.");
         }
+
+        const float StarHold = 75; // ünlüye masanın ayrıldığı süre (dk)
 
         void StarStep()
         {

@@ -8,7 +8,7 @@ namespace Okey.Game
     internal sealed class ShopNav
     {
         const float Cell = .25f, X0 = -11.5f, Z0 = -12f;
-        const int W = 92, H = 57;
+        const int W = 92, H = 84;
         readonly OwnShop shop;
         readonly bool[][] free = { new bool[W * H], new bool[W * H] };
         readonly float[] cost = new float[W * H];
@@ -17,7 +17,7 @@ namespace Okey.Game
         internal ShopNav(OwnShop s) => shop = s;
 
         internal Vector3 StairFoot => new(shop.R - .65f, 0, -1.95f);
-        internal Vector3 StairHead => new(shop.R - .65f, OwnShop.Upper, -8.7f);
+        internal Vector3 StairHead => new(shop.R - .65f, OwnShop.Upper, shop.Cafe ? -8.92f : -8.7f);
 
         internal void Rebuild()
         {
@@ -27,7 +27,7 @@ namespace Okey.Game
             foreach (var body in shop.Bodies)
             {
                 var good = DecorShop.Items[body.Item.id];
-                if (good.Mount != DecorMount.Floor) continue;
+                if (good.Mount != DecorMount.Floor || body.Item.level > 1) continue; // gizli katta kimse yol aramaz
                 bool table = DecorShop.IsTable(body.Item.id);
                 float hw = table ? .64f : good.Wide / 2 + .14f, hd = table ? .64f : good.Deep / 2 + .14f, reach = Mathf.Max(hw, hd) * 1.5f + .4f;
                 var back = Quaternion.Euler(0, -body.Item.yaw, 0);
@@ -47,6 +47,7 @@ namespace Okey.Game
         bool Open(int level, float x, float z)
         {
             float l = shop.L, s = shop.S, r = shop.R;
+            if (shop.Cafe) return Cafe(level, x, z);
             if (level == 1)
             {
                 if (!shop.Upstairs || x < s + .28f || x > r - .28f || z < OwnShop.Back + .38f || z > -.55f) return false;
@@ -57,6 +58,32 @@ namespace Okey.Game
             if (x < l + .28f || x > r - .28f || z < -10.85f) return false;
             if (x < s + .28f && z < DecorPlan.HallEnd + .28f) return false;
             if (z < OwnShop.BarFront + .24f && z > OwnShop.BarBack - .2f && x < r - 1.28f) return false;
+            return !(x > r - DecorPlan.StairWide - .24f && z > -7.32f && z < -2.12f);
+        }
+
+        // Kahvehane: salon, bahçe, meydanın önü ve teras.
+        bool Cafe(int level, float x, float z)
+        {
+            float s = shop.S, r = shop.R;
+            if (level == 1)
+            {
+                if (!shop.Terrace || x < -6.95f || x > 7.0f || z < -11.2f || z > -.75f) return false;
+                if (x < 5.0f || z > -1.85f || z < -9.95f) return true;
+                if (x < 5.35f) return z is > -9.25f and < -8.55f;     // merdiven evinin kapısı
+                return x < r - .2f && z is > -9.45f and < -8.35f;
+            }
+            if (z > .12f)
+            {
+                if (z > 8.95f) return false;
+                if (!shop.Garden || z < 1.0f) return true;
+                if (z is > 6.05f and < 7.05f && x is > -7.3f and < 7.5f) return Mathf.Abs(x - shop.DoorX) < .55f;
+                return !(z < 7.05f && (x is > -7.3f and < -6.3f || x is > 6.5f and < 7.5f));
+            }
+            if (z > -.6f) return Mathf.Abs(x - shop.DoorX) < .45f;
+            if (x < s + .28f || x > r - .28f || z < -10.72f) return false;
+            if (x < s + .75f && z is < -5.95f and > -8.05f) return false; // kitaplık
+            if (z < OwnShop.BarFront + .24f && z > OwnShop.BarBack - .2f && x < r - 1.28f) return false;
+            if (x > 3.8f && x < 6 && z < -10.35f) return false;           // fırının önü
             return !(x > r - DecorPlan.StairWide - .24f && z > -7.32f && z < -2.12f);
         }
 

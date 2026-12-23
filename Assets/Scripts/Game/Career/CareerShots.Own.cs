@@ -532,11 +532,11 @@ namespace Okey.Game
             }
             foreach (Transform t in stand) Object.Destroy(t.gameObject);
             Shapes.Box(stand, new(-3.3f, .96f, -4), new(1.5f, .04f, .8f), 0x5a3820);
-            for (int i = 0; i < VenueMenu.Count - 1; i++) VenueProps.Put(i, 2, stand, new(-3.95f + i % 5 * .3f, .98f, -4.2f + i / 5 * .22f), 180);
+            for (int i = 0; i < VenueMenu.Count - 1; i++) VenueProps.Put(i, 2, stand, new(-3.95f + i % 7 * .22f, .98f, -4.28f + i / 7 * .2f), 180);
             yield return View("d8_menu", O(-3.3f, 1.62f, -4.95f), O(-3.3f, .98f, -4.02f));
             foreach (Transform t in stand) if (t.name != "Kutu") Object.Destroy(t.gameObject);
             Shapes.Box(stand, new(-3.3f, .96f, -4), new(1.5f, .04f, .8f), 0x5a3820);
-            for (int i = 0; i < VenueMenu.Count - 1; i++) VenueProps.Put(i, i % 2, stand, new(-3.95f + i % 5 * .3f, .98f, -4.2f + i / 5 * .22f), 180);
+            for (int i = 0; i < VenueMenu.Count - 1; i++) VenueProps.Put(i, i % 2, stand, new(-3.95f + i % 7 * .22f, .98f, -4.28f + i / 7 * .2f), 180);
             VenueProps.Put(VenueMenu.Hookah, 2, stand, new(-2.2f, 0, -3.6f), 180);
             yield return View("d9_menu", O(-3.1f, 1.62f, -5.1f), O(-3.1f, .9f, -4.02f));
         }

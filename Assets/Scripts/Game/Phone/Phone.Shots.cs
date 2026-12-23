@@ -26,6 +26,76 @@ namespace Okey.Game
             yield return null;
         }
 
+        // Kahvehane sayfaları: turnuva, yayın, müdavimler, gizli kat.
+        internal IEnumerator NightParade(Func<string, IEnumerator> shot, Action<bool, string> check, Func<Venue> buy)
+        {
+            var d = S.Data;
+            IEnumerator Page(string name, Action open, float at = 1)
+            {
+                open();
+                yield return null;
+                if (at < 1) foreach (var s in rig.GetComponentsInChildren<UnityEngine.UI.ScrollRect>()) s.verticalNormalizedPosition = at;
+                yield return new WaitForSecondsRealtime(.45f);
+                yield return shot("y_" + name);
+            }
+            d.phone.model = 2;
+            d.money = 900000;
+            Toggle();
+            yield return new WaitForSecondsRealtime(.8f);
+            yield return Page("satilik", VenuesApp);
+            yield return Page("harita", () => MapApp(4));
+            yield return Page("taksi", CabApp);
+            Close(true);
+            yield return null;
+            var v = buy();
+            d.minute = 14 * 60;
+            Action back = VenuesApp;
+            Toggle();
+            yield return new WaitForSecondsRealtime(.8f);
+            yield return Page("mekan", () => VenuePage(v, back));
+            yield return Page("mekan_alt", () => VenuePage(v, back), 0);
+            yield return Page("kupa", () => CupPage(v, back));
+            yield return Page("kupa_alt", () => CupPage(v, back), 0);
+            check(v.PlanCup(Core.RoomRules.Okey, 1000, 5000, true, out _), "turnuva duyuruldu");
+            yield return Page("kupa_duyuru", () => CupPage(v, back));
+            yield return Page("mac", () => MatchPage(v, back));
+            yield return Page("mac_alt", () => MatchPage(v, back), 0);
+            v.D.stars = 1 + 2 + 8;
+            v.ExpectStar(4);
+            yield return Page("unlu", () => StarsPage(v, back));
+            yield return Page("unlu_alt", () => StarsPage(v, back), 0);
+            yield return Page("gizli_yok", () => DenPage(v, back));
+            v.D.grown = 7;
+            v.D.decor.items.Add(new DecorItem { id = 35, level = 2 });
+            v.D.decor.items.Add(new DecorItem { id = 36, level = 2 });
+            v.D.heat = 38;
+            v.D.today.den = 48200;
+            v.D.staff.Add(new WorkerData { name = "Nihat Usta", job = (int)StaffJob.Dealer, speed = 4, smile = 3, wage = 900 });
+            yield return Page("gizli", () => DenPage(v, back));
+            yield return Page("gizli_alt", () => DenPage(v, back), 0);
+            yield return Page("kadro", () => StaffPage(v, back, false), 0);
+            yield return Page("menu", () => MenuPage(v, back), .3f);
+            yield return Page("donanim", () => GearPage(v, back), 0);
+            yield return Page("rapor", () => ReportPage(v, back));
+            // Turnuva akşamı: tablo ilerler.
+            v.D.open = true;
+            foreach (var job in new[] { StaffJob.Hearth, StaffJob.Waiter, StaffJob.Cook }) { var w = new WorkerData { name = "Çırak " + job, job = (int)job, speed = 4, smile = 4, wage = 500 }; v.D.pool.Add(w); v.Hire(w, out _); }
+            d.minute = 20 * 60 + 1;
+            yield return new WaitForSecondsRealtime(1);
+            yield return Page("kupa_basladi", () => CupPage(v, back));
+            v.Cup.mine = 1;
+            d.minute += 45;
+            yield return new WaitForSecondsRealtime(1.2f);
+            check(v.Cup.round == 1, "yarı final: " + v.Cup.round);
+            yield return Page("kupa_yari", () => CupPage(v, back));
+            v.Cup.mine = 1;
+            d.minute += 45;
+            yield return new WaitForSecondsRealtime(1.2f);
+            yield return Page("kupa_final", () => CupPage(v, back));
+            Close(true);
+            yield return null;
+        }
+
         internal IEnumerator VenueParade(Func<string, IEnumerator> shot, Action<bool, string> check, Func<Venue> buy)
         {
             var d = S.Data;

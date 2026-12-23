@@ -24,6 +24,11 @@ namespace Okey.Game
         internal DecorPlan Plan { get; private set; }
         internal bool Side { get; private set; }       // yan dükkân alındı
         internal bool Upstairs { get; private set; }   // üst kat alındı
+        internal bool Cafe { get; private set; }       // kahvehane: meydandaki taş bina
+        internal bool Garden { get; private set; }
+        internal bool Terrace { get; private set; }
+        internal bool Den { get; private set; }        // gizli kumar katı
+        internal bool Stair => Upstairs || Terrace;    // salondan yukarı merdiven var
         internal float L, S, R, DoorX;                 // salonun sol duvarı, ara duvar, sağ duvar, kapının ortası
         internal Material Cloth { get; private set; }  // işçi kıyafetinin kumaşı ve biyesi
         internal Material Trim { get; private set; }
@@ -42,26 +47,40 @@ namespace Okey.Game
         }
         readonly Face[] faces = new Face[DecorShop.FaceCount];
 
-        internal static OwnShop Current { get; private set; }
+        static readonly OwnShop[] all = new OwnShop[VenueSpec.All.Length];
+        /// <summary>Bulunulan semtteki mekânımız.</summary>
+        internal static OwnShop Current => CareerMode.State == null ? null : all[(int)CareerVenues.KindAt(CareerMode.State.Place)];
 
-        /// <summary>Ev kökünün yerelindeki nokta dükkânın içinde mi?</summary>
-        internal static bool Holds(Vector3 p)
+        /// <summary>Ev kökünün yerelindeki nokta bulunulan semtteki mekânımızın içinde mi?</summary>
+        internal static bool Holds(Vector3 p) => Current && Current.In(Current.Local(p));
+        internal Vector3 Local(Vector3 p) => transform.InverseTransformPoint(HouseMode.Root.TransformPoint(p));
+
+        bool In(Vector3 k)
         {
-            if (!Current) return false;
-            var k = Current.transform.InverseTransformPoint(HouseMode.Root.TransformPoint(p));
-            return k.z < -.2f && k.z > -Deep && k.x > Current.L - .2f && k.x < Current.R + .2f && k.y > -.5f && k.y < Top;
+            if (!Cafe) return k.z < -.2f && k.z > -Deep && k.x > L - .2f && k.x < R + .2f && k.y > -.5f && k.y < Top;
+            if (Mathf.Abs(k.x) > Wing + .1f || k.z < -Deep) return false;
+            return k.z < -.2f ? k.y > Under - .5f && k.y < (Terrace ? Upper + 4 : Upper) : Garden && k.z < DecorPlan.GardenTo + .5f && k.y is > -1 and < 4;
+        }
+
+        /// <summary>Bahçe ve teras açık havadır, gizli kat kapalı.</summary>
+        internal SkyZone Zone(Vector3 k)
+        {
+            if (Mathf.Abs(k.x) > Wing || k.z > -.15f || k.z < -Deep) return SkyZone.Outside;
+            if (k.y < -1.1f) return SkyZone.Sealed;
+            if (k.y < 3.4f) return SkyZone.Inside;
+            return Terrace && k.x > R - DecorPlan.StairWide - .1f && k.z is > -9.6f and < -2.1f && k.y < Glass1 ? SkyZone.Inside : SkyZone.Outside;
         }
 
         internal static OwnShop Open(Venue v)
         {
-            var street = HouseMode.Root.Find("Mahalle");
-            var lot = StreetBuilder.Lots[v.D.shop];
-            var g = Group(street, "Kendi mekânımız", new(-6.1f, .12f, lot.z), -90);
+            bool cafe = v.D.kind == (int)VenueKind.Kahvehane;
+            var lot = cafe ? (0, Wing * 2, 1, 0xd8c8a8) : StreetBuilder.Lots[v.D.shop];
+            var g = cafe ? Group(Meydan.Root, "Kendi kahvehanemiz", Vector3.zero) : Group(HouseMode.Root.Find("Mahalle"), "Kendi mekânımız", new(-6.1f, .12f, lot.Item1), -90);
             var shop = g.gameObject.AddComponent<OwnShop>();
             shop.V = v;
             shop.lot = lot;
             shop.Live = Root(g, "Canlı");
-            Current = shop;
+            all[v.D.kind] = shop;
             shop.Rebuild();
             return shop;
         }
@@ -69,10 +88,14 @@ namespace Okey.Game
         /// <summary>Dükkânı baştan kurar (ilk açılışta, büyüyünce ya da donanım gelince).</summary>
         internal void Rebuild()
         {
-            var closed = StreetBuilder.Shops[D.shop];
+            Cafe = D.kind == (int)VenueKind.Kahvehane;
+            var closed = Cafe ? Meydan.Closed : StreetBuilder.Shops[D.shop];
             if (closed) closed.gameObject.SetActive(false);
-            Side = V.Grown(0);
-            Upstairs = V.Grown(1);
+            Side = !Cafe && V.Grown(0);
+            Upstairs = !Cafe && V.Grown(1);
+            Garden = Cafe && V.Grown(0);
+            Terrace = Cafe && V.Grown(1);
+            Den = V.HasDen;
             Plan = DecorPlan.Of(D);
             S = V.Shop.Split;
             R = V.Shop.Right;
@@ -106,14 +129,23 @@ namespace Okey.Game
         {
             var body = DecorBody.Make(goods, item);
             Place(body);
+            Sun(body.transform);
             Bodies.Add(body);
             return body;
+        }
+
+        /// <summary>Kapının önünde, bahçede ya da terasta duran şey güneş alır, içerideki almaz.</summary>
+        internal void Sun(Transform t)
+        {
+            var p = transform.InverseTransformPoint(t.position);
+            int want = p.z > -.02f || Cafe && Terrace && p.y > Upper - .1f ? StreetBuilder.Outside : 0;
+            if (t.gameObject.layer != want) StreetBuilder.SetLayer(t, want);
         }
 
         internal static void Place(DecorBody body)
         {
             var i = body.Item;
-            body.transform.localPosition = P(i.x, i.level * Upper + i.y, i.z);
+            body.transform.localPosition = P(i.x, DecorPlan.Height(i.level) + i.y, i.z);
             body.transform.localRotation = Quaternion.Euler(0, i.yaw, 0);
         }
 
@@ -142,6 +174,8 @@ namespace Okey.Game
             cold.Clear();
             foreach (var l in day) Destroy(l.gameObject);
             day.Clear();
+            Screens.Clear();
+            if (Cafe) { Square(); return; }
             float half = lot.width / 2, top = Upstairs ? 6.7f : Upper;
             var plaster = StreetKit.Plaster(lot.color);
             void Mass(float x0, float x1, float y0, float y1, float z0, float z1, bool outside = false)
@@ -322,7 +356,8 @@ namespace Okey.Game
 
         void OnDestroy()
         {
-            if (Current == this) Current = null;
+            if (all[D.kind] == this) all[D.kind] = null;
+            foreach (var d in yard) d.Free();
             foreach (var f in faces) if (f != null) foreach (var (dye, _) in f.Paints) dye.Free();
         }
 
@@ -373,8 +408,8 @@ namespace Okey.Game
                 Add(true, end, 1, L, S);
                 Add(false, S, 1, Back, end);
             }
-            else Add(false, S, 1, Back, Inner);
-            if (!Upstairs)
+            else Add(false, S, 1, Back, Inner, 0, High, Secret);
+            if (!Stair)
             {
                 float x = R - DecorPlan.StairWide;
                 Add(false, x, -1, -7.1f, -2.3f);
@@ -382,6 +417,7 @@ namespace Okey.Game
                 Add(true, -7.1f, -1, x, R);
                 return list;
             }
+            if (Cafe) return list;
             Add(true, Inner, -1, S, R, Upper, Top, upperWindows);
             Add(false, R, -1, Back + .1f, Inner, Upper, Top);
             Add(false, S, 1, Back + .1f, Inner, Upper, Top);
@@ -393,7 +429,7 @@ namespace Okey.Game
         {
             var a = DecorSkin.Walls(f.Root, Style(DecorFace.Wall), Planes(), (pattern, channel, smooth) => Paint(f, DecorFace.Wall, pattern, channel, smooth).M);
             // Merdiven boşluğunda iki katın duvarı arasındaki bant.
-            if (Upstairs) DecorSkin.Band(f.Root, new Plane { At = R, N = -1, From = Back, To = Inner, Y0 = High, Y1 = Upper, Holes = System.Array.Empty<(float, float, float, float)>() }, 0, 1, a, 2.6f, 0, "Ara bant");
+            if (Stair) DecorSkin.Band(f.Root, new Plane { At = R, N = -1, From = Back, To = Inner, Y0 = High, Y1 = Upper, Holes = System.Array.Empty<(float, float, float, float)>() }, 0, 1, a, 2.6f, 0, "Ara bant");
         }
 
         // ---------- Tavan ----------
@@ -408,15 +444,18 @@ namespace Okey.Game
             float hole = R - DecorPlan.StairWide - .1f, end = DecorPlan.HallEnd;
             void Sheet(float x0, float x1, float z0, float z1, float y) => Floor(g, x0, x1, z0, z1, y + .03f, .03f, m, tile, "Tavan");
             if (Side) Sheet(L, S, end, Inner, High);
-            if (Upstairs)
+            if (Stair)
             {
                 Sheet(S, hole, Back, Inner, High);
                 Sheet(hole, R, Back, end, High);
                 Sheet(hole, R, -2.2f, Inner, High);
+            }
+            else Sheet(S, R, Back, Inner, High);
+            if (Upstairs)
+            {
                 Sheet(S, R, Back + .1f, Inner, Top);
                 StreetKit.Piece(core, P(S, Top + .04f, Back), P(R, 6.7f, Inner), Finish(0x8a8478, .1f), 2, true, "Tavan arkası");
             }
-            else Sheet(S, R, Back, Inner, High);
             if (style == 1)
             {
                 var beam = Paint(f, C, "ahşap", 2).M;
@@ -426,7 +465,7 @@ namespace Okey.Game
                         StreetKit.Piece(g, P(x0, y - .17f, z - .075f), P(x1, y + .002f, z + .075f), beam, 1.4f, false, "Kiriş");
                 }
                 if (Side) Beams(L, S - .24f, end, Inner, High);
-                Beams(S, Upstairs ? hole - .02f : R, Back, Inner, High);
+                Beams(S, Stair ? hole - .02f : R, Back, Inner, High);
                 if (Upstairs) Beams(S, R, Back + .1f, Inner, Top);
             }
             if (style != 2) return;
@@ -434,7 +473,7 @@ namespace Okey.Game
             var clean = System.Array.Empty<(float, float, float, float)>();
             foreach (var w in Planes())
             {
-                if (Upstairs && w.Y0 < 1 && !w.AlongX && w.At == R) continue; // merdiven boşluğu
+                if (Stair && w.Y0 < 1 && !w.AlongX && w.At == R) continue; // merdiven boşluğu
                 var full = w;
                 full.Holes = clean;
                 float h = w.Y1 - w.Y0;
@@ -457,6 +496,12 @@ namespace Okey.Game
         {
             var list = new List<Vector3>();
             float w = R - DecorPlan.StairWide - S;
+            if (Cafe)
+            {
+                foreach (float z in new[] { -2.35f, -6.1f }) foreach (float k in new[] { .16f, .5f, .84f }) list.Add(P(S + w * k, High, z));
+                foreach (float k in new[] { .13f, .40f, .66f, .90f }) list.Add(P(S + (R - S) * k, High, -10.0f));
+                return list;
+            }
             foreach (float z in new[] { -2.35f, -6.1f }) foreach (float k in new[] { .25f, .76f }) list.Add(P(S + w * k, High, z));
             if (Side) foreach (float z in new[] { -2.35f, -6.1f }) list.Add(P((L + S) / 2 - .1f, High, z));
             foreach (float k in new[] { .24f, .70f }) list.Add(P(S + (R - S) * k, High, -10.0f));
@@ -472,7 +517,7 @@ namespace Okey.Game
             Dark = dark;
             Build(DecorFace.Lamp);
             Build(DecorFace.Sign);
-            if (Match) Match.Power(!dark);
+            foreach (var s in Screens) if (s) s.Power(!dark);
             foreach (var r in cold) r.enabled = !dark;
         }
 
@@ -545,7 +590,7 @@ namespace Okey.Game
                 {
                     var tint = Color.Lerp(new Color(1, .84f, .62f), Dye.Rgb(Hue(A)), style == 4 ? .22f : 0);
                     float power = style switch { 0 => 2.6f, 4 => 2.6f, 5 => 3.4f, _ => 3.0f };
-                    Lamps.Add(Lamp(g, top + P(0, -drop - .22f, 0), power, tint, 6.4f));
+                    Lamps.Add(Lamp(g, top + P(0, -drop - .22f, 0), power, tint, Cafe ? 5.7f : 6.4f));
                 }
                 n++;
             }

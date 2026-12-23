@@ -116,13 +116,13 @@ namespace Okey.Game
             var spec = VenueSpec.All[(int)kind];
             var place = spec.Shops[shop];
             bool ok = s.CanBuyVenue(kind, out var why);
-            var p = CareerPaper(720, 590, "Satılık: " + place.Name, CloseCareerPage);
-            CareerLine(p, place.Note, 176, 22, 600, NotebookInk, FontStyle.Italic);
-            float y = 132;
+            var p = CareerPaper(720, 640, "Satılık: " + place.Name, CloseCareerPage);
+            CareerLine(p, place.Note, 200, 22, 600, NotebookInk, FontStyle.Italic);
+            float y = 156;
             void Row(string label, string value, string ink = NotebookDeep) { CareerRow(p, y, label, value, ink, 540); y -= 35; }
             Row("Devir bedeli", Cash(spec.Price), s.Money >= spec.Price ? NotebookGreen : NotebookRed);
             Row("Haftalık kira ve faturalar", Cash(place.Rent + spec.Bills));
-            Row("Sığan masa", $"{place.Tables}, yan dükkân ve üst katla {place.Tables + spec.Grow[0].tables + spec.Grow[1].tables}");
+            Row("Sığan masa", $"{place.Tables}, {(kind == VenueKind.Kahvehane ? "bahçe ve terasla" : "yan dükkân ve üst katla")} {place.Tables + spec.Grow[0].tables + spec.Grow[1].tables}");
             Row("Yerin işlekliği", place.Demand > 1.1f ? "Çok işlek" : place.Demand > .95f ? "İşlek" : "Sakin");
             CareerLine(p, "Adı ne olsun?", y - 8, 22, 540, NotebookDeep, FontStyle.Bold);
             y -= 52;
@@ -134,8 +134,8 @@ namespace Okey.Game
             }
             CareerLine(p, !ok ? why : title < 0 ? "Tabelaya yazılacak adı seç." : "Kepenk kapalı devredilir. Birkaç masa ve biraz mal içeride.", y - 4, 19, 580, ok ? NotebookMuted : NotebookRed, ok ? FontStyle.Normal : FontStyle.Bold);
             if (ok && title >= 0)
-                Action(p, "Satın Al", -224, () => { CloseCareerPage(); careerRunner.Venues.Buy(kind, shop, title); }, x: 130, w: 210, bg: Pine, h: 44, fontSize: 18);
-            Action(p, ok && title >= 0 ? "Vazgeç" : "Kapat", -224, CloseCareerPage, x: ok && title >= 0 ? -96 : 20, w: 170, bg: Crimson, h: 44, fontSize: 17);
+                Action(p, "Satın Al", -238, () => { CloseCareerPage(); careerRunner.Venues.Buy(kind, shop, title); }, x: 130, w: 210, bg: Pine, h: 44, fontSize: 18);
+            Action(p, ok && title >= 0 ? "Vazgeç" : "Kapat", -238, CloseCareerPage, x: ok && title >= 0 ? -96 : 20, w: 170, bg: Crimson, h: 44, fontSize: 17);
         }
 
         // ---------- Kendi masanda oyun ----------
@@ -143,17 +143,21 @@ namespace Okey.Game
         internal void OwnGames(DecorBody body)
         {
             var s = CareerMode.State;
-            var p = CareerPaper(680, 470, "Oyun Kur", CloseCareerPage);
-            CareerLine(p, "Kendi masanda da bahis gerçek. Rakipler dükkânın müşterileri.", 126, 21, 580, NotebookInk);
+            var cup = careerRunner.Venues.Shop is { } shop && shop && shop.V.CupReady ? shop.V : null;
+            float up = cup != null ? 32 : 0;
+            var p = CareerPaper(680, 470 + up * 2, "Oyun Kur", CloseCareerPage);
+            CareerLine(p, "Kendi masanda da bahis gerçek. Rakipler dükkânın müşterileri.", 126 + up, 21, 580, NotebookInk);
             var games = CareerState.OwnGames;
             for (int i = 0; i < games.Length; i++)
             {
                 int game = games[i];
                 bool ok = s.CanPlay(game, s.MinStakeAt(CareerVenue.Own), out _, CareerVenue.Own);
-                float x = 20 + (i % 2 == 0 ? -140 : 140), y = 74 - i / 2 * 54;
+                float x = 20 + (i % 2 == 0 ? -140 : 140), y = 74 + up - i / 2 * 54;
                 Action(p, RoomRules.GameNames[game], y, () => { CloseCareerPage(); careerRunner.Venues.Deal(body, game); }, x: x, w: 260, bg: ok ? Pine : Walnut, h: 44, fontSize: 18);
             }
-            Action(p, "Vazgeç", -166, CloseCareerPage, x: 20, w: 190, bg: Crimson, h: 42, fontSize: 17);
+            if (cup != null)
+                Action(p, $"Turnuva: {Venue.CupRounds[cup.Cup.round]}, {cup.CupRival}", -124, () => { CloseCareerPage(); careerRunner.Venues.DealCup(body); }, x: 20, w: 540, bg: "B8893E", h: 44, fontSize: 18);
+            Action(p, "Vazgeç", -166 - up * .7f, CloseCareerPage, x: 20, w: 190, bg: Crimson, h: 42, fontSize: 17);
         }
 
         // ---------- Olaylar ----------

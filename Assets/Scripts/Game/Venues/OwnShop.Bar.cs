@@ -24,7 +24,8 @@ namespace Okey.Game
         internal Post Kettle, Sink, Till, Pass;     // demlik, evye, kasa, servis bankosu
         readonly List<Renderer> cold = new();       // elektrik kesilince sönen yüzler
         internal Transform[] Cups;                  // demlikteki çayın göstergesi
-        internal MatchScreen Match;
+        internal readonly List<MatchScreen> Screens = new();
+        internal MatchScreen Match => Screens.Count > 0 && Screens[0] ? Screens[0] : null; // salondaki ekran
         internal ParticleSystem Steam;
         TextMesh[] menuNames, menuPrices;
         Transform spit;
@@ -108,13 +109,16 @@ namespace Okey.Game
             Pass = At(P(S + 3.3f, BarTop + .14f, (zf + zb) / 2), P(1.9f, .4f, .6f), -9.68f, 0, "Servis");
             Soft(core, P(S + 3.3f, BarTop + .006f, (zf + zb) / 2), P(1.86f, .012f, .44f), .005f, Finish(0x24332a, .3f));
             Register(P(BarRight - .5f, BarTop, (zf + zb) / 2 - .04f));
+            if (Cafe) Kitchen(dark);
             Board();
-            if (V.HasGear(VenueGear.Screen))
+            bool wide = V.HasGear(VenueGear.Curtain);
+            if (V.HasGear(VenueGear.Screen) || wide)
             {
-                Match = MatchScreen.Make(core, P(S + 1.1f, 2.5f, -8.62f), 0, 1.86f);
-                moving.Add(Match.transform);
+                var screen = MatchScreen.Make(core, wide ? P(S + 3.2f, 2.42f, -8.62f) : P(S + 1.1f, 2.5f, -8.62f), 0, wide ? 2.95f : 1.86f);
+                moving.Add(screen.transform);
+                Screens.Insert(0, screen);
+                for (int i = 1; i < Screens.Count; i++) Screens[i].Share(screen);
             }
-            else Match = null;
         }
 
         void Fridge(Vector3 at)
@@ -480,21 +484,27 @@ namespace Okey.Game
         // Karatahta menü: tezgâhın üstünde tavandan sarkar; isimler ve fiyatlar canlıdır.
         void Board()
         {
-            var g = Group(core, "Menü levhası", P(BarRight - 1.85f, 2.62f, -8.62f));
-            foreach (int s in new[] { -1, 1 }) Line(g, P(s * 1.45f, .5f, .02f), P(s * 1.45f, High - 2.62f, .02f), .012f, 0xb98d45);
-            Soft(g, P(0, 0, .02f), P(3.5f, 1.02f, .05f), .014f, Finish(0x4a2c18, .5f));
-            Soft(g, P(0, 0, .034f), P(3.38f, .90f, .036f), .005f, Finish(0x1c2622, .15f));
+            // Satılan kalem sayısına göre iki ya da üç sütun.
+            var sold = new List<int>();
+            for (int i = 0; i < VenueMenu.Count; i++) if (V.Sells(i)) sold.Add(i);
+            int cols = sold.Count > 18 ? 3 : 2, rows = Mathf.CeilToInt(sold.Count / (float)cols);
+            float wide = cols * 1.69f, step = Mathf.Min(.088f, .70f / Mathf.Max(1, rows - 1));
+            var g = Group(core, "Menü levhası", P(BarRight - .10f - wide / 2 - .06f, 2.62f, -8.62f));
+            foreach (int s in new[] { -1, 1 }) Line(g, P(s * (wide / 2 - .24f), .5f, .02f), P(s * (wide / 2 - .24f), High - 2.62f, .02f), .012f, 0xb98d45);
+            Soft(g, P(0, 0, .02f), P(wide + .12f, 1.02f, .05f), .014f, Finish(0x4a2c18, .5f));
+            Soft(g, P(0, 0, .034f), P(wide, .90f, .036f), .005f, Finish(0x1c2622, .15f));
             var chalk = new Color(.93f, .92f, .84f);
             StreetKit.Sign(g, "MENÜ", P(0, .375f, .055f), .095f, new Color(.98f, .82f, .45f), 180);
-            foreach (int s in new[] { -1, 1 }) Line(g, P(s * .22f, .375f, .054f), P(s * 1.5f, .375f, .054f), .005f, 0xb8a060);
-            Line(g, P(0, .30f, .054f), P(0, -.40f, .054f), .004f, 0x8a8470);
+            foreach (int s in new[] { -1, 1 }) Line(g, P(s * .22f, .375f, .054f), P(s * (wide / 2 - .19f), .375f, .054f), .005f, 0xb8a060);
+            for (int c = 1; c < cols; c++) Line(g, P(wide / 2 - c * 1.69f, .30f, .054f), P(wide / 2 - c * 1.69f, -.40f, .054f), .004f, 0x8a8470);
             int n = VenueMenu.Count;
             menuNames = new TextMesh[n];
             menuPrices = new TextMesh[n];
-            for (int i = 0; i < n; i++)
+            for (int k = 0; k < sold.Count; k++)
             {
                 // Levha +Z'ye bakar; bakanın solu +X'tir.
-                float col = i < n / 2 ? 1.60f : -.10f, row = .245f - i % (n / 2) * .088f;
+                int i = sold[k];
+                float col = wide / 2 - .09f - k / rows * 1.69f, row = .245f - k % rows * step;
                 var a = menuNames[i] = StreetKit.Sign(g, "", P(col, row, .055f), .062f, chalk, 180);
                 a.anchor = TextAnchor.MiddleLeft;
                 var b = menuPrices[i] = StreetKit.Sign(g, "", P(col - 1.5f, row, .055f), .062f, chalk, 180);
@@ -509,6 +519,7 @@ namespace Okey.Game
             if (menuNames == null) return;
             for (int i = 0; i < menuNames.Length; i++)
             {
+                if (!menuNames[i]) continue;
                 bool on = V.OnMenu(i), have = V.Has(i);
                 var c = on && have ? new Color(.93f, .92f, .84f) : new Color(.44f, .47f, .43f);
                 menuNames[i].text = !V.Unlocked(i) ? "" : VenueMenu.All[i].Name;

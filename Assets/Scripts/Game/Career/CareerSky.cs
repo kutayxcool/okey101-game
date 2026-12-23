@@ -40,6 +40,9 @@ namespace Okey.Game
         float inside = 1, deep;
 
         internal SkyPlan Home => home;
+        SkyDome dome;
+
+        void OnDestroy() { if (dome) Destroy(dome.gameObject); }
 
         internal void Setup(HouseLayout house, Camera camera)
         {
@@ -48,6 +51,7 @@ namespace Okey.Game
             // Kariyerde gece de sokakta yürünür: lambalar kaldırımı gerçekten aydınlatsın (titreyen lamba kendi hâlinde kalır).
             foreach (var lamp in home.Lamps.GetComponentsInChildren<Light>(true))
                 if (!lamp.GetComponent<HouseFlicker>()) lamp.intensity *= 5;
+            dome = SkyDome.Create(null, camera);
             Use(home);
         }
 
@@ -92,21 +96,23 @@ namespace Okey.Game
             inside = Mathf.MoveTowards(inside, at == SkyZone.Outside ? 0 : 1, Time.deltaTime * 1.6f);
             deep = Mathf.MoveTowards(deep, at == SkyZone.Sealed ? 1 : 0, Time.deltaTime * 1.6f);
 
-            var sky = Color.Lerp(a.Sky, b.Sky, t);
+            float sun = Mathf.Lerp(a.Sun, b.Sun, t);
+            bool dark = hour < 7.1f || hour > 17.3f;
+            float day = dark ? 0 : Mathf.InverseLerp(.42f, 1, sun), fair = plan.Fair * day;
+            var sky = Color.Lerp(a.Sky, b.Sky, t) * (1 + .12f * fair);
             eye.backgroundColor = Color.Lerp(sky, plan.Buried * .5f, deep);
             RenderSettings.fogColor = eye.backgroundColor;
             RenderSettings.fogEndDistance = Mathf.Lerp(a.Far, b.Far, t) * plan.Clear;
             var room = Color.Lerp(a.Indoor, b.Indoor, t) * plan.Room;
-            RenderSettings.ambientLight = Color.Lerp(Color.Lerp(Color.Lerp(a.Outdoor, b.Outdoor, t), room, inside), plan.Buried, deep);
+            RenderSettings.ambientLight = Color.Lerp(Color.Lerp(Color.Lerp(a.Outdoor, b.Outdoor, t) * (1 + .30f * fair), room, inside), plan.Buried, deep);
 
             var tint = Color.Lerp(a.Light, b.Light, t);
-            float sun = Mathf.Lerp(a.Sun, b.Sun, t);
             for (int l = 0; l < plan.Suns.Count; l++)
             {
                 plan.Suns[l].color = tint;
-                plan.Suns[l].intensity = sun * plan.Power[l];
+                plan.Suns[l].intensity = sun * plan.Power[l] * (1 + .45f * fair);
             }
-            bool dark = hour < 7.1f || hour > 17.3f;
+            if (dome) dome.Paint(sky, tint, day, deep > .5f);
             if (plan.Lamps.gameObject.activeSelf != dark) plan.Lamps.gameObject.SetActive(dark);
             if (plan.Window)
             {
@@ -114,7 +120,7 @@ namespace Okey.Game
                 plan.Window.intensity = dark ? 1.5f : 4;
                 plan.Window.color = dark ? plan.WindowNight : Color.Lerp(tint, Color.white, .5f);
             }
-            plan.Follow?.Invoke(sky, tint, dark ? 0 : Mathf.InverseLerp(.42f, 1, sun));
+            plan.Follow?.Invoke(sky, tint, day);
         }
 
         /// <summary>Ekran görüntüsü çekimi: yumuşak geçişi beklemeden iç/dış ışığı yerleştirir.</summary>
@@ -135,6 +141,7 @@ namespace Okey.Game
         public Light Window;
         public Func<Vector3, SkyZone> Zone;  // ev kökünün yerelindeki göz konumuna göre
         public float Clear = 1;              // görüş uzaklığının çarpanı (deniz kıyısında ufuk açıktır)
+        public float Fair;                   // gündüz fazladan açıklık: geniş ve açık meydanlarda güneş daha parlaktır
         public Color Room = Color.white;     // iç ortam ışığının tonu
         public Color Buried = new(.12f, .075f, .06f); // penceresiz bodrumun ortam ışığı
         public Action<Color, Color, float> Follow;    // gök rengi, ışık rengi, gündüz oranı (0 gece)
