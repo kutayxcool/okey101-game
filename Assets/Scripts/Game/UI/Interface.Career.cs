@@ -121,7 +121,7 @@ namespace Okey.Game
             careerMoney = Line(23, 22, Cream, 30, FontStyle.Bold);
             careerDebt = Line(-2, 13, HudText, 22);
             careerFame = Line(-24, 13, HudText, 22);
-            Line(-49, 11, HudMuted, 18).text = "Tab  ·  Cep defteri ve borç ödeme";
+            Line(-49, 11, HudMuted, 18).text = "T  ·  Telefon      Tab  ·  Cep defteri";
 
             var shade = Box(careerRoot, 0, 0, 0, 0, "000000");
             Stretch(shade);
@@ -199,6 +199,7 @@ namespace Okey.Game
         // Ortada yaz-boz kâğıdı açar; yürüme durur, imleç serbest kalır. cancel null ise Esc kapatmaz.
         RectTransform CareerPaper(float w, float h, string title, Action cancel)
         {
+            Okey.Game.Phone.Current?.Close(true);
             CloseCareerPage();
             toast.transform.parent.gameObject.SetActive(false); // sayfanın üstünü örtmesin
             HouseHud.OpenModal(cancel);
@@ -235,7 +236,7 @@ namespace Okey.Game
 
         internal void CareerIntro()
         {
-            var p = CareerPaper(660, 520, "Yeni Bir Pazartesi", CloseCareerPage);
+            var p = CareerPaper(660, 550, "Yeni Bir Pazartesi", CloseCareerPage);
             string[] lines =
             {
                 $"Cebinde {Cash(CareerState.StartMoney)} var. Her sabah {Cash(CareerState.DailyMoney)} daha gelir.",
@@ -245,11 +246,12 @@ namespace Okey.Game
                 "Koridorun ucundaki kapıdan çık, merdivenle sokağa in.",
                 "Sola dön: sokağın sonunda sağda Çiçek Kıraathanesi.",
                 "Bir masaya bakıp E'ye bas. Gece yatağında F ile uyu.",
-                "Paran olunca salondaki telefondan evini onar, döşe."
+                "T ile telefonunu aç: bankadan borcunu öde, taksi çağır, ara.",
+                "Paran olunca salondaki katalogdan evini onar, döşe."
             };
             for (int i = 0; i < lines.Length; i++)
-                CareerLine(p, lines[i], 134 - i * 34, 23, 520, style: i < 3 ? FontStyle.Bold : FontStyle.Normal);
-            Action(p, "Haydi Bakalım", -194, CloseCareerPage, x: 20, w: 240, bg: Pine, h: 44, fontSize: 18);
+                CareerLine(p, lines[i], 150 - i * 34, 23, 520, style: i < 3 ? FontStyle.Bold : FontStyle.Normal);
+            Action(p, "Haydi Bakalım", -210, CloseCareerPage, x: 20, w: 240, bg: Pine, h: 44, fontSize: 18);
         }
 
         static string CareerStakes(int game) => game switch
@@ -420,23 +422,11 @@ namespace Okey.Game
             Row("Yenilen müdavim", $"{s.RegularsBeaten} / {CareerRegulars.Count}");
             Row("Oynanan maç / kazanılan", $"{s.Data.games} / {s.Data.wins}");
             Row("Kazanılan / kaybedilen", $"{Cash(s.Data.won)} / {Cash(s.Data.lost)}");
+            if (s.Credit > 0) Row(s.CreditDaysLeft <= 1 ? "Banka kredisi, yarın" : $"Banka kredisi, {s.CreditDaysLeft} gün", Cash(s.Credit), NotebookRed);
+            if (s.Mobile.Balance > 0) Row(MobileCasino.AppName, Cash(s.Mobile.Balance));
             if (waiting != "") CareerLine(p, "Rövanş bekleyen: " + waiting, y - 34, 18, 540, NotebookRed, FontStyle.Bold);
-
-            int max = (int)Math.Min(s.Money, s.Owed);
-            if (max >= 100)
-            {
-                app.casinoChip = max;
-                AmountPicker(p, 16, -178, 500, 100, max, "Ödeme", s.Money < s.Owed ? "cebin" : "borcun", Cash);
-                Action(p, "Borca Öde", -248, () =>
-                {
-                    int paid = s.Pay(app.casinoChip);
-                    careerRunner.MoneyChanged();
-                    CareerBook();
-                    Toast(s.Owed == 0 ? "Bu haftanın borcunu kapattın." : $"{Cash(paid)} ödendi, kalan borç {Cash(s.Owed)}.");
-                }, x: 126, w: 200, bg: Pine, h: 42, fontSize: 17);
-                Action(p, "Kapat", -248, CloseCareerPage, x: -94, w: 160, bg: Crimson, h: 42, fontSize: 17);
-            }
-            else Action(p, "Kapat", -248, CloseCareerPage, x: 16, w: 180, bg: Crimson, h: 42, fontSize: 17);
+            if (s.Owed > 0) CareerLine(p, "Borcunu telefondaki bankadan ödersin (T).", -204, 20, 520, NotebookDeep, FontStyle.Bold);
+            Action(p, "Kapat", -248, CloseCareerPage, x: 16, w: 180, bg: Crimson, h: 42, fontSize: 17);
         }
 
         internal void CareerMorning(MorningReport report, bool slept, Action close)

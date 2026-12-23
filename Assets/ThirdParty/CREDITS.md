@@ -15,6 +15,10 @@ Poly Haven models: painted_wooden_chair_02, round_wooden_table_01, small_wooden_
 
 Poly Haven textures: terracotta_floor_tiles, yellow_plaster, wood_plank_wall, walnut_veneer, velour_velvet, wood_table_worn.
 
+## Mobil oyunlar (Assets/Resources/Mobil)
+
+- Simgeler, arka planlar, telefon ve el çizimleri, yazılar, sesler ve ezgiler projenin kendi üretimidir (`Tools/Mobil`, Blender ve Python). Dışarıdan dosya kullanılmadı. **Project Original**
+
 ## Söz sesleri (Assets/Resources/Voices)
 
 - 16 kahvehane sözü, 4 ses: [Piper](https://github.com/rhasspy/piper) TTS (GPL-3.0, yalnızca üretim aracı olarak kullanıldı, oyuna dahil değil) ve `tr_TR-dfki-medium` ses modeliyle üretildi; perde/hız değiştirilerek 4 karakter sesi elde edildi (`Tools/Voices/make_voices.py`).

@@ -130,6 +130,7 @@ namespace Okey.Game
         internal CareerPlaces Places => places;
         internal CareerErrands Errands { get; private set; }
         internal CareerHome Home { get; private set; }
+        internal Phone Phone { get; private set; }
         bool rematch; // masadaki maç müdavimin rövanşı
         internal Interface Ui => ui;
 
@@ -157,6 +158,8 @@ namespace Okey.Game
             Errands.Init(this, layout);
             Home = gameObject.AddComponent<CareerHome>();
             Home.Init(this, layout);
+            Phone = gameObject.AddComponent<Phone>();
+            Phone.Init(this);
             if (S.Place != CareerPlace.Home) places.Enter(S.Place); // kayıt başka semtte kalmış
             sky.Snap(S.Data.minute);
             Refresh();
@@ -190,6 +193,8 @@ namespace Okey.Game
         internal void Close()
         {
             StopAllCoroutines();
+            Phone.Close(true);
+            ClosePc();
             HouseHud.CloseModal();
             ui.ClearCareer();
         }
@@ -215,12 +220,23 @@ namespace Okey.Game
             Refresh();
         }
 
+        /// <summary>Mobil oyunda para döndü: her tur yerine en çok üç saniyede bir yazılır.</summary>
+        internal void Touched() => saveAt = Mathf.Min(saveAt, Time.unscaledTime + 3);
+
         void Update()
         {
+            if (Phone.IsOpen && (Table >= 0 || Busy || !S.Running)) Phone.Close(true);
+            if (pc && (Table >= 0 || Busy || !S.Running)) ClosePc();
             if (Table >= 0 || Busy || !S.Running) return;
             var keys = Keyboard.current;
-            if (keys != null && keys.tabKey.wasPressedThisFrame && !ui.Typing) ui.ToggleCareerBook();
-            if (HouseHud.Paused) return;
+            if (keys != null && !ui.Typing && !pc)
+            {
+                if (keys.tabKey.wasPressedThisFrame) ui.ToggleCareerBook();
+                if (keys.tKey.wasPressedThisFrame) Phone.Toggle();
+            }
+            // Telefona ya da bilgisayara bakarken saat akmaya devam eder.
+            if (HouseHud.Paused && !Phone.IsOpen && !pc) return;
+            Courier();
 
             bool morning = S.Pass(Time.deltaTime * CareerMode.MinutesPerSecond);
             sky.Apply(S.Data.minute);
@@ -232,6 +248,40 @@ namespace Okey.Game
                 CareerMode.Save();
             }
             if (morning) Night(false);
+        }
+
+        // ---------- Bilgisayar ----------
+
+        BigScreen pc;
+        internal BigScreen Pc => pc;
+
+        /// <summary>Evdeki bilgisayar: telefondaki hesapla aynı oyunlar, büyük ekranda.</summary>
+        internal void OpenPc()
+        {
+            if (pc || Busy || Table >= 0 || !S.Running || HouseHud.Paused) return;
+            pc = BigScreen.Open(S.Mobile, Phone.Bank(), ClosePc, Touched);
+            HouseHud.OpenModal(pc.App.Back, true);
+            ScreenSound.Play("ac");
+        }
+
+        void ClosePc()
+        {
+            if (!pc) return;
+            pc.Close();
+            pc = null;
+            HouseHud.CloseModal();
+            CareerMode.Save();
+        }
+
+        // Sipariş edilen telefon bulunulan yere gelir.
+        void Courier()
+        {
+            int model = S.ArrivedPhone();
+            if (model < 0) return;
+            Phone.Close();
+            MoneyChanged();
+            ScreenSound.Play("zil", .8f);
+            ui.Toast($"Kurye geldi: {PhoneShop.Models[model].Name} artık senin. T ile aç.");
         }
 
         // Kapanışa yakın ve ödemeden önceki gece birer kez hatırlatır.
@@ -252,21 +302,22 @@ namespace Okey.Game
 
         // ---------- Yolculuk ----------
 
-        internal void Travel(CareerPlace to)
+        internal void Travel(CareerPlace to, bool cab = false)
         {
-            if (!Busy && Table < 0 && S.Running && to != S.Place) StartCoroutine(Ride(to));
+            if (!Busy && Table < 0 && S.Running && to != S.Place) StartCoroutine(Ride(to, cab));
         }
 
-        IEnumerator Ride(CareerPlace to)
+        IEnumerator Ride(CareerPlace to, bool cab)
         {
             busy = true;
-            string how = S.OwnsCar ? "Arabanla" : S.BusRuns ? "Otobüsle" : "Taksiyle";
+            string how = cab ? "Taksiyle" : S.OwnsCar ? "Arabanla" : S.BusRuns ? "Otobüsle" : "Taksiyle";
             HouseHud.SetPrompt("");
+            HouseInteraction.Instance?.Stand();
             if (to == CareerPlace.RiskRich) SalonBand.Compose();
             yield return ui.CareerFade(1, .8f, $"{how} gidiyorsun…\n{CareerState.PlaceNames[(int)to]}");
             yield return new WaitForSecondsRealtime(.5f);
-            int fare = S.RideFare;
-            if (S.Ride(to))
+            int fare = cab ? CareerState.CabFare : S.RideFare;
+            if (cab ? S.Cab(to) : S.Ride(to))
             {
                 places.Enter(to);
                 CareerMode.Save();

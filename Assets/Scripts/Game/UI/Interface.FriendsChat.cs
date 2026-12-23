@@ -283,6 +283,7 @@ namespace Okey.Game
                 if (friendNotice) UnityEngine.Object.Destroy(friendNotice.gameObject);
             }, x: 146, w: 28, bg: Walnut, h: 24, accentHex: null, fontSize: 12);
             friendNotice = box;
+            if (mobile) mobile.App.Say($"✉ {msg.senderName}: {previewText}");
             friendNoticeUntil = Time.unscaledTime + 9f;
         }
     }

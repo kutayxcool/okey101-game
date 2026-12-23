@@ -1,0 +1,401 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using Okey.Core.Career;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Okey.Game
+{
+    // Rehber, mesajlar, banka, taksi, harita ve haberler.
+    internal sealed partial class Phone
+    {
+        static string When(int day, int minute) => (day == S.Data.day ? "Bugün" : day == S.Data.day - 1 ? "Dün" : CareerState.DayNames[day % 7]) + $" {minute / 60 % 24:00}:{minute % 60:00}";
+
+        static void Face(Transform p, string name, string hue, float x, float y, float size)
+        {
+            var c = ScreenKit.Plate(p, x, y, size, size, ScreenKit.Hex(hue), (int)(size / 2), .3f);
+            var bits = name.Split(' ');
+            string letters = name.StartsWith("Bilinmeyen") ? "?" : bits.Length > 1 ? $"{bits[0][0]}{bits[^1][0]}" : name.Substring(0, 1);
+            ScreenKit.Txt(c.transform, letters, 0, 0, size, size, (int)(size * .4f), Color.white, heavy: true);
+        }
+
+        // ---------- Rehber ve arama ----------
+
+        void ContactsApp()
+        {
+            var c = App("Rehber", "3A9A5A", Home);
+            foreach (var who in PhoneTalk.Contacts())
+            {
+                var it = who;
+                var row = c.Card(76, card, () => Call(it), 8);
+                Face(row, it.Name, it.Color, -c.Wide / 2 + 42, 0, 54);
+                ScreenKit.Txt(row, it.Name, 8, 13, c.Wide - 170, 30, 21, Color.white, TextAnchor.MiddleLeft, true);
+                ScreenKit.Txt(row, it.Note, 8, -14, c.Wide - 170, 24, 15, soft, TextAnchor.MiddleLeft);
+                ScreenKit.Pic(row, "i_ahize", c.Wide / 2 - 38, 0, 46, 46);
+            }
+        }
+
+        void Call(PhoneTalk.Contact who)
+        {
+            var p = Sheet(ContactsApp, "w" + S.Phone.paper);
+            ScreenKit.Plate(p, 0, 0, W, H, new Color(.03f, .04f, .09f, .80f), 0);
+            Face(p, who.Name, who.Color, 0, H / 2 - 170, 128);
+            ScreenKit.Txt(p, who.Name, 0, H / 2 - 270, W - 40, 44, 32, Color.white, heavy: true);
+            var state = ScreenKit.Txt(p, "Aranıyor…", 0, H / 2 - 308, W - 40, 28, 18, soft);
+            var body = ScreenKit.Node(p, 0, 0, W, H, "Konuşma");
+            ScreenKit.Btn(p, 0, -H / 2 + 84, 76, 76, "", ScreenKit.Hex("E8384A"), ContactsApp, radius: 38).Sound = "kapat";
+            ScreenKit.Pic(p, "q_ahize", 0, -H / 2 + 80, 42, 42).transform.localRotation = Quaternion.Euler(0, 0, 135);
+            StartCoroutine(Ring());
+
+            IEnumerator Ring()
+            {
+                for (int i = 0; i < 2 && p; i++) { ScreenSound.Play("cal", .7f); yield return new WaitForSecondsRealtime(.95f); }
+                if (!p || page != p) yield break;
+                float from = Time.unscaledTime;
+                tick = () => { int s = (int)(Time.unscaledTime - from); state.text = $"{s / 60:00}:{s % 60:00}"; };
+                Speak(who.Call());
+            }
+
+            void Speak(PhoneTalk t)
+            {
+                if (!p || page != p) return;
+                if (t == null) { ContactsApp(); return; }
+                ScreenKit.Wipe(body);
+                float h = 64 + 26 * Mathf.Ceil(t.Text.Length / 32f), y = H / 2 - 344;
+                var bubble = ScreenKit.Plate(body, 0, y - h / 2, W - 44, h, ScreenKit.Hex("232A46F5"), 22);
+                ScreenKit.Rim(bubble.transform, new Color(1, 1, 1, .14f), 22);
+                ScreenKit.Txt(bubble.transform, t.Text, 0, 0, W - 84, h - 24, 20, Color.white, TextAnchor.MiddleLeft);
+                y -= h + 18;
+                float room = y + H / 2 - 146, each = Mathf.Min(60, room / Mathf.Max(1, t.Answers.Count));
+                foreach (var (label, pick) in t.Answers)
+                {
+                    var go = pick;
+                    ScreenKit.Btn(body, 0, y - each / 2, W - 60, each - 9, label, ScreenKit.Hex("2A5FD0"), () => Speak(go()), 20, 20);
+                    y -= each;
+                }
+            }
+        }
+
+        // ---------- Mesajlar ----------
+
+        static readonly string[] hues = { "3E8A4A", "2A62D8", "C2557A", "7A4AE0", "D8761A", "1A8A9A", "9A3A4A", "5A6A8A" };
+        static string Hue(string name) { int h = 0; foreach (char c in name) h = (h * 31 + c) & 0xffff; return hues[h % hues.Length]; }
+
+        void MailApp()
+        {
+            var c = App("Mesajlar", "2F9A4A", Home);
+            var seen = new List<string>();
+            foreach (var m in S.Phone.messages)
+            {
+                if (seen.Contains(m.from)) continue;
+                seen.Add(m.from);
+                int fresh = 0;
+                foreach (var k in S.Phone.messages) if (k.from == m.from && !k.read) fresh++;
+                string who = m.from;
+                var row = c.Card(82, card, () => Thread(who), 8);
+                Face(row, who, Hue(who), -c.Wide / 2 + 42, 0, 54);
+                ScreenKit.Txt(row, who, -8, 18, c.Wide - 200, 30, 20, Color.white, TextAnchor.MiddleLeft, true);
+                ScreenKit.Txt(row, When(m.day, m.minute), c.Wide / 2 - 66, 20, 104, 22, 13, soft, TextAnchor.MiddleRight);
+                var brief = ScreenKit.Txt(row, m.text, 14, -16, c.Wide - 156, 42, 15, fresh > 0 ? Color.white : soft, TextAnchor.UpperLeft, fit: false);
+                brief.horizontalOverflow = HorizontalWrapMode.Wrap;
+                brief.verticalOverflow = VerticalWrapMode.Truncate;
+                if (fresh > 0)
+                {
+                    var dot = ScreenKit.Plate(row, c.Wide / 2 - 28, -16, 26, 26, ScreenKit.Hex("2FBF5A"), 13);
+                    ScreenKit.Txt(dot.transform, fresh.ToString(), 0, 0, 24, 24, 15, Color.white, heavy: true);
+                }
+            }
+            if (seen.Count == 0) c.Line("Henüz mesajın yok. Banka, müdavimler ve alacaklılar buraya yazar.", 80, 18, soft, TextAnchor.MiddleCenter);
+        }
+
+        void Thread(string who)
+        {
+            var c = App(who, "2F9A4A", MailApp);
+            for (int i = S.Phone.messages.Count - 1; i >= 0; i--)
+            {
+                var m = S.Phone.messages[i];
+                if (m.from != who) continue;
+                m.read = true;
+                c.Line(When(m.day, m.minute), 24, 14, soft, TextAnchor.MiddleCenter);
+                float h = 30 + 24 * Mathf.Ceil(m.text.Length / 34f);
+                var row = c.Empty(h, 12);
+                var b = ScreenKit.Plate(row, -18, 0, c.Wide - 36, h, ScreenKit.Hex("27304F"), 20);
+                ScreenKit.Txt(b.transform, m.text, 0, 0, c.Wide - 70, h - 16, 18, Color.white, TextAnchor.MiddleLeft);
+            }
+            c.Scroll.verticalNormalizedPosition = 0;
+        }
+
+        // ---------- Banka ----------
+
+        void BankApp()
+        {
+            var c = App("Kıraathane Bank", "2456C8", Home);
+            var top = c.Card(148, ScreenKit.Hex("2A5FE0"));
+            var art = RoundPic.On(top, "banka", 0, 0, c.Wide, 148, 18);
+            art.color = new Color(.75f, .85f, 1.2f);
+            ScreenKit.Rim(top, new Color(1, 1, 1, .3f), 18);
+            ScreenKit.Txt(top, "Hesabındaki para", 0, 48, c.Wide - 44, 26, 17, new Color(1, 1, 1, .85f), TextAnchor.MiddleLeft);
+            BigNumber.On(top, -c.Wide / 2 + 22, 2, 42, align: -1, room: c.Wide - 44).Value = ScreenKit.Cash(S.Money);
+            string rest = S.Mobile.Balance > 0 ? $"Şans Cebimde'de {ScreenKit.Cash(S.Mobile.Balance)}" : S.Chips > 0 ? $"Elinde {ScreenKit.Cash(S.Chips)} fiş" : $"TR00 0101 {1000 + S.Data.day * 7 % 9000} 0034";
+            ScreenKit.Txt(top, rest, 0, -48, c.Wide - 44, 24, 15, new Color(1, 1, 1, .75f), TextAnchor.MiddleLeft);
+
+            void Due(string name, string note, long owed, string hue, Action open)
+            {
+                var row = c.Card(74, card, open);
+                ScreenKit.Plate(row, -c.Wide / 2 + 5, 0, 5, 50, ScreenKit.Hex(hue), 2);
+                ScreenKit.Txt(row, name, -46, 13, c.Wide - 130, 28, 19, Color.white, TextAnchor.MiddleLeft, true);
+                ScreenKit.Txt(row, note, -46, -14, c.Wide - 130, 24, 15, soft, TextAnchor.MiddleLeft);
+                ScreenKit.Txt(row, owed > 0 ? ScreenKit.Cash(owed) : "Ödendi", c.Wide / 2 - 90, 0, 124, 30, 20, owed > 0 ? ScreenKit.Hex(hue) : green, TextAnchor.MiddleRight, true);
+                if (open != null) ScreenKit.Txt(row, "›", c.Wide / 2 - 16, 1, 20, 34, 26, soft);
+            }
+            c.Title("Borçlar");
+            if (S.Free) Due("Haftalık borç", "Dört ödemeyi de yaptın", 0, "FF7A7A", null);
+            else Due("Haftalık borç", S.Owed == 0 ? "Bu haftanınki tamam" : S.DaysLeft == 1 ? "Yarın sabah kapıda alınır" : $"{S.DaysLeft} gün sonra kapıda alınır", S.Owed, "FF7A7A", S.Owed > 0 ? DebtPage : null);
+            if (S.Loan > 0) Due("Bilinmeyen numara", S.LoanDaysLeft <= 1 ? "Yarın sabah gelecekler" : $"{S.LoanDaysLeft} gün sonra gelecekler", S.Loan, "FF9A4A", LoanPage);
+            if (S.Credit > 0) Due("Banka kredisi", S.CreditDaysLeft <= 1 ? "Yarın hesabından çekilir" : $"{S.CreditDaysLeft} gün sonra hesabından çekilir", S.Credit, "7AB4FF", CreditPage);
+            else
+            {
+                var row = c.Card(74, card, CreditPage);
+                ScreenKit.Txt(row, "Kredi", -30, 13, c.Wide - 96, 28, 19, Color.white, TextAnchor.MiddleLeft, true);
+                ScreenKit.Txt(row, S.CreditCap > 0 ? $"{ScreenKit.Cash(S.CreditCap)} hazır, %{CareerState.CreditInterest} faiz" : "Ünün artınca kredi verilir", -30, -14, c.Wide - 96, 24, 15, S.CreditCap > 0 ? green : soft, TextAnchor.MiddleLeft);
+                ScreenKit.Txt(row, "›", c.Wide / 2 - 16, 1, 20, 34, 26, soft);
+            }
+            c.Title("Hesap hareketleri");
+            S.Note("Diğer");
+            foreach (var l in S.Phone.lines)
+            {
+                var row = c.Card(56, ScreenKit.Hex("161B2F"), null, 6);
+                ScreenKit.Txt(row, l.what, -44, 10, c.Wide - 120, 24, 17, Color.white, TextAnchor.MiddleLeft);
+                ScreenKit.Txt(row, When(l.day, l.minute), -44, -13, c.Wide - 120, 20, 13, soft, TextAnchor.MiddleLeft);
+                ScreenKit.Txt(row, (l.amount > 0 ? "+" : "-") + ScreenKit.Cash(Math.Abs(l.amount)), c.Wide / 2 - 72, 0, 126, 28, 18, l.amount > 0 ? green : Color.white, TextAnchor.MiddleRight, true);
+            }
+            if (S.Phone.lines.Count == 0) c.Line("Para hareketlerin burada görünür.", 50, 17, soft, TextAnchor.MiddleCenter);
+        }
+
+        /// <summary>Tutar seçilen sayfa: sayı, hızlı eklemeler ve onay.</summary>
+        void AmountPage(string title, string note, long min, long max, long first, string verb, Action back, Action<long> done)
+        {
+            var c = App(title, "2456C8", back);
+            c.Scroll.enabled = false;
+            c.Line(note, 88, 18, soft, TextAnchor.MiddleCenter);
+            long amount = Math.Max(min, Math.Min(max, first));
+            var number = BigNumber.On(c.Empty(110), 0, 0, 58, room: c.Wide - 20);
+            Tap go = null;
+            void Paint() { amount = Math.Max(0, Math.Min(max, amount)); number.Value = ScreenKit.Cash(amount); go.Enabled = amount >= min && amount > 0; }
+            long[] adds = { 100, 1000, 5000, 10000, 50000, 100000 };
+            var pad = c.Empty(196);
+            float cw = (c.Wide - 20) / 3;
+            for (int i = 0; i < 6; i++)
+            {
+                long a = adds[i];
+                ScreenKit.Btn(pad, (i % 3 - 1) * (cw + 10), 66 - i / 3 * 66, cw, 56, "+" + a.ToString("N0", ScreenKit.Turkish), ScreenKit.Hex("2A3354"), () => { amount += a; Paint(); }, 20, 16);
+            }
+            ScreenKit.Btn(pad, -(c.Wide + 10) / 4, -66, (c.Wide - 10) / 2, 56, "Sıfırla", ScreenKit.Hex("1C2239"), () => { amount = 0; Paint(); }, 20, 16);
+            ScreenKit.Btn(pad, (c.Wide + 10) / 4, -66, (c.Wide - 10) / 2, 56, "En çok", ScreenKit.Hex("1C2239"), () => { amount = max; Paint(); }, 20, 16);
+            c.Empty(14);
+            go = ScreenKit.Btn(c.Empty(72), 0, 0, c.Wide, 68, verb, ScreenKit.Hex("2FA84A"), () => { done(amount); ScreenSound.Play("para"); }, 26, 22);
+            Paint();
+        }
+
+        void DebtPage()
+        {
+            if (S.Money <= 0) { BankApp(); Snack("Hesabında para yok.", true); return; }
+            long max = Math.Min(S.Money, S.Owed);
+            AmountPage("Borç Öde", $"Kalan borcun {ScreenKit.Cash(S.Owed)}, hesabında {ScreenKit.Cash(S.Money)} var. {(S.DaysLeft == 1 ? "Yarın sabah" : S.DaysLeft + " gün sonra")} alacaklı kapına gelir.", 1, max, max, "Öde", BankApp, a =>
+            {
+                int paid = S.Pay(a);
+                Spent();
+                BankApp();
+                Snack(S.Owed == 0 ? "Bu haftanın borcunu kapattın!" : $"{ScreenKit.Cash(paid)} ödendi, {ScreenKit.Cash(S.Owed)} kaldı.");
+            });
+        }
+
+        void LoanPage()
+        {
+            if (S.Money <= 0) { BankApp(); Snack("Hesabında para yok.", true); return; }
+            long max = Math.Min(S.Money, S.Loan);
+            AmountPage("Bilinmeyen Numara", $"Borcun {ScreenKit.Cash(S.Loan)}. {(S.LoanDaysLeft <= 1 ? "Adamlar yarın sabah gelecek." : $"Adamlar {S.LoanDaysLeft} gün sonra gelecek.")}", 1, max, max, "Gönder", BankApp, a =>
+            {
+                int paid = S.RepayLoan(a);
+                Spent();
+                BankApp();
+                Snack(S.Loan == 0 ? "Alt katla hesabın kapandı." : $"{ScreenKit.Cash(paid)} gönderildi, {ScreenKit.Cash(S.Loan)} kaldı.");
+            });
+        }
+
+        void CreditPage()
+        {
+            if (S.Credit > 0)
+            {
+                if (S.Money <= 0) { BankApp(); Snack("Hesabında para yok.", true); return; }
+                long max = Math.Min(S.Money, S.Credit);
+                AmountPage("Kredi Öde", $"Kredi borcun {ScreenKit.Cash(S.Credit)}. {(S.CreditDaysLeft <= 1 ? "Yarın" : S.CreditDaysLeft + " gün sonra")} hesabından çekilir. Eksik kalırsa faiz biner, ünün düşer.", 1, max, max, "Öde", BankApp, a =>
+                {
+                    long paid = S.PayCredit(a);
+                    Spent();
+                    BankApp();
+                    Snack(S.Credit == 0 ? "Kredin kapandı." : $"{ScreenKit.Cash(paid)} ödendi, {ScreenKit.Cash(S.Credit)} kaldı.");
+                });
+                return;
+            }
+            if (S.CreditCap == 0) { BankApp(); Snack("Banka seni henüz tanımıyor. Ünün artınca kredi açılır.", true); return; }
+            AmountPage("Kredi", $"En çok {ScreenKit.Cash(S.CreditCap)}. {CareerState.CreditDays} gün sonra %{CareerState.CreditInterest} faiziyle hesabından çekilir.", 1000, S.CreditCap, S.CreditCap / 2, "Krediyi Al", BankApp, a =>
+            {
+                bool ok = S.TakeCredit((int)a);
+                Spent();
+                BankApp();
+                Snack(ok ? $"{ScreenKit.Cash(a)} hesabında. Geri ödenecek {ScreenKit.Cash(S.Credit)}." : "Şu an kredi verilemiyor.", !ok);
+            });
+        }
+
+        // ---------- Taksi ----------
+
+        internal void Ride(CareerPlace to)
+        {
+            Close();
+            Runner.Travel(to, true);
+        }
+
+        void CabApp()
+        {
+            var c = App("Taksi", "E0A010", Home, note: $"Bulunduğun yerden alır, her yere {ScreenKit.Cash(CareerState.CabFare)}");
+            foreach (var place in CareerPlaces.Served)
+            {
+                var to = place;
+                bool here = place == S.Place, can = !here && S.Money >= CareerState.CabFare;
+                var row = c.Card(108, card);
+                ScreenKit.Pic(row, "i_taksi", -c.Wide / 2 + 46, 0, 62, 62);
+                ScreenKit.Txt(row, CareerState.PlaceNames[(int)place], 38, 26, c.Wide - 120, 32, 21, Color.white, TextAnchor.MiddleLeft, true);
+                ScreenKit.Txt(row, here ? "Buradasın" : $"{CareerState.RideMinutes(S.Place, place, true)} dakika sürer", -2, -12, c.Wide - 200, 24, 16, here ? green : soft, TextAnchor.MiddleLeft);
+                if (here) continue;
+                var b = ScreenKit.Btn(row, c.Wide / 2 - 66, -16, 108, 48, "Çağır", ScreenKit.Hex("D89A10"), () =>
+                {
+                    if (!can) { Snack("Taksi parası çıkışmıyor.", true); return; }
+                    ScreenSound.Play("korna", .6f);
+                    Ride(to);
+                }, 20, 16);
+                b.Enabled = can;
+            }
+            c.Line(S.OwnsCar ? "Araban durakta bekliyor; onunla gidersen yol bedava." : S.BusRuns ? $"Otobüs {ScreenKit.Cash(CareerState.BusFare)}, ama durağa yürümen gerekir." : "Bu saatte otobüs yok.", 50, 16, soft, TextAnchor.MiddleCenter);
+        }
+
+        // ---------- Harita ----------
+
+        // Haritadaki yerler, resmin 884×1200 noktasıyla.
+        static readonly (string name, string note, int x, int y, CareerPlace at, int venue, string hue)[] spots =
+        {
+            ("Evin", "Üçüncü kat. Uyku, dolap, televizyon", 212, 884, CareerPlace.Home, -1, "4A8AF0"),
+            ("Çiçek Kıraathanesi", "Okey, pişti, batak, tavla ve zar", 142, 1112, CareerPlace.Home, (int)CareerVenue.Cicek, "3EBA6A"),
+            ("Beylerbeyi Kahvehanesi", "Satranç, dama ve müdavimlerin masaları", 596, 640, CareerPlace.Beylerbeyi, (int)CareerVenue.Beylerbeyi, "E08A2A"),
+            ("Risk - Rich", "Takım elbise aranır. Makineler, kart masaları, VIP", 650, 200, CareerPlace.RiskRich, (int)CareerVenue.RiskRich, "E0B030"),
+        };
+
+        void MapApp(int pick = -1)
+        {
+            var p = Sheet(Home);
+            float k = W / 884, mapH = 1200 * k;
+            if (pick < 0) pick = S.Place switch { CareerPlace.Beylerbeyi => 2, CareerPlace.RiskRich => 3, _ => 0 };
+            var map = ScreenKit.Pic(p, "harita", 0, H / 2 - mapH / 2, W, mapH);
+            for (int i = 0; i < spots.Length; i++)
+            {
+                int n = i;
+                var s = spots[i];
+                float x = (s.x - 442) * k, y = (600 - s.y) * k;
+                bool on = n == pick;
+                var pin = ScreenKit.Plate(map.transform, x, y, on ? 38 : 28, on ? 38 : 28, ScreenKit.Hex(s.hue), on ? 19 : 14, .3f);
+                pin.raycastTarget = true;
+                ScreenKit.Rim(pin.transform, Color.white, on ? 19 : 14, 3);
+                Tap.On(pin, () => MapApp(n), null).Hover = 1.15f;
+                float side = x > 60 ? -1 : 1;
+                var tag = ScreenKit.Plate(map.transform, x + side * (104 + (on ? 5 : 0)), y, 158, 26, new Color(.04f, .06f, .12f, .78f), 13);
+                ScreenKit.Txt(tag.transform, s.name, 0, 0, 146, 24, 15, Color.white, heavy: true);
+            }
+            var me = S.Place switch { CareerPlace.Beylerbeyi => spots[2], CareerPlace.RiskRich => spots[3], _ => spots[0] };
+            var here = ScreenKit.Plate(map.transform, (me.x - 442) * k, (600 - me.y) * k + 36, 92, 26, ScreenKit.Hex("FFFFFF"), 13);
+            ScreenKit.Txt(here.transform, "Buradasın", 0, 0, 88, 26, 15, ScreenKit.Hex("1A2A4A"), heavy: true);
+            ScreenKit.Btn(p, -W / 2 + 40, H / 2 - 82, 46, 46, "‹", new Color(.05f, .07f, .14f, .85f), Back, 32, 23).Sound = "kapat";
+
+            var at = spots[pick];
+            float foot = H - mapH + 10;
+            var info = ScreenKit.Plate(p, 0, -H / 2 + foot / 2 - 6, W, foot + 12, ScreenKit.Hex("141930"), 24);
+            float cy = foot / 2 - 40;
+            ScreenKit.Txt(info.transform, at.name, 0, cy, W - 48, 36, 26, Color.white, TextAnchor.MiddleLeft, true);
+            ScreenKit.Txt(info.transform, at.note, 0, cy - 32, W - 48, 26, 17, soft, TextAnchor.MiddleLeft);
+            bool open = at.venue < 0 || S.IsOpen((CareerVenue)at.venue);
+            ScreenKit.Txt(info.transform, at.venue < 0 ? "Kapın hep açık" : (open ? "Şimdi açık" : "Şimdi kapalı") + "   ·   " + CareerState.HoursOf((CareerVenue)at.venue), 0, cy - 64, W - 48, 26, 17, open ? green : red, TextAnchor.MiddleLeft, true);
+            if (at.at == S.Place) ScreenKit.Txt(info.transform, pick == 1 ? "Sokağın sonunda, sağda. Yürüyerek gidilir" : "Buradasın", 0, cy - 122, W - 48, 30, 18, Color.white, heavy: true);
+            else
+            {
+                bool can = S.Money >= CareerState.CabFare;
+                ScreenKit.Btn(info.transform, 0, cy - 124, W - 48, 58, $"Taksi çağır   {CareerState.RideMinutes(S.Place, at.at, true)} dk, {ScreenKit.Cash(CareerState.CabFare)}", ScreenKit.Hex("D89A10"), () => { if (can) Ride(at.at); else Snack("Taksi parası çıkışmıyor.", true); }, 20, 18).Enabled = can;
+            }
+        }
+
+        // ---------- Haberler ----------
+
+        void NewsApp()
+        {
+            S.Phone.newsDay = S.Data.day;
+            var c = App("Mahalle Postası", "C8343E", Home, note: DayLine);
+            int i = 0;
+            foreach (var (tag, hue, title, body, art) in PhoneNews.Today(S))
+            {
+                bool lead = i++ == 0;
+                float text = 26 * Mathf.Ceil(body.Length / (lead ? 44f : 42f)), h = (lead ? 176 : 0) + 78 + text;
+                var it = c.Card(h, card);
+                float y = h / 2;
+                if (lead) { RoundPic.On(it, art, 0, y - 84, c.Wide - 14, 154, 14); y -= 168; }
+                var badge = ScreenKit.Plate(it, -c.Wide / 2 + 64, y - 22, 100, 22, ScreenKit.Hex(hue), 11);
+                ScreenKit.Txt(badge.transform, tag, 0, 0, 92, 20, 13, Color.white, heavy: true);
+                ScreenKit.Txt(it, title, 0, y - 49, c.Wide - 30, 30, 20, Color.white, TextAnchor.MiddleLeft, true);
+                ScreenKit.Txt(it, body, 0, y - 68 - text / 2, c.Wide - 30, text, 16, soft, TextAnchor.UpperLeft);
+            }
+        }
+    }
+
+    /// <summary>Günün haberleri: bir kısmı oyunun durumundan, bir kısmı mahalle havadisi. Aynı gün hep aynı haberler çıkar.</summary>
+    internal static class PhoneNews
+    {
+        static readonly (string tag, string hue, string title, string body)[] local =
+        {
+            ("Mahalle", "3A7AE0", "Kıraathanede çay zammı tartışması", "Çiçek Kıraathanesi'nde çay fiyatı masaları ikiye böldü. Cemal Dayı: “Çay benden, dedikodu sizden.”"),
+            ("Mahalle", "3A7AE0", "Apartmanın asansörü yine yapılmadı", "Yönetici, üçüncü katta oturanlara sabır diledi. Merdiven, dizlere iyi geliyormuş."),
+            ("Mahalle", "3A7AE0", "Bakkalın kedisi kayboldu, bulundu", "İki gün aranan Pamuk, kıraathanenin sobasının arkasında uyurken bulundu. Yeni evi hakkında yorum yapmadı."),
+            ("Mahalle", "3A7AE0", "Sokak lambaları yenilendi", "Belediye, Bizim Sokak'ın lambalarını değiştirdi. Geceleri artık bastığınız yer görünüyor."),
+            ("Yaşam", "2FA86A", "Lodos vapurları durdurdu", "Boğaz'da akşama kadar lodos bekleniyor. Balıkçı Temel denize çıkmayacağını, dama oynayacağını söyledi."),
+            ("Yaşam", "2FA86A", "Beylerbeyi'nde fıstıklı kahve modası", "Ocakçı Hamdi'nin yeni tarifi kuyruk oluşturdu. Şekerli mi, sade mi sorusuna cevabı: “İçince anlarsın.”"),
+            ("Yaşam", "2FA86A", "Uzmanlar uyarıyor: uykusuz oynamayın", "Gece yarısından sonra oynanan maçlarda dikkat düşüyor. Sağlam yatakta uyuyan bir saat erken kalkıyor."),
+            ("Spor", "E0861A", "Mahalle derbisi berabere bitti", "Üst sokak ile alt sokağın maçı 3-3 bitti. Son golde topun camı kırdığı konusunda herkes hemfikir."),
+            ("Spor", "E0861A", "Satranç turnuvasında sürpriz", "Emekli Hoca Nazmi, on iki yaşındaki rakibine kaybetti. “Yarın çalışıp geleceğim” dedi."),
+            ("Spor", "E0861A", "Tavla kralı üst üste dördüncü kez", "Kaptan Orhan, düşeş geldiğinde rakibinin yüzüne bakmamayı öneriyor."),
+            ("Ekonomi", "8A5AE0", "Kira ve faturalar yükselişte", "Ay başında faturalar kapıya dayanıyor. Banka, ünlü müşterilerine daha yüksek kredi açıyor."),
+            ("Ekonomi", "8A5AE0", "İkinci el telefona ilgi arttı", "Akıllı telefon alan, taksiyi de bankayı da cebinden yönetiyor. Eski tuşlular hâlâ düşünce kırılmıyor."),
+        };
+
+        internal static IEnumerable<(string tag, string hue, string title, string body, string art)> Today(CareerState s)
+        {
+            int d = s.Data.day;
+            var pick = new System.Random(d * 7919 + 17);
+            bool raid = s.Data.raidDay == d && s.Data.raidMinute != 0;
+            // Manşet
+            if (s.CellarSealed) yield return ("Son dakika", "D83A4A", "Beylerbeyi'nde gece baskını", "Polis, bir kahvehanenin altında bulunan gizli salonu mühürledi. Salonun yarın akşam yeniden açılacağı fısıldanıyor.", "w4");
+            else if (raid && s.CanEnterCellar) yield return ("İddia", "D83A4A", "Kaçak salonlara operasyon hazırlığı", "Emniyet kaynakları, bu gece Beylerbeyi çevresinde denetim yapılabileceğini söylüyor. Mahalleli sessiz.", "w4");
+            else if (s.Title >= 2 && s.RegularsBeaten > 0 && d % 3 == 0) yield return ("Magazin", "C2557A", $"Masaların yeni {s.TitleName.ToLower(ScreenKit.Turkish)} ismi konuşuluyor", $"Kahvehanelerde herkes aynı kişiyi anlatıyor. {s.RegularsBeaten} müdavimi masadan üzgün kaldıran o isim, sessizliğini koruyor.", "w0");
+            else yield return ("Kumarhane", "C8941A", $"Risk - Rich'in kulesinde {ScreenKit.Cash(s.JackpotNow)}", "Büyük ikramiye her gece büyüyor. Kapıda takım elbise aranıyor; içeriden çıkanların yüzü her zaman gülmüyor.", "w7");
+            // Hava
+            int warm = 9 + pick.Next(17);
+            string[] sky = { "açık", "parçalı bulutlu", "yağmurlu", "rüzgârlı", "sisli" };
+            yield return ("Hava", "1A8ACA", $"Bugün {warm} derece ve {sky[pick.Next(sky.Length)]}", $"Gece {warm - 5 - pick.Next(4)} dereceye düşecek. Annelerin sözü dinlensin, üst giyilsin.", null);
+            if (!s.Free && s.DaysLeft <= 2) yield return ("Ekonomi", "8A5AE0", "Pazartesi borçluların kâbusu", "Ödemesini yapamayanın evine haciz geliyor. Uzmanlar borcun gün gelmeden bankadan ödenmesini öneriyor.", null);
+            int a = pick.Next(local.Length), b = (a + 1 + pick.Next(local.Length - 1)) % local.Length;
+            yield return (local[a].tag, local[a].hue, local[a].title, local[a].body, null);
+            yield return (local[b].tag, local[b].hue, local[b].title, local[b].body, null);
+            if (s.PhoneModel.Smart)
+            {
+                var best = s.Mobile.Winners(1);
+                if (best.Count > 0) yield return ("Şans", "C81A78", $"{best[0].who}, {MobileGame.Names[best[0].game]} oyununda {ScreenKit.Cash(best[0].prize)} kazandı", "Şans Cebimde uygulamasında günün en büyük kazancı. Kaybedenler haber olmuyor, unutmayın.", null);
+            }
+        }
+    }
+}

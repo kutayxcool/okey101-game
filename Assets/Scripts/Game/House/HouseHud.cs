@@ -12,6 +12,9 @@ namespace Okey.Game
         static bool modal;
         // Duraklatma ya da açık bir kariyer sayfası (masa, defter, sabah kartı): yürüme ve etkileşim durur.
         public static bool Paused => paused || modal;
+        // Telefona bakarken dünya akmaya devam eder: televizyon susmaz, kedi donmaz.
+        static bool live;
+        public static bool Frozen => paused || modal && !live;
 
         static RectTransform Rect(Transform parent, string name, float w, float h, float y)
         {
@@ -90,16 +93,17 @@ namespace Okey.Game
         }
 
         // Kariyer sayfası açıkken Esc sayfayı kapatır (cancel null ise sayfa yalnızca düğmesiyle kapanır).
-        internal static void OpenModal(System.Action cancel)
+        internal static void OpenModal(System.Action cancel, bool keepLiving = false)
         {
             modal = true;
+            live = keepLiving;
             cancelModal = cancel;
             Refresh();
         }
 
         internal static void CloseModal()
         {
-            modal = false;
+            modal = live = false;
             cancelModal = null;
             if (root) Refresh();
         }
@@ -120,7 +124,7 @@ namespace Okey.Game
         {
             Hide();
             Object.Destroy(root.gameObject);
-            paused = modal = false;
+            paused = modal = live = false;
             cancelModal = null;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;

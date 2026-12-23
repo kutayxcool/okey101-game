@@ -86,9 +86,9 @@ namespace Okey.Game
 
         void LateUpdate()
         {
-            if (paused!=HouseHud.Paused)
+            if (paused!=HouseHud.Frozen)
             {
-                paused=HouseHud.Paused;
+                paused=HouseHud.Frozen;
                 if (paused) { effects.Pause(); speech.Pause(); }
                 else { effects.UnPause(); speech.UnPause(); }
             }

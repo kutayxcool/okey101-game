@@ -99,7 +99,38 @@ namespace Okey.Game
                     yield return new WaitForSecondsRealtime(.8f);
                     yield return FrameTime("ev " + name);
                 }
+            if (Pick(9)) yield return Computer();
             if (picks != null && Pick(4)) yield return CatalogPictures();
+        }
+
+        // Bilgisayar: masadaki hâli, büyük ekranın açılması, para yatırma, saatin akması ve kapanış.
+        static IEnumerator Computer()
+        {
+            var data = CareerMode.State.Data;
+            data.minute = 11 * 60;
+            data.money = 50000;
+            yield return View("p0_oda", H(1.4f, 1.62f, 1.5f), H(2.7f, .8f, 4.0f));
+            yield return View("p1_masa", H(2.35f, 1.32f, 2.75f), H(2.62f, .92f, 4.1f));
+            yield return View("p2_yan", H(3.75f, 1.2f, 3.35f), H(2.7f, .7f, 4.0f));
+            var act = Thing("Bilgisayarı aç", H(2.6f, 1, 4));
+            Check(act, "bilgisayar masada");
+            if (!act) yield break;
+            act.Use();
+            yield return new WaitForSecondsRealtime(.8f);
+            float minute = data.minute;
+            Check(Runner.Pc && !Runner.Phone.IsOpen, "bilgisayar açıldı");
+            yield return Shot("p3_ekran");
+            CareerMode.State.FundMobile(5000);
+            Check(CareerMode.State.Mobile.Balance >= 5000 && data.money == 45000, $"bankadan yatırıldı, para={data.money}");
+            Runner.Pc.App.Play(3);
+            yield return new WaitForSecondsRealtime(1.2f);
+            yield return Shot("p4_oyun");
+            Check(data.minute > minute, "bilgisayar başında saat akar");
+            Runner.Pc.App.Back();
+            yield return null;
+            Runner.Pc.App.Back();
+            yield return null;
+            Check(!Runner.Pc && !HouseHud.Paused, "bilgisayar kapandı, oyuncu ayakta");
         }
 
         static IEnumerator PetPoses()
@@ -152,6 +183,52 @@ namespace Okey.Game
             long money = CareerMode.State.Money;
             yield return Arrive(CareerPlace.Home);
             Check(CareerMode.State.Money == money, "arabayla yol parasız");
+        }
+
+        // Bulunulan semtin tavansız, üstten planı (from–to dikdörtgeni, metre); yeni mobilya yerini seçmek için.
+        static void Plan(string name, Vector3 center, float height, float cut, int width = 1600)
+        {
+            var o = new GameObject("Plan");
+            var cam = o.AddComponent<Camera>();
+            cam.enabled = false;
+            cam.orthographic = true;
+            cam.orthographicSize = height / 2;
+            cam.nearClipPlane = 20 - cut;
+            cam.farClipPlane = 24;
+            o.transform.SetPositionAndRotation(HouseMode.Root.TransformPoint(center + Vector3.up * 20), Quaternion.Euler(90, 0, 0));
+            int high = width * 9 / 16;
+            var rt = new RenderTexture(width, high, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+            cam.targetTexture = rt;
+            var was = (RenderSettings.ambientLight, RenderSettings.fog);
+            RenderSettings.ambientLight = Color.white;
+            RenderSettings.fog = false;
+            cam.Render();
+            (RenderSettings.ambientLight, RenderSettings.fog) = was;
+            RenderTexture.active = rt;
+            var tex = new Texture2D(width, high, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, width, high), 0, 0);
+            RenderTexture.active = null;
+            File.WriteAllBytes(Path.Combine(folder, name + ".png"), tex.EncodeToPNG());
+            Object.Destroy(tex);
+            Object.Destroy(o);
+        }
+
+        static IEnumerator Plans()
+        {
+            for (int id = 0; id < CareerGoods.All.Length; id++) if (!CareerMode.State.Owns(id)) CareerMode.State.Data.goods.Add(id);
+            CareerMode.State.Data.minute = 12 * 60;
+            Runner.MoneyChanged();
+            Runner.Sky.Snap(12 * 60);
+            yield return new WaitForSeconds(1);
+            if (picks == null || System.Array.IndexOf(picks, 0) >= 0) Plan("plan_ev", new Vector3(0, 0, 0), 11, 2.2f);
+            if (picks == null || System.Array.IndexOf(picks, 1) >= 0)
+            {
+                yield return Arrive(CareerPlace.RiskRich);
+                yield return new WaitForSeconds(1);
+                Look(K(20, 1.62f, 8), K(20, 2, 14));
+                yield return new WaitForSeconds(1);
+                Plan("plan_rich", RiskRich.Offset + new Vector3(20, 0, 13), 40, 3.4f, 2400);
+            }
         }
 
         // Bakılan yere en yakın, bu yazıyla başlayan etkileşim.
@@ -228,6 +305,7 @@ namespace Okey.Game
                 (CareerGoods.Kitchen, H(2.3f, 1.6f, -1.3f), H(5.0f, 1.05f, -3.4f), 58), (CareerGoods.Rug, H(-.6f, 1.9f, -.6f), H(-3.3f, 0, -2.4f), 50), (CareerGoods.Tv, H(-3.7f, 1.05f, -1.7f), H(-5.5f, .75f, -2.2f), 46), (CareerGoods.Stereo, H(-1.0f, 1.15f, -2.6f), H(.9f, .6f, -3.1f), 50),
                 (CareerGoods.Suit, H(-3.6f, 1.4f, 3.1f), H(-4.15f, 1.25f, 1.6f), 40), (CareerGoods.Watch, H(-.72f, 1.24f, 3.26f), H(-.40f, 1.06f, 3.36f), 34), (CareerGoods.Car, car + H(4.2f, 1.7f, 2.6f), car + H(0, .65f, 0), 46),
                 (CareerGoods.Cat, H(-1.62f, .52f, 1.42f), H(-2.2f, .27f, .9f), 42), (CareerGoods.Dog, H(-1.18f, 1.05f, 1.42f), H(-2.22f, .60f, .9f), 50),
+                (CareerGoods.Computer, H(2.25f, 1.42f, 2.95f), H(2.62f, .93f, 4.05f), 50),
             };
             var tv = Thing("Televizyonu aç", H(-5.5f, 1, -2.2f));
             if (tv) tv.Use();

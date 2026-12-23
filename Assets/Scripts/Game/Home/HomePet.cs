@@ -121,7 +121,7 @@ namespace Okey.Game
 
         void Update()
         {
-            if (HouseHud.Paused) return;
+            if (HouseHud.Frozen) return;
             var me = Player;
             bool here = AtHome(me);
             float far = Vector3.Distance(me, transform.localPosition);

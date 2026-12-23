@@ -275,7 +275,10 @@ namespace Okey.Game
             Line(iron,new(-.85f,.61f,0),new(.4f,.65f,0),.018f,Trim);
             d.Beds.Add(SpotAt(thin,new(5.45f,1.2f,3.8f),new(4.45f,2.93f,3.8f),"Yatağa uzan"));
             var desk=Table(p,new(2.59f,0,4),1.52f,.77f,.74f,180);
-            var dead=d.Worn(CareerGoods.Tv,Root(desk,"Bozuk televizyon"));
+            // Bozuk televizyon, yenisi alınınca ya da masaya bilgisayar kurulunca kalkar.
+            var dead=Root(desk,"Bozuk televizyon");
+            foreach (int id in new[]{CareerGoods.Tv,CareerGoods.Computer})
+                d.Goods.Add((id,_=>dead.gameObject.SetActive(!CareerMode.State.Owns(CareerGoods.Tv)&&!CareerMode.State.Owns(CareerGoods.Computer))));
             Solid(dead,new(0,1.04f,0),new(.63f,.52f,.47f),Trim);
             Box(dead,new(0,1.06f,.24f),new(.51f,.39f,.02f),Iron);
             Line(dead,new(-.21f,1.23f,.254f),new(.11f,.87f,.254f),.014f,0x858079);

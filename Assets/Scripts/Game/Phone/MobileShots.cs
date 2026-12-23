@@ -1,0 +1,165 @@
+using System.Collections;
+using System.IO;
+using Okey.Core.Mobile;
+using UnityEngine;
+
+namespace Okey.Game
+{
+    // Geliştirici testi: -okeyMobilShots <klasör> [-okeyMobilPart lobi | slot:0,1 | bonus:0,1 | hizli:12,13] mobil oyunları
+    // kayda dokunmadan oynatır, görüntü alır ve bakiyenin tuttuğunu denetler. -okeyMobilTel telefon ölçüsünü kullanır.
+    internal static class MobileShots
+    {
+        internal static bool Running { get; private set; } // gerçek kayda yazılmasın
+        static string folder, part = "";
+        static int[] picks = System.Array.Empty<int>();
+        static int errors;
+        static long cash = 5000000;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Launch()
+        {
+            var args = System.Environment.GetCommandLineArgs();
+            int i = System.Array.IndexOf(args, "-okeyMobilShots");
+            if (i < 0 || i + 1 >= args.Length) return;
+            Running = true;
+            folder = args[i + 1];
+            int p = System.Array.IndexOf(args, "-okeyMobilPart");
+            if (p >= 0 && p + 1 < args.Length)
+            {
+                var bits = args[p + 1].Split(':');
+                part = bits[0];
+                if (bits.Length > 1) picks = System.Array.ConvertAll(bits[1].Split(','), int.Parse);
+            }
+            var runner = new GameObject("Mobil çekimleri");
+            Object.DontDestroyOnLoad(runner);
+            runner.AddComponent<HouseShotRunner>().StartCoroutine(Capture(System.Array.IndexOf(args, "-okeyMobilTel") >= 0));
+        }
+
+        static void Check(bool ok, string what)
+        {
+            if (!ok) errors++;
+            Debug.Log($"OKEY mobil {(ok ? "tamam" : "HATA")}: {what}");
+        }
+
+        static IEnumerator Shot(string name)
+        {
+            yield return new WaitForEndOfFrame();
+            ScreenCapture.CaptureScreenshot(Path.Combine(folder, name + ".png"));
+            yield return null;
+            yield return null;
+        }
+
+        static IEnumerator Every(string name, float each, int count, System.Func<bool> until)
+        {
+            for (int i = 0; i < count && !until(); i++) { yield return Shot($"{name}_{i:00}"); yield return new WaitForSecondsRealtime(each); }
+            float limit = Time.realtimeSinceStartup + 90;
+            while (!until() && Time.realtimeSinceStartup < limit) { yield return null; }
+            Check(until(), name + " bitti");
+        }
+
+        static IEnumerator Capture(bool phone)
+        {
+            Directory.CreateDirectory(folder);
+            Interface.IgnoreFocus = true;
+            while (Bootstrap.Current?.UI == null || !Bootstrap.Current.MenuReady) yield return null;
+            if (part == "menu")
+            {
+                var ui = Bootstrap.Current.UI;
+                yield return new WaitForSecondsRealtime(4);
+                yield return Shot("menu_defter");
+                ui.MobileGames();
+                yield return new WaitForSecondsRealtime(1);
+                Check(ui.Mobile && ui.Mobile.App.Wallet.Direct && ui.Mobile.App.Wallet.Balance == Bootstrap.Current.Stats.CurrentBalance, "ana menüde oyuncunun kasasıyla açıldı");
+                yield return Shot("menu_lobi");
+                ui.Mobile.App.Play(0);
+                yield return new WaitForSecondsRealtime(1);
+                yield return Shot("menu_oyun");
+                ui.Mobile.App.Back();
+                yield return null;
+                ui.Mobile.App.Back();
+                yield return new WaitForSecondsRealtime(1.5f);
+                Check(!ui.Mobile, "geri tuşu ana menüye döner");
+                yield return Shot("menu_donus");
+                Debug.Log($"OKEY mobil denemesi bitti hata={errors}");
+                yield return new WaitForSecondsRealtime(.3f);
+                Application.Quit();
+                yield break;
+            }
+            var wallet = new MobileWallet(new WalletData(), () => cash, d => cash += d);
+            wallet.NewDay(20000);
+            var big = BigScreen.Open(wallet, null, () => { }, () => { }, phone ? 1620 : BigScreen.Width, phone ? 774 : BigScreen.Height);
+            var app = big.App;
+            yield return new WaitForSecondsRealtime(1);
+            if (part is "" or "lobi")
+            {
+                yield return Shot("lobi");
+                app.GetComponentInChildren<UnityEngine.UI.ScrollRect>().verticalNormalizedPosition = 0;
+                yield return Shot("lobi_alt");
+                foreach (string page in new[] { "WheelPanel", "VipPanel" })
+                {
+                    app.SendMessage(page);
+                    yield return new WaitForSecondsRealtime(.5f);
+                    yield return Shot("sayfa_" + page);
+                    app.ClosePop();
+                }
+            }
+            if (part is "slot" or "bonus")
+                foreach (int id in picks)
+                {
+                    app.Play(id);
+                    var g = (SlotScreen)app.Game;
+                    yield return new WaitForSecondsRealtime(.8f);
+                    long before = cash, rounds = wallet.Data.rounds;
+                    if (part == "slot")
+                    {
+                        yield return Shot($"s{id:00}_0");
+                        for (int k = 0; k < 3; k++) { g.Try(BuyKind.None); yield return Every($"s{id:00}_{k + 1}", .35f, k == 0 ? 7 : 2, () => !g.Busy); }
+                        g.SendMessage("InfoPanel");
+                        yield return new WaitForSecondsRealtime(.4f);
+                        yield return Shot($"s{id:00}_bilgi");
+                        app.ClosePop();
+                        g.SendMessage("BuyPanel", BuyKind.Super);
+                        yield return new WaitForSecondsRealtime(.4f);
+                        yield return Shot($"s{id:00}_satin");
+                        app.ClosePop();
+                    }
+                    else
+                    {
+                        g.Try(picks.Length > 0 && id % 2 == 0 ? BuyKind.Free : BuyKind.Super);
+                        yield return Every($"b{id:00}", 1.6f, 24, () => !g.Busy);
+                    }
+                    Check(wallet.Data.rounds > rounds, $"{MobileGame.Names[id]} {wallet.Data.rounds - rounds} tur, para hareketi {cash - before}");
+                }
+            if (part == "hizli")
+                foreach (int id in picks)
+                {
+                    app.Play(id);
+                    var g = (QuickScreen)app.Game;
+                    yield return new WaitForSecondsRealtime(.8f);
+                    yield return Shot($"h{id:00}_0");
+                    long before = cash, rounds = wallet.Data.rounds;
+                    for (int k = 0; k < 2; k++)
+                    {
+                        g.Try(k);
+                        yield return Every($"h{id:00}_{k + 1}", .55f, 9, () => !g.Busy);
+                    }
+                    yield return new WaitForSecondsRealtime(.4f);
+                    yield return Shot($"h{id:00}_son");
+                    Check(wallet.Data.rounds > rounds, $"{MobileGame.Names[id]} {wallet.Data.rounds - rounds} tur, para hareketi {cash - before}");
+                }
+            // Kapatırken yarım kalan tur para kaybettirmez.
+            app.Play(picks.Length > 0 ? picks[0] : 0);
+            yield return null;
+            app.Game.Hit();
+            yield return null;
+            app.Back();
+            app.Back();
+            big.Close();
+            yield return null;
+            Check(cash >= 0, "kapandı");
+            Debug.Log($"OKEY mobil denemesi bitti hata={errors}");
+            yield return new WaitForSecondsRealtime(.3f);
+            Application.Quit();
+        }
+    }
+}

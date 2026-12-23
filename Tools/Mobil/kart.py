@@ -1,0 +1,35 @@
+"""Lobi kartları (arka plan + büyük simgeler + ad) ve oyun atlasları."""
+import os,sys; from PIL import Image, ImageFilter; import numpy as np
+S=os.path.dirname(os.path.abspath(__file__))+'/out/'; D=S+'../son/'; os.makedirs(D,exist_ok=True); W,H=480,320
+pick={0:('g0_s0','g0_s10','g0_s2'),1:('g1_s3','g1_s0','g1_s5'),2:('g2_s9','g2_s11','g2_s0'),3:('g3_s0','g3_s9','g3_s1'),4:('g4_s10','g4_s15','g4_s14'),5:('g5_s1','g5_s11','g5_s2'),6:('g6_s0','g6_s10','g6_s1'),7:('g7_s11','g7_s2','g7_s1'),8:('g8_s1','g8_s12','g8_s0'),9:('g9_s0','g9_s7','g9_s2'),10:('g10_s0','g10_s2','g10_s3'),11:('g11_s0','g11_s7','g11_s3'),
+ 12:('q_ucak',),13:('q_elmas','q_mayin'),14:('q_top',),15:('q_tavuk1','q_araba2'),16:('q_kapi0','q_kuru'),17:('KART',),18:('ZAR',),19:('q_kaleci1','q_futbol'),20:('q_altin','q_hediye0'),21:('CARK',),22:('q_rulet',),23:('KART2','q_cip')}
+def spr(n):
+    if n in('KART','KART2'):
+        fs=sorted(os.listdir(F)); a=Image.new('RGBA',(420,300)); 
+        for k,(c,r) in enumerate((('A',14),('K',-10))): 
+            p=[f for f in fs if f.endswith('.png')][(0 if n=='KART' else 26)+(12 if k else 0)]; q=Image.open(F+p).convert('RGBA'); q=q.resize((170,int(170*q.height/q.width))).rotate(r,expand=True,resample=Image.BICUBIC); a.alpha_composite(q,(20+k*150,max(0,(300-q.height)//2)))
+        return a.crop(a.getbbox())
+    return Image.open(S+n+'.png').convert('RGBA')
+F='Assets/Resources/Cards/Faces/' # depo kökünden çalıştırın
+def sh(im,r=9): a=im.getchannel('A').filter(ImageFilter.GaussianBlur(r)); o=Image.new('RGBA',im.size,(0,0,0,0)); o.putalpha(a.point(lambda v:int(v*.55))); return o
+def paste(c,im,cx,cy,h):
+    k=h/im.height; im=im.resize((max(1,int(im.width*k)),int(h)),Image.LANCZOS); P=30; t=Image.new('RGBA',(im.width+2*P,im.height+2*P)); t.paste(im,(P,P)); x,y=int(cx-t.width/2),int(cy-t.height/2); l=Image.new('RGBA',c.size); l.paste(sh(t),(x,y+8)); c.alpha_composite(l); l=Image.new('RGBA',c.size); l.paste(t,(x,y)); c.alpha_composite(l)
+def zar(v,col):
+    n=300; im=Image.new('RGBA',(n,n)); return im
+if 'kart' in sys.argv:
+    for i in range(24):
+        b=Image.open(S+f'b{i}.jpg').convert('RGBA'); k=max(W/b.width,H/b.height)*1.12; b=b.resize((int(b.width*k),int(b.height*k)),Image.LANCZOS); x=(b.width-W)//2; y=(b.height-H)//2; c=b.crop((x,y,x+W,y+H)); g=np.zeros((H,W,4),np.uint8); g[...,3]=(np.linspace(0,1,H)**2*150)[:,None]; c.alpha_composite(Image.fromarray(g,'RGBA')); p=[q for q in pick[i] if q not in('ZAR','CARK')]
+        if i==12: paste(c,spr(p[0]),W/2,118,200)
+        elif i==22: paste(c,spr(p[0]),W/2,120,250)
+        elif len(p)==1: paste(c,spr(p[0]),W/2,112,190)
+        elif len(p)==2: paste(c,spr(p[1]),W*.68,112,170); paste(c,spr(p[0]),W*.36,108,200)
+        elif len(p)==3: paste(c,spr(p[1]),W*.20,120,150); paste(c,spr(p[2]),W*.80,120,150); paste(c,spr(p[0]),W*.5,104,205)
+        if i==18: paste(c,Image.open(S+'q_zar.png').convert('RGBA'),W/2,110,200)
+        if i==21: paste(c,Image.open(S+'q_cark.png').convert('RGBA'),W/2,116,250)
+        L=Image.open(S+f'L{i}.png').convert('RGBA'); k=min(W*.88/L.width,(118 if i<12 else 108)/L.height); paste(c,L,W/2,H-74,L.height*k); c.convert('RGB').save(D+f'k{i}.jpg',quality=90)
+if 'atlas' in sys.argv:
+    for g in range(12):
+        n=len([f for f in os.listdir(S) if f.startswith(f'g{g}_s')]); rows=(n+3)//4; a=Image.new('RGBA',(1024,256*rows))
+        for k in range(n):
+            q=np.asarray(Image.open(S+f'g{g}_s{k}.png').convert('RGBA')).copy(); m=q[...,3]==0; q[m,:3]=q[~m][:,:3].mean(0).astype('uint8') if (~m).any() else 0; a.paste(Image.fromarray(q,'RGBA'),(k%4*256,k//4*256))
+        a.save(D+f's{g}.png',optimize=True); print(g,n,rows)

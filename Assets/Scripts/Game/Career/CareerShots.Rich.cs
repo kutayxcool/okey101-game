@@ -115,13 +115,25 @@ namespace Okey.Game
             Debug.Log($"OKEY kariyer kare görünen={seen} sabit={statik.GetComponentsInChildren<Renderer>().Length}");
         }
 
+        // Yürüyüşü durduran gövdelerin adları.
+        static string Ahead(Transform from, Vector3 to)
+        {
+            var at = from.position;
+            var dir = HouseMode.Root.TransformPoint(to) - at;
+            dir.y = 0;
+            var names = new List<string>();
+            foreach (var c in Physics.OverlapCapsule(at + Vector3.up * .5f + dir.normalized * .25f, at + Vector3.up * 1.5f + dir.normalized * .25f, .34f))
+                if (!c.isTrigger && !c.transform.IsChildOf(from)) names.Add($"{(c.transform.parent ? c.transform.parent.name : "")}/{c.name}");
+            return string.Join(", ", names);
+        }
+
         static IEnumerator RichStep(float x, float z, float limit = 9)
         {
             var walker = HouseMode.Walker;
             float start = Time.time;
             walker.Drive = new Vector2(RiskRich.Offset.x + x, RiskRich.Offset.z + z);
             while (walker.Drive != null && Time.time < start + limit) yield return null;
-            if (walker.Drive != null) Check(false, $"({x},{z}) noktasına varılamadı, yer={walker.transform.localPosition - RiskRich.Offset}");
+            if (walker.Drive != null) Check(false, $"({x},{z}) noktasına varılamadı, yer={walker.transform.localPosition - RiskRich.Offset}, önünde: {Ahead(walker.transform, RiskRich.Offset + new Vector3(x, 0, z))}");
             walker.Drive = null;
             yield return null;
         }
@@ -173,7 +185,7 @@ namespace Okey.Game
             foreach (var (x, z) in new[] { (11.8f, 24.4f), (11.8f, 30.6f), (14.6f, 30.85f), (15.2f, 29.8f), (18.0f, 29.6f) }) yield return RichStep(x, z);
             Check(Mathf.Abs(RichFeet.y - RiskRich.Upper) < .1f, $"VIP salona çıkıldı, yer={RichFeet}");
             yield return Shot("w5_vip");
-            foreach (var (x, z) in new[] { (22.0f, 29.6f), (25.2f, 29.9f), (25.4f, 30.85f), (28.2f, 30.7f), (28.2f, 23.2f), (28.0f, 21.0f), (30.4f, 19.6f), (32.0f, 12.0f), (31.0f, 7.4f), (27.0f, 4.9f), (24.8f, 4.9f), (23.0f, 2.6f), (20f, 1.2f) }) yield return RichStep(x, z);
+            foreach (var (x, z) in new[] { (22.0f, 29.6f), (25.2f, 29.9f), (25.4f, 30.85f), (28.2f, 30.7f), (28.2f, 23.2f), (28.0f, 21.0f), (30.4f, 19.6f), (29.4f, 12.0f), (29.4f, 7.4f), (27.0f, 4.9f), (24.8f, 4.9f), (23.0f, 2.6f), (20f, 1.2f) }) yield return RichStep(x, z);
             Look(K(20, 1.62f, 1.3f), K(20.7f, 1.4f, 0));
             yield return new WaitForSecondsRealtime(.4f);
             Check(Prompted().Contains("çık"), $"çıkış: {Prompted()}");

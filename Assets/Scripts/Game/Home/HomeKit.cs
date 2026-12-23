@@ -28,6 +28,7 @@ namespace Okey.Game
                 case CareerGoods.Rug: Textiles(g, old); break;
                 case CareerGoods.Tv: Television(g, d); break;
                 case CareerGoods.Stereo: HomeStereo.Build(g); break;
+                case CareerGoods.Computer: HomePc.Build(g); break;
                 case CareerGoods.Suit: SuitOnHook(g); break;
                 case CareerGoods.Watch: WatchBox(g); break;
             }
@@ -618,7 +619,7 @@ namespace Okey.Game
 
         void Update()
         {
-            if (HouseHud.Paused || repaired) return;
+            if (HouseHud.Frozen || repaired) return;
             // Damla birikir, kopar ve evyeye düşer.
             float was = fall;
             fall = (fall + Time.deltaTime) % 1.9f;

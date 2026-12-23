@@ -56,6 +56,14 @@ namespace Okey.Game
             Look(0);
         }
 
+        /// <summary>Telefonun kamerasında sürükleyerek bakış.</summary>
+        internal void Turn(float yaw, float up)
+        {
+            transform.Rotate(0, yaw, 0);
+            pitch = Mathf.Clamp(pitch - up, -85, 85);
+            Look(0);
+        }
+
         void Look(float bob)
         {
             view.localPosition = Vector3.up * (1.62f + bob);

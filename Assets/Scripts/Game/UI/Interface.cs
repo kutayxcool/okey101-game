@@ -893,6 +893,7 @@ namespace Okey.Game
             }
 
             friendNotice = box;
+            if (mobile) mobile.App.Say($"{friend.name}: {detail}");
             friendNoticeUntil = Time.unscaledTime + 6.5f;
             app.StartCoroutine(HideFriendNotice());
         }
@@ -929,6 +930,7 @@ namespace Okey.Game
             {
                 new() { Text = "Klasik Oyunlar", Act = ClassicGamesMenu },
                 new() { Text = "Arkadaşlar", Badge = requests + unreadMsgs, Act = FriendsPage },
+                new() { Text = "Şans Cebimde", Act = MobileGames },
                 new() { Text = "Karakterim", Act = CharacterPage },
                 new() { Text = "Ayarlar", Act = () => Options(0) },
                 new() { Text = "Evim", Act = EnterHouse },

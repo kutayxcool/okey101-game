@@ -108,7 +108,20 @@ namespace Okey.Game
             Compose();
         }
 
-        static void Compose()
+        /// <summary>Kasetin ezgisi; henüz bestelenmediyse null. Telefonun müzik uygulaması da bunları çalar.</summary>
+        internal static AudioClip Tape(int i)
+        {
+            if (clips[i]) return clips[i];
+            if (i == 2) return clips[2] = SalonBand.Tune();
+            if (scores[i] == null || !scores[i].IsCompleted) return null;
+            var data = scores[i].Result;
+            clips[i] = AudioClip.Create(Tapes[i], data.Length, 1, HomeTapes.Rate, false);
+            clips[i].SetData(data, 0);
+            scores[i] = null;
+            return clips[i];
+        }
+
+        internal static void Compose()
         {
             for (int i = 0; i < scores.Length; i++)
             {
@@ -124,18 +137,8 @@ namespace Okey.Game
             power.enabled = tape >= 0;
             source.Stop();
             if (tape < 0) return;
-            if (!clips[tape])
-            {
-                if (tape == 2) clips[2] = SalonBand.Tune();
-                else
-                {
-                    var data = scores[tape].Result;
-                    clips[tape] = AudioClip.Create(Tapes[tape], data.Length, 1, HomeTapes.Rate, false);
-                    clips[tape].SetData(data, 0);
-                    scores[tape] = null;
-                }
-            }
-            source.clip = clips[tape];
+            if (tape < 2) scores[tape]?.Wait();
+            source.clip = Tape(tape);
             source.loop = true;
             source.volume = .42f * Bootstrap.Current.settings.sfxVolume;
             source.PlayDelayed(.35f);
@@ -151,9 +154,9 @@ namespace Okey.Game
         readonly float[] wave = new float[256];
         void Update()
         {
-            if (paused != HouseHud.Paused)
+            if (paused != HouseHud.Frozen)
             {
-                paused = HouseHud.Paused;
+                paused = HouseHud.Frozen;
                 if (paused) source.Pause(); else source.UnPause();
             }
             if (paused) return;
