@@ -5,8 +5,8 @@ namespace Okey.Core.Career
     /// <summary>Otobüsle gidilen semtler.</summary>
     public enum CareerPlace { Home, Beylerbeyi, RiskRich }
 
-    /// <summary>Oyun oynanan yerler. Alt kat Beylerbeyi'nin altındadır.</summary>
-    public enum CareerVenue { Cicek, Beylerbeyi, Cellar, RiskRich, RiskVip }
+    /// <summary>Oyun oynanan yerler. Alt kat Beylerbeyi'nin altındadır; Own oyuncunun kendi mekânıdır.</summary>
+    public enum CareerVenue { Cicek, Beylerbeyi, Cellar, RiskRich, RiskVip, Own }
 
     // Semtler, çalışma saatleri ve yolculuk.
     public sealed partial class CareerState
@@ -17,12 +17,12 @@ namespace Okey.Core.Career
 
         public static readonly string[] PlaceNames = { "Bizim Sokak", "Beylerbeyi Kahvehanesi", "Risk - Rich" };
         public static readonly string[] VenueNames =
-            { "Çiçek Kıraathanesi", "Beylerbeyi Kahvehanesi", "Beylerbeyi'nin alt katı", "Risk - Rich", "Risk - Rich VIP" };
+            { "Çiçek Kıraathanesi", "Beylerbeyi Kahvehanesi", "Beylerbeyi'nin alt katı", "Risk - Rich", "Risk - Rich VIP", "Senin mekânın" };
 
         // Açılış ve kapanış, günün 08:00'inden sayılan dakikayla (24:00'ten sonra artmaya devam eder).
         static readonly (int open, int close)[] Hours =
-            { (0, CloseMinute), (0, CloseMinute), (18 * 60, 28 * 60), (20 * 60, 29 * 60), (20 * 60, 29 * 60) };
-        static readonly int[] MinStakes = { MinStake, MinStake, 1000, 1000, 10000 };
+            { (0, CloseMinute), (0, CloseMinute), (18 * 60, 28 * 60), (20 * 60, 29 * 60), (20 * 60, 29 * 60), (0, CloseMinute) };
+        static readonly int[] MinStakes = { MinStake, MinStake, 1000, 1000, 10000, MinStake };
 
         static readonly int[][] Offered =
         {
@@ -30,8 +30,12 @@ namespace Okey.Core.Career
             new[] { RoomRules.Satranc, RoomRules.Dama, RoomRules.Okey, RoomRules.Pisti, RoomRules.Tavla, RoomRules.BuyukZar, RoomRules.Barbut },
             new[] { RoomRules.Blackjack, RoomRules.Poker, RoomRules.Roulette },
             new[] { RoomRules.Blackjack, RoomRules.Poker, RoomRules.Roulette },
-            new[] { RoomRules.Blackjack, RoomRules.Poker, RoomRules.Roulette }
+            new[] { RoomRules.Blackjack, RoomRules.Poker, RoomRules.Roulette },
+            new[] { RoomRules.Okey, RoomRules.Pisti, RoomRules.Batak, RoomRules.Tavla, RoomRules.Satranc, RoomRules.Dama, RoomRules.BuyukZar, RoomRules.Barbut }
         };
+
+        /// <summary>Oyuncunun kendi masasında kurabildiği oyunlar.</summary>
+        public static int[] OwnGames => Offered[(int)CareerVenue.Own];
 
         public static bool Offers(CareerVenue venue, int game) => Array.IndexOf(Offered[(int)venue], game) >= 0;
         public CareerPlace Place => (CareerPlace)Math.Max(0, Math.Min(PlaceNames.Length - 1, Data.place));

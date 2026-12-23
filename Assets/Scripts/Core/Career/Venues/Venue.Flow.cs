@@ -333,6 +333,7 @@ namespace Okey.Core.Career
             if (stale) g.Mood -= 18;
             g.Mood += smile;
             g.Step = GuestStep.Having;
+            g.Since = D.clock;                 // bundan sonra içişinin başladığı an
             g.Rounds++;
             g.Bill += D.price[g.Item];
             var it = VenueMenu.All[g.Item];

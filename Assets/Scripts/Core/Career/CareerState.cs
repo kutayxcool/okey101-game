@@ -46,6 +46,7 @@ namespace Okey.Core.Career
         public float jackpotAt;
         public PhoneData phone;                            // telefon, banka ve mobil kumar (eski kayıtta yok)
         public List<VenueData> venues = new List<VenueData>(); // oyuncunun kendi mekânları
+        public DecorData home;                             // evin döşemesi
     }
 
     // Bir sabahın dökümü: ekrandaki "yeni gün" kartı bunu gösterir.
@@ -59,7 +60,7 @@ namespace Okey.Core.Career
         public readonly IReadOnlyList<int> Seized; // hacze giden eşyalar (CareerGoods.All sırası)
         public readonly int Fame;                  // evin getirdiği günlük ün
         public readonly int LoanPaid;              // tefecinin adamlarının kapıda aldığı (-1: gelmediler)
-        public readonly IReadOnlyList<string> Taken; // mekândan hacze giden eşya
+        public readonly IReadOnlyList<string> Taken; // mekândan ve evin döşemesinden hacze giden eşya
 
         public MorningReport(int allowance, bool debtDay, int paid, long missing, CareerPhase phase,
             IReadOnlyList<int> seized = null, int fame = 0, int loanPaid = -1, IReadOnlyList<string> taken = null)
@@ -318,6 +319,7 @@ namespace Okey.Core.Career
             long worth = 0;
             foreach (var v in Venues) worth += v.SeizeWorth;
             foreach (int id in Data.goods) worth += CareerGoods.SeizeValue(id);
+            foreach (var i in Home.items) if (!HomePieces.Is(i.id)) worth += DecorShop.Resale(i.id);
             if (worth < Data.owed) return taken;
             foreach (var v in Venues)
                 while (Data.owed > 0)
@@ -329,6 +331,15 @@ namespace Okey.Core.Career
                     Note("Haciz: " + name);
                     Pay(Data.owed);
                 }
+            // Evde önce sonradan alınan süs eşyası gider, sonra koltuk, televizyon.
+            while (Data.owed > 0 && HomePrey(Data.owed) is { } prey)
+            {
+                Home.items.Remove(prey);
+                fromVenues.Add(DecorShop.Items[prey.id].Name);
+                Data.money += DecorShop.Resale(prey.id);
+                Note("Haciz: " + DecorShop.Items[prey.id].Name);
+                Pay(Data.owed);
+            }
             while (Data.owed > 0)
             {
                 int pick = -1;
@@ -362,7 +373,7 @@ namespace Okey.Core.Career
         {
             get
             {
-                long total = Math.Min(Data.money, 100000000) / 100 + Data.fame * 5L + CareerGoods.Worth(Data.goods) / 50 + VenueWorth / 100
+                long total = Math.Min(Data.money, 100000000) / 100 + Data.fame * 5L + (CareerGoods.Worth(Data.goods) + HomeDecorWorth) / 50 + VenueWorth / 100
                     + RegularsBeaten * 400L + WinRate * 20L + Data.paidWeeks * 500L - Data.loan / 100;
                 return (int)Math.Max(0, Math.Min(int.MaxValue, Hard ? total * 3 / 2 : total));
             }

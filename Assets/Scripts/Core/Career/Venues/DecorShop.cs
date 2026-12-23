@@ -156,7 +156,10 @@ namespace Okey.Core.Career
             for (int i = 0; i < spots.Count; i++) d.items.Add(new DecorItem { id = i % 2 == 0 ? 3 : CardTable, x = spots[i].x, z = spots[i].z, yaw = i * 90 % 180 });
         }
 
-        internal static void Fit(DecorData d)
+        /// <summary>Eşyanın bilgisi; evin kendi parçaları da buradan sorulur.</summary>
+        public static DecorGood Of(int id) => HomePieces.Is(id) ? HomePieces.All[id - HomePieces.First].Good : Items[id];
+
+        internal static void Fit(DecorData d, bool home = false)
         {
             static int[] Sized(int[] a, int fill)
             {
@@ -170,14 +173,14 @@ namespace Okey.Core.Career
             d.hue2 = Sized(d.hue2, -1);
             d.owned = Sized(d.owned, 1);
             d.items ??= new List<DecorItem>();
-            d.items.RemoveAll(i => i == null || (uint)i.id >= Items.Length);
+            d.items.RemoveAll(i => i == null || (uint)i.id >= Items.Length && !(home && HomePieces.Is(i.id)));
             for (int f = 0; f < FaceCount; f++) d.style[f] = Math.Max(0, Math.Min(Faces[f].Length - 1, d.style[f]));
         }
 
         public static int HueOf(DecorData d, DecorFace f) => d.hue[(int)f] >= 0 ? d.hue[(int)f] : Faces[(int)f][d.style[(int)f]].Hue;
         public static int Hue2Of(DecorData d, DecorFace f) => d.hue2[(int)f] >= 0 ? d.hue2[(int)f] : Faces[(int)f][d.style[(int)f]].Hue2;
-        public static int HueOf(DecorItem i) => i.hue >= 0 ? i.hue : Items[i.id].Hue;
-        public static int Hue2Of(DecorItem i) => i.hue2 >= 0 ? i.hue2 : Items[i.id].Hue2;
-        public static int Resale(int id) => Items[id].Price / 2;
+        public static int HueOf(DecorItem i) => i.hue >= 0 ? i.hue : Of(i.id).Hue;
+        public static int Hue2Of(DecorItem i) => i.hue2 >= 0 ? i.hue2 : Of(i.id).Hue2;
+        public static int Resale(int id) => Of(id).Price / 2;
     }
 }

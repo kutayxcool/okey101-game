@@ -59,6 +59,7 @@ namespace Okey.Core.Career
             p.Walls.Add(new WallSpan { AlongX = true, At = Front + .05f, From = left, To = s.Right, Yaw = 180, Holes = windows.ToArray() });
             p.Walls.Add(new WallSpan { At = leftWall, From = HallEnd, To = Front, Yaw = 90 });
             p.Walls.Add(new WallSpan { At = wall, From = -2.3f, To = Front, Yaw = -90 });
+            if (side) p.Walls.Add(new WallSpan { AlongX = true, At = HallEnd + .001f, From = left, To = s.Split, Yaw = 0 });
             if (!upper) return p;
             const float Back = -Depth + .1f;
             p.Floors.Add(new FloorBox(1, s.Split, s.Right, Back, Front));
@@ -93,7 +94,7 @@ namespace Okey.Core.Career
 
         static void Corners(DecorItem i, float margin, float[] x, float[] z)
         {
-            var g = DecorShop.Items[i.id];
+            var g = DecorShop.Of(i.id);
             double a = i.yaw * Math.PI / 180;
             float c = (float)Math.Cos(a), s = (float)Math.Sin(a), w = g.Wide / 2 - margin, d = g.Deep / 2 - margin;
             for (int k = 0; k < 4; k++)
@@ -132,7 +133,7 @@ namespace Okey.Core.Career
         public bool Fits(DecorItem item, IReadOnlyList<DecorItem> others, out string reason)
         {
             reason = null;
-            var good = DecorShop.Items[item.id];
+            var good = DecorShop.Of(item.id);
             if (good.Mount == DecorMount.Wall)
             {
                 var wall = WallAt(item);
@@ -142,8 +143,8 @@ namespace Okey.Core.Career
                 foreach (var h in wall.Holes) if (a < h.b && b > h.a && lo < h.hi && hi > h.lo) { reason = "Orada cam ya da kapı var."; return false; }
                 foreach (var o in others)
                 {
-                    if (o == item || DecorShop.Items[o.id].Mount != DecorMount.Wall || o.level != item.level || WallAt(o) != wall) continue;
-                    var g = DecorShop.Items[o.id];
+                    if (o == item || DecorShop.Of(o.id).Mount != DecorMount.Wall || o.level != item.level || WallAt(o) != wall) continue;
+                    var g = DecorShop.Of(o.id);
                     if (Math.Abs(wall.Along(o) - at) < (g.Wide + good.Wide) / 2 && Math.Abs(o.y - item.y) < (g.Deep + good.Deep) / 2) { reason = "Orada başka bir şey asılı."; return false; }
                 }
                 return true;
@@ -165,9 +166,9 @@ namespace Okey.Core.Career
                 if (b.Level == item.level && Over(b, x, z)) { reason = "Orası geçiş yeri, açık kalmalı."; return false; }
             foreach (var o in others)
             {
-                if (o == item || o.level != item.level || DecorShop.Items[o.id].Mount != DecorMount.Floor) continue;
+                if (o == item || o.level != item.level || DecorShop.Of(o.id).Mount != DecorMount.Floor) continue;
                 Corners(o, Slack, ox, oz);
-                if (Cross(x, z, ox, oz)) { reason = $"{DecorShop.Items[o.id].Name} ile üst üste biniyor."; return false; }
+                if (Cross(x, z, ox, oz)) { reason = $"{DecorShop.Of(o.id).Name} ile üst üste biniyor."; return false; }
             }
             return true;
         }
@@ -189,7 +190,7 @@ namespace Okey.Core.Career
         /// <summary>Verilen noktaya en yakın boş yer: yeni alınan eşya oraya konur. Yer yoksa null.</summary>
         public DecorItem Place(int id, float x, float z, int level, IReadOnlyList<DecorItem> others)
         {
-            var good = DecorShop.Items[id];
+            var good = DecorShop.Of(id);
             DecorItem best = null;
             float near = float.MaxValue;
             void Try(DecorItem c)
