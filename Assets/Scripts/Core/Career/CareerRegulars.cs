@@ -147,6 +147,7 @@ namespace Okey.Core.Career
             (money, fame) = QuestReward(Quest);
             if (!QuestReady) return false;
             Data.money += money;
+            Note("Cemal Dayı'nın işi");
             AddFame(fame);
             Data.quest = Data.questStep = 0;
             Data.questsDone++;

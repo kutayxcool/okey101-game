@@ -93,6 +93,7 @@ namespace Okey.Core.Career
             net = Purse - sessionStart;
             CountNight(net);
             AtCasino = false;
+            if (!InRisk) Note("Kumar masası");
             if (net == 0 && SessionRounds == 0) return 0;
             Data.games++;
             Data.lastStake = Math.Max(SessionPeak, Data.lastStake);
@@ -123,6 +124,7 @@ namespace Okey.Core.Career
         public void CollectMachine(int bet, int prize)
         {
             Purse += Math.Max(0, prize);
+            if (!InRisk) Note("Kumar makinesi");
             CountNight(prize - bet);
             if (prize > bet) Data.won += prize - bet;
             else Data.lost += bet - prize;
@@ -142,7 +144,9 @@ namespace Okey.Core.Career
         public bool Borrow(int amount)
         {
             if (!Running || Data.loan > 0 || amount <= 0 || amount > LoanCap) return false;
+            Note("Nakit");
             Data.money += amount;
+            Note("Tefeci");
             Data.loan = WithInterest(amount);
             Data.loanDay = Data.day + LoanDays;
             return true;
@@ -151,8 +155,10 @@ namespace Okey.Core.Career
         public int RepayLoan(long amount)
         {
             int paid = (int)Math.Max(0, Math.Min(Math.Min(amount, Data.money), Data.loan));
+            Note("Nakit");
             Data.money -= paid;
             Data.loan -= paid;
+            Note("Tefeciye ödeme");
             return paid;
         }
 
@@ -199,6 +205,7 @@ namespace Okey.Core.Career
             int fine = (int)Math.Min(RaidFineCap, Data.money * RaidFine / 100);
             Data.money -= fine;
             Data.lost += fine;
+            Note("Baskın cezası");
             return fine;
         }
     }

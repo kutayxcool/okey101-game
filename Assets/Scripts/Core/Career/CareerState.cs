@@ -44,6 +44,7 @@ namespace Okey.Core.Career
         public bool vip;                                   // VIP odaya davetli
         public int jackpot;                                // kulenin ikramiyesi ve son sayıldığı an (toplam dakika)
         public float jackpotAt;
+        public PhoneData phone;                            // telefon, banka ve mobil kumar (eski kayıtta yok)
     }
 
     // Bir sabahın dökümü: ekrandaki "yeni gün" kartı bunu gösterir.
@@ -102,6 +103,7 @@ namespace Okey.Core.Career
             CareerRegulars.Fit(ref Data.rematch);
             CareerRegulars.Fit(ref Data.rematchStake);
             Data.minute = Math.Max(RestedMinute, Math.Min(DayEnd, Data.minute));
+            OpenPhone();
         }
 
         /// <summary>Yeni kariyer. Zor oynayışta haftalık borç her hafta büyür.</summary>
@@ -209,6 +211,7 @@ namespace Okey.Core.Career
             Data.pendingStake = 0;
             if (net > 0) { Data.wins++; Data.won += net; }
             else Data.lost -= net;
+            Note(net > 0 ? "Masa kazancı" : net < 0 ? "Masa kaybı" : "Masa");
             return CountFame(stake, net);
         }
 
@@ -218,6 +221,7 @@ namespace Okey.Core.Career
             if (!Seated) return;
             Data.lost += Data.pendingStake;
             Data.pendingStake = 0;
+            Note("Yarım kalan masa");
             Data.streak = 0;
             AddFame(-FleePenalty);
         }
@@ -238,8 +242,10 @@ namespace Okey.Core.Career
         {
             if (Phase != CareerPhase.Playing) return 0;
             int paid = (int)Math.Max(0, Math.Min(Math.Min(amount, Data.money), Data.owed));
+            Note("Nakit");
             Data.money -= paid;
             Data.owed -= paid;
+            Note("Borç ödemesi");
             return paid;
         }
 
@@ -263,13 +269,19 @@ namespace Okey.Core.Career
             Data.place = (int)CareerPlace.Home; // nerede sabahlarsa sabahlasın evinde uyanır
             Data.day++;
             Data.minute = slept && Owns(CareerGoods.Bed) ? RestedMinute : WakeMinute;
+            Note("Nakit");
             Data.money += DailyMoney;
+            Note("Günlük para");
             Data.diceToday = Data.casinoToday = 0;
             AtCasino = false;
             int fame = HomeFame;
             AddFame(fame);
             if (Free || Data.day % 7 != 0)
-                return new MorningReport(DailyMoney, false, 0, 0, Phase, null, fame, CollectLoan());
+            {
+                int lender = CollectLoan();
+                PhoneMorning();
+                return new MorningReport(DailyMoney, false, 0, 0, Phase, null, fame, lender);
+            }
 
             int paid = Pay(Data.owed);
             var seized = Seize();
@@ -285,8 +297,10 @@ namespace Okey.Core.Career
                 Data.bestScore = Math.Max(Data.bestScore, Score);
             }
             else Data.owed = DebtFor(Week);
-            // Haftalık borç önce gelir, tefeci kalanla yetinir.
-            return new MorningReport(DailyMoney, true, paid, 0, Phase, seized, fame, CollectLoan());
+            // Haftalık borç önce gelir, tefeci kalanla yetinir, banka en sonda çeker.
+            int loanPaid = CollectLoan();
+            PhoneMorning();
+            return new MorningReport(DailyMoney, true, paid, 0, Phase, seized, fame, loanPaid);
         }
 
         // Borcu tek başına kapatan en ucuz eşya, yoksa en değerlisi alınır; artan para cebe girer.
@@ -311,6 +325,7 @@ namespace Okey.Core.Career
                 Data.goods.Remove(pick);
                 taken.Add(pick);
                 Data.money += CareerGoods.SeizeValue(pick);
+                Note("Haciz: " + CareerGoods.All[pick].Name);
                 Pay(Data.owed);
             }
             return taken;

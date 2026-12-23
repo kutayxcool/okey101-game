@@ -47,6 +47,9 @@ namespace Okey.Core.Career
 
         static string Hour(int minute) => $"{minute / 60 % 24:00}:{minute % 60:00}";
 
+        /// <summary>Açılış ve kapanış saati, "20:00 - 05:00" gibi.</summary>
+        public static string HoursOf(CareerVenue venue) => $"{Hour(Math.Max(WakeMinute, Hours[(int)venue].open))} - {Hour(Hours[(int)venue].close)}";
+
         public string ClosedReason(CareerVenue venue)
         {
             var (open, close) = Hours[(int)venue];
@@ -97,7 +100,9 @@ namespace Okey.Core.Career
             if (!Running || Seated || to == Place) return false;
             int minutes = RideMinutes(Place, to, OwnsCar || !BusRuns);
             if (InRisk) EndRiskNight(); // kalan fiş veznede bozulur
+            Note("Nakit");
             Data.money -= RideFare;
+            Note("Yol parası");
             Data.minute = Math.Min(DayEnd, Data.minute + minutes);
             Data.place = (int)to;
             return true;

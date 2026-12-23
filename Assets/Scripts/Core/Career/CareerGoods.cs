@@ -28,7 +28,7 @@ namespace Okey.Core.Career
     public static class CareerGoods
     {
         public const int Glass = 0, Walls = 1, Plumbing = 2, Wiring = 3, Sofa = 4, Bed = 5, Kitchen = 6, Rug = 7,
-            Tv = 8, Stereo = 9, Suit = 10, Watch = 11, Car = 12, Cat = 13, Dog = 14;
+            Tv = 8, Stereo = 9, Suit = 10, Watch = 11, Car = 12, Cat = 13, Dog = 14, Computer = 15;
         internal const string WatchName = "Altın kol saati";
 
         public static readonly Goods[] All =
@@ -48,6 +48,7 @@ namespace Okey.Core.Career
             new Goods("İkinci el araba", GoodsKind.Car, 60000, 3, "Otobüs ve taksi beklemezsin"),
             new Goods("Sokak kedisi", GoodsKind.Pet, 1000, 0, "Kanepenin yeni sahibi. Günün ilk sevgisi +1 ün"),
             new Goods("Köpek", GoodsKind.Pet, 1500, 0, "Kapıda karşılar. Günün ilk sevgisi +1 ün"),
+            new Goods("Bilgisayar", GoodsKind.Electronics, 20000, 1, "Şans Cebimde büyük ekranda açılır"),
         };
 
         public static int SeizeValue(int id) => (uint)id < All.Length && All[id].Seizable ? All[id].Price / 2 : 0;
@@ -78,7 +79,9 @@ namespace Okey.Core.Career
         public bool Buy(int id, out string reason)
         {
             if (!CanBuy(id, out reason)) return false;
+            Note("Nakit");
             Data.money -= CareerGoods.All[id].Price;
+            Note(CareerGoods.All[id].Name);
             Data.goods.Add(id);
             return true;
         }

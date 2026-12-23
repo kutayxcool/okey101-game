@@ -29,6 +29,7 @@ namespace Okey.Core.Career
         {
             if (!Running || WearsSuit || Data.money < SuitRent) return false;
             Data.money -= SuitRent;
+            Note("Takım kirası");
             Data.suitNight = Data.day + 1;
             return true;
         }
@@ -39,16 +40,20 @@ namespace Okey.Core.Career
         {
             int n = (int)Math.Max(0, Math.Min(Math.Min(amount, int.MaxValue / 2), Data.money));
             if (!Running || !InRisk) return 0;
+            Note("Nakit");
             Data.money -= n;
             Data.chips += n;
+            Note("Fiş alımı");
             return n;
         }
 
         public long CashChips(long amount)
         {
             long n = Math.Max(0, Math.Min(amount, Data.chips));
+            Note("Nakit");
             Data.chips -= n;
             Data.money += n;
+            Note("Fiş bozumu");
             return n;
         }
 
