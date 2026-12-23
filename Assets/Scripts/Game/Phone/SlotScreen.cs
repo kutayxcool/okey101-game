@@ -387,9 +387,22 @@ namespace Okey.Game
             StopCycle();
             badge.gameObject.SetActive(false);
             DoubleOffer(0);
-            for (int n = 0; ; n++) { round = G.Play(Luck, buy); if (Wanted == null || n > 20000 || Wanted(round)) break; }
+            ulong seed;
+            for (int n = 0; ; n++) { round = G.Play(new Luck(seed = Luck.Seed()), buy); if (Wanted == null || n > 20000 || Wanted(round)) break; }
             Hidden = round.Prize(Bet);
+            Wallet.Remember(Id, Bet, buy, seed, round.Pay);
             Give(Hidden, (int)round.Pay);
+            yield return Show();
+            DoubleOffer(round.Capped ? 0 : round.Prize(Bet));
+            var last = round.Spins[^1].Frames;
+            if (!tumbles && !gold && auto == 0 && last.Count > 0 && last[^1].Wins.Count > 0) { cycle = last[^1].Wins; cycleStep = -1; cycleAt = 0; }
+            Refresh();
+            done();
+        }
+
+        // Sonucu belli olan turu baştan sona canlandırır.
+        IEnumerator Show()
+        {
             roundPay = 0;
             ShowWin(0, true);
             Refresh();
@@ -410,11 +423,29 @@ namespace Okey.Game
             ShowWin(round.Pay, true);
             running = false;
             Rush = false;
-            DoubleOffer(round.Capped ? 0 : round.Prize(Bet));
-            var last = round.Spins[^1].Frames;
-            if (!tumbles && !gold && auto == 0 && last.Count > 0 && last[^1].Wins.Count > 0) { cycle = last[^1].Wins; cycleStep = -1; cycleAt = 0; }
+        }
+
+        /// <summary>Saklanan bir kazancı kendi bahsiyle yeniden oynatır; hesap değişmez, sayaçlar işlemez.</summary>
+        internal void Watch(WinReplay r, SlotRound again) => StartCoroutine(Replay(r, again));
+
+        IEnumerator Replay(WinReplay r, SlotRound again)
+        {
+            running = true;
+            int own = Bet;
+            Bet = r.bet;
+            RefreshBet();
             Refresh();
-            done();
+            var tag = ScreenKit.Plate(Root, W / 2 - 118, -H / 2 + 128, 188, 44, ScreenKit.Hex("E8304AE8"), 16);
+            ScreenKit.Rim(tag.transform, new Color(1, 1, 1, .5f), 16, 2);
+            ScreenKit.Txt(tag.transform, "TEKRAR", 0, 0, 180, 40, 23, Color.white, heavy: true);
+            yield return Wait(1.2f);                       // açılış perdesi kalksın
+            round = again;
+            yield return Show();
+            Destroy(tag.gameObject);
+            Bet = own;
+            RefreshBet();
+            Refresh();
+            App.Say($"Tekrar bitti: {ScreenKit.Coins(r.Prize)}, bahsin {ScreenKit.Times((int)r.pay)}", "FFD873");
         }
 
         IEnumerator Spin(SlotSpin spin)

@@ -14,6 +14,9 @@ namespace Okey.Core.Mobile
             return new Luck(BitConverter.ToUInt64(b, 0) ^ BitConverter.ToUInt64(b, 8));
         }
 
+        /// <summary>Yeni bir tohum: aynı tohum aynı turu kurar (kazanç tekrarı).</summary>
+        public ulong Seed() => Raw();
+
         ulong Raw()
         {
             ulong z = state += 0x9E3779B97F4A7C15;

@@ -31,6 +31,7 @@ namespace Okey.Core.Mobile
         public int[] plays = new int[MobileWallet.Games];
         public int[] bets = new int[MobileWallet.Games];   // oyunun son bahsi
         public List<BigWin> mine = new List<BigWin>();
+        public ClubData club = new ClubData();             // görevler, turnuva, tekrarlar, son oynananlar
     }
 
     /// <summary>
@@ -38,7 +39,7 @@ namespace Okey.Core.Mobile
     /// oyunlar doğrudan oyuncunun kasasıyla oynanır. Bir dolarlık bahsin küsuratı kaybolmasın diye turların bedeli ve
     /// kazancı sent olarak işlenir; yatırma, çekme, ödüller ve sayaçlar tam dolardır.
     /// </summary>
-    public sealed class MobileWallet
+    public sealed partial class MobileWallet
     {
         public const int Games = 52;
         public const int WelcomeCap = 5000, WelcomeTurnover = 20, MinDeposit = 1;
@@ -61,6 +62,7 @@ namespace Okey.Core.Mobile
             Fit(ref Data.plays);
             Fit(ref Data.bets);
             Data.mine ??= new List<BigWin>();
+            Data.club ??= new ClubData();
         }
 
         static void Fit(ref int[] a)
@@ -142,6 +144,7 @@ namespace Okey.Core.Mobile
             Data.rounds++;
             Data.plays[game]++;
             Data.bets[game] = stake;
+            ClubBet(game);
             if (Data.bonus > 0 && (Data.bonusLeft -= cost) <= 0)
             {
                 Unlocked = Data.bonus;
@@ -155,6 +158,7 @@ namespace Okey.Core.Mobile
         public void Win(int game, long cents, int factor)
         {
             if (cents <= 0) return;
+            ClubWin(factor);
             long prize = cents / 100;
             Move(cents);
             Data.won += prize;
@@ -196,6 +200,7 @@ namespace Okey.Core.Mobile
         /// <summary>Yeni gün: dünkü net kaybın seviyeye göre bir kısmı iade olarak bekler.</summary>
         public long NewDay(int day)
         {
+            ClubDay(day);
             if (Data.day == day) return 0;
             long back = Data.day >= 0 && Data.dayNet < 0 ? -Data.dayNet * CashbackRate[Level] / 100 : 0;
             Data.cashback += back;

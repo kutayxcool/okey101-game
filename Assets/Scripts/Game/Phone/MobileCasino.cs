@@ -12,7 +12,7 @@ namespace Okey.Game
     /// "Şans Cebimde": yirmi dört mobil oyunun uygulaması. Telefonda yatay ekranda, bilgisayarda ve ana menüde büyük ekranda
     /// aynı kod çalışır; ölçüyü açan verir.
     /// </summary>
-    internal sealed class MobileCasino : MonoBehaviour
+    internal sealed partial class MobileCasino : MonoBehaviour
     {
         /// <summary>Kariyerde bankayla para alışverişi; ana menüde yoktur (kasa doğrudan kullanılır).</summary>
         internal sealed class Bank { public Func<long> Cash; public Func<long, long> Deposit, Withdraw; }
@@ -42,10 +42,9 @@ namespace Okey.Game
             a.bank = bank;
             a.leave = leave;
             a.changed = changed;
-            var cover = ScreenKit.Cover(root, "lobi", w, h);
-            cover.color = new Color(.62f, .6f, .72f);
-            cover.raycastTarget = true; // arkaya tıklama geçmesin
-            a.air = ScreenAir.On(root, cover, 14, w, h);
+            a.cover = ScreenKit.Cover(root, "lobi", w, h);
+            a.cover.raycastTarget = true; // arkaya tıklama geçmesin
+            a.air = ScreenAir.On(root, a.cover, 14, w, h);
             a.notice = ScreenKit.Plate(root, 0, h / 2 - 62, 760, 60, ScreenKit.Hex("0A0818F2"), 24).rectTransform;
             ScreenKit.Rim(a.notice, ScreenKit.Hex("FFD873", .8f), 24, 2);
             a.noticeText = ScreenKit.Txt(a.notice, "", 0, 0, 720, 50, 24, Color.white, heavy: true);
@@ -221,7 +220,7 @@ namespace Okey.Game
         void Lobby()
         {
             if (lobby) Destroy(lobby.gameObject);
-            air.gameObject.SetActive(true);
+            Dress();
             lobby = ScreenKit.Node(transform, 0, 0, W, H, "Lobi");
             notice.SetAsLastSibling();
             ScreenSound.Tune("m_salon");
@@ -238,6 +237,7 @@ namespace Okey.Game
                 int t = i;
                 ScreenKit.Btn(bar.transform, -W / 2 + 580 + i * 150, 0, 142, 50, tabs[i], tab == i ? ScreenKit.Hex("8A3AF0") : ScreenKit.Hex("241E48"), () => { tab = t; listAt = 1; Lobby(); }, 20, 24);
             }
+            NightButton(bar.transform, -W / 2 + 1139);
             // Bakiye ve seviye
             bool direct = Wallet.Direct;
             var money = ScreenKit.Plate(bar.transform, W / 2 - (direct ? 150 : 218), 0, direct ? 268 : 404, 60, ScreenKit.Hex("050410E0"), 20);
@@ -256,13 +256,12 @@ namespace Okey.Game
             int columns = listW > 1280 ? 6 : 4;
             float cw = (listW - 24) / columns, card = cw - 18, high = card * 2 / 3f, y = -14;
             var list = ScreenKit.List(lobby, -W / 2 + listW / 2 + 12, -head / 2 - 2, listW, listH, 100);
-            void Section(string title, GameKind kind)
+            void Section(string title, List<GameList> games)
             {
                 var t = ScreenKit.Txt(list.content, title, 0, 0, listW - 40, 40, 25, Color.white, TextAnchor.MiddleLeft, true);
                 Pin(t.rectTransform, 0, y - 20);
                 ScreenKit.Shade(t);
                 y -= 46;
-                var games = GameList.In(kind);
                 for (int k = 0; k < games.Count; k++)
                 {
                     var g = games[k];
@@ -270,10 +269,11 @@ namespace Okey.Game
                     float x = -listW / 2 + 12 + (k % columns + .5f) * cw, cy = y - high / 2 - k / columns * (high + 18);
                     var p = RoundPic.On(list.content, "k" + id, 0, 0, card, high, 18);
                     p.raycastTarget = true;
+                    if (Night) p.color = new Color(.62f, .62f, .68f);
                     Pin(p.rectTransform, x, cy);
                     ScreenKit.Rim(p.transform, new Color(1, 1, 1, .35f), 18, 2.4f);
                     // Işık kartların üstünden sırayla geçer.
-                    Gloss.On(p.transform, card, high, 7, .26f).Hold(1.2f + (k % columns) * .16f + k / columns * .3f);
+                    if (!Night) Gloss.On(p.transform, card, high, 7, .26f).Hold(1.2f + (k % columns) * .16f + k / columns * .3f);
                     p.gameObject.AddComponent<Lift>().Enter(entered ? -1 : (k % columns) * .05f + k / columns * .09f);
                     var tap = Tap.On(p, () => { listAt = list.verticalNormalizedPosition; Play(id); }, null);
                     tap.Hover = 1.05f;
@@ -283,9 +283,15 @@ namespace Okey.Game
                 }
                 y -= ((games.Count + columns - 1) / columns) * (high + 18) + 8;
             }
-            if (tab is 0 or 1) Section("Slotlar", GameKind.Slot);
-            if (tab is 0 or 2) Section("Hızlı oyunlar", GameKind.Quick);
-            if (tab is 0 or 3) Section("Canlı masalar", GameKind.Live);
+            if (tab == 0)
+            {
+                y -= Banners(list.content, y, listW);
+                var recent = Wallet.Club.recent;
+                if (recent.Count > 0) Section("Son oynananlar", recent.GetRange(0, Mathf.Min(columns, recent.Count)).ConvertAll(GameList.Of));
+            }
+            if (tab is 0 or 1) Section("Slotlar", GameList.In(GameKind.Slot));
+            if (tab is 0 or 2) Section("Hızlı oyunlar", GameList.In(GameKind.Quick));
+            if (tab is 0 or 3) Section("Canlı masalar", GameList.In(GameKind.Live));
             list.content.sizeDelta = new Vector2(listW, Mathf.Max(listH, -y + 6));
             list.verticalNormalizedPosition = listAt;
             entered = true;
@@ -294,7 +300,7 @@ namespace Okey.Game
             float sx = W / 2 - side / 2 - 4, sy = H / 2 - head - 12;
             RectTransform Card(float height, string hex, Action click)
             {
-                var c = ScreenKit.Plate(lobby, sx, sy - height / 2, side - 16, height, ScreenKit.Hex(hex), 22, .25f);
+                var c = ScreenKit.Plate(lobby, sx, sy - height / 2, side - 16, height, Lit(hex), 22, .25f);
                 ScreenKit.Rim(c.transform, new Color(1, 1, 1, .22f), 22, 2);
                 sy -= height + 10;
                 if (click != null) { c.raycastTarget = true; Tap.On(c, click, null).Hover = 1.02f; }
@@ -329,6 +335,10 @@ namespace Okey.Game
                 : !direct && !Wallet.Data.welcomed ? $"İlk yatırdığın kadar, en çok {ScreenKit.Cash(MobileWallet.WelcomeCap)} bonus" : "Dünkü net kaybından her sabah";
             ScreenKit.Txt(back, saved, 38, 15, cwid - 116, 32, 22, Color.white, TextAnchor.MiddleLeft, true);
             ScreenKit.Txt(back, note, 38, -15, cwid - 116, 26, 16, new Color(1, 1, 1, .8f), TextAnchor.MiddleLeft);
+
+            var again = Card(54, "3A1E78", ReplayPanel);
+            ScreenKit.Txt(again, "Büyük kazançlarını yeniden izle", -10, 0, cwid - 60, 34, 20, Color.white, TextAnchor.MiddleLeft, true);
+            ScreenKit.Txt(again, "›", cwid / 2 - 24, 2, 30, 40, 30, Color.white);
 
             float rest = sy + H / 2 - 10;
             var winners = Card(rest, "120E2AF0", null);

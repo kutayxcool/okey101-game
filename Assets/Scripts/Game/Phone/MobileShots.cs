@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Okey.Game
 {
-    // Geliştirici testi: -okeyMobilShots <klasör> [-okeyMobilPart lobi | slot:0,1 | bonus:0,1[:saniye] | hizli:12,13] mobil oyunları
+    // Geliştirici testi: -okeyMobilShots <klasör> [-okeyMobilPart lobi | slot:0,1 | bonus:0,1[:saniye] | hizli:12,13 | kulup] mobil oyunları
     // kayda dokunmadan oynatır, görüntü alır ve bakiyenin tuttuğunu denetler. saniye: bonusun sonuna kadar bu aralıkla çeker. -okeyMobilTel telefon ölçüsünü kullanır.
     internal static class MobileShots
     {
@@ -137,6 +137,57 @@ namespace Okey.Game
                     }
                     Check(wallet.Data.rounds > rounds, $"{GameList.Of(id).Name} {wallet.Data.rounds - rounds} tur, para hareketi {(wallet.Cents - before) / 100m}");
                 }
+            // Kulüp: görevler, sandık, turnuva, kazanç tekrarı, son oynananlar, gece teması.
+            if (part == "kulup")
+            {
+                bool night = PlayerPrefs.GetInt("okey_mobil_gece", 0) == 1;
+                PlayerPrefs.SetInt("okey_mobil_gece", 0);
+                var club = wallet.Club;
+                foreach (int id in new[] { 12, 3, 37, 46, 50 }) { wallet.Bet(id, 100, 1); wallet.Win(id, 100, 1700); }
+                var luck = new Luck(11);
+                for (int k = 0; club.replays.Count < 5 && k < 40000; k++)
+                {
+                    int id = SlotLibrary.Ids[k % SlotLibrary.Ids.Length];
+                    ulong seed = luck.Seed();
+                    wallet.Remember(id, 10 * (1 + k % 5), BuyKind.None, seed, SlotLibrary.Get(id).Play(new Luck(seed)).Pay);
+                }
+                app.SendMessage("Lobby");
+                yield return new WaitForSecondsRealtime(1);
+                yield return Shot("kulup_lobi");
+                app.SendMessage("ChestPanel");
+                yield return new WaitForSecondsRealtime(.5f);
+                yield return Shot("kulup_gorev");
+                foreach (var t in club.tasks) t.done = t.goal;
+                app.SendMessage("Lobby");
+                app.SendMessage("ChestPanel");
+                yield return new WaitForSecondsRealtime(.5f);
+                yield return Shot("kulup_sandik");
+                long before = wallet.Cents;
+                foreach (var b in app.GetComponentsInChildren<Tap>()) if (b.Label && b.Label.text == "SANDIĞI AÇ") b.Press();
+                yield return new WaitForSecondsRealtime(1.5f);
+                yield return Shot("kulup_sandik_acik");
+                Check(wallet.Cents > before && club.chest, $"sandık açıldı, para hareketi {(wallet.Cents - before) / 100m}");
+                app.SendMessage("CupPanel");
+                yield return new WaitForSecondsRealtime(.5f);
+                yield return Shot("kulup_turnuva");
+                app.SendMessage("ReplayPanel");
+                yield return new WaitForSecondsRealtime(.5f);
+                yield return Shot("kulup_tekrarlar");
+                app.ClosePop();
+                before = wallet.Cents;
+                int rounds = wallet.Data.rounds;
+                app.SendMessage("Watch", club.replays[0]);
+                yield return Every("kulup_tekrar", 1.4f, 14, () => !app.Game.Busy);
+                yield return Shot("kulup_tekrar_son");
+                Check(wallet.Cents == before && wallet.Data.rounds == rounds, $"{GameList.Of(club.replays[0].game).Name} tekrarı hesabı değiştirmedi");
+                app.Back();
+                PlayerPrefs.SetInt("okey_mobil_gece", 1);
+                app.SendMessage("Lobby");
+                yield return new WaitForSecondsRealtime(1);
+                yield return Shot("kulup_gece");
+                PlayerPrefs.SetInt("okey_mobil_gece", night ? 1 : 0);
+                app.SendMessage("Lobby");
+            }
             // Seyrek olayları bekletmeden gösterir: dolunay turu, çarpanlı kazanç, ikiye katlama.
             if (part == "ozel")
                 foreach (int id in picks)
