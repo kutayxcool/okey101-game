@@ -5,7 +5,7 @@ namespace Okey.Core.Career
 {
     public enum DecorFace { Floor, Wall, Ceiling, Lamp, Curtain, Sign, Front, Uniform }
     public enum DecorMount { Floor, Wall, Rug }
-    public enum DecorGroup { Table, Rug, Picture, Ornament, Plant, Light, Seat, Gamble }
+    public enum DecorGroup { Table, Rug, Picture, Ornament, Plant, Light, Seat, Gamble, Machine }
 
     /// <summary>Yüzeyin bir biçimi. Renkler oyuncu kendi rengini seçene kadar geçerlidir.</summary>
     public readonly struct FaceStyle
@@ -41,7 +41,7 @@ namespace Okey.Core.Career
     {
         public const int FaceCount = 8;
         public static readonly string[] FaceNames = { "Zemin", "Duvar", "Tavan", "Lamba", "Perde", "Tabela", "Dış cephe", "İşçi kıyafeti" };
-        public static readonly string[] GroupNames = { "Masalar", "Halılar", "Duvar", "Süsler", "Bitkiler", "Işıklar", "Oturma", "Kumar masaları" };
+        public static readonly string[] GroupNames = { "Masalar", "Halılar", "Duvar", "Süsler", "Bitkiler", "Işıklar", "Oturma", "Kumar masaları", "Makineler" };
 
         public static readonly FaceStyle[][] Faces =
         {
@@ -98,7 +98,8 @@ namespace Okey.Core.Career
         public static readonly string[] RugNames = { "Uşak", "Kilim", "Çizgili", "Düz", "Baklava dilimi", "Osmanlı bahçesi" };
         public static readonly string[] MusicNames = { "Radyo kapalı", "Eski plak", "Boğaz havası", "Yavaş caz", "Kına gecesi", "Gece yolu" };
 
-        public const int CardTable = 0, FirstTables = 5, Blackjack = 35, Roulette = 36, Poker = 37, Barbut = 38, Signed = 39;
+        public const int CardTable = 0, FirstTables = 5, Blackjack = 35, Roulette = 36, Poker = 37, Barbut = 38, Signed = 39,
+            Slot = 45, Wheel = 46, Baccarat = 47, RaffleCar = 53;
 
         public static readonly DecorGood[] Items =
         {
@@ -150,12 +151,25 @@ namespace Okey.Core.Career
             new DecorGood("Bahçe ısıtıcısı", DecorGroup.Light, DecorMount.Floor, 3800, .6f, .6f, 0xb8bcc2, kind: 1, airy: true),
             new DecorGood("Zeytin ağacı", DecorGroup.Plant, DecorMount.Floor, 2600, .9f, .9f, 0xb86a42, kind: 1),
             new DecorGood("Yer feneri", DecorGroup.Light, DecorMount.Floor, 900, .36f, .36f, 0x24282a, kind: 1),
+            // Kumarhanenin kendi eşyası.
+            new DecorGood("Slot makinesi", DecorGroup.Machine, DecorMount.Floor, 18000, .84f, 1.5f, 0x1c2c6a, 0xd2a142, 4, 2),
+            new DecorGood("Talih çarkı", DecorGroup.Gamble, DecorMount.Floor, 45000, 2.8f, 2.6f, 0x16244e, 0xc89048, kind: 2),
+            new DecorGood("Bakara masası", DecorGroup.Gamble, DecorMount.Floor, 52000, 3.1f, 2.5f, 0x16305a, 0x4a2414, kind: 2),
+            new DecorGood("Kristal fıskiye", DecorGroup.Ornament, DecorMount.Floor, 60000, 2.4f, 2.4f, 0xe8e6e0, 0xc89048, kind: 2),
+            new DecorGood("Altın heykel", DecorGroup.Ornament, DecorMount.Floor, 35000, 1.0f, 1.0f, 0xd2a142, 0x14161c, kind: 2),
+            new DecorGood("Kadife halat", DecorGroup.Ornament, DecorMount.Floor, 2500, 1.7f, .36f, 0x8a1f38, 0xd2a142, kind: 2),
+            new DecorGood("Işıklı kemer", DecorGroup.Light, DecorMount.Floor, 14000, 2.8f, .5f, 0xd2a142, 0xffd890, kind: 2),
+            new DecorGood("Neon kartlar", DecorGroup.Light, DecorMount.Wall, 9000, 1.5f, 1.0f, 0xff4a7a, 0x4ad8ff, kind: 2),
+            new DecorGood("Döner tablada araba", DecorGroup.Ornament, DecorMount.Floor, 220000, 5.2f, 5.2f, 0xb01828, 0xc89048, kind: 2),
+            new DecorGood("Kadife loca koltuğu", DecorGroup.Seat, DecorMount.Floor, 9000, 2.6f, 1.2f, 0x1c2c6a, 0xc89048, kind: 2),
         };
 
         public static bool IsTable(int id) => (uint)id < Items.Length && Items[id].Group == DecorGroup.Table;
         public static bool IsGamble(int id) => (uint)id < Items.Length && Items[id].Group == DecorGroup.Gamble;
-        /// <summary>Katalogda bu tür mekâna gösterilir mi?</summary>
-        public static bool For(int id, int kind) => Items[id].Kind <= kind && Items[id].Price > 0;
+        public static bool IsMachine(int id) => (uint)id < Items.Length && Items[id].Group == DecorGroup.Machine;
+        /// <summary>Katalogda bu tür mekâna gösterilir mi? Kumarhanede kahve masası ve bahçe eşyası satılmaz.</summary>
+        public static bool For(int id, int kind) => Items[id].Kind <= kind && Items[id].Price > 0
+            && (kind != (int)VenueKind.Kumarhane || Items[id].Group != DecorGroup.Table && !Items[id].Airy && id != Barbut);
 
         /// <summary>Hazır renkler; yanında serbest renk seçici vardır.</summary>
         public static readonly int[] Swatches =
@@ -170,6 +184,21 @@ namespace Okey.Core.Career
             if (d.ready) return;
             d.ready = true;
             for (int f = 0; f < FaceCount; f++) { d.hue[f] = d.hue2[f] = -1; d.owned[f] = 1; }
+            if (kind == (int)VenueKind.Kumarhane)
+            {
+                // Saraydan kalanlar: mermer zemin, damask duvar, kristal avize. İlk masalar ve bir sıra makine hazırdır.
+                void Skin(DecorFace f, int style, int hue = -1, int hue2 = -1) { d.style[(int)f] = style; d.owned[(int)f] |= 1 << style; d.hue[(int)f] = hue; d.hue2[(int)f] = hue2; }
+                Skin(DecorFace.Floor, 4, 0x3a4a72, 0xd8bc88); Skin(DecorFace.Wall, 5, 0xe6d6b8, 0xcdae7c); Skin(DecorFace.Ceiling, 2, 0xf0e6d2); Skin(DecorFace.Lamp, 5);
+                Skin(DecorFace.Curtain, 3, 0x24367a); Skin(DecorFace.Sign, 4); Skin(DecorFace.Front, 1, 0xf0ebe0); Skin(DecorFace.Uniform, 3);
+                void Put(int id, float x, float z, float yaw = 0) => d.items.Add(new DecorItem { id = id, x = x, z = z, yaw = yaw });
+                Put(Blackjack, -5.4f, -9.6f, 180); Put(Roulette, 5.4f, -9.6f, 180); Put(Blackjack, -5.4f, -17.4f); Put(Poker, 5.4f, -17.4f);
+                Put(Baccarat, -13.4f, -9.6f, 180); Put(Wheel, 12.9f, -23.6f, 180);
+                for (int i = 0; i < 8; i++) Put(Slot, -15.9f, -25.2f + i * .9f, 90);
+                for (int i = 0; i < 6; i++) Put(Slot, 15.9f, -25.2f + i * .9f, -90);
+                Put(20, -3.6f, -4.6f); Put(20, 3.6f, -4.6f); Put(49, -9.2f, -23.9f); Put(49, 9.2f, -23.9f);
+                Put(54, -11.6f, -26.2f); Put(50, -3.0f, -7.6f, 90); Put(50, 3.0f, -7.6f, 90);
+                return;
+            }
             if (kind == (int)VenueKind.Kahvehane)
             {
                 // Meydandaki eski kahvehane daha derli topludur: parke, lambri, emaye lamba ve ahşap cephe.
@@ -179,6 +208,32 @@ namespace Okey.Core.Career
                 return;
             }
             for (int i = 0; i < spots.Count; i++) d.items.Add(new DecorItem { id = i % 2 == 0 ? 3 : CardTable, x = spots[i].x, z = spots[i].z, yaw = i * 90 % 180 });
+        }
+
+        /// <summary>Alınan yeni kat ya da salon döşenmiş teslim edilir; oyuncunun kendi koyduğu eşyaya denk gelen parça atlanır.</summary>
+        internal static void FurnishWing(VenueData v, int wing)
+        {
+            if (v.kind != (int)VenueKind.Kumarhane) return;
+            var plan = DecorPlan.Of(v);
+            var items = v.decor.items;
+            void Put(int id, float x, float z, float yaw = 0, int level = 0, int style = 0)
+            {
+                var i = new DecorItem { id = id, x = x, z = z, yaw = yaw, level = level, style = style };
+                if (plan.Fits(i, items, out _)) items.Add(i);
+            }
+            if (wing == Venue.VipGrow)
+            {
+                Put(Poker, -21.6f, -10.9f, 180); Put(Blackjack, -20.5f, -17.4f); Put(Baccarat, -25.2f, -14.5f, -90);
+                Put(54, -27.2f, -10.4f, 90); Put(33, -26.0f, -9.3f); Put(18, -18.1f, -9.1f); Put(18, -18.1f, -19.8f); Put(20, -27.3f, -17.6f); Put(24, -22.4f, -19.9f);
+            }
+            if (wing != Venue.GalleryGrow) return;
+            Put(Roulette, -13.9f, -21.6f, -90, 1); Put(Blackjack, -13.9f, -15.6f, -90, 1); Put(Poker, -13.9f, -10.2f, -90, 1); Put(Blackjack, 13.9f, -10.4f, 90, 1);
+            for (int i = 0; i < 10; i++) Put(Slot, 15.9f, -25.2f + i * .9f, -90, 1);
+            foreach (int s in new[] { -1, 1 })
+            {
+                Put(54, s * 4.2f, -1.0f, 180, 1); Put(33, s * 2.2f, -1.0f, 0, 1); Put(20, s * 16.3f, -1.0f, 0, 1); Put(18, s * 6.4f, -.6f, 0, 1);
+                Put(32, s * 13.2f, -1.2f, 180, 1); Put(32, s * 15.0f, -1.2f, 180, 1); Put(33, s * 14.1f, -1.0f, 0, 1);
+            }
         }
 
         /// <summary>Eşyanın bilgisi; evin kendi parçaları da buradan sorulur.</summary>

@@ -126,6 +126,8 @@ namespace Okey.Game
         bool held; // baskın ya da kapıdan çevrilme: saat durur, masaya oturulmaz
         internal void Hold(bool on) => held = on;
         internal CareerSky Sky => sky;
+        /// <summary>Kamera masasında ya da krupiyelikte: saat akar, telefon ve defter açılmaz.</summary>
+        internal bool AtWork;
         CareerPlaces places;
         internal CareerPlaces Places => places;
         internal CareerErrands Errands { get; private set; }
@@ -232,13 +234,14 @@ namespace Okey.Game
             if (pc && (Table >= 0 || Busy || !S.Running)) ClosePc();
             if (Table >= 0 || Busy || !S.Running) return;
             var keys = Keyboard.current;
-            if (keys != null && !ui.Typing && !pc)
+            if (keys != null && !ui.Typing && !pc && !AtWork)
             {
                 if (keys.tabKey.wasPressedThisFrame) ui.ToggleCareerBook();
                 if (keys.tKey.wasPressedThisFrame) Phone.Toggle();
+                if (keys.hKey.wasPressedThisFrame && keys.ctrlKey.isPressed && keys.shiftKey.isPressed) ui.ToggleCareerCheat();
             }
             // Telefona ya da bilgisayara bakarken saat akmaya devam eder.
-            if (HouseHud.Paused && !Phone.IsOpen && !pc) return;
+            if (HouseHud.Paused && !Phone.IsOpen && !pc && !AtWork) return;
             Courier();
 
             bool morning = S.Pass(Time.deltaTime * CareerMode.MinutesPerSecond);
@@ -302,6 +305,14 @@ namespace Okey.Game
                 2 => "Kıraathane bir saate kadar kapanıyor.",
                 _ => "Kıraathane kapandı. Eve gidip yatakta uyuyabilirsin."
             });
+        }
+
+        /// <summary>Üç mekân da alınınca bir kez oynanan büyük final.</summary>
+        internal void Finale()
+        {
+            if (Busy || Table >= 0 || !S.Running || AtWork || !S.FinaleReady) return;
+            Phone.Close(true);
+            GrandFinale.Begin(this);
         }
 
         // ---------- Yolculuk ----------

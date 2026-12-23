@@ -9,7 +9,8 @@ namespace Okey.Core.Mobile
         public const int TopFactor = 500000;               // en çok 5.000 kat
         /// <summary>Kazanma olasılığı verilen bahsin çarpanı; aşağı yuvarlanır.</summary>
         public static int Fair(double chance) => chance <= 0 ? TopFactor : (int)Math.Min(TopFactor, Math.Floor(Return / chance * 100 + 1e-7));
-        public static long Prize(int factor, long bet) => bet * factor / 100;
+        /// <summary>Yüzde bir katın sent olarak karşılığı: 1 dolarlık bahiste 20 = 20 sent.</summary>
+        public static long Prize(int factor, long bet) => bet * factor;
     }
 
     /// <summary>
@@ -335,10 +336,10 @@ namespace Okey.Core.Mobile
             return t;
         }
 
-        /// <summary>Türlere konan bahislerin geri dönüşü.</summary>
+        /// <summary>Türlere konan bahislerin geri dönüşü, sent olarak.</summary>
         public static long Prize(Turn t, long[] bets)
         {
-            long bet = bets[t.Kind];
+            long bet = bets[t.Kind] * 100;
             return t.Kind == Gift ? bet * t.Gifts[0] : bet * Returns[t.Kind] * (t.Boosted == t.Kind ? t.Boost : 1);
         }
     }

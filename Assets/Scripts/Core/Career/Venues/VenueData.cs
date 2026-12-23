@@ -31,6 +31,7 @@ namespace Okey.Core.Career
         public int[] missed = new int[VenueMenu.Count];    // stokta yokken sorulan
         public List<string> notes = new List<string>();
         public long den;                                   // gizli katın o geceki kazancı
+        public long house, slots;                          // kumarhanede masaların ve makinelerin bıraktığı
     }
 
     [Serializable]
@@ -94,6 +95,7 @@ namespace Okey.Core.Career
         public int denTier, denSealed = -1;                // bahis boyu; mühürlü olduğu son gün
         public float heat;                                 // polisin ilgisi, 0–100
         public float raidAt; public int raidStep;          // bu geceki baskın
+        public HouseData house = new HouseData();          // kumarhane
     }
 
     /// <summary>Bir turnuva: sekiz kişi, üç tur. Oyuncu katılırsa sırası 0'dır.</summary>
@@ -167,6 +169,18 @@ namespace Okey.Core.Career
                     ("Bahçe", 220000, 8, "Kapının önünde sekiz masalık bahçe, akşam ışıkları yanar"),
                     ("Teras", 280000, 10, "Damda, meydana bakan on masalık çardaklı teras"),
                     ("Gizli kat", 450000, 0, "Kitaplığın arkasından inilir. Kumar döner, polis koklar")
+                }
+            },
+            new VenueSpec
+            {
+                Kind = "Kumarhane", Price = 5000000, Bills = 45000, Staff = 22, Pull = new[] { .10f, .26f, .10f },
+                Shops = new[] { new ShopSpec("Fener Burnu sarayı", 0, 1, 10, -17, -17, 17, "Fenerin yanında eski bir saray. Bina senin olur, kira yok.") },
+                Titles = new[] { "Yakamoz Casino", "Altın Fener Casino", "Mavi Saray Casino" },
+                Grow = new[]
+                {
+                    ("VIP salon", 900000, 4, "Yan kanatta dört masalık özel salon. Hatırlı misafirler ancak buraya gelir"),
+                    ("Asma kat", 1200000, 6, "İkiz merdivenle çıkılan balkon: altı masa, on iki makine"),
+                    ("Büyük sahne", 750000, 0, "Kadife perdeli sahne, her akşam bir gösteri")
                 }
             }
         };

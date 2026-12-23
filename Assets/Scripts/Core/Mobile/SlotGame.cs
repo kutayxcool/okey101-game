@@ -68,7 +68,8 @@ namespace Okey.Core.Mobile
             return spin;
         }
 
-        public long Prize(long bet) => Pay * bet / 100;
+        /// <summary>Kazanç, sent olarak: ödeme bahsin yüzde biri cinsinden olduğu için küsurat kaybolmaz.</summary>
+        public long Prize(long bet) => Pay * bet;
     }
 
     /// <summary>
@@ -79,7 +80,7 @@ namespace Okey.Core.Mobile
     public abstract class SlotGame
     {
         public const double Return = .965, TriggerChance = 1 / 400.0;
-        public const int FreePrice = 100, SuperPrice = 500, MinBet = 100, MaxBet = 50000;
+        public const int FreePrice = 100, SuperPrice = 500, MinBet = 1, MaxBet = 50000;
 
         public string Name, Tagline;
         public int Id, Reels, Rows, MaxWin, Volatility;   // MaxWin: bahsin katı; Volatility: 1-5
@@ -107,9 +108,10 @@ namespace Okey.Core.Mobile
         /// <summary>Simgenin ödeme kademeleri: (en az adet, yüzde bir kat).</summary>
         public abstract IEnumerable<(string Count, int Pay)> PayTable(int symbol);
 
-        public static int Cost(BuyKind buy, int bet) => buy switch
+        /// <summary>Turun bedeli, sent olarak.</summary>
+        public static long Cost(BuyKind buy, int bet) => buy switch
         {
-            BuyKind.Ante => bet * 5 / 4, BuyKind.Free => bet * FreePrice, BuyKind.Super => bet * SuperPrice, _ => bet
+            BuyKind.Ante => bet * 125L, BuyKind.Free => bet * 100L * FreePrice, BuyKind.Super => bet * 100L * SuperPrice, _ => bet * 100L
         };
 
         public SlotRound Play(Luck luck, BuyKind buy = BuyKind.None, bool quiet = false)

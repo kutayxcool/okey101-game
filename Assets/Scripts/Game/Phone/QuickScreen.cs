@@ -148,8 +148,8 @@ namespace Okey.Game
             ScreenSound.Play(factor >= 300 ? "kazan1" : factor >= 100 ? "kazan0" : "para", .9f);
             if (factor >= 100) Sparks.Coins(new Vector2(Side / 2, y - 60), Mathf.Clamp(8 + factor / 60, 8, 40), 900, 50, .8f);
             if (factor >= Big) yield return Celebrate(prize, factor);
-            else if (factor < 100) Banner(ScreenKit.Cash(prize), "geri döndü, bahsin altında", Amber, y);
-            else Banner("+" + ScreenKit.Cash(prize), ScreenKit.Times(factor), Lime, y);
+            else if (factor < 100) Banner(ScreenKit.Coins(prize), "geri döndü, bahsin altında", Amber, y);
+            else Banner("+" + ScreenKit.Coins(prize), ScreenKit.Times(factor), Lime, y);
         }
 
         protected Vector2 World(float x, float y) => new(x + Side / 2, y);
@@ -210,7 +210,7 @@ namespace Okey.Game
         {
             if (Moving) return;
             if (On) { if (Run.CanCash) StartCoroutine(Close(true)); return; }
-            if (!Take(Bet, Bet)) return;
+            if (!Take(Bet * 100L, Bet)) return;
             stake = Bet;
             Run = Deal();
             On = true;
@@ -223,7 +223,7 @@ namespace Okey.Game
         {
             base.Refresh();
             if (!On) Face(Go, "BAŞLA", "2FA84A", !Moving);
-            else if (Run.CanCash) Face(Go, $"ÇEKİL\n<size=24>{ScreenKit.Cash(Quick.Prize(Run.Factor, Bet))}</size>", "F0901A", !Moving);
+            else if (Run.CanCash) Face(Go, $"ÇEKİL\n<size=24>{ScreenKit.Coins(Quick.Prize(Run.Factor, Bet))}</size>", "F0901A", !Moving);
             else Face(Go, Hint, "3A3560", false);
             if (!score) return;
             score.anchoredPosition = new Vector2(0, -H / 2 + (Second.gameObject.activeSelf ? 364 : 296));
@@ -266,7 +266,7 @@ namespace Okey.Game
             if (!On || Run == null || Run.Over) return;
             On = false;
             if (Run.CanCash) { int f = Run.Cash(); Wallet.Win(Id, Quick.Prize(f, stake), f); }
-            else Wallet.Undo(Id, stake);
+            else Wallet.Undo(Id, stake * 100L);
         }
     }
 

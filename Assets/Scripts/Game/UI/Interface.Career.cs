@@ -19,6 +19,10 @@ namespace Okey.Game
         internal static string Cash(long amount) =>
             "$" + amount.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"));
 
+        /// <summary>Sent olarak verilen para: 20 → $0,20; tam dolarda küsurat yazılmaz.</summary>
+        internal static string Coins(long cents) => cents % 100 == 0 ? Cash(cents / 100)
+            : "$" + (cents / 100m).ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"));
+
         // El yazısı satırı: sığmazsa kesilmek yerine küçülür.
         Text CareerLine(Transform p, string text, float y, int size, float width, string ink = NotebookInk,
             FontStyle style = FontStyle.Normal, TextAnchor align = TextAnchor.MiddleCenter, float x = 24)
@@ -153,14 +157,28 @@ namespace Okey.Game
             careerRoot = careerCard = careerPage = careerBar = machineBar = alarm = null;
             machine = null;
             careerFade = null;
-            careerBook = false;
+            careerBook = careerCheat = false;
+        }
+
+        bool finale;
+        internal bool NoticeShown => friendNotice && friendNotice.gameObject.activeInHierarchy;
+        /// <summary>Büyük final sırasında köşedeki kartlar gizlenir.</summary>
+        internal void FinaleHud(bool on)
+        {
+            finale = !on;
+            // Arkadaştan gelen kutu finali bölmez, bitince görünür.
+            if (friendNotice) { friendNotice.gameObject.SetActive(on); friendNoticeUntil = Time.unscaledTime + 6.5f; }
+            CloseCareerPage();
+            VenueHud(null);
+            toast.transform.parent.gameObject.SetActive(false);
+            CareerHud();
         }
 
         internal void CareerHud()
         {
             if (!careerCard) return;
             var s = CareerMode.State;
-            careerCard.gameObject.SetActive(!CareerMode.AtTable && s.Running && !DecorEditor.Current);
+            careerCard.gameObject.SetActive(!CareerMode.AtTable && s.Running && !DecorEditor.Current && !finale);
             careerDay.text = (s.Free ? $"{s.Data.day + 1}. gün" : $"{s.Week}. hafta") + $"  ·  {s.DayName}  ·  {s.Clock}";
             careerFame.text = s.NextTitleFame == 0 ? $"{s.TitleName}  ·  Ün {s.Fame}" : $"{s.TitleName}  ·  Ün {s.Fame} / {s.NextTitleFame}";
             careerMoney.text = s.Chips > 0 ? "Fiş " + Cash(s.Chips) : "Cebinde " + Cash(s.Money);
@@ -220,7 +238,7 @@ namespace Okey.Game
 
         internal void CloseCareerPage()
         {
-            careerBook = false;
+            careerBook = careerCheat = false;
             if (!careerPage) return;
             careerPage.gameObject.SetActive(false);
             UnityEngine.Object.Destroy(careerPage.gameObject);

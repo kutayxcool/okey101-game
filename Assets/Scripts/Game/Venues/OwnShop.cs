@@ -539,53 +539,7 @@ namespace Okey.Game
             {
                 float drop = .62f;
                 bool bar = top.z < DecorPlan.HallEnd && top.y < Top;
-                switch (style)
-                {
-                    case 0:
-                        Disc(g, top + P(0, -.012f, 0), .09f, .024f, 0xd8d2c0);
-                        Disc(g, top + P(0, -drop / 2, 0), .010f, drop, 0x1c1a18);
-                        Put(g, "Duy", socket = socket ? socket : Turned(new Vector2(0, 62), new Vector2(12, 60), new Vector2(20, 44), new Vector2(20, 4), new Vector2(0, 0)), metal.M, top + P(0, -drop - .06f, 0));
-                        Put(g, "Ampul", bulb = bulb ? bulb : Turned(new Vector2(0, 0), new Vector2(15, 0), new Vector2(17, -22), new Vector2(31, -52), new Vector2(31, -72), new Vector2(18, -94), new Vector2(0, -100)), glow, top + P(0, -drop - .06f, 0));
-                        break;
-                    case 1:
-                    {
-                        var t = Root(g, "Sarkıt");
-                        Pendant(t, top, drop - .1f, 0x010203);
-                        Swap(t, Finish(0x010203, .6f), metal.M);
-                        if (Dark) { Swap(t, Shapes.Paint(0xf7e6bd, true), Finish(0xe6ddc8, .4f)); Swap(t, Shapes.Paint(0xffefc4, true), glow); }
-                        break;
-                    }
-                    case 2:
-                        Put(g, "Rozet", rosette = rosette ? rosette : Turned(new Vector2(0, 0), new Vector2(70, 0), new Vector2(66, -12), new Vector2(24, -34), new Vector2(0, -36)), metal.M, top);
-                        Put(g, "Çubuk", Tube(new[] { top, top + P(0, -drop, 0) }, .009f, 8), metal.M);
-                        Put(g, "Yaka", collar = collar ? collar : Turned(new Vector2(0, 60), new Vector2(18, 58), new Vector2(34, 30), new Vector2(58, 10), new Vector2(60, 0), new Vector2(0, 0)), metal.M, top + P(0, -drop - .03f, 0));
-                        Ball(g, top + P(0, -drop - .15f, 0), Vector3.one * .27f, 0xfff4dc, true).GetComponent<Renderer>().sharedMaterial = Dark ? Finish(0xe8e2d4, .7f) : Shapes.Paint(0xfff0d2, true);
-                        break;
-                    case 3:
-                        Disc(g, top + P(0, -.015f, 0), .09f, .03f, 0x3a2a1c);
-                        Disc(g, top + P(0, -drop / 2, 0), .012f, drop, 0x2a2018);
-                        Put(g, "Sepet", Basket(), metal.M, top + P(0, -drop - .24f, 0));
-                        Ball(g, top + P(0, -drop - .12f, 0), Vector3.one * .1f, 0xffefc4, true).GetComponent<Renderer>().sharedMaterial = glow;
-                        break;
-                    case 4:
-                    {
-                        // Cami kandili: üç zincir, geniş ağızlı renkli cam, altın bilezikler.
-                        var c = top + P(0, -drop - .16f, 0);
-                        Put(g, "Cam", kandil = kandil ? kandil : Lathe(new Vector2(0, -130), new Vector2(26, -128), new Vector2(34, -112), new Vector2(82, -70), new Vector2(104, -20), new Vector2(86, 34), new Vector2(66, 62), new Vector2(98, 118), new Vector2(94, 118), new Vector2(60, 62)), metal.M, c);
-                        foreach (var (y, rr) in new[] { (.118f, .098f), (.062f, .068f), (-.02f, .106f), (-.112f, .036f) }) Put(g, "Bilezik", Tube(Arc(c + P(0, y, 0), rr, 0, 345, 23), .006f, 6, true), Gold);
-                        for (int i = 0; i < 3; i++) { var q = Quaternion.Euler(0, i * 120, 0) * P(0, 0, .1f); Line(g, c + P(q.x, .118f, q.z), top + P(0, -.03f, 0), .006f, 0xb98d45); }
-                        Put(g, "Rozet", rosette = rosette ? rosette : Turned(new Vector2(0, 0), new Vector2(70, 0), new Vector2(66, -12), new Vector2(24, -34), new Vector2(0, -36)), Gold, top);
-                        Line(g, c + P(0, -.13f, 0), c + P(0, -.24f, 0), .010f, 0xb01c24);
-                        break;
-                    }
-                    default:
-                        // Avize ağırdır: iki yerden birine kurulur, ötekinde küçüğü asılır.
-                        var chandelier = Root(g, "Avize yeri");
-                        Chandelier(chandelier, top, bar ? .5f : .72f, bar || n % 2 == 1 ? .24f : .42f, 5 + n);
-                        Swap(chandelier, Gold, metal.M);
-                        if (Dark) { Swap(chandelier, Shapes.Paint(0xfff0cc, true), glow); Swap(chandelier, Shapes.Paint(0xfff3d6, true), Finish(0xf6ead4, .96f, .15f)); }
-                        break;
-                }
+                Fixture(g, style, top, drop, metal, glow, Dark, bar, n);
                 if (!Dark)
                 {
                     var tint = Color.Lerp(new Color(1, .84f, .62f), Dye.Rgb(Hue(A)), style == 4 ? .22f : 0);
@@ -593,6 +547,58 @@ namespace Okey.Game
                     Lamps.Add(Lamp(g, top + P(0, -drop - .22f, 0), power, tint, Cafe ? 5.7f : 6.4f));
                 }
                 n++;
+            }
+        }
+
+        /// <summary>Verilen noktadan sarkan tek lamba. small: avize yeri dar.</summary>
+        internal static void Fixture(Transform g, int style, Vector3 top, float drop, Dye metal, Material glow, bool dark, bool small, int n)
+        {
+            switch (style)
+            {
+                case 0:
+                    Disc(g, top + P(0, -.012f, 0), .09f, .024f, 0xd8d2c0);
+                    Disc(g, top + P(0, -drop / 2, 0), .010f, drop, 0x1c1a18);
+                    Put(g, "Duy", socket = socket ? socket : Turned(new Vector2(0, 62), new Vector2(12, 60), new Vector2(20, 44), new Vector2(20, 4), new Vector2(0, 0)), metal.M, top + P(0, -drop - .06f, 0));
+                    Put(g, "Ampul", bulb = bulb ? bulb : Turned(new Vector2(0, 0), new Vector2(15, 0), new Vector2(17, -22), new Vector2(31, -52), new Vector2(31, -72), new Vector2(18, -94), new Vector2(0, -100)), glow, top + P(0, -drop - .06f, 0));
+                    break;
+                case 1:
+                {
+                    var t = Root(g, "Sarkıt");
+                    Pendant(t, top, drop - .1f, 0x010203);
+                    Swap(t, Finish(0x010203, .6f), metal.M);
+                    if (dark) { Swap(t, Shapes.Paint(0xf7e6bd, true), Finish(0xe6ddc8, .4f)); Swap(t, Shapes.Paint(0xffefc4, true), glow); }
+                    break;
+                }
+                case 2:
+                    Put(g, "Rozet", rosette = rosette ? rosette : Turned(new Vector2(0, 0), new Vector2(70, 0), new Vector2(66, -12), new Vector2(24, -34), new Vector2(0, -36)), metal.M, top);
+                    Put(g, "Çubuk", Tube(new[] { top, top + P(0, -drop, 0) }, .009f, 8), metal.M);
+                    Put(g, "Yaka", collar = collar ? collar : Turned(new Vector2(0, 60), new Vector2(18, 58), new Vector2(34, 30), new Vector2(58, 10), new Vector2(60, 0), new Vector2(0, 0)), metal.M, top + P(0, -drop - .03f, 0));
+                    Ball(g, top + P(0, -drop - .15f, 0), Vector3.one * .27f, 0xfff4dc, true).GetComponent<Renderer>().sharedMaterial = dark ? Finish(0xe8e2d4, .7f) : Shapes.Paint(0xfff0d2, true);
+                    break;
+                case 3:
+                    Disc(g, top + P(0, -.015f, 0), .09f, .03f, 0x3a2a1c);
+                    Disc(g, top + P(0, -drop / 2, 0), .012f, drop, 0x2a2018);
+                    Put(g, "Sepet", Basket(), metal.M, top + P(0, -drop - .24f, 0));
+                    Ball(g, top + P(0, -drop - .12f, 0), Vector3.one * .1f, 0xffefc4, true).GetComponent<Renderer>().sharedMaterial = glow;
+                    break;
+                case 4:
+                {
+                    // Cami kandili: üç zincir, geniş ağızlı renkli cam, altın bilezikler.
+                    var c = top + P(0, -drop - .16f, 0);
+                    Put(g, "Cam", kandil = kandil ? kandil : Lathe(new Vector2(0, -130), new Vector2(26, -128), new Vector2(34, -112), new Vector2(82, -70), new Vector2(104, -20), new Vector2(86, 34), new Vector2(66, 62), new Vector2(98, 118), new Vector2(94, 118), new Vector2(60, 62)), metal.M, c);
+                    foreach (var (y, rr) in new[] { (.118f, .098f), (.062f, .068f), (-.02f, .106f), (-.112f, .036f) }) Put(g, "Bilezik", Tube(Arc(c + P(0, y, 0), rr, 0, 345, 23), .006f, 6, true), Gold);
+                    for (int i = 0; i < 3; i++) { var q = Quaternion.Euler(0, i * 120, 0) * P(0, 0, .1f); Line(g, c + P(q.x, .118f, q.z), top + P(0, -.03f, 0), .006f, 0xb98d45); }
+                    Put(g, "Rozet", rosette = rosette ? rosette : Turned(new Vector2(0, 0), new Vector2(70, 0), new Vector2(66, -12), new Vector2(24, -34), new Vector2(0, -36)), Gold, top);
+                    Line(g, c + P(0, -.13f, 0), c + P(0, -.24f, 0), .010f, 0xb01c24);
+                    break;
+                }
+                default:
+                    // Avize ağırdır: iki yerden birine kurulur, ötekinde küçüğü asılır.
+                    var chandelier = Root(g, "Avize yeri");
+                    Chandelier(chandelier, top, small ? .5f : .72f, small || n % 2 == 1 ? .24f : .42f, 5 + n);
+                    Swap(chandelier, Gold, metal.M);
+                    if (dark) { Swap(chandelier, Shapes.Paint(0xfff0cc, true), glow); Swap(chandelier, Shapes.Paint(0xfff3d6, true), Finish(0xf6ead4, .96f, .15f)); }
+                    break;
             }
         }
         static Mesh socket, bulb, rosette, collar, kandil, basket;

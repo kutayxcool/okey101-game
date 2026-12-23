@@ -50,7 +50,7 @@ namespace Okey.Game
         {
             if (On && left > 0) return;
             if (On) { Leave(PlaneGame.At(time)); return; }
-            if (gone || !Take(Bet, Bet)) return;
+            if (gone || !Take(Bet * 100L, Bet)) return;
             stake = Bet;
             point = PlaneGame.Point(Luck);
             left = 0;
@@ -97,7 +97,7 @@ namespace Okey.Game
                     StartCoroutine(Gone(others[^1].who, now));
                     others.RemoveAt(others.Count - 1);
                 }
-                if (left == 0) Go.Label.text = $"ÇEKİL\n<size=24>{ScreenKit.Cash(Quick.Prize(Math.Max(100, now), stake))}</size>";
+                if (left == 0) Go.Label.text = $"ÇEKİL\n<size=24>{ScreenKit.Coins(Quick.Prize(Math.Max(100, now), stake))}</size>";
                 Paint(1);
                 yield return null;
             }
@@ -251,7 +251,7 @@ namespace Okey.Game
 
         protected override void Press()
         {
-            if (balls >= 30 || !Take(Bet, Bet)) return;
+            if (balls >= 30 || !Take(Bet * 100L, Bet)) return;
             On = true;
             balls++;
             var path = PlinkoGame.Drop(size, Luck);
@@ -299,7 +299,7 @@ namespace Okey.Game
             {
                 var s = slots[bin].rectTransform;
                 Sparks.Flash((Vector2)s.anchoredPosition + World(0, 0), slots[bin].color, gap * 2.4f);
-                if (factor >= 300) { Sparks.Coins((Vector2)s.anchoredPosition + World(0, 0), Mathf.Clamp(factor / 60, 5, 40), 900); Rise(World(s.anchoredPosition.x, s.anchoredPosition.y + 70), ScreenKit.Cash(prize), 54); }
+                if (factor >= 300) { Sparks.Coins((Vector2)s.anchoredPosition + World(0, 0), Mathf.Clamp(factor / 60, 5, 40), 900); Rise(World(s.anchoredPosition.x, s.anchoredPosition.y + 70), ScreenKit.Coins(prize), 54); }
                 StartCoroutine(Over(.24f, t => { if (s) s.anchoredPosition = new Vector2(s.anchoredPosition.x, Y(Rows) - 14 - 14 * Mathf.Sin(t * Mathf.PI)); }));
             }
             if (factor >= Big && balls == 0) yield return Celebrate(prize, factor);
@@ -416,14 +416,14 @@ namespace Okey.Game
             Part(high, x, bar / 2, !under);
             knob.anchoredPosition = new Vector2(x, 0);
             int f = DiceGame.Factor(chance);
-            facts.text = $"Zar <color=#FFD873>{(under ? chance : 100 - chance)}</color> sayısının {(under ? "altında" : "üstünde")} gelirse kazanırsın\n<size=24>Şans <color=#FFD873>%{chance}</color>    Çarpan <color=#8AF0A0>{ScreenKit.Times(f)}</color>    Kazanç <color=#8AF0A0>{ScreenKit.Cash(Quick.Prize(f, Bet))}</color></size>";
+            facts.text = $"Zar <color=#FFD873>{(under ? chance : 100 - chance)}</color> sayısının {(under ? "altında" : "üstünde")} gelirse kazanırsın\n<size=24>Şans <color=#FFD873>%{chance}</color>    Çarpan <color=#8AF0A0>{ScreenKit.Times(f)}</color>    Kazanç <color=#8AF0A0>{ScreenKit.Coins(Quick.Prize(f, Bet))}</color></size>";
         }
 
         internal override bool Busy => rolling;
 
         protected override void Press()
         {
-            if (rolling || !Take(Bet, Bet)) return;
+            if (rolling || !Take(Bet * 100L, Bet)) return;
             StartCoroutine(Roll());
         }
 
@@ -455,7 +455,7 @@ namespace Okey.Game
             if (won) Sparks.Wave(World(0, 40), Lime, 460);
             else { ScreenSound.Play("kaybet", .6f); Shake(5); }
             On = false;
-            if (won) { Hidden = 0; Sparks.Coins(World(0, -60), Mathf.Clamp(6 + factor / 80, 6, 40), 900); ScreenSound.Play("kazan0"); Rise(World(0, 120), "+" + ScreenKit.Cash(prize), 64); if (factor >= Big) yield return Celebrate(prize, factor); }
+            if (won) { Hidden = 0; Sparks.Coins(World(0, -60), Mathf.Clamp(6 + factor / 80, 6, 40), 900); ScreenSound.Play("kazan0"); Rise(World(0, 120), "+" + ScreenKit.Coins(prize), 64); if (factor >= Big) yield return Celebrate(prize, factor); }
             else yield return Wait(.12f);
             rolling = false;
             Refresh();
@@ -563,7 +563,7 @@ namespace Okey.Game
         protected override void Press()
         {
             if (On) { StartCoroutine(OpenAll()); return; }
-            if (!Take(Bet, Bet)) return;
+            if (!Take(Bet * 100L, Bet)) return;
             stake = Bet;
             On = true;
             opened = 0;
@@ -650,7 +650,7 @@ namespace Okey.Game
             Refresh();
             yield return Wait(.35f);
             int won = ScratchGame.Won(ticket);
-            Past(won < 0 ? "0" : ScreenKit.Cash((long)ScratchGame.Prizes[won] * stake).Replace(" TL", ""), won < 0 ? Rose : Lime);
+            Past(won < 0 ? "0" : ScreenKit.Cash((long)ScratchGame.Prizes[won] * stake), won < 0 ? Rose : Lime);
             if (won >= 0)
             {
                 for (int i = 0; i < 9; i++)
@@ -745,7 +745,8 @@ namespace Okey.Game
         void Put(int k)
         {
             if (On) return;
-            if (bets[k] + Bet > 50000 || Total + Bet > Wallet.Balance) { if (Total + Bet > Wallet.Balance) App.Short(Total + Bet); else App.Say("Bir dilime en çok 50.000 TL konur.", "FF9E94"); return; }
+            if (Total + Bet > Wallet.Balance) { App.Short((Total + Bet) * 100); return; }
+            if (bets[k] + Bet > SlotGame.MaxBet) { App.Say($"Bir dilime en çok {ScreenKit.Cash(SlotGame.MaxBet)} konur.", "FF9E94"); return; }
             bets[k] += Bet;
             ScreenSound.Play("klik", .8f, 1 + k * .05f);
             Refresh();
@@ -759,7 +760,7 @@ namespace Okey.Game
             {
                 long need = 0;
                 foreach (long b in before) need += b;
-                if (need > Wallet.Balance) { App.Short(need); return; }
+                if (need > Wallet.Balance) { App.Short(need * 100); return; }
                 before.CopyTo(bets, 0);
             }
             Refresh();
@@ -784,7 +785,7 @@ namespace Okey.Game
             if (On) return;
             long total = Total;
             if (total == 0) return;
-            if (!Take(total, Bet)) return;
+            if (!Take(total * 100, Bet)) return;
             bets.CopyTo(before, 0);
             StartCoroutine(Turn(total));
         }
@@ -795,7 +796,7 @@ namespace Okey.Game
             Refresh();
             var t = WheelGame.Spin(Luck);
             long prize = WheelGame.Prize(t, bets);
-            int factor = (int)(prize * 100 / total);
+            int factor = (int)(prize / total);
             Hidden = prize;
             Give(prize, factor);
             // Önce güçlenme kutusu döner.

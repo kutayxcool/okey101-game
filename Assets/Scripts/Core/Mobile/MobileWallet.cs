@@ -17,6 +17,7 @@ namespace Okey.Core.Mobile
     public sealed class WalletData
     {
         public long balance;                               // uygulamadaki para
+        public int cents, dayCents;                        // dolara tamamlanmayan sentler (0-99): bakiyede ve günün netinde
         public long bonus, bonusLeft;                      // kilitli hoş geldin bonusu ve açılması için oynanacak tutar
         public bool welcomed;
         public long wagered, won, deposited, withdrawn;
@@ -34,12 +35,13 @@ namespace Okey.Core.Mobile
 
     /// <summary>
     /// Mobil kumar uygulamasının hesabı. Kariyerde para bankadan yatırılır ve geri çekilir; ana menüde purse verilir,
-    /// oyunlar doğrudan oyuncunun kasasıyla oynanır.
+    /// oyunlar doğrudan oyuncunun kasasıyla oynanır. Bir dolarlık bahsin küsuratı kaybolmasın diye turların bedeli ve
+    /// kazancı sent olarak işlenir; yatırma, çekme, ödüller ve sayaçlar tam dolardır.
     /// </summary>
     public sealed class MobileWallet
     {
         public const int Games = 24;
-        public const int WelcomeCap = 5000, WelcomeTurnover = 20, MinDeposit = 100;
+        public const int WelcomeCap = 5000, WelcomeTurnover = 20, MinDeposit = 1;
         public static readonly string[] Levels = { "Bronz", "Gümüş", "Altın", "Platin", "Elmas" };
         public static readonly long[] LevelAt = { 0, 250000, 1000000, 5000000, 25000000 };
         public static readonly int[] CashbackRate = { 2, 4, 6, 8, 10 };    // dünkü net kaybın yüzdesi
@@ -72,7 +74,24 @@ namespace Okey.Core.Mobile
         /// <summary>Kasayla doğrudan oynanır; yatırma, çekme yoktur.</summary>
         public bool Direct => read != null;
         public long Balance => Direct ? read() : Data.balance;
-        void Move(long amount) { if (Direct) add(amount); else Data.balance = Math.Max(0, Data.balance + amount); }
+        /// <summary>Oynanabilir paranın tamamı, sent olarak.</summary>
+        public long Cents => Balance * 100 + Data.cents;
+
+        void Move(long cents)
+        {
+            long whole = Carry(ref Data.cents, cents);
+            if (whole == 0) return;
+            if (Direct) add(whole);
+            else Data.balance = Math.Max(0, Data.balance + whole);
+        }
+
+        // Senti küsurata ekler, taşan ya da eksilen tam doları verir.
+        static long Carry(ref int rest, long cents)
+        {
+            long all = rest + cents, whole = all >= 0 ? all / 100 : (all - 99) / 100;
+            rest = (int)(all - whole * 100);
+            return whole;
+        }
 
         public int Level
         {
@@ -111,45 +130,47 @@ namespace Okey.Core.Mobile
         /// <summary>Bu tur bonusu açtıysa hesaba geçen tutar.</summary>
         public long Unlocked { get; private set; }
 
-        /// <summary>Bahsi hesaptan alır. Para yetmiyorsa hiçbir şey olmaz.</summary>
-        public bool Bet(int game, long cost, int stake)
+        /// <summary>Turun bedelini (sent) hesaptan alır. Para yetmiyorsa hiçbir şey olmaz.</summary>
+        public bool Bet(int game, long cents, int stake)
         {
             Unlocked = 0;
-            if (cost <= 0 || cost > Balance) return false;
-            Move(-cost);
+            if (cents <= 0 || cents > Cents) return false;
+            long cost = cents / 100;
+            Move(-cents);
             Data.wagered += cost;
-            Data.dayNet -= cost;
+            Data.dayNet += Carry(ref Data.dayCents, -cents);
             Data.rounds++;
             Data.plays[game]++;
             Data.bets[game] = stake;
             if (Data.bonus > 0 && (Data.bonusLeft -= cost) <= 0)
             {
                 Unlocked = Data.bonus;
-                Move(Unlocked);
+                Move(Unlocked * 100);
                 Data.bonus = Data.bonusLeft = 0;
             }
             return true;
         }
 
-        /// <summary>Turun kazancını yatırır. factor: ana bahsin yüzde bir katı.</summary>
-        public void Win(int game, long prize, int factor)
+        /// <summary>Turun kazancını (sent) yatırır. factor: ana bahsin yüzde bir katı.</summary>
+        public void Win(int game, long cents, int factor)
         {
-            if (prize <= 0) return;
-            Move(prize);
+            if (cents <= 0) return;
+            long prize = cents / 100;
+            Move(cents);
             Data.won += prize;
-            Data.dayNet += prize;
+            Data.dayNet += Carry(ref Data.dayCents, cents);
             if (prize > Data.best) { Data.best = prize; Data.bestGame = game; Data.bestFactor = factor; }
             if (factor < 5000 && prize < 100000) return;
             Data.mine.Insert(0, new BigWin { who = "Sen", game = game, factor = factor, prize = prize, mine = true });
             if (Data.mine.Count > 12) Data.mine.RemoveAt(12);
         }
 
-        /// <summary>Henüz sonucu belli olmayan tur bozuldu (uygulama kapandı): bahis geri verilir.</summary>
-        public void Undo(int game, long cost)
+        /// <summary>Henüz sonucu belli olmayan tur bozuldu (uygulama kapandı): bahis (sent) geri verilir.</summary>
+        public void Undo(int game, long cents)
         {
-            Move(cost);
-            Data.wagered = Math.Max(0, Data.wagered - cost);
-            Data.dayNet += cost;
+            Move(cents);
+            Data.wagered = Math.Max(0, Data.wagered - cents / 100);
+            Data.dayNet += Carry(ref Data.dayCents, cents);
         }
 
         /// <summary>Yeni gün: dünkü net kaybın seviyeye göre bir kısmı iade olarak bekler.</summary>
@@ -159,7 +180,7 @@ namespace Okey.Core.Mobile
             long back = Data.day >= 0 && Data.dayNet < 0 ? -Data.dayNet * CashbackRate[Level] / 100 : 0;
             Data.cashback += back;
             Data.day = day;
-            Data.dayNet = 0;
+            Data.dayNet = Data.dayCents = 0;
             return back;
         }
 
@@ -167,7 +188,7 @@ namespace Okey.Core.Mobile
         {
             long back = Data.cashback;
             Data.cashback = 0;
-            if (back > 0) Move(back);
+            if (back > 0) Move(back * 100);
             return back;
         }
 
@@ -181,7 +202,7 @@ namespace Okey.Core.Mobile
             Data.wheelDay = Data.day;
             int slot = wheelOdds.Pick(luck);
             prize = WheelPrize(slot);
-            Move(prize);
+            Move(prize * 100);
             return slot;
         }
 

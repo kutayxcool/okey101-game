@@ -108,7 +108,7 @@ namespace Okey.Core.Career
 
         // ---------- Makineler ----------
 
-        public static readonly int[] MachineBets = { 1000, 2500, 5000, 10000 };
+        public static readonly int[] MachineBets = { 1, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000 };
 
         /// <summary>Makineye para atar: bahis cepten çıkar, bir dakika geçer.</summary>
         public bool PayMachine(int bet, int minutes = 1)
@@ -120,10 +120,15 @@ namespace Okey.Core.Career
             return true;
         }
 
-        /// <summary>Makinenin ödediği. Makineler ün kazandırmaz; kazanma oranına da yazılmaz.</summary>
-        public void CollectMachine(int bet, int prize)
+        /// <summary>
+        /// Makinenin ödediği, sent olarak. Dolara tamamlanmayan bozukluk (Data.coins) sonraki ödemelerle birleşir.
+        /// Makineler ün kazandırmaz; kazanma oranına da yazılmaz.
+        /// </summary>
+        public void CollectMachine(int bet, long cents)
         {
-            Purse += Math.Max(0, prize);
+            long all = Data.coins + Math.Max(0, cents), prize = all / 100;
+            Data.coins = (int)(all % 100);
+            Purse += prize;
             if (!InRisk) Note("Kumar makinesi");
             CountNight(prize - bet);
             if (prize > bet) Data.won += prize - bet;

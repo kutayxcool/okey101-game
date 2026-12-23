@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using NUnit.Framework;
 using Okey.Core.Career;
+using Okey.Core.Casino;
 using Okey.Core.Mobile;
 
 namespace Okey.Tests
@@ -77,10 +78,74 @@ namespace Okey.Tests
         [Test]
         public void SlotCostsFollowTheBet()
         {
-            Assert.That(SlotGame.Cost(BuyKind.None, 100), Is.EqualTo(100));
-            Assert.That(SlotGame.Cost(BuyKind.Ante, 100), Is.EqualTo(125));
-            Assert.That(SlotGame.Cost(BuyKind.Free, 200), Is.EqualTo(20000));
-            Assert.That(SlotGame.Cost(BuyKind.Super, 50000), Is.EqualTo(25000000));
+            Assert.That(SlotGame.Cost(BuyKind.None, 100), Is.EqualTo(10000), "bedel sent olarak");
+            Assert.That(SlotGame.Cost(BuyKind.Ante, 1), Is.EqualTo(125), "bir dolarda da yüzde yirmi beş");
+            Assert.That(SlotGame.Cost(BuyKind.Free, 200), Is.EqualTo(2000000));
+            Assert.That(SlotGame.Cost(BuyKind.Super, 50000), Is.EqualTo(2500000000));
+        }
+
+        /// <summary>En küçük bahiste de pay aynıdır: küsurat ne yutulur ne de fazladan verilir.</summary>
+        [Test]
+        public void OneDollarPaysTheSameShare()
+        {
+            Assert.That(SlotGame.MinBet, Is.EqualTo(1));
+            var g = SlotLibrary.Create(0);
+            var luck = new Luck(77);
+            var w = new MobileWallet(new WalletData { balance = 5000 });
+            long expected = w.Cents;
+            int small = 0;
+            for (int i = 0; i < 3000; i++)
+            {
+                var r = g.Play(luck, BuyKind.None, true);
+                Assert.That(r.Prize(1) * 1000, Is.EqualTo(r.Prize(1000)));
+                Assert.That(w.Bet(0, SlotGame.Cost(BuyKind.None, 1), 1), Is.True);
+                w.Win(0, r.Prize(1), (int)r.Pay);
+                expected += r.Pay - 100;
+                Assert.That(w.Cents, Is.EqualTo(expected));
+                Assert.That(w.Data.cents, Is.InRange(0, 99));
+                if (r.Pay % 100 != 0) small++;
+            }
+            Assert.That(small, Is.GreaterThan(100), "küsuratlı kazançlar da denendi");
+            Assert.That(w.Data.wagered, Is.EqualTo(3000));
+            Assert.That(w.Data.dayNet * 100 + w.Data.dayCents, Is.EqualTo(expected - 500000), "günün neti de sentine kadar tutar");
+        }
+
+        [Test]
+        public void CentsAddUpToDollars()
+        {
+            long purse = 1;
+            foreach (var w in new[] { new MobileWallet(new WalletData { balance = 1 }), new MobileWallet(new WalletData(), () => purse, a => purse += a) })
+            {
+                Assert.That(w.Bet(0, 125, 1), Is.False, "bir dolarla artırılmış bahis oynanmaz");
+                Assert.That(w.Bet(0, 100, 1), Is.True);
+                w.Win(0, 20, 20);
+                Assert.That((w.Balance, w.Cents), Is.EqualTo((0L, 20L)));
+                Assert.That(w.Bet(0, 100, 1), Is.False);
+                w.Win(0, 285, 285);
+                Assert.That((w.Balance, w.Cents), Is.EqualTo((3L, 305L)));
+                Assert.That(w.Bet(0, 125, 1), Is.True);
+                Assert.That((w.Balance, w.Cents), Is.EqualTo((1L, 180L)));
+                w.Undo(0, 125);
+                Assert.That(w.Cents, Is.EqualTo(305));
+            }
+            Assert.That(purse, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void OneDollarBlackjackKeepsItsHalves()
+        {
+            // Canlı yirmibir sentle oynar: 1 dolarlık elde doğal 21, 2,50 dolar döndürür.
+            for (int seed = 0; seed < 400; seed++)
+            {
+                var g = new Blackjack(new Random(seed), 100);
+                g.SetBank(0, 100);
+                g.PlaceBet(0, 100);
+                g.Deal();
+                if (g.Stage != BjStage.Settled || g.Hands(0)[0].Outcome != BjOutcome.Blackjack) continue;
+                Assert.That(g.Bank(0), Is.EqualTo(250));
+                return;
+            }
+            Assert.Fail("doğal 21 gelmedi");
         }
 
         [Test]
@@ -142,7 +207,7 @@ namespace Okey.Tests
 
         [Test]
         public void PlaneIsFairWhereverYouLeave([Values(110, 200, 1000)] int leave) =>
-            Fair("Uçak", leave, l => PlaneGame.Prize(leave, PlaneGame.Point(l), 100) / 100.0, leave == 1000 ? .03 : .015);
+            Fair("Uçak", leave, l => PlaneGame.Prize(leave, PlaneGame.Point(l), 1) / 100.0, leave == 1000 ? .03 : .015);
 
         [Test]
         public void PlaneClockMatchesFactor()
@@ -198,7 +263,7 @@ namespace Okey.Tests
         public void WheelReturnsTheSameOnEverySlice([Range(0, WheelGame.Kinds - 1)] int kind)
         {
             var bets = new long[WheelGame.Kinds];
-            bets[kind] = 100;
+            bets[kind] = 1;
             Assert.That(Mean(12, 250000, l => WheelGame.Prize(WheelGame.Spin(l), bets) / 100.0), Is.EqualTo(.965).Within(.03));
             var n = new int[WheelGame.Kinds];
             foreach (int k in WheelGame.Ring) n[k]++;
@@ -227,10 +292,10 @@ namespace Okey.Tests
             Assert.That(w.Deposit(2000), Is.EqualTo(2000));
             Assert.That(w.Deposit(2000), Is.Zero, "yalnız ilk yatırışta");
             Assert.That(w.Balance, Is.EqualTo(4000));
-            Assert.That(w.Bet(0, 5000, 5000), Is.False, "hesapta olandan fazlası oynanmaz");
-            for (int i = 0; i < 39; i++) { Assert.That(w.Bet(0, 1000, 1000), Is.True); w.Win(0, 1000, 100); }
+            Assert.That(w.Bet(0, 500000, 5000), Is.False, "hesapta olandan fazlası oynanmaz");
+            for (int i = 0; i < 39; i++) { Assert.That(w.Bet(0, 100000, 1000), Is.True); w.Win(0, 100000, 100); }
             Assert.That(w.Unlocked, Is.Zero);
-            w.Bet(0, 1000, 1000);
+            w.Bet(0, 100000, 1000);
             Assert.That(w.Unlocked, Is.EqualTo(2000));
             Assert.That(w.Balance, Is.EqualTo(5000));
             Assert.That(w.Data.plays[0], Is.EqualTo(40));
@@ -242,7 +307,7 @@ namespace Okey.Tests
             var w = new MobileWallet(new WalletData());
             w.NewDay(0);
             w.Deposit(10000);
-            w.Bet(3, 10000, 10000);
+            w.Bet(3, 1000000, 10000);
             Assert.That(w.NewDay(0), Is.Zero);
             Assert.That(w.NewDay(1), Is.EqualTo(200), "Bronz %2");
             Assert.That(w.TakeCashback(), Is.EqualTo(200));
@@ -260,10 +325,10 @@ namespace Okey.Tests
         {
             var w = new MobileWallet(new WalletData { balance = 100000000 });
             Assert.That(w.Level, Is.Zero);
-            for (int i = 0; i < 5; i++) w.Bet(0, 50000, 50000);
+            for (int i = 0; i < 5; i++) w.Bet(0, 5000000, 50000);
             Assert.That(w.Level, Is.EqualTo(1));
             Assert.That(w.ToNextLevel, Is.EqualTo(750000));
-            w.Win(2, 5000000, 10000);
+            w.Win(2, 500000000, 10000);
             Assert.That(w.Data.mine.Count, Is.EqualTo(1));
             Assert.That(w.Winners(10)[0].mine, Is.True);
             Assert.That(w.Winners(10).Count, Is.EqualTo(10));
@@ -275,8 +340,8 @@ namespace Okey.Tests
             long purse = 1000;
             var w = new MobileWallet(new WalletData(), () => purse, a => purse += a);
             Assert.That(w.Deposit(500), Is.Zero);
-            Assert.That(w.Bet(0, 400, 400), Is.True);
-            w.Win(0, 900, 225);
+            Assert.That(w.Bet(0, 40000, 400), Is.True);
+            w.Win(0, 90000, 225);
             Assert.That(purse, Is.EqualTo(1500));
             Assert.That(w.Withdraw(500), Is.Zero);
         }

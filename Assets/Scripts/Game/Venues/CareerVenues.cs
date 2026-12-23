@@ -9,8 +9,8 @@ namespace Okey.Game
     // masasında oyun. Kurallar Okey.Core.Career.Venue'dedir.
     internal sealed class CareerVenues : MonoBehaviour
     {
-        // Kurulmuş bir mekân: kıraathane sokakta, kahvehane meydandadır.
-        sealed class Site { public Venue V; public OwnShop Shop; public OwnService Service; }
+        // Kurulmuş bir mekân: kıraathane sokakta, kahvehane meydanda, kumarhane Fener Burnu'ndadır.
+        sealed class Site { public Venue V; public OwnShop Shop; public OwnService Service; public Palace House; public PalaceWork Work; }
 
         CareerRunner runner;
         CareerState S => CareerMode.State;
@@ -18,14 +18,16 @@ namespace Okey.Game
         readonly Dictionary<VenueKind, Site> sites = new();
         /// <summary>Bulunulan semtteki mekânımız; yoksa null.</summary>
         internal OwnShop Shop => sites.TryGetValue(KindAt(S.Place), out var s) ? s.Shop : null;
+        internal Palace House => sites.TryGetValue(KindAt(S.Place), out var s) ? s.House : null;
+        internal PalaceWork Work => sites.TryGetValue(KindAt(S.Place), out var s) ? s.Work : null;
         internal OwnService Service => sites.TryGetValue(KindAt(S.Place), out var s) ? s.Service : null;
         readonly List<(Transform board, VenueKind kind)> boards = new();
         CareerTable table;                 // oyun kurulan masa: yeri ve oyunu her seferinde değişir
         int tableIndex = -1;
         DecorBody seat;
 
-        internal static VenueKind KindAt(CareerPlace place) => place == CareerPlace.Meydan ? VenueKind.Kahvehane : VenueKind.Kiraathane;
-        static bool Stands(VenueKind kind) => kind != VenueKind.Kahvehane || Meydan.Root; // semti kuruldu mu?
+        internal static VenueKind KindAt(CareerPlace place) => place switch { CareerPlace.Meydan => VenueKind.Kahvehane, CareerPlace.Fener => VenueKind.Kumarhane, _ => VenueKind.Kiraathane };
+        static bool Stands(VenueKind kind) => kind switch { VenueKind.Kahvehane => Meydan.Root, VenueKind.Kumarhane => Fener.Root, _ => true }; // semti kuruldu mu?
 
         internal void Init(CareerRunner owner)
         {
@@ -37,6 +39,12 @@ namespace Okey.Game
         /// <summary>Semt ilk kez kuruldu: oradaki mekânımız ya da satılık levhası yerine konur.</summary>
         internal void Arrived(CareerPlace place)
         {
+            if (place == CareerPlace.Fener)
+            {
+                Gate();
+                Boards();
+                Open(VenueKind.Kumarhane);
+            }
             if (place != CareerPlace.Meydan) return;
             Board(VenueKind.Kahvehane, 0, HouseRoom.Group(Meydan.Root, "Satılık", Vector3.zero), "devren kahvehane");
             Boards();
@@ -74,6 +82,25 @@ namespace Okey.Game
             act.Use = () => { if (!runner.Busy) Ui.VenueBuyPanel(kind, shop); };
         }
 
+        // Mühürlü sarayın kapısındaki satış ilanı.
+        void Gate()
+        {
+            var g = HouseRoom.Group(Fener.Root, "Satış ilanı", new(0, 0, .12f));
+            boards.Add((g, VenueKind.Kumarhane));
+            PlaceKit.Soft(g, new(0, 2.42f, 0), new(1.7f, .92f, .03f), .01f, PlaceKit.Finish(0xf4ecd8, .2f));
+            StreetKit.Sign(g, "SAHİBİNDEN", new(0, 2.66f, .02f), .17f, new Color(.55f, .08f, .1f), 180);
+            StreetKit.Sign(g, "deniz sarayı", new(0, 2.46f, .02f), .12f, new Color(.18f, .16f, .14f), 180);
+            StreetKit.Sign(g, Interface.Cash(VenueSpec.All[(int)VenueKind.Kumarhane].Price), new(0, 2.22f, .02f), .19f, new Color(.62f, .42f, .08f), 180);
+            var box = g.gameObject.AddComponent<BoxCollider>();
+            box.isTrigger = true;
+            box.center = new Vector3(0, 1.7f, .3f);
+            box.size = new Vector3(4.6f, 3.2f, .6f);
+            var act = g.gameObject.AddComponent<HouseInteractable>();
+            act.Prompt = "Satılık saraya bak";
+            StreetBuilder.SetLayer(g, StreetBuilder.Outside);
+            act.Use = () => { if (!runner.Busy) Ui.VenueBuyPanel(VenueKind.Kumarhane, 0); };
+        }
+
         void Boards()
         {
             foreach (var (b, kind) in boards) if (b) b.gameObject.SetActive(S.VenueOf(kind) == null);
@@ -101,6 +128,9 @@ namespace Okey.Game
                 yield return Ui.CareerFade(0, .8f);
                 runner.Hold(false);
                 Ui.Toast(v == null ? why : $"{v.Name} artık senin! Kapıdaki levhayı çevirince açılır. Telefonda “Mekânlarım” seni bekliyor.");
+                if (!S.FinaleReady) yield break;
+                yield return new WaitForSecondsRealtime(3.2f);
+                runner.Finale();
             }
         }
 
@@ -120,6 +150,14 @@ namespace Okey.Game
         {
             var v = S.VenueOf(kind);
             if (v == null || !Stands(kind)) return;
+            if (kind == VenueKind.Kumarhane)
+            {
+                var house = sites[kind] = new Site { V = v, House = Palace.Open(v) };
+                house.House.Life = PalaceLife.Begin(house.House);
+                house.Work = PalaceWork.Begin(house.House, runner);
+                EnsureTable();
+                return;
+            }
             var site = sites[kind] = new Site { V = v, Shop = OwnShop.Open(v) };
             site.Shop.Life = OwnLife.Begin(site.Shop);
             site.Shop.Life.Redress();
@@ -135,10 +173,17 @@ namespace Okey.Game
         {
             var site = v == null ? Here : sites.TryGetValue((VenueKind)v.D.kind, out var s) ? s : null;
             if (site == null) return;
-            site.Shop.Rebuild();
-            site.Shop.Blackout(site.V.Dark);
+            if (site.House) site.House.Rebuild();
+            else
+            {
+                site.Shop.Rebuild();
+                site.Shop.Blackout(site.V.Dark);
+            }
             Arranged(site);
         }
+
+        /// <summary>Mekânımızın önü: yerelinde +Z sokağa bakar.</summary>
+        internal Transform Stand(VenueKind kind) => sites.TryGetValue(kind, out var s) ? s.House ? s.House.transform : s.Shop.transform : null;
 
         Site Here => sites.TryGetValue(KindAt(S.Place), out var s) ? s : null;
 
@@ -146,6 +191,12 @@ namespace Okey.Game
         void Arranged(Site site)
         {
             site.V.SyncTables();
+            if (site.House)
+            {
+                site.House.Life.Rearrange();
+                site.Work.Bind();
+                return;
+            }
             site.Shop.Life.Rearrange();
             site.Service.Bind();
             if (site.Shop.TryGetComponent<OwnDen>(out var den)) den.Arrange();
@@ -157,16 +208,21 @@ namespace Okey.Game
         internal void Tick()
         {
             var eye = HouseMode.Root.InverseTransformPoint(HouseMode.Eye.transform.position);
-            foreach (var v in S.Venues) v.Present = KindAt(S.Place) == (VenueKind)v.D.kind && OwnShop.Holds(eye);
+            foreach (var v in S.Venues) v.Present = KindAt(S.Place) == (VenueKind)v.D.kind && (v.IsHouse ? Palace.Grounds(eye) : OwnShop.Holds(eye));
             S.RunVenues();
             foreach (var v in S.Venues) News(v);
             Supplies();
             var site = Here;
             if (site == null) { Ui.VenueHud(null); return; }
+            if (site.House)
+            {
+                Ui.VenueHud(site.V.Present && !CareerMode.AtTable && !runner.AtWork ? site.V : null);
+                return;
+            }
             site.Shop.Blackout(site.V.Dark);
             if (site.Shop.Plate) site.Shop.Plate.Show(site.V.D.open);
             ShopRadio.Of(site.Shop);
-            Ui.VenueHud(site.V.Present && !CareerMode.AtTable ? site.V : null);
+            Ui.VenueHud(site.V.Present && !CareerMode.AtTable && !runner.AtWork ? site.V : null);
         }
 
         void News(Venue v)
@@ -194,8 +250,12 @@ namespace Okey.Game
                         break;
                     case VenueNews.Star: if (v.Present) { ScreenSound.Play("kazan1", .5f); Ui.Toast(text); } break;
                     case VenueNews.Den: if (v.Present || amount == 3) Ui.Toast(text); break;
+                    case VenueNews.House:
+                        if (sites.TryGetValue(VenueKind.Kumarhane, out var house) && house.Work) house.Work.News(amount, text);
+                        if (v.Present || amount is HouseNews.Robbery or HouseNews.Audit && S.Place == CareerPlace.Fener) Ui.Toast(text);
+                        break;
                 }
-                if (what is VenueNews.Trouble or VenueNews.Over or VenueNews.Closed or VenueNews.Match or VenueNews.Goal or VenueNews.Cup or VenueNews.Star or VenueNews.Den) Debug.Log($"OKEY mekân haberi {what} {text}");
+                if (what is VenueNews.Trouble or VenueNews.Over or VenueNews.Closed or VenueNews.Match or VenueNews.Goal or VenueNews.Cup or VenueNews.Star or VenueNews.Den or VenueNews.House) Debug.Log($"OKEY mekân haberi {what} {text}");
             }
         }
 
@@ -216,7 +276,7 @@ namespace Okey.Game
         {
             var site = Here;
             if (site == null || runner.Busy || !site.V.Present) return null;
-            return DecorEditor.Begin(new ShopSite(site.Shop, () => Arranged(site)), runner);
+            return DecorEditor.Begin(site.House ? new PalaceSite(site.House, () => Arranged(site)) : new ShopSite(site.Shop, () => Arranged(site)), runner);
         }
 
         // ---------- Kendi masanda oyun ----------

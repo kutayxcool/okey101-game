@@ -4,7 +4,7 @@ using static Okey.Game.Shapes;
 
 namespace Okey.Game
 {
-    internal enum FolkHands { Swing, Table, Tray, Work, Broom, Fold, Fist, Shove, Point }
+    internal enum FolkHands { Swing, Table, Tray, Work, Broom, Fold, Fist, Shove, Point, Sleeve, Chin, Up, Clap, Wide, Mic, Wand, Sax, Drum }
 
     // Ayakta duran, yürüyen, oturan ve taşıyan insan. Kökü iki ayağının arasıdır, +Z önüdür.
     // Kemikler her karede dinlenme duruşundan yeniden hesaplanır; birikmiş sapma olmaz.
@@ -134,6 +134,18 @@ namespace Okey.Game
 
         internal void Dress(int look) => Cosmetics.Apply(model, bones, look);
 
+        GameObject gown;
+        /// <summary>Gece elbisesi: parlak kumaş üst ve yere inen etek. Oturunca etek toplanır.</summary>
+        internal void Evening(int rgb)
+        {
+            var cloth = PlaceKit.Finish(rgb, .62f, .18f);
+            SalonDress.Top(model, cloth);
+            var skirt = PlaceKit.Put(Frame, "Etek", SalonDress.Skirt, cloth);
+            skirt.localScale = new Vector3(1, size, 1);
+            skirt.SetParent(hips, true);
+            gown = skirt.gameObject;
+        }
+
         /// <summary>Duruşu yerleştirir. speed: kökün o anki hızı (m/sn).</summary>
         internal void Tick(float dt, float speed)
         {
@@ -143,6 +155,7 @@ namespace Okey.Game
             phase = (phase + speed * dt / cycle) % 1;
             walk = Mathf.MoveTowards(walk, speed > .08f ? Mathf.Clamp01(speed / .7f) : 0, dt * 5);
             sit = Mathf.MoveTowards(sit, Sitting ? 1 : 0, dt / .75f);
+            if (gown && gown.activeSelf != sit < .25f) gown.SetActive(sit < .25f);
             float s = Mathf.SmoothStep(0, 1, sit), time = Time.time + seed, wave = phase * 2 * Mathf.PI;
 
             // Gövde: adımda alçalıp yükselir, ayakta ağırlık bir bacaktan ötekine geçer.
@@ -246,6 +259,54 @@ namespace Okey.Game
                 case FolkHands.Shove:
                     l = new(-.14f, 1.24f, .42f + .10f * Mathf.Sin(time * 8));
                     r = new(.14f, 1.26f, .42f + .10f * Mathf.Sin(time * 8 + 2.4f));
+                    break;
+                case FolkHands.Sleeve:                        // sağ el sol manşetin içine gider: hilecinin ele veren hareketi
+                    l = new(-.10f, .84f, .34f);
+                    r = new(-.03f + .035f * Mathf.Sin(time * 5.1f), .885f + .012f * Mathf.Sin(time * 6.7f), .335f);
+                    break;
+                case FolkHands.Chin:                          // düşünürken el çenede
+                    l = new(-.16f, .80f, .33f);
+                    r = new(.06f, Mathf.Lerp(1.40f, 1.12f, s) + .008f * Mathf.Sin(time * 1.9f), .19f);
+                    hintR = new(.5f, -1, .2f);
+                    break;
+                case FolkHands.Up:
+                    l = new(-.30f, 1.70f + .02f * Mathf.Sin(time * 6), .12f);
+                    r = new(.30f, 1.70f + .02f * Mathf.Sin(time * 6 + 1), .12f);
+                    hintL = new(-1, -.4f, -.1f);
+                    hintR = new(1, -.4f, -.1f);
+                    break;
+                case FolkHands.Clap:
+                {
+                    float gap = .035f + .11f * Mathf.Abs(Mathf.Sin(time * 8.4f)), y = Mathf.Lerp(1.16f, .98f, s);
+                    l = new(-gap, y, .36f);
+                    r = new(gap, y + .02f, .36f);
+                    break;
+                }
+                case FolkHands.Wide:                          // dansçının açılıp kapanan kolları
+                    l = new(-.62f - .10f * Mathf.Sin(Time.time * 2.1f), 1.32f + .30f * Mathf.Sin(Time.time * 2.1f), .10f);
+                    r = new(.62f + .10f * Mathf.Sin(Time.time * 2.1f), 1.32f - .30f * Mathf.Sin(Time.time * 2.1f), .10f);
+                    hintL = new(-.3f, -1, -.4f);
+                    hintR = new(.3f, -1, -.4f);
+                    break;
+                case FolkHands.Mic:
+                    l = new(-.38f - .10f * Mathf.Sin(time * .9f), 1.10f + .16f * Mathf.Sin(time * 1.3f), .28f);
+                    r = new(.07f, 1.40f, .20f);
+                    hintR = new(.8f, -1, -.1f);
+                    break;
+                case FolkHands.Wand:                          // sihirbazın havada çizdiği yaylar
+                    l = new(-.40f, 1.22f + .16f * Mathf.Sin(time * 1.7f), .30f);
+                    r = new(.34f + .16f * Mathf.Sin(time * 2.3f), 1.42f + .18f * Mathf.Sin(time * 1.7f + 1), .34f);
+                    hintL = new(-1, -.6f, 0);
+                    hintR = new(1, -.6f, 0);
+                    break;
+                case FolkHands.Sax:
+                    l = new(-.02f, 1.22f + .008f * Mathf.Sin(time * 8), .33f);
+                    r = new(.12f, .98f + .008f * Mathf.Sin(time * 7), .33f);
+                    hintR = new(.9f, -.8f, -.2f);
+                    break;
+                case FolkHands.Drum:                          // bageti sırayla iner
+                    l = new(-.20f, .92f + .10f * Mathf.Abs(Mathf.Sin(time * 4.4f)), .44f);
+                    r = new(.30f, 1.02f + .13f * Mathf.Abs(Mathf.Sin(time * 8.8f + .6f)), .42f);
                     break;
                 case FolkHands.Point:
                     l = new(-.24f, .84f, .06f);

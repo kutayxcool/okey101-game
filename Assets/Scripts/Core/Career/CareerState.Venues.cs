@@ -49,12 +49,19 @@ namespace Okey.Core.Career
             Note("Nakit");
             Data.money -= spec.Price;
             var data = new VenueData { kind = (int)kind, shop = shop, title = title, boughtDay = Data.day, day = Data.day, clock = Clock24, racketDay = Data.day + 5 };
+            if (kind == VenueKind.Kumarhane) { data.house.licence = Data.day + Venue.LicenceDays; data.rating = 55; }
             data.today.ratingWas = (int)data.rating;
             DecorShop.Furnish(data.decor, FirstTables(kind, spec.Shops[shop]), (int)kind);
             _ = Venues;
             Data.venues.Add(data);
             var v = new Venue(data, this, venueLuck);
             Note(v.Name);
+            if (kind == VenueKind.Kumarhane)
+            {
+                venues.Add(v);
+                AddFame(80);
+                return v;
+            }
             // Eski sahibinden kalan mal.
             data.stock[VenueMenu.Tea] = 72;
             data.stock[VenueMenu.Coffee] = data.stock[VenueMenu.Oralet] = data.stock[VenueMenu.Soda] = data.stock[VenueMenu.Gazoz] = 20;
@@ -67,6 +74,7 @@ namespace Okey.Core.Career
 
         static List<(float, float)> FirstTables(VenueKind kind, ShopSpec s)
         {
+            if (kind == VenueKind.Kumarhane) return new List<(float, float)>();
             float x = s.Split + 1.25f;
             if (kind == VenueKind.Kahvehane) return new List<(float, float)> { (x, -2.2f), (x + 2.9f, -2.2f), (x + 5.8f, -2.2f), (x + 1.4f, -5.4f), (x + 4.4f, -5.4f), (x + 7.4f, -5.4f) };
             return new List<(float, float)> { (x, -2.0f), (x + 2.6f, -3.6f), (x, -4.5f), (x + 2.6f, -6.2f) };
@@ -97,6 +105,22 @@ namespace Okey.Core.Career
                 string report = v.Report();
                 if (report != null) Receive(v.Name, report);
             }
+        }
+
+        /// <summary>Kıraathane, kahvehane ve kumarhane: üçü de oyuncunun.</summary>
+        public bool OwnsAll { get { foreach (VenueKind k in Enum.GetValues(typeof(VenueKind))) if (VenueOf(k) == null) return false; return true; } }
+        /// <summary>Büyük final bir kez kutlanır: üç mekân da alınınca.</summary>
+        public bool FinaleReady => OwnsAll && Data.finaleDay == 0;
+        public bool TakeFinale()
+        {
+            if (!FinaleReady) return false;
+            Data.finaleDay = Data.day + 1;
+            AddFame(100);
+            // Şehrin patronunun kalan borcu sorulmaz; oyun serbestçe sürer.
+            Data.phase = (int)CareerPhase.Free;
+            Data.owed = 0;
+            RecordScore();
+            return true;
         }
 
         public long VenueWorth { get { long n = 0; foreach (var v in Venues) n += v.Worth; return n; } }

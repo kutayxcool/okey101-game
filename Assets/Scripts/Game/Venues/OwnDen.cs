@@ -395,7 +395,7 @@ namespace Okey.Game
         }
 
         // Polis şapkası ve kemeri.
-        static void Cap(Folk f)
+        internal static void Cap(Folk f)
         {
             var head = f.Bone("Head");
             if (!head) return;

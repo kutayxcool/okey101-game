@@ -14,6 +14,7 @@ namespace Okey.Game
         static int[] picks = System.Array.Empty<int>();
         static int errors;
         static long cash = 5000000;
+        static int stake;                                  // 0: oyunun kendi ilk bahsi
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Launch()
@@ -30,6 +31,8 @@ namespace Okey.Game
                 part = bits[0];
                 if (bits.Length > 1) picks = System.Array.ConvertAll(bits[1].Split(','), int.Parse);
             }
+            int b = System.Array.IndexOf(args, "-okeyMobilBahis");
+            if (b >= 0 && b + 1 < args.Length) int.TryParse(args[b + 1], out stake);
             var runner = new GameObject("Mobil çekimleri");
             Object.DontDestroyOnLoad(runner);
             runner.AddComponent<HouseShotRunner>().StartCoroutine(Capture(System.Array.IndexOf(args, "-okeyMobilTel") >= 0));
@@ -87,6 +90,8 @@ namespace Okey.Game
             }
             var wallet = new MobileWallet(new WalletData(), () => cash, d => cash += d);
             wallet.NewDay(20000);
+            // -okeyMobilBahis N: bütün oyunlar bu bahisle açılır (en küçük bahsin küsurat denemesi).
+            for (int i = 0; i < wallet.Data.bets.Length; i++) wallet.Data.bets[i] = stake;
             var big = BigScreen.Open(wallet, null, () => { }, () => { }, phone ? 1620 : BigScreen.Width, phone ? 774 : BigScreen.Height);
             var app = big.App;
             yield return new WaitForSecondsRealtime(1);
@@ -109,7 +114,7 @@ namespace Okey.Game
                     app.Play(id);
                     var g = (SlotScreen)app.Game;
                     yield return new WaitForSecondsRealtime(.8f);
-                    long before = cash, rounds = wallet.Data.rounds;
+                    long before = wallet.Cents, rounds = wallet.Data.rounds;
                     if (part == "slot")
                     {
                         yield return Shot($"s{id:00}_0");
@@ -128,7 +133,7 @@ namespace Okey.Game
                         g.Try(picks.Length > 0 && id % 2 == 0 ? BuyKind.Free : BuyKind.Super);
                         yield return Every($"b{id:00}", 1.6f, 24, () => !g.Busy);
                     }
-                    Check(wallet.Data.rounds > rounds, $"{MobileGame.Names[id]} {wallet.Data.rounds - rounds} tur, para hareketi {cash - before}");
+                    Check(wallet.Data.rounds > rounds, $"{MobileGame.Names[id]} {wallet.Data.rounds - rounds} tur, para hareketi {(wallet.Cents - before) / 100m}");
                 }
             if (part == "hizli")
                 foreach (int id in picks)
@@ -137,7 +142,7 @@ namespace Okey.Game
                     var g = (QuickScreen)app.Game;
                     yield return new WaitForSecondsRealtime(.8f);
                     yield return Shot($"h{id:00}_0");
-                    long before = cash, rounds = wallet.Data.rounds;
+                    long before = wallet.Cents, rounds = wallet.Data.rounds;
                     for (int k = 0; k < 2; k++)
                     {
                         g.Try(k);
@@ -145,7 +150,7 @@ namespace Okey.Game
                     }
                     yield return new WaitForSecondsRealtime(.4f);
                     yield return Shot($"h{id:00}_son");
-                    Check(wallet.Data.rounds > rounds, $"{MobileGame.Names[id]} {wallet.Data.rounds - rounds} tur, para hareketi {cash - before}");
+                    Check(wallet.Data.rounds > rounds, $"{MobileGame.Names[id]} {wallet.Data.rounds - rounds} tur, para hareketi {(wallet.Cents - before) / 100m}");
                 }
             // Kapatırken yarım kalan tur para kaybettirmez.
             app.Play(picks.Length > 0 ? picks[0] : 0);

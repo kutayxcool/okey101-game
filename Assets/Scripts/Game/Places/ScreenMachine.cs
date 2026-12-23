@@ -61,7 +61,7 @@ namespace Okey.Game
             return C(16) | C(8) | C(0);
         }
 
-        static void Cabinet(Transform g, string title, string line, int accent, int[] gems)
+        internal static void Cabinet(Transform g, string title, string line, int accent, int[] gems, string brand = "RISK - RICH")
         {
             Material skin = Finish(0x0d0f14, .9f), gold = Gold, neon = Paint(accent, true), black = Finish(0x050608, .5f), chrome = Finish(0xc9ced2, .9f, .5f);
             int deep = Mix(accent, 0x000000, .72f);
@@ -76,7 +76,7 @@ namespace Okey.Game
                 Block(g, new(s * .352f, .52f, -.262f), new(.012f, .70f, .012f), neon, accent);
             }
             Icon(g, 13, new(0, .54f, -.272f), .30f);
-            StreetKit.Sign(g, "RISK - RICH", new(0, .315f, -.273f), .05f, new Color(1, .84f, .46f));
+            StreetKit.Sign(g, brand, new(0, .315f, -.273f), .05f, new Color(1, .84f, .46f));
             // Kumanda tablası.
             var desk = Root(g, "Kumanda", new(0, .855f, -.30f));
             desk.localEulerAngles = new(12, 0, 0);
@@ -159,13 +159,13 @@ namespace Okey.Game
         /// <summary>Ekrandaki büyük düğme: boştayken oynatır, oyun sürerken türeyen ne diyorsa onu yapar.</summary>
         protected virtual void Go() { if (Idle) TryPlay(); }
         protected virtual string GoText => Action.ToUpper(new System.Globalization.CultureInfo("tr-TR"));
-        protected virtual int Showing => LastWin;
+        protected virtual long Showing => LastWin;
 
         protected override void Display()
         {
             if (!betText) return;
             betText.text = Num(Bet);
-            winText.text = Num(Showing);
+            winText.text = Coin(Showing);
             actionText.text = GoText;
             Refresh();
         }
@@ -202,12 +202,13 @@ namespace Okey.Game
         readonly float[] at = new float[5];
         readonly List<ReelWin> wins = new();
         int[] stops;
-        int free, gathered;
+        int free;
+        long gathered;                                     // sent
         Text title;
         bool rolling;
 
         internal override string Running => free > 0 ? $"Bedava dönüş: {free} kaldı" : "Dönüyor…";
-        protected override int Showing => Idle ? LastWin : gathered;
+        protected override long Showing => Idle ? LastWin : gathered;
 
         protected override void Draw()
         {
@@ -306,7 +307,7 @@ namespace Okey.Game
             wins.Clear();
             gathered = 0;
             yield return Roll(Game.Spin(Luck));
-            gathered = Game.Score(stops, bet, false, wins);
+            gathered = Game.Score(stops, bet * 100, false, wins);
             free = VideoSlot.FreeSpins[Game.Scatters(stops)];
             if (free > 0) MachineSounds.Play(Sound, MachineSounds.Cue.Jackpot);
             while (free > 0)
@@ -316,13 +317,13 @@ namespace Okey.Game
                 yield return new WaitForSeconds(wins.Count > 0 ? 1.5f : .5f);
                 wins.Clear();
                 yield return Roll(Game.Spin(Luck), .7f);
-                int won = Game.Score(stops, bet, true, wins);
+                int won = Game.Score(stops, bet * 100, true, wins);
                 gathered += won;
                 free += VideoSlot.FreeSpins[Game.Scatters(stops)] - 1;
                 if (won > 0) MachineSounds.Play(Sound, MachineSounds.Cue.Payout);
             }
             Caption();
-            Prize(bet, gathered);
+            PrizeCents(bet, gathered);
         }
 
         internal override void Demo() { if (Taken && Idle && !rolling && isActiveAndEnabled) StartCoroutine(Show()); }
@@ -583,7 +584,7 @@ namespace Okey.Game
             {
                 table[i].text = "";
                 if (picks.Count == 0 || i > picks.Count || Keno.Pay[picks.Count - 1][i] == 0) continue;
-                table[line].text = $"{i} tutan   {Num((long)Bet * Keno.Pay[picks.Count - 1][i] / 10)}";
+                table[line].text = $"{i} tutan   {Coin(Keno.Prize(picks.Count, i, Bet * 100))}";
                 table[line].color = drawn.Count == Keno.Drawn && hits == i ? new Color(.5f, .95f, .62f) : new Color(.91f, .95f, .98f);
                 line++;
             }
@@ -602,8 +603,8 @@ namespace Okey.Game
                 yield return new WaitForSeconds(.14f);
             }
             int hits = Keno.Hits(picks, balls);
-            int prize = Keno.Prize(picks.Count, hits, bet);
-            Prize(bet, prize, prize > 0 ? $"{hits} sayı tuttu: {Interface.Cash(prize)}" : $"{hits} sayı tuttu, bu kez olmadı");
+            long prize = Keno.Prize(picks.Count, hits, bet * 100);
+            PrizeCents(bet, prize, prize > 0 ? $"{hits} sayı tuttu: {Interface.Coins(prize)}" : $"{hits} sayı tuttu, bu kez olmadı");
         }
     }
 
@@ -687,7 +688,7 @@ namespace Okey.Game
             for (int i = 0; i < 6; i++) last[i].text = balls != null && called - 1 - i >= 0 ? balls[called - 1 - i].ToString() : "";
             for (int i = 0; i < 3; i++)
             {
-                table[i].text = $"{Names[i]}  {Num(TombalaMachine.Prize(i + 1, Bet))}";
+                table[i].text = $"{Names[i]}  {Coin(TombalaMachine.Prize(i + 1, Bet * 100))}";
                 table[i].color = rows == i + 1 ? new Color(.5f, .95f, .62f) : new Color(1, .89f, .69f);
             }
         }
@@ -707,7 +708,8 @@ namespace Okey.Game
                 rows = full;
             }
             called = balls.Length;
-            Prize(bet, TombalaMachine.Prize(rows, bet), rows == 0 ? null : $"{Names[rows - 1]}: {Interface.Cash(TombalaMachine.Prize(rows, bet))}");
+            int prize = TombalaMachine.Prize(rows, bet * 100);
+            PrizeCents(bet, prize, rows == 0 ? null : $"{Names[rows - 1]}: {Interface.Coins(prize)}");
         }
 
         protected override void OnDisable()

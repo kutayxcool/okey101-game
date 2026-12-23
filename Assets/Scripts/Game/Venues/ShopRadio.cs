@@ -26,6 +26,8 @@ namespace Okey.Game
             return r;
         }
 
+        internal static AudioClip Clip(int music) => music > 0 && music < files.Length ? Resources.Load<AudioClip>("Mekan/Muzik/" + files[music]) : null;
+
         internal static void Preview(OwnShop shop, int music)
         {
             shop.D.decor.music = music;
@@ -44,7 +46,7 @@ namespace Okey.Game
             if (want != playing && source.volume < .02f)
             {
                 source.Stop();
-                source.clip = want > 0 && want < files.Length ? Resources.Load<AudioClip>("Mekan/Muzik/" + files[want]) : null;
+                source.clip = Clip(want);
                 playing = want;
             }
             // İçerisi doluyken uğultunun altında kalmasın diye biraz açılır.

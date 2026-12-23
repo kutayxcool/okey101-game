@@ -280,13 +280,20 @@ namespace Okey.Game
                         && !Dirt.Exists(d => d && (d.localPosition - at).sqrMagnitude < 1.2f)) break;
                 }
                 var spot = Root(Shop.Live, "Kir", at);
-                var stain = new[] { 0x4a3420, 0x5a4a34, 0x3a3428 }[rng.Next(3)];
-                for (int i = 0; i < 4; i++) Disc(spot, new(R(-.16f, .16f), .003f + i * .0004f, R(-.16f, .16f)), R(.10f, .26f), .0012f, stain);
-                for (int i = 0; i < 9; i++) Box(spot, new(R(-.28f, .28f), .007f, R(-.28f, .28f)), new(R(.01f, .03f), .008f, R(.008f, .02f)), rng.Next(2) == 0 ? 0xc8a058 : 0xe8e0d0).localEulerAngles = new(0, R(0, 180), 0);
-                for (int i = 0; i < 3; i++) { var c = Root(spot, "İzmarit", new(R(-.25f, .25f), .008f, R(-.25f, .25f))); c.localEulerAngles = new(90, R(0, 360), 0); Disc(c, Vector3.zero, .009f, .03f, 0xf0ece0); Disc(c, new(0, .021f, 0), .0092f, .014f, 0xd08a3a); }
+                Stain(spot, rng);
                 Dirt.Add(spot);
                 added?.Invoke(spot);
             }
+        }
+
+        /// <summary>Yerdeki leke, kırıntı ve izmarit.</summary>
+        internal static void Stain(Transform spot, System.Random rng)
+        {
+            float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
+            var stain = new[] { 0x4a3420, 0x5a4a34, 0x3a3428 }[rng.Next(3)];
+            for (int i = 0; i < 4; i++) Disc(spot, new(R(-.16f, .16f), .003f + i * .0004f, R(-.16f, .16f)), R(.10f, .26f), .0012f, stain);
+            for (int i = 0; i < 9; i++) Box(spot, new(R(-.28f, .28f), .007f, R(-.28f, .28f)), new(R(.01f, .03f), .008f, R(.008f, .02f)), rng.Next(2) == 0 ? 0xc8a058 : 0xe8e0d0).localEulerAngles = new(0, R(0, 180), 0);
+            for (int i = 0; i < 3; i++) { var c = Root(spot, "İzmarit", new(R(-.25f, .25f), .008f, R(-.25f, .25f))); c.localEulerAngles = new(90, R(0, 360), 0); Disc(c, Vector3.zero, .009f, .03f, 0xf0ece0); Disc(c, new(0, .021f, 0), .0092f, .014f, 0xd08a3a); }
         }
 
         // ---------- Beklenmedik misafirler ----------

@@ -47,7 +47,7 @@ namespace Okey.Tests
             Assert.AreEqual(20000, c.BuyChips(20000));
             Assert.AreEqual(30000, c.Money);
             Assert.IsTrue(c.PayMachine(1000));
-            c.CollectMachine(1000, 4000);
+            c.CollectMachine(1000, 400000); // sent
             Assert.AreEqual(23000, c.Chips);
             Assert.AreEqual(30000, c.Money);
             Assert.AreEqual(3000, c.RiskNight);
@@ -82,12 +82,12 @@ namespace Okey.Tests
             var c = Inside(0, 100000);
             Assert.IsFalse(c.CanEnterVip);
             c.PayMachine(10000);
-            c.CollectMachine(10000, 40000);
+            c.CollectMachine(10000, 4000000); // sent
             Assert.AreEqual(1, c.NextTreat());
             Assert.AreEqual(0, c.NextTreat());
             Assert.AreEqual(CareerState.TreatFame, c.Fame);
             c.PayMachine(10000);
-            c.CollectMachine(10000, 50000);
+            c.CollectMachine(10000, 5000000); // sent
             Assert.AreEqual(2, c.NextTreat());
             Assert.IsTrue(c.CanEnterVip);
             Assert.AreEqual(0, c.NextTreat());
@@ -135,7 +135,7 @@ namespace Okey.Tests
             {
                 c.SitAtTable();
                 c.PayMachine(10000, 2);
-                c.CollectMachine(10000, 20000);
+                c.CollectMachine(10000, 2000000); // sent
                 int fame = c.LeaveTable(out long net);
                 Assert.AreEqual(10000, net);
                 Assert.AreEqual(i < CareerState.PaidSessions, fame > 0, "oturum " + i);

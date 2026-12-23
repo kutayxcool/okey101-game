@@ -47,11 +47,11 @@ namespace Okey.Core.Casino
         public int MaxTotal { get; }
         public IReadOnlyList<int> History => history;
 
-        public Roulette(Random random, int minBet = 100)
+        public Roulette(Random random, int minBet = 100, int maxTotal = 0)
         {
             this.random = random ?? new Random();
             MinBet = Math.Max(1, minBet);
-            MaxTotal = MinBet * 1000;
+            MaxTotal = maxTotal > 0 ? maxTotal : MinBet * 1000;
         }
 
         public static bool IsRed(int n) => reds.Contains(n);

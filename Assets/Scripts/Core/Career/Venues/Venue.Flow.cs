@@ -5,7 +5,7 @@ namespace Okey.Core.Career
 {
     public enum GuestStep { Walking, Deciding, Waiting, Carried, Having, Done, Angry }
     public enum StaffTask { Idle, Brew, Make, Carry, Clear, Sweep, Calm }
-    public enum VenueNews { PartyIn, Asked, Served, Angry, Paid, PartyOut, Turned, Brewed, Supplies, LevelUp, Trouble, Over, Closed, Match, Goal, Cup, Star, Den }
+    public enum VenueNews { PartyIn, Asked, Served, Angry, Paid, PartyOut, Turned, Brewed, Supplies, LevelUp, Trouble, Over, Closed, Match, Goal, Cup, Star, Den, House }
 
     public sealed class Guest
     {
@@ -106,6 +106,8 @@ namespace Okey.Core.Career
             reason = null;
             if (D.open) { D.open = false; return true; }
             reason = Sealed ? "Kira ödenmeden açamazsın." : !Hours ? "Bu saatte açılmaz. Sabah 08:00'i bekle."
+                : IsHouse && ShutToday ? "Denetim kapıyı mühürledi. Yarın sabah açarsın."
+                : IsHouse ? GameTables + Machines == 0 ? "Önce bir masa ya da makine koy." : null
                 : tables.Count == 0 ? "Önce bir masa koy." : null;
             if (reason != null) return false;
             D.open = true;
@@ -151,6 +153,7 @@ namespace Okey.Core.Career
                 D.open = false;
                 Tell(VenueNews.Closed, null, 0, "Başında kimse kalmayınca kepenk indi.");
             }
+            if (IsHouse) { HouseStep(dt); return; }
             TroubleStep(dt);
             if (D.kind == (int)VenueKind.Kahvehane) { MatchStep(); CupStep(); StarStep(); DenStep(dt); }
             if (D.open)

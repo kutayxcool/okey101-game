@@ -90,10 +90,64 @@ namespace Okey.Core.Career
             return p;
         }
 
+        // ---------- Kumarhane ----------
+
+        /// <summary>Kumarhanenin ölçüleri: salonun yan duvarları ve arka duvarı, asma katın iç kenarı, VIP salonun sol duvarı.</summary>
+        public const float HouseSide = 17, HouseBack = -27, HouseUp = 4.8f, Balcony = 10.6f, VipLeft = -28, VipFront = -8.6f, VipBack = -20.4f, VipDoor = -14.5f,
+            StageHalf = 7.2f, StageBack = -34;
+        /// <summary>Salonun sütunları (x, z); asma kat bunların üstünde durur.</summary>
+        public static readonly float[] HousePillars = { -5.6f, -10.9f, -16.2f, -21.5f };
+        public bool House;
+
+        static DecorPlan Palace(VenueData v)
+        {
+            var p = new DecorPlan { House = true };
+            bool vip = (v.grown & 1) != 0, gallery = (v.grown & 2) != 0, stage = (v.grown & 4) != 0;
+            const float S = HouseSide - .05f, B = HouseBack + .05f;
+            p.Floors.Add(new FloorBox(0, -S, S, B, Front));
+            p.Kept.Add(new FloorBox(0, -2.6f, 2.6f, -3.6f, 0));                                   // kapı önü
+            p.Kept.Add(new FloorBox(0, 10.4f, HouseSide, -5.0f, 0));                              // vezne
+            p.Kept.Add(new FloorBox(0, -HouseSide, -10.4f, -5.0f, 0));                            // kamera odası
+            p.Kept.Add(new FloorBox(0, 13.2f, HouseSide, -19.4f, -8.4f));                         // bar
+            p.Kept.Add(new FloorBox(0, -2.3f, 2.3f, -15.8f, -11.2f));                             // ortadaki yakamoz havuzu
+            foreach (float z in HousePillars) foreach (int s in new[] { -1, 1 }) p.Kept.Add(new FloorBox(0, s * Balcony - .5f, s * Balcony + .5f, z - .5f, z + .5f));
+            if (stage) p.Kept.Add(new FloorBox(0, -StageHalf, StageHalf, HouseBack, HouseBack + 2.2f));
+            if (gallery) foreach (int s in new[] { -1, 1 }) p.Kept.Add(new FloorBox(0, Math.Min(s * 7.6f, s * 9.9f), Math.Max(s * 7.6f, s * 9.9f), -13.4f, -4.2f)); // ikiz merdiven
+            var left = new WallSpan { At = -S - .001f, From = HouseBack, To = -5.1f, Yaw = 90, High = 4.2f };
+            if (vip)
+            {
+                left.Holes = new[] { (VipDoor - 1.3f, VipDoor + 1.3f, 0f, 3.4f) };
+                p.Kept.Add(new FloorBox(0, -HouseSide, -HouseSide + 1.5f, VipDoor - 1.2f, VipDoor + 1.2f));
+                p.Floors.Add(new FloorBox(0, VipLeft + .05f, -HouseSide - .35f, VipBack + .05f, VipFront - .05f));
+                p.Kept.Add(new FloorBox(0, -HouseSide - 1.8f, -HouseSide - .3f, VipDoor - 1.2f, VipDoor + 1.2f));
+                p.Kept.Add(new FloorBox(0, -26.5f, -23.2f, VipBack, VipBack + 1.8f));             // VIP bar
+                p.Walls.Add(new WallSpan { At = VipLeft + .051f, From = VipBack, To = VipFront, Yaw = 90, High = 3.8f });
+                p.Walls.Add(new WallSpan { AlongX = true, At = VipBack + .051f, From = VipLeft, To = -HouseSide - .35f, Yaw = 0, High = 3.8f });
+                p.Walls.Add(new WallSpan { AlongX = true, At = VipFront - .051f, From = VipLeft, To = -HouseSide - .35f, Yaw = 180, High = 3.8f });
+            }
+            p.Walls.Add(left);
+            p.Walls.Add(new WallSpan { At = S + .001f, From = HouseBack, To = -19.5f, Yaw = -90, High = 4.2f });
+            foreach (int s in new[] { -1, 1 })
+            {
+                float edge = StageHalf + 1.0f;
+                p.Walls.Add(new WallSpan { AlongX = true, At = B - .001f, From = s < 0 ? -HouseSide : edge, To = s < 0 ? -edge : HouseSide, Yaw = 0, High = 4.2f });
+            }
+            if (!gallery) return p;
+            foreach (int s in new[] { -1, 1 })
+            {
+                p.Floors.Add(new FloorBox(1, Math.Min(s * (Balcony + .25f), s * S), Math.Max(s * (Balcony + .25f), s * S), B, Front));
+                p.Kept.Add(new FloorBox(1, Math.Min(s * 7.4f, s * (Balcony + .6f)), Math.Max(s * 7.4f, s * (Balcony + .6f)), -6.0f, -3.4f)); // merdivenin başı
+                p.Walls.Add(new WallSpan { Level = 1, At = s * (S + .001f), From = HouseBack, To = Front, Yaw = -s * 90, High = 3.4f });
+            }
+            p.Floors.Add(new FloorBox(1, -Balcony - .25f, Balcony + .25f, -4.0f, Front));
+            return p;
+        }
+
         /// <summary>Oyuncunun mekânı: kıraathanede ana dükkân, yan dükkân ve üst kat; kahvehanede salon, bahçe, teras ve gizli kat.</summary>
         public static DecorPlan Of(VenueData v)
         {
             if (v.kind == (int)VenueKind.Kahvehane) return Cafe(v, VenueSpec.All[v.kind].Shops[v.shop]);
+            if (v.kind == (int)VenueKind.Kumarhane) return Palace(v);
             var p = new DecorPlan();
             var s = VenueSpec.All[v.kind].Shops[v.shop];
             bool side = (v.grown & 1) != 0, upper = (v.grown & 2) != 0;
@@ -215,7 +269,7 @@ namespace Okey.Core.Career
                 if (!inside) { reason = "Duvara giriyor."; return false; }
                 if (good.Airy && !sky) { reason = "Bu yalnız açık havaya, bahçeye ya da terasa konur."; return false; }
             }
-            if (good.Group == DecorGroup.Gamble && item.level != Cellar) { reason = "Kumar masası göz önünde durmaz, gizli kata koy."; return false; }
+            if (!House && good.Group == DecorGroup.Gamble && item.level != Cellar) { reason = "Kumar masası göz önünde durmaz, gizli kata koy."; return false; }
             if (good.Group == DecorGroup.Table && item.level == Cellar) { reason = "Gizli kata yalnız kumar masası konur."; return false; }
             if (good.Mount == DecorMount.Rug)
             {

@@ -51,7 +51,7 @@ namespace Okey.Game
         }
 
         // Kocaman çiçek demeti.
-        static void Bouquet(Transform k, Vector3 at, float size, int seed)
+        internal static void Bouquet(Transform k, Vector3 at, float size, int seed)
         {
             var r = new System.Random(seed);
             for (int i = 0; i < 26; i++)
@@ -255,7 +255,7 @@ namespace Okey.Game
             }
         }
 
-        static void Ropes(Transform k, List<Vector3> posts, int cloth)
+        internal static void Ropes(Transform k, List<Vector3> posts, int cloth)
         {
             foreach (var q in posts)
             {

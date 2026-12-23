@@ -82,6 +82,7 @@ namespace Okey.Game
             if (Runs("oyun")) yield return Games();
             if (Runs("gece")) yield return Nights();
             if (Runs("un")) yield return Fame();
+            if (part == "hile") yield return Cheats();
             if (Runs("beyler")) yield return Beyler();
             if (Runs("isler")) yield return Errands();
             if (Runs("mudavim")) yield return RegularTables();
@@ -91,6 +92,7 @@ namespace Okey.Game
             if (part == "plan") yield return Plans();
             if (part == "dukkan") yield return OwnShell();
             if (part == "meydan") yield return Cafe();
+            if (part == "saray") yield return Saray();
             if (part == "telefon") yield return Runner.Phone.Parade(Shot, Check, folder, false);
             ui.LeaveHouse();
             yield return new WaitForSecondsRealtime(1.5f);
@@ -690,6 +692,29 @@ namespace Okey.Game
         }
 
         // Ün, zar sınırı, haciz, puan ve zor oynayış ekranları.
+        // Hile sayfası: düğmeler para ve ün ekler, kariyerin puanı en iyi puana yazılmaz.
+        static IEnumerator Cheats()
+        {
+            var ui = Bootstrap.Current.UI;
+            var s = CareerMode.State;
+            long money = s.Money;
+            int fame = s.Fame;
+            ui.ToggleCareerCheat();
+            yield return new WaitForSecondsRealtime(.5f);
+            yield return Shot("70_hile");
+            foreach (string name in new[] { "+1 milyon", "+500 ün", "+500 ün", "+500 ün" })
+                foreach (var b in Object.FindObjectsByType<UnityEngine.UI.Button>())
+                    if (b.GetComponentInChildren<UnityEngine.UI.Text>() is { } t && t.text == name) b.onClick.Invoke();
+            yield return new WaitForSecondsRealtime(.4f);
+            yield return Shot("71_hile_sonra");
+            Check(s.Money == money + 1000000 && s.Fame == fame + 1500, $"para {money}→{s.Money}, ün {fame}→{s.Fame}");
+            Check(s.TitleName == "Efsane" && s.Data.cheated, "unvan yükseldi, kariyer hileli sayıldı");
+            ui.ToggleCareerCheat();
+            yield return new WaitForSecondsRealtime(.4f);
+            Check(!HouseHud.Paused, "aynı tuş sayfayı kapatır");
+            yield return Shot("72_hile_kapandi");
+        }
+
         static IEnumerator Fame()
         {
             var ui = Bootstrap.Current.UI;

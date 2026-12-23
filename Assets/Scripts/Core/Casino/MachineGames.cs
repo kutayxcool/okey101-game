@@ -4,7 +4,8 @@ using System.Collections.Generic;
 namespace Okey.Core.Casino
 {
     // Risk - Rich'in makineleri. Her oyunun sonucu burada çekilir, ekran yalnızca o sonucu oynatır.
-    // Ödemeler onda bir katlarla yazılır (38 = 3,8 kat); bahisler 1.000'in ya da 2.500'ün katı olduğu için kuruş çıkmaz.
+    // Ödemeler onda bir katlarla yazılır (38 = 3,8 kat); bahis dolar da sent de olabilir, ödeme aynı birimdedir.
+    // Oyun, bir dolarlık bahsin küsuratı kaybolmasın diye sentle çağırır (bet × 100).
 
     /// <summary>Mekanik at yarışı: altı at, her birinin kazanma ihtimali ve ödediği kat.</summary>
     public static class HorseRace
@@ -109,7 +110,7 @@ namespace Okey.Core.Casino
         }
 
         public static int Hits(ICollection<int> picks, int[] drawn) { int n = 0; foreach (int b in drawn) if (picks.Contains(b)) n++; return n; }
-        public static int Prize(int picks, int hits, int bet) => picks is < 1 or > MostPicks ? 0 : (int)((long)bet * Pay[picks - 1][hits] / 10);
+        public static long Prize(int picks, int hits, int bet) => picks is < 1 or > MostPicks ? 0 : (long)bet * Pay[picks - 1][hits] / 10;
     }
 
     /// <summary>Tombala makinesi: on beş sayılık kart, elli beş top. Dolan her sıra çinko, üçü birden tombala.</summary>

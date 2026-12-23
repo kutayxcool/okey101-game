@@ -135,7 +135,7 @@ namespace Okey.Game
         {
             if (!machineBar || !machine) return;
             machineBet.text = Cash(machine.Bet);
-            machineWin.text = machine.LastWin > 0 ? "+" + Cash(machine.LastWin) : "–";
+            machineWin.text = machine.LastWin > 0 ? "+" + Coins(machine.LastWin) : "–";
             machineMoney.text = Cash(CareerMode.State.Purse);
             machineKeys.text = !machine.Idle ? machine.Running : (machine.Note != "" ? machine.Note + "     " : "") + machine.Keys;
         }

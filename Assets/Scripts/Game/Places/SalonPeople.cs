@@ -125,19 +125,24 @@ namespace Okey.Game
         static Mesh skirt;
 
         /// <summary>Altındaki herkese resmî kıyafet: şeritli pantolon ve beyaz spor ayakkabı koyu kumaşa ve boyalı deriye döner.</summary>
-        internal static void Formal(Transform root)
+        internal static void Formal(Transform root, int legs = 0x17171c, int shoes = 0x0b0a0a)
         {
             foreach (var r in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 var mats = r.sharedMaterials;
                 bool any = false;
+                // Kol şeritleri ceketin kumaşına karışsın, eşofman gibi durmasın.
+                var jacket = System.Array.Find(mats, m => m && m.name.Contains("_Jacket"));
+                if (!jacket) jacket = Finish(0x1c1c22, .34f);
+                mats = SplitStripes(r, mats, Finish(legs, .30f));
                 for (int i = 0; i < mats.Length; i++)
                 {
                     if (!mats[i]) continue;
                     string n = mats[i].name;
-                    var to = n.Contains("_Pants") ? Finish(0x17171c, .30f)
-                        : n.StartsWith("Genc_Shirt") || n.StartsWith("Delikanli_Shirt") || n.StartsWith("Genc_Trim") || n.StartsWith("Delikanli_Trim") || n.StartsWith("Abi_Trim") ? Finish(0x1c1c22, .34f)
-                        : n.Contains("_Shoes") || n.Contains("_Sole") ? Finish(0x0b0a0a, .82f) : null;
+                    bool sporty = n.StartsWith("Genc_") || n.StartsWith("Delikanli_");
+                    var to = n.Contains("_Pants") ? Finish(legs, .30f)
+                        : sporty && (n.Contains("_Trim") || n.Contains("_Shirt")) || n.StartsWith("Abi_Trim") ? jacket
+                        : n.Contains("_Shoes") || n.Contains("_Sole") ? Finish(shoes, .82f) : null;
                     if (!to) continue;
                     mats[i] = to;
                     any = true;
@@ -146,8 +151,64 @@ namespace Okey.Game
             }
         }
 
+        // Kol ve bacak şeritleri modelde tek parçadır: bacaktakiler ayrılır ki pantolonun kumaşını alabilsin.
+        static readonly Dictionary<Mesh, Mesh> split = new();
+        static Material[] SplitStripes(SkinnedMeshRenderer r, Material[] mats, Material trousers)
+        {
+            int at = System.Array.FindIndex(mats, m => m && (m.name.StartsWith("Genc_Shirt") || m.name.StartsWith("Delikanli_Shirt")));
+            var mesh = r.sharedMesh;
+            if (at < 0 || !mesh || !mesh.isReadable || at >= mesh.subMeshCount || mats.Length != mesh.subMeshCount) return mats;
+            if (!split.TryGetValue(mesh, out var made) || !made)
+            {
+                var bones = r.bones;
+                var weights = mesh.boneWeights;
+                bool Leg(int v)
+                {
+                    int b = weights[v].boneIndex0;
+                    string n = b < bones.Length && bones[b] ? bones[b].name : "";
+                    return n.Contains("Leg") || n.Contains("Hips") || n.Contains("Foot");
+                }
+                var arms = new List<int>();
+                var legs = new List<int>();
+                var all = mesh.GetTriangles(at);
+                for (int i = 0; i < all.Length; i += 3) (Leg(all[i]) ? legs : arms).AddRange(new[] { all[i], all[i + 1], all[i + 2] });
+                made = Object.Instantiate(mesh);
+                made.name = mesh.name;
+                made.subMeshCount = mesh.subMeshCount + 1;
+                made.SetTriangles(arms, at, false);
+                made.SetTriangles(legs, mesh.subMeshCount, false);
+                split[mesh] = made;
+            }
+            r.sharedMesh = made;
+            System.Array.Resize(ref mats, mats.Length + 1);
+            mats[^1] = trousers;
+            return mats;
+        }
+
+        /// <summary>Ceketi ya da bluzu verilen kumaşa boyar: gece elbisesinin üstü, sahne kıyafeti.</summary>
+        internal static void Top(Transform root, Material cloth)
+        {
+            foreach (var r in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                var mats = r.sharedMaterials;
+                bool any = false;
+                for (int i = 0; i < mats.Length; i++)
+                    if (mats[i] && (mats[i].name.Contains("_Jacket") || mats[i].name.StartsWith("Genc_Trim") || mats[i].name.StartsWith("Genc_Line") || mats[i].name.StartsWith("Genc_Metal") || mats[i].name.StartsWith("Genc_Shirt"))) { mats[i] = cloth; any = true; }
+                if (any) r.sharedMaterials = mats;
+            }
+        }
+
         internal static void Gown(Bystander who, int rgb)
         {
+            Put(who.transform, "Etek", Skirt, Finish(rgb, .46f));
+            Put(who.transform, "Kemer", Tube(Arc(new(0, 1.045f, -.01f), .168f, 0, 330, 23), .012f, 6, true), Gold);
+        }
+
+        /// <summary>Belden yere inen etek; belin altındaki köke göredir.</summary>
+        internal static Mesh Skirt
+        {
+            get
+            {
             if (!skirt)
             {
                 const int Around = 48, Down = 12;
@@ -169,8 +230,8 @@ namespace Okey.Game
                 skirt.RecalculateNormals();
                 skirt.RecalculateBounds();
             }
-            Put(who.transform, "Etek", skirt, Finish(rgb, .46f));
-            Put(who.transform, "Kemer", Tube(Arc(new(0, 1.045f, -.01f), .168f, 0, 330, 23), .012f, 6, true), Gold);
+            return skirt;
+            }
         }
 
         internal static void Shades(Bystander who)

@@ -101,14 +101,14 @@ namespace Okey.Game
 
         void PaintWin()
         {
-            win.Value = winShown == 0 ? "" : ScreenKit.Cash(winShown);
-            if (bonus.gameObject.activeSelf) totalNumber.Value = ScreenKit.Cash(winShown);
+            win.Value = winShown == 0 ? "" : ScreenKit.Coins(winShown, winTo);
+            if (bonus.gameObject.activeSelf) totalNumber.Value = ScreenKit.Coins(winShown, winTo);
         }
 
         /// <summary>pay: bahsin yüzde biri cinsinden toplam.</summary>
         void ShowWin(long pay, bool now = false)
         {
-            winTo = pay * Bet / 100;
+            winTo = pay * Bet;
             if (!now) return;
             winShown = winTo;
             PaintWin();
@@ -124,9 +124,9 @@ namespace Okey.Game
             autoLabel.text = auto > 0 ? $"{auto} çevirme kaldı" : "";
             freeButton.Enabled = superButton.Enabled = idle && auto == 0;
             anteButton.Enabled = idle;
-            freePrice.text = ScreenKit.Cash(SlotGame.Cost(BuyKind.Free, Bet));
-            superPrice.text = ScreenKit.Cash(SlotGame.Cost(BuyKind.Super, Bet));
-            anteText.text = (ante ? "<color=#8AF0A0>AÇIK</color>  " : "<color=#FFD873>KAPALI</color>  ") + $"İki kat bonus şansı\n<size=15><color=#CFC8F0>Çevirme {ScreenKit.Cash(SlotGame.Cost(BuyKind.Ante, Bet))}</color></size>";
+            freePrice.text = ScreenKit.Coins(SlotGame.Cost(BuyKind.Free, Bet));
+            superPrice.text = ScreenKit.Coins(SlotGame.Cost(BuyKind.Super, Bet));
+            anteText.text = (ante ? "<color=#8AF0A0>AÇIK</color>  " : "<color=#FFD873>KAPALI</color>  ") + $"İki kat bonus şansı\n<size=15><color=#CFC8F0>Çevirme {ScreenKit.Coins(SlotGame.Cost(BuyKind.Ante, Bet))}</color></size>";
         }
 
         protected override void BetChanged() { ShowWin(0, true); StopCycle(); dirty = true; Refresh(); }
@@ -233,7 +233,7 @@ namespace Okey.Game
             badge.gameObject.SetActive(false);
             leftTitle.text = gold ? "KALAN HAK" : "KALAN DÖNÜŞ";
             leftNumber.Value = count.ToString();
-            totalNumber.Value = ScreenKit.Cash(winShown);
+            totalNumber.Value = ScreenKit.Coins(winShown);
             mood.color = ScreenKit.Hex(accent, .30f);
             foreach (var p in grid) if (p != null) { p.Dim = 1; p.Glow = 0; p.Scale = 1; }
             if (G is ClusterSlot { Spots: true }) spots = round.Spins[1].Frames[0].Spots;
@@ -292,7 +292,7 @@ namespace Okey.Game
             ScreenSound.Play("ozet");
             long prize = round.Prize(Bet);
             if (prize > 0) Sparks.Confetti(W, H / 2, 90);
-            yield return Over(1.1f, t => { word.rectTransform.localScale = Vector3.one * ScreenKit.Back(t * 2); number.Value = ScreenKit.Cash((long)(prize * (double)ScreenKit.Out(t))); });
+            yield return Over(1.1f, t => { word.rectTransform.localScale = Vector3.one * ScreenKit.Back(t * 2); number.Value = ScreenKit.Coins((long)(prize * (double)ScreenKit.Out(t)), prize); });
             yield return Pause(layer, dark, rays, auto > 0 ? 2 : 6);
             free = false;
             held.Clear();
@@ -341,14 +341,14 @@ namespace Okey.Game
             Tap go = null;
             void Paint()
             {
-                price.Value = ScreenKit.Cash(SlotGame.Cost(kind, Bet));
+                price.Value = ScreenKit.Coins(SlotGame.Cost(kind, Bet));
                 bet.text = $"Bahis {ScreenKit.Cash(Bet)}";
-                go.Label.text = Wallet.Balance >= SlotGame.Cost(kind, Bet) ? "SATIN AL" : "BAKİYE YETMİYOR";
+                go.Label.text = Wallet.Cents >= SlotGame.Cost(kind, Bet) ? "SATIN AL" : "BAKİYE YETMİYOR";
             }
             go = ScreenKit.Btn(p, 130, -206, 280, 72, "", ScreenKit.Hex("2FA84A"), () => { App.ClosePop(); StartCoroutine(Loop(kind)); }, 26, 20);
             ScreenKit.Btn(p, -170, -206, 220, 72, "Vazgeç", ScreenKit.Hex("4A4468"), App.ClosePop, 24, 20);
-            ScreenKit.Btn(p, -190, -116, 60, 52, "−", ScreenKit.Hex("3A3560"), () => { Step(-1); Paint(); }, 30);
-            ScreenKit.Btn(p, 190, -116, 60, 52, "+", ScreenKit.Hex("3A3560"), () => { Step(1); Paint(); }, 30);
+            ScreenKit.Btn(p, -190, -116, 60, 52, "−", ScreenKit.Hex("3A3560"), () => { Step(-1); Paint(); }, 30).Repeat = true;
+            ScreenKit.Btn(p, 190, -116, 60, 52, "+", ScreenKit.Hex("3A3560"), () => { Step(1); Paint(); }, 30).Repeat = true;
             Paint();
         }
 
@@ -407,7 +407,7 @@ namespace Okey.Game
             {
                 float x = -w / 2 + (s % each + .5f) * (w / each);
                 var pays = new List<string>();
-                foreach (var (count, pay) in G.PayTable(s)) pays.Add($"<color=#B9B4D8>{count}</color>   {ScreenKit.Cash((long)pay * Bet / 100)}");
+                foreach (var (count, pay) in G.PayTable(s)) pays.Add($"<color=#B9B4D8>{count}</color>   {ScreenKit.Coins((long)pay * Bet)}");
                 tall = Mathf.Max(tall, pays.Count);
                 float high = Mathf.Max(112, pays.Count * 26 + 16);
                 var plate = ScreenKit.Plate(body, 0, 0, w / each - 14, high, ScreenKit.Hex("1C1838D0"), 18);

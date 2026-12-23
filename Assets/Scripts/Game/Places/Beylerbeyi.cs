@@ -260,21 +260,26 @@ namespace Okey.Game
             if (drapes.TryGetValue(key, out var m) && m) return m;
             int n = folds * 6;
             var v = new List<Vector3>();
+            var uv = new List<Vector2>();
             var t = new List<int>();
             for (int i = 0; i <= n; i++)
             {
                 float u = (float)i / n, z = depth * Mathf.Sin(u * folds * 2 * Mathf.PI), low = scallop ? h * (.8f + .2f * Mathf.Abs(Mathf.Sin(u * folds * Mathf.PI))) : h;
                 v.Add(new((u - .5f) * w, 0, z));
                 v.Add(new((u - .5f) * w, -low, z * 1.25f));
+                uv.Add(new(u * w * 1.4f, 0));
+                uv.Add(new(u * w * 1.4f, -low));
                 if (i == 0) continue;
                 int k = i * 2;
                 t.AddRange(new[] { k - 2, k - 1, k, k, k - 1, k + 1 });
             }
             int count = v.Count, tri = t.Count;
             v.AddRange(v.GetRange(0, count));
+            uv.AddRange(uv.GetRange(0, count));
             for (int i = 0; i < tri; i += 3) t.AddRange(new[] { t[i] + count, t[i + 2] + count, t[i + 1] + count });
             m = new Mesh { name = "Kumaş" };
             m.SetVertices(v);
+            m.SetUVs(0, uv);
             m.SetTriangles(t, 0);
             m.RecalculateNormals();
             m.RecalculateBounds();

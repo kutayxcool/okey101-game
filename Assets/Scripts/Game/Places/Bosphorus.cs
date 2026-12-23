@@ -24,7 +24,7 @@ namespace Okey.Game
 
         // ---------- Karşı kıyı: tepeler, sıra sıra evler, geceleri yanan pencereler ----------
 
-        static void OtherSide(Transform g, Transform lamps)
+        internal static void OtherSide(Transform g, Transform lamps)
         {
             var r = new System.Random(1973);
             float R(float a, float b) => a + (float)r.NextDouble() * (b - a);

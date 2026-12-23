@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using Okey.Core.Casino;
+using Okey.Core.Mobile;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -86,6 +87,7 @@ namespace Okey.Game
         protected override int PastColumns => 4;
         protected override int PastRows => 2;
         internal override void Try(int round) { Sync(); foreach (var (k, a) in new[] { (RouletteBetKind.Red, 0), (RouletteBetKind.Straight, 17), (RouletteBetKind.Corner, 8), (RouletteBetKind.Split, 20 * 37 + 23), (RouletteBetKind.Dozen, 1), (RouletteBetKind.SixLine, 5), (RouletteBetKind.Column, 2) }) table.Place(0, new RouletteBet(k, a, Bet)); PaintChips(); Refresh(); Press(); }
+        const int MostStaked = 100000;
         Roulette table;
         float cw, ch;                                      // sayı kutusu
         RectTransform board, chips, wheel;
@@ -98,7 +100,7 @@ namespace Okey.Game
 
         protected override void BuildStage()
         {
-            table = new Roulette(new System.Random(Luck.Next(int.MaxValue)), 100);
+            table = new Roulette(new System.Random(Luck.Next(int.MaxValue)), SlotGame.MinBet, MostStaked);
             cw = (SW - 60) / 14.2f;
             ch = Mathf.Min(66, (H - 370) / 5f);
             float bh = ch * 5, by = -H / 2 + bh / 2 + 46;
@@ -229,8 +231,8 @@ namespace Okey.Game
             if (!click) return;
             Sync();
             if (table.Place(0, new RouletteBet(kind, a, Bet))) { ScreenSound.Play("klik", .8f, UnityEngine.Random.Range(.95f, 1.08f)); PaintChips(); Refresh(); }
-            else if (table.Staked(0) + Bet > Wallet.Balance) App.Short(table.Staked(0) + Bet);
-            else App.Say("Bir turda en çok 100.000 TL oynanır.", "FF9E94");
+            else if (table.Staked(0) + Bet > Wallet.Balance) App.Short((table.Staked(0) + Bet) * 100L);
+            else App.Say($"Bir turda en çok {ScreenKit.Cash(MostStaked)} oynanır.", "FF9E94");
         }
 
         void Light(int[] numbers, Color c)
@@ -275,7 +277,7 @@ namespace Okey.Game
         protected override void Press()
         {
             int staked = table.Staked(0);
-            if (On || staked == 0 || !Take(staked, Bet)) return;
+            if (On || staked == 0 || !Take(staked * 100L, Bet)) return;
             StartCoroutine(Turn(staked));
         }
 
@@ -287,8 +289,8 @@ namespace Okey.Game
             hint.text = "";
             int result = table.Spin();
             table.Settle();
-            long prize = table.LastWin(0);
-            int factor = (int)(prize * 100 / staked);
+            long prize = table.LastWin(0) * 100L;
+            int factor = (int)(prize / staked);
             Hidden = prize;
             Give(prize, factor);
             Talk("Bahisler kapandı.", "kapandi");
@@ -426,12 +428,14 @@ namespace Okey.Game
 
         protected override void Press()
         {
-            if (On || !Take(Bet, Bet)) return;
+            // Masa sentle oynar: bir dolarlık elde 3:2 ödeme ve sigorta küsuratını yitirmez.
+            int stake = Bet * 100;
+            if (On || !Take(stake, Bet)) return;
             // Her el için en küçük bahis o elin bahsidir; deste eller arasında sürer.
-            game = new Blackjack(null, Bet, shoe);
-            spent = Bet;
-            game.SetBank(0, Bet + Room());
-            game.PlaceBet(0, Bet);
+            game = new Blackjack(null, stake, shoe);
+            spent = stake;
+            game.SetBank(0, stake + Room());
+            game.PlaceBet(0, stake);
             game.Deal();
             bank = Room();
             On = true;
@@ -446,7 +450,7 @@ namespace Okey.Game
         }
 
         // Katlama ve bölme için oyunun gördüğü para: gerçek bakiye.
-        int Room() => (int)Math.Min(1000000000, Wallet.Balance);
+        int Room() => (int)Math.Min(1000000000, Wallet.Cents);
 
         void Do(int move)
         {
@@ -475,10 +479,10 @@ namespace Okey.Game
             if (game.Stage == BjStage.Insurance)
             {
                 answer = null;
-                int cost = Bet / 2;
+                int cost = Bet * 50;
                 var box = ScreenKit.Plate(Stage, 0, 30, 560, 190, ScreenKit.Hex("0A0818F4"), 28);
                 ScreenKit.Rim(box.transform, Amber, 28, 3);
-                ScreenKit.Txt(box.transform, $"Krupiyenin açık kartı as.\nSigorta ister misin?  ({ScreenKit.Cash(cost)})", 0, 42, 520, 70, 25, Color.white, heavy: true);
+                ScreenKit.Txt(box.transform, $"Krupiyenin açık kartı as.\nSigorta ister misin?  ({ScreenKit.Coins(cost)})", 0, 42, 520, 70, 25, Color.white, heavy: true);
                 ScreenKit.Btn(box.transform, -120, -46, 210, 62, "Sigorta al", ScreenKit.Hex("2FA84A"), () => answer = true, 23);
                 ScreenKit.Btn(box.transform, 120, -46, 210, 62, "İstemem", ScreenKit.Hex("C8303E"), () => answer = false, 23);
                 while (answer == null) yield return null;
@@ -502,7 +506,7 @@ namespace Okey.Game
             }
             long net = prize - spent;
             bool natural = game.Hands(0)[0].Outcome == BjOutcome.Blackjack;
-            Past(net > 0 ? "+" + ScreenKit.Short(net) : net == 0 ? "0" : "−" + ScreenKit.Short(-net), net > 0 ? Lime : net == 0 ? Amber : Rose);
+            Past(net > 0 ? "+" + Brief(net) : net == 0 ? "0" : "−" + Brief(-net), net > 0 ? Lime : net == 0 ? Amber : Rose);
             if (natural) Talk("Blackjack! Tebrikler.", "blackjack");
             else if (net > 0) Talk(Blackjack.Value(game.Dealer).total > 21 ? "Battım, kazandın." : "Kazandın, tebrikler!", Blackjack.Value(game.Dealer).total > 21 ? "battim" : "bol");
             else if (net == 0) Talk("Berabere, bahsin sende.", "tuttu");
@@ -513,6 +517,8 @@ namespace Okey.Game
             On = false;
             Refresh();
         }
+
+        static string Brief(long cents) => cents % 100 == 0 ? ScreenKit.Short(cents / 100) : (cents / 100m).ToString("N2", ScreenKit.Turkish);
 
         long Settle()
         {

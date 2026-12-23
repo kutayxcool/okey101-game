@@ -79,7 +79,8 @@ namespace Okey.Core.Career
     public static class VenueGear
     {
         public const int Samovar = 0, ToastPress = 1, Stove = 2, Doner = 3, Hookahs = 4, Screen = 5, Generator = 6, Washer = 7,
-            Sweets = 8, Oven = 9, Grill = 10, Brewer = 11, Juicer = 12, Curtain = 13;
+            Sweets = 8, Oven = 9, Grill = 10, Brewer = 11, Juicer = 12, Curtain = 13,
+            Cameras = 14, Vault = 15, Cocktails = 16, Jackpot = 17, Valet = 18;
 
         public static readonly Gear[] All =
         {
@@ -97,18 +98,23 @@ namespace Okey.Core.Career
             new Gear("Kahve makinesi", 22000, "Menüye filtre kahve gelir", 1),
             new Gear("Portakal sıkacağı", 9000, "Menüye taze portakal suyu gelir", 1),
             new Gear("Dev perde", 45000, "Maç duvarda oynar, yayın gecesi daha çok insan gelir", 1),
+            new Gear("Kamera sistemi", 90000, "Her masa kayıtta. Hileciyi bulmak kolaylaşır, denetimde aranır", 2),
+            new Gear("Çelik kasa", 120000, "Soyguncular paranın yarısına ulaşamaz", 2),
+            new Gear("Kokteyl barı", 80000, "Misafire kokteyl ve kanepe ikram edilebilir", 2),
+            new Gear("Büyük ikramiye ağı", 200000, "Bütün makineler aynı ikramiyeye bağlanır, daha çok oynanır", 2),
+            new Gear("Vale ve kırmızı halı", 70000, "Kapıda karşılanan misafir daha çok gelir", 2),
         };
 
         /// <summary>Bu mekânda alınabilen donanım mı?</summary>
-        public static bool For(int id, int kind) => All[id].Kind <= kind;
+        public static bool For(int id, int kind) => kind == (int)VenueKind.Kumarhane ? All[id].Kind == kind : All[id].Kind <= kind;
         public static int CountFor(int kind) { int n = 0; for (int i = 0; i < All.Length; i++) if (For(i, kind)) n++; return n; }
     }
 
-    public enum StaffJob { Hearth, Waiter, Cook, Cashier, Cleaner, Manager, Dealer, Lookout }
+    public enum StaffJob { Hearth, Waiter, Cook, Cashier, Cleaner, Manager, Dealer, Lookout, Guard, Eye, Host }
 
     public static class VenueStaff
     {
-        public static readonly string[] JobNames = { "Ocakçı", "Garson", "Aşçı", "Kasiyer", "Temizlikçi", "Müdür", "Krupiye", "Gözcü" };
+        public static readonly string[] JobNames = { "Ocakçı", "Garson", "Aşçı", "Kasiyer", "Temizlikçi", "Müdür", "Krupiye", "Gözcü", "Güvenlik", "Kameraman", "Ağırlayan" };
         public static readonly string[] JobNotes =
         {
             "Çayı demler, sıcak içecekleri hazırlar",
@@ -117,12 +123,30 @@ namespace Okey.Core.Career
             "Hesabı kapıda alır, para masada kalmaz",
             "Yerleri süpürür, masaları siler",
             "Stoku tamamlar, olayları çözer, herkesi hızlandırır",
-            "Gizli katta iki masaya bakar",
-            "Köşede bekler, polisi gelmeden haber verir"
+            "İki kumar masasına bakar",
+            "Köşede bekler, polisi gelmeden haber verir",
+            "Soygunu ve kavgayı önler, hileciyi kapıda tutar",
+            "Kamera odasında oturur, hilecinin masasını söyler",
+            "Hatırlı misafirin gönlünü hoş tutar"
+        };
+        /// <summary>İşin bu mekândaki anlatımı; kumarhanede garson ikram taşır, veznedar fiş bozar.</summary>
+        public static string NoteFor(StaffJob job, Venue v) => !v.IsHouse ? JobNotes[(int)job] : job switch
+        {
+            StaffJob.Waiter => "İkram taşır; yirmi iki misafire bir garson gerekir",
+            StaffJob.Cashier => "Vezneye bakar; o olmadan salon sensiz dönmez",
+            StaffJob.Cleaner => "Salonu süpürür; kir puanı düşürür, denetçi de bakar",
+            StaffJob.Manager => "Misafirin keyfini ve güvenliği toparlar",
+            _ => JobNotes[(int)job]
         };
         public static readonly string[] LevelNames = { "Çırak", "Kalfa", "Usta", "Baş usta" };
         public static readonly int[] LevelWork = { 0, 150, 500, 1200 };
-        public const int PoolSize = 6, MaxSkill = 5, CafeJobs = 6; // sonraki işler yalnız gizli katta vardır
+        public const int PoolSize = 6, MaxSkill = 5, CafeJobs = 6; // sonraki işler yalnız kumar oynanan yerde vardır
+
+        static readonly StaffJob[] house = { StaffJob.Dealer, StaffJob.Waiter, StaffJob.Cashier, StaffJob.Cleaner, StaffJob.Guard, StaffJob.Eye, StaffJob.Host, StaffJob.Manager };
+        static readonly StaffJob[] cafe = { StaffJob.Hearth, StaffJob.Waiter, StaffJob.Cook, StaffJob.Cashier, StaffJob.Cleaner, StaffJob.Manager };
+        static readonly StaffJob[] den = { StaffJob.Hearth, StaffJob.Waiter, StaffJob.Cook, StaffJob.Cashier, StaffJob.Cleaner, StaffJob.Manager, StaffJob.Dealer, StaffJob.Lookout };
+        /// <summary>Bu mekânda aranan işler.</summary>
+        public static StaffJob[] JobsAt(Venue v) => v.IsHouse ? house : v.HasDen ? den : cafe;
 
         internal static readonly string[] Names =
         {

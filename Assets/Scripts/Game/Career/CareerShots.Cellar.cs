@@ -221,19 +221,21 @@ namespace Okey.Game
                 yield return new WaitForSecondsRealtime(.9f);
                 yield return Shot($"r_{name[0]}0_oturdu");
                 long start = data.money;
-                int spent = 0, won = 0;
+                long spent = 0, won = 0;                       // sent
+                start = start * 100 + data.coins;
                 for (int k = 0; k < 8; k++)
                 {
-                    spent += machine.Bet;
+                    spent += machine.Bet * 100;
                     machine.TryPlay();
                     if (k == 0) { yield return new WaitForSecondsRealtime(.3f); yield return Shot($"r_{name[0]}1_kol"); }
                     yield return Until(() => machine.Idle, 6);
                     won += machine.LastWin;
                     if (k == 0 || machine.LastWin > 0) yield return Shot($"r_{name[0]}2_{k}");
-                    if (machine.Offer > 0) { int before = machine.LastWin; machine.Double(0); won += machine.LastWin - before; if (machine.Offer > 0) machine.TryPlay(); yield return Until(() => machine.Idle, 6); if (machine.Idle && machine.Offer == 0) break; }
+                    if (machine.Offer > 0) { int put = machine.Offer; machine.Double(0); won += machine.LastWin - put * 100L; if (machine.Offer == 0) break; }
                 }
-                Debug.Log($"OKEY kariyer makine {name} yatırılan≈{spent} alınan≈{won} para {start}→{data.money}");
-                Check(data.money > 0 && data.money != start || won == spent, $"{name} oynandı");
+                long end = data.money * 100 + data.coins;
+                Debug.Log($"OKEY kariyer makine {name} sent olarak yatırılan={spent} alınan={won} para {start}→{end}");
+                Check(end == start - spent + won, $"{name} oynandı, her sent hesapta");
                 HouseInteraction.Instance.Stand();
                 yield return new WaitForSecondsRealtime(.8f);
                 Check(!HouseInteraction.Instance.Busy, $"{name} bırakıldı");

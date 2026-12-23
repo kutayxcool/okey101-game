@@ -12,7 +12,7 @@ namespace Okey.Game
     /// </summary>
     internal abstract class MobileGame : MonoBehaviour
     {
-        internal static readonly int[] Bets = { 100, 200, 300, 500, 1000, 2000, 3000, 5000, 10000, 20000, 50000 };
+        internal static readonly int[] Bets = { 1, 2, 5, 10, 20, 50, 100, 200, 300, 500, 1000, 2000, 3000, 5000, 10000, 20000, 50000 };
         internal static readonly string[] Names =
         {
             "Şeker Yağmuru", "Jöle Patlaması", "Şimşek Tanrısı", "Firavunun Kitabı", "Büyük Oltacı", "Patili Mahalle", "Bin Yol Madeni", "Altın Küp", "Kanunsuz Kasaba", "Alev Meyve", "Lokum Diyarı", "Meyve Şenliği",
@@ -25,13 +25,14 @@ namespace Okey.Game
         };
 
         protected MobileCasino App;
-        protected int Id, Bet = 100;
+        const int FirstBet = 10;
+        protected int Id, Bet = FirstBet;
         protected RectTransform Root;                      // sarsılan her şey
         protected float W, H;
         protected Sparks Sparks;
         protected Image Backdrop;
         protected readonly Luck Luck = Luck.Fresh();
-        protected long Hidden;
+        protected long Hidden;                             // sent
         protected MobileWallet Wallet => App.Wallet;
         Text purse, betLabel;
         Tap less, more;
@@ -46,8 +47,8 @@ namespace Okey.Game
             W = app.W;
             H = app.H;
             int last = app.Wallet.Data.bets[id];
-            Bet = Array.IndexOf(Bets, last) >= 0 ? last : 100;
-            while (Bet > 100 && Bet > app.Wallet.Balance) Bet = Bets[Array.IndexOf(Bets, Bet) - 1];
+            Bet = Array.IndexOf(Bets, last) >= 0 ? last : FirstBet;
+            while (Bet > Bets[0] && Bet > app.Wallet.Balance) Bet = Bets[Array.IndexOf(Bets, Bet) - 1];
             Root = ScreenKit.Node(transform, 0, 0, W, H, "Sahne");
             Backdrop = ScreenKit.Cover(Root, "b" + id, W + 40, H + 40);
             ScreenKit.Pic(Root, "vinyet", 0, 0, W + 40, H + 40, false).color = new Color(1, 1, 1, .8f);
@@ -71,6 +72,7 @@ namespace Okey.Game
 
         // ---------- Para ----------
 
+        /// <summary>Turun bedelini alır (sent); yetmiyorsa oyuncuya söyler.</summary>
         protected bool Take(long cost, int stake)
         {
             if (Wallet.Bet(Id, cost, stake))
@@ -91,13 +93,13 @@ namespace Okey.Game
 
         protected virtual void Update()
         {
-            long now = Wallet.Balance - Hidden;
+            long now = Wallet.Cents - Hidden;
             if (purse && now != purseShown)
             {
                 // Bakiye yeni değere akarak gelir.
                 long step = (long)Math.Ceiling(Math.Abs(now - purseShown) * Math.Min(1, Time.unscaledDeltaTime * 9));
                 purseShown = purseShown < 0 || now < purseShown ? now : Math.Min(now, purseShown + Math.Max(1, step));
-                purse.text = ScreenKit.Cash(purseShown);
+                purse.text = ScreenKit.Coins(purseShown, now);
             }
             if (shake > 0)
             {
@@ -132,7 +134,9 @@ namespace Okey.Game
             ScreenKit.Txt(box.transform, "BAHİS", 0, 14, w - 110, 20, 14, ScreenKit.Hex("B9B4D8"), TextAnchor.MiddleCenter, true);
             betLabel = ScreenKit.Txt(box.transform, "", 0, -7, w - 104, 30, 24, ScreenKit.Hex("FFD873"), TextAnchor.MiddleCenter, true);
             less = ScreenKit.Btn(box.transform, -w / 2 + 28, 0, 46, 46, "−", ScreenKit.Hex("3A3560"), () => Step(-1), 30, 14);
+            less.Repeat = true;
             more = ScreenKit.Btn(box.transform, w / 2 - 28, 0, 46, 46, "+", ScreenKit.Hex("3A3560"), () => Step(1), 30, 14);
+            more.Repeat = true;
         }
 
         protected void Step(int by)
@@ -211,7 +215,7 @@ namespace Okey.Game
                 rays.color = new Color(1, .72f, .25f, .5f * Mathf.Clamp01(t * 2));
                 rays.rectTransform.localRotation = Quaternion.Euler(0, 0, Time.unscaledTime * 14);
                 word.rectTransform.localScale = Vector3.one * (ScreenKit.Back(t * 2.4f) * (1 + .22f * bump * bump + .025f * Mathf.Sin(Time.unscaledTime * 5)));
-                count.Value = ScreenKit.Cash(now);
+                count.Value = ScreenKit.Coins(now, prize);
                 count.transform.localScale = Vector3.one * (1 + .04f * Mathf.Sin(Time.unscaledTime * 9) * (k < 1 ? 1 : .3f));
                 if (k < 1 && (coin += dt) > .09f)
                 {

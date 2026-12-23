@@ -70,7 +70,7 @@ namespace Okey.Game
                 notice.anchoredPosition = new Vector2(0, H / 2 - 62 + 90 * Mathf.Clamp01(1 - left * 5));
                 if (left < 0) notice.gameObject.SetActive(false);
             }
-            if (purse) purse.text = ScreenKit.Cash(Wallet.Balance);
+            if (purse) purse.text = ScreenKit.Coins(Wallet.Cents);
             var k = Keyboard.current;
             if (k != null && Game && !pop && (k.spaceKey.wasPressedThisFrame || k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame)) Game.Hit();
         }
@@ -171,12 +171,12 @@ namespace Okey.Game
             pop = null;
         }
 
-        /// <summary>Bahis bakiyeyi aşıyor.</summary>
+        /// <summary>Bahis (sent) bakiyeyi aşıyor.</summary>
         internal void Short(long cost)
         {
             ScreenSound.Play("hata");
-            if (bank == null) { Say($"Kasan yetmiyor: {ScreenKit.Cash(cost)} gerekiyor.", "FF9E94"); return; }
-            if (bank.Cash() >= MobileWallet.MinDeposit) { MoneyPanel(true); Say($"Bakiye yetmiyor: {ScreenKit.Cash(cost)} gerekiyor.", "FF9E94"); }
+            if (bank == null) { Say($"Kasan yetmiyor: {ScreenKit.Coins(cost)} gerekiyor.", "FF9E94"); return; }
+            if (bank.Cash() >= MobileWallet.MinDeposit) { MoneyPanel(true); Say($"Bakiye yetmiyor: {ScreenKit.Coins(cost)} gerekiyor.", "FF9E94"); }
             else Say("Bakiyen de bankadaki paran da yetmiyor.", "FF9E94");
         }
 
@@ -338,7 +338,7 @@ namespace Okey.Game
                 note.text = !deposit ? "Çekilen para hemen bankana geçer." : Wallet.Data.welcomed ? $"En az {ScreenKit.Cash(MobileWallet.MinDeposit)} yatırılır."
                     : $"Hoş geldin bonusu: {ScreenKit.Cash(Math.Min(amount, MobileWallet.WelcomeCap))}. Bonusun {MobileWallet.WelcomeTurnover} katı oynanınca açılır.";
             }
-            long[] adds = { 100, 500, 1000, 5000, 25000, 100000 };
+            long[] adds = { 10, 100, 1000, 5000, 25000, 100000 };
             for (int i = 0; i < adds.Length; i++)
             {
                 long a = adds[i];

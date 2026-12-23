@@ -133,7 +133,7 @@ namespace Okey.Tests
             Assert.IsTrue(c.PayMachine(1000));
             Assert.AreEqual(2000, c.Money);
             Assert.AreEqual("21:01", c.Clock);
-            c.CollectMachine(1000, 5000);
+            c.CollectMachine(1000, 500000); // sent
             Assert.AreEqual(7000, c.Money);
             Assert.AreEqual(4000, c.Data.won);
             Assert.IsFalse(c.PayMachine(7001));
@@ -237,6 +237,33 @@ namespace Okey.Tests
 
     public class TestReelGame
     {
+        /// <summary>Makineler bir dolardan başlar; bir dolarlık bahsin sentleri cepte birikip dolara tamamlanır.</summary>
+        [Test]
+        public void OneDollarMachineKeepsTheCents()
+        {
+            Assert.AreEqual(1, CareerState.MachineBets[0]);
+            var g = ReelGame.Fruit;
+            var r = new Random(9);
+            var c = new CareerState();
+            c.Data.money = 3000;
+            long expected = 300000;
+            int part = 0;
+            for (int i = 0; i < 2000; i++)
+            {
+                var stops = g.Spin(r);
+                int cents = g.Score(stops, 100);
+                Assert.AreEqual(g.Score(stops, 100000), cents * 1000L, "pay bahisten bağımsızdır");
+                c.Data.minute = 12 * 60;
+                Assert.IsTrue(c.PayMachine(1));
+                c.CollectMachine(1, cents);
+                expected += cents - 100;
+                Assert.AreEqual(expected, c.Money * 100 + c.Data.coins);
+                Assert.That(c.Data.coins, Is.InRange(0, 99));
+                if (cents % 100 != 0) part++;
+            }
+            Assert.Greater(part, 50, "küsuratlı ödemeler de denendi");
+        }
+
         static readonly ReelGame[] Games = { ReelGame.Lever, ReelGame.Fruit };
 
         [Test]
@@ -266,7 +293,8 @@ namespace Okey.Tests
         public void EveryBetSplitsEvenlyOverTheLines()
         {
             foreach (var g in Games)
-                foreach (int bet in CareerState.MachineBets) Assert.AreEqual(0, bet % g.Lines.Length, g.Name + " " + bet);
+                foreach (int bet in CareerState.MachineBets) Assert.AreEqual(0, bet * 100 % g.Lines.Length, g.Name + " " + bet);
+            foreach (int bet in CareerState.MachineBets) Assert.AreEqual(0, bet * 100 % VideoSlot.Lines.Length, "video slot " + bet);
         }
 
         [Test]

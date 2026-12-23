@@ -26,6 +26,31 @@ namespace Okey.Game
             yield return null;
         }
 
+        // Kumarhane sayfaları: özet, oranlar, sahne, hatırlı misafirler, rakip, ruhsat, rapor.
+        internal IEnumerator PalaceParade(Func<string, IEnumerator> shot, Venue v)
+        {
+            Action back = VenuesApp;
+            var list = new (string name, Action open)[]
+            {
+                ("ozet", () => HousePage(v, back)), ("oran", () => OddsPage(v, back)), ("sahne", () => StagePage(v, back)), ("vip", () => VipPage(v, back)),
+                ("rakip", () => RivalPage(v, back)), ("ruhsat", () => LicencePage(v, back)), ("rapor", () => HouseReport(v, back)), ("kadro", () => StaffPage(v, back, false)),
+                ("donanim", () => GearPage(v, back)), ("mekanlar", VenuesApp), ("harita", () => MapApp(5))
+            };
+            Toggle();
+            yield return new WaitForSecondsRealtime(.8f);
+            foreach (var (name, open) in list)
+                foreach (float at in name is "mekanlar" or "harita" ? new[] { 1f } : new[] { 1f, 0f })
+                {
+                    open();
+                    yield return null;
+                    foreach (var s in rig.GetComponentsInChildren<UnityEngine.UI.ScrollRect>()) s.verticalNormalizedPosition = at;
+                    yield return new WaitForSecondsRealtime(.45f);
+                    yield return shot($"h_{name}{(at < 1 ? "_alt" : "")}");
+                }
+            Close(true);
+            yield return null;
+        }
+
         // Kahvehane sayfaları: turnuva, yayın, müdavimler, gizli kat.
         internal IEnumerator NightParade(Func<string, IEnumerator> shot, Action<bool, string> check, Func<Venue> buy)
         {

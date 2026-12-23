@@ -895,13 +895,14 @@ namespace Okey.Game
             friendNotice = box;
             if (mobile) mobile.App.Say($"{friend.name}: {detail}");
             friendNoticeUntil = Time.unscaledTime + 6.5f;
+            box.gameObject.SetActive(!finale);
             app.StartCoroutine(HideFriendNotice());
         }
 
         System.Collections.IEnumerator HideFriendNotice()
         {
             var target = friendNotice;
-            yield return new WaitUntil(() => Time.unscaledTime >= friendNoticeUntil || !target);
+            yield return new WaitUntil(() => !finale && Time.unscaledTime >= friendNoticeUntil || !target);
             if (target && target == friendNotice)
             {
                 target.gameObject.SetActive(false);

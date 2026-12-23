@@ -145,6 +145,7 @@ namespace Okey.Game
             var s = CareerMode.State;
             var data = s.Data;
             data.money = 40000;
+            Look(K(7.6f, 1.62f, -5.0f), K(8.6f, 1.6f, -6.0f)); // salon turundan sonra da duraktan başlar
             foreach (var (x, z) in new[] { (8.6f, -6.0f), (15.6f, -6.0f), (20f, -4.2f), (20f, -1.3f) }) yield return RichStep(x, z);
             Look(K(20, 1.62f, -1.3f), K(20.6f, 1.4f, 0));
             yield return new WaitForSecondsRealtime(.5f);

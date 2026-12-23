@@ -491,7 +491,7 @@ namespace Okey.Game
             title.text = winner >= 0 && Idle ? $"KAZANAN: {HorseRace.Names[winner]}" : Idle ? "ATINI SEÇ" : "YARIŞ SÜRÜYOR";
             for (int i = 0; i < 6; i++)
             {
-                pays[i].text = $"×{HorseRace.Pay[i] / 10f:0.#}    {Num((long)Bet * HorseRace.Pay[i] / 10)}";
+                pays[i].text = $"×{HorseRace.Pay[i] / 10f:0.#}    {Coin((long)Bet * HorseRace.Pay[i] * 10)}";
                 Screen.Tint(rows[i], i == Choice ? 0x2a6a48 : 0x14203a);
             }
         }
@@ -535,8 +535,8 @@ namespace Okey.Game
             }
             racing = false;
             for (int i = 0; i < 6; i++) Ride(i, ran[i]);
-            int prize = HorseRace.Prize(Choice, order, bet);
-            Prize(bet, prize, prize > 0 ? $"{HorseRace.Names[winner]} birinci: {Interface.Cash(prize)}" : $"{HorseRace.Names[winner]} birinci geldi");
+            int prize = HorseRace.Prize(Choice, order, bet * 100);
+            PrizeCents(bet, prize, prize > 0 ? $"{HorseRace.Names[winner]} birinci: {Interface.Coins(prize)}" : $"{HorseRace.Names[winner]} birinci geldi");
         }
 
         protected override void OnDisable()
@@ -683,8 +683,8 @@ namespace Okey.Game
             }
             fell = Plinko.Bin(path);
             MachineSounds.Play(Sound, MachineSounds.Cue.Stop, .5f);
-            int prize = Plinko.Prize(Choice, fell, bet);
-            Prize(bet, prize, $"×{Plinko.PayAt(Choice, fell) / 100f:0.#}: {Interface.Cash(prize)}");
+            int prize = Plinko.Prize(Choice, fell, bet * 100);
+            PrizeCents(bet, prize, $"×{Plinko.PayAt(Choice, fell) / 100f:0.#}: {Interface.Coins(prize)}");
             yield return new WaitForSeconds(.3f);
             ball.gameObject.SetActive(false);
         }
@@ -830,7 +830,7 @@ namespace Okey.Game
 
         protected override void Display()
         {
-            for (int s = 0; s < 4; s++) if (boards[s]) boards[s].text = $"JETON  {Num(Bet)}\nKAZANÇ  {Num(LastWin)}";
+            for (int s = 0; s < 4; s++) if (boards[s]) boards[s].text = $"JETON  {Num(Bet)}\nKAZANÇ  {Coin(LastWin)}";
         }
 
         protected override IEnumerator Round(int bet)
@@ -1061,6 +1061,7 @@ namespace Okey.Game
 
         IEnumerator Fly(int bet)
         {
+            string Worth(float at) => Coin((long)System.Math.Round(at * 100) * bet);
             float point = CrashGame.Point(Luck);
             for (int i = 0; i < 4; i++) leaves[i] = Mathf.Round((1.1f + Mathf.Pow((float)Luck.NextDouble(), 3) * 7) * 100) / 100;
             left = false;
@@ -1081,14 +1082,14 @@ namespace Okey.Game
                 if (left && !paid)
                 {
                     paid = true;
-                    int prize = CrashGame.Prize(taken, point, bet);
-                    Prize(bet, prize, $"×{taken:0.00} katında indin: {Interface.Cash(prize)}");
+                    int prize = CrashGame.Prize(taken, point, bet * 100);
+                    PrizeCents(bet, prize, $"×{taken:0.00} katında indin: {Interface.Coins(prize)}");
                 }
                 if (now >= point) { factor = point; break; }
                 factor = now;
                 if (paid && (after += Time.deltaTime) > 3.5f) break; // inen, uçağın sonunu uzun uzun beklemez
                 big.text = $"×{factor:0.00}";
-                small.text = bet == 0 ? "" : left ? $"İndin: {Num((long)(bet * (double)taken))}" : $"Şimdi insen {Num((long)(bet * (double)factor))}";
+                small.text = bet == 0 ? "" : left ? $"İndin: {Worth(taken)}" : $"Şimdi insen {Worth(factor)}";
                 Frame(t);
                 yield return null;
             }

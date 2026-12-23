@@ -54,6 +54,10 @@ namespace Okey.Game
         }
 
         internal static string Cash(long amount) => Interface.Cash(amount);
+        /// <summary>Sent olarak verilen para.</summary>
+        internal static string Coins(long cents) => Interface.Coins(cents);
+        /// <summary>Sayılarak artan para: varacağı tutar tam dolarsa ara değerler de tam dolar yazılır.</summary>
+        internal static string Coins(long cents, long goal) => Coins(goal % 100 == 0 ? cents - cents % 100 : cents);
         /// <summary>Dar yerlere sığan para: 12.500 → 12,5B, 3.000.000 → 3M.</summary>
         internal static string Short(long n) => n >= 1000000 ? (n / 1000000.0).ToString(n % 1000000 == 0 ? "0" : "0.0", Turkish) + "M"
             : n >= 10000 ? (n / 1000.0).ToString(n % 1000 == 0 ? "0" : "0.0", Turkish) + "B" : n.ToString("N0", Turkish);
@@ -218,6 +222,10 @@ namespace Okey.Game
         internal Graphic Face;
         internal string Sound = "tik";
         internal float Hover = 1.03f;
+        /// <summary>Basılı tutulunca art arda basılmış sayılır.</summary>
+        internal bool Repeat;
+        float holding;
+        bool repeated;
         Action click;
         CanvasGroup group;
         bool down, over, on = true;
@@ -246,15 +254,21 @@ namespace Okey.Game
 
         internal void Press() { if (on && isActiveAndEnabled) { ScreenSound.Play(Sound); click?.Invoke(); } }
 
-        public void OnPointerDown(PointerEventData e) => down = true;
+        public void OnPointerDown(PointerEventData e) { down = true; holding = 0; repeated = false; }
         public void OnPointerUp(PointerEventData e) => down = false;
         public void OnPointerEnter(PointerEventData e) => over = true;
         public void OnPointerExit(PointerEventData e) => over = down = false;
-        public void OnPointerClick(PointerEventData e) { if (e.button == PointerEventData.InputButton.Left && !e.dragging) Press(); }
+        public void OnPointerClick(PointerEventData e) { if (e.button == PointerEventData.InputButton.Left && !e.dragging && !repeated) Press(); }
         void OnDisable() { down = over = false; scale = 1; transform.localScale = Vector3.one; }
 
         void Update()
         {
+            if (Repeat && down && on && (holding += Time.unscaledDeltaTime) > .42f)
+            {
+                holding -= .09f;
+                repeated = true;
+                Press();
+            }
             float to = !on ? 1 : down ? .94f : over ? Hover : 1;
             if (Mathf.Abs(scale - to) < .001f) return;
             scale = Mathf.Lerp(scale, to, 1 - Mathf.Exp(-Time.unscaledDeltaTime * 24));

@@ -3,7 +3,7 @@ using System;
 namespace Okey.Core.Career
 {
     /// <summary>Otobüsle gidilen semtler.</summary>
-    public enum CareerPlace { Home, Beylerbeyi, RiskRich, Meydan }
+    public enum CareerPlace { Home, Beylerbeyi, RiskRich, Meydan, Fener }
 
     /// <summary>Oyun oynanan yerler. Alt kat Beylerbeyi'nin altındadır; Own oyuncunun kendi mekânıdır.</summary>
     public enum CareerVenue { Cicek, Beylerbeyi, Cellar, RiskRich, RiskVip, Own }
@@ -15,7 +15,7 @@ namespace Okey.Core.Career
         public const int NightStart = 24 * 60;          // bu saatten sonra otobüs yok
         public const int CasinoEntry = 100000;          // Risk - Rich'e ilk girişte cepte görülmesi gereken para
 
-        public static readonly string[] PlaceNames = { "Bizim Sokak", "Beylerbeyi Kahvehanesi", "Risk - Rich", "Çınaraltı Meydanı" };
+        public static readonly string[] PlaceNames = { "Bizim Sokak", "Beylerbeyi Kahvehanesi", "Risk - Rich", "Çınaraltı Meydanı", "Fener Burnu" };
         public static readonly string[] VenueNames =
             { "Çiçek Kıraathanesi", "Beylerbeyi Kahvehanesi", "Beylerbeyi'nin alt katı", "Risk - Rich", "Risk - Rich VIP", "Senin mekânın" };
 
@@ -93,7 +93,10 @@ namespace Okey.Core.Career
         {
             if (from == to) return 0;
             bool Between(CareerPlace a, CareerPlace b) => from == a && to == b || from == b && to == a;
-            int m = Between(CareerPlace.Meydan, CareerPlace.Home) ? 15 : Between(CareerPlace.Meydan, CareerPlace.Beylerbeyi) ? 25 : Between(CareerPlace.Meydan, CareerPlace.RiskRich) ? 35
+            // Fener Burnu sahil yolunun ucundadır: Risk - Rich'e yakın, mahalleye uzak.
+            bool cape = from == CareerPlace.Fener || to == CareerPlace.Fener;
+            int m = cape ? Between(CareerPlace.Fener, CareerPlace.RiskRich) ? 20 : Between(CareerPlace.Fener, CareerPlace.Home) ? 45 : 35
+                : Between(CareerPlace.Meydan, CareerPlace.Home) ? 15 : Between(CareerPlace.Meydan, CareerPlace.Beylerbeyi) ? 25 : Between(CareerPlace.Meydan, CareerPlace.RiskRich) ? 35
                 : from != CareerPlace.Home && to != CareerPlace.Home ? 30 : from == CareerPlace.RiskRich || to == CareerPlace.RiskRich ? 40 : 20;
             return fast ? m * 3 / 4 : m;
         }

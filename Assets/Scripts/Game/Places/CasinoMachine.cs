@@ -24,7 +24,7 @@ namespace Okey.Game
         protected virtual int[] Bets => CareerState.MachineBets;
         internal int Bet => Bets[level];
         internal bool Idle { get; private set; } = true;
-        internal int LastWin { get; private protected set; }
+        internal long LastWin { get; private protected set; } // sent
         internal bool Won { get; private protected set; }     // son oyun kazandırdı, ışıklar yanıp söner
         internal string Note { get; private set; } = "";
         protected AudioSource Sound { get; private set; }
@@ -209,6 +209,8 @@ namespace Okey.Game
         /// <summary>Oyun sürerken çubukta yazan.</summary>
         internal virtual string Running => "Dönüyor…";
         internal static string Num(long n) => n.ToString("N0", Turkish);
+        /// <summary>Sent olarak verilen para, makinenin göstergesinde.</summary>
+        internal static string Coin(long cents) => cents % 100 == 0 ? Num(cents / 100) : (cents / 100m).ToString("N2", Turkish);
         static readonly System.Globalization.CultureInfo Turkish = new("tr-TR");
 
         /// <summary>Oyun başlayabilir mi (sayı seçilmiş mi, at seçilmiş mi)?</summary>
@@ -260,17 +262,20 @@ namespace Okey.Game
         /// <summary>Konuk düğmeye bastı: boştaki makine parasız bir gösteri oynatır.</summary>
         internal virtual void Demo() { }
 
-        protected void Prize(int bet, int prize, string note = null)
+        protected void Prize(int bet, int prize, string note = null) => PrizeCents(bet, prize * 100L, note);
+
+        /// <summary>Ödeme sent olarak: küçük bahiste kazancın küsuratı da ödenir.</summary>
+        protected void PrizeCents(int bet, long prize, string note = null)
         {
             S.CollectMachine(bet, prize);
             LastWin = prize;
             Won = prize > 0;
-            Note = note ?? (prize > bet ? $"Kazandın: {Interface.Cash(prize)}" : prize > 0 ? $"{Interface.Cash(prize)} geri geldi" : "Bu kez olmadı");
-            if (prize > 0) MachineSounds.Play(Sound, prize >= bet * 20 ? MachineSounds.Cue.Jackpot : MachineSounds.Cue.Payout);
+            Note = note ?? (prize > bet * 100L ? $"Kazandın: {Interface.Coins(prize)}" : prize > 0 ? $"{Interface.Coins(prize)} geri geldi" : "Bu kez olmadı");
+            if (prize > 0) MachineSounds.Play(Sound, prize >= bet * 2000L ? MachineSounds.Cue.Jackpot : MachineSounds.Cue.Payout);
             Runner.MoneyChanged();
             Changed();
             RiskLife.Treat();
-            Debug.Log($"OKEY kariyer makine {Title} bahis={bet} ödeme={prize} para={S.Purse}");
+            Debug.Log($"OKEY kariyer makine {Title} bahis={bet} ödeme={prize / 100m} para={S.Purse}");
         }
 
         protected void Changed()

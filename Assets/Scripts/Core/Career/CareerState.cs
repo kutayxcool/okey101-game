@@ -20,6 +20,8 @@ namespace Okey.Core.Career
         public int pendingStake;                           // oturulan masada duran bahis
         public int games, wins;
         public long won, lost;
+        public int coins;                                  // makinelerden kalan, dolara tamamlanmamış sentler (0-99)
+        public bool cheated;                               // hile kullanıldı: puan en iyi puana yazılmaz
         public int lastStake;
         public bool introSeen;
 
@@ -35,6 +37,7 @@ namespace Okey.Core.Career
         public int[] rematchStake = new int[CareerRegulars.Count];
         public int quest, questTarget, questStep, questDay = -1; // Cemal Dayı'nın bugünkü işi
         public int questsDone, bestScore;
+        public int finaleDay;                      // büyük finalin kutlandığı gün (1 tabanlı, 0: olmadı)
         public int casinoToday;                            // bugün ün getiren kumar masası oturumu
         public int loan, loanDay;                          // tefeciye borç (faiziyle) ve adamların geleceği gün
         public int raidDay = -1, raidMinute;               // alt katın o geceki baskını (0: yok, -1: yapıldı, mühürlü)
@@ -318,7 +321,7 @@ namespace Okey.Core.Career
             if (Data.paidWeeks >= Weeks)
             {
                 Data.phase = (int)CareerPhase.Won;
-                Data.bestScore = Math.Max(Data.bestScore, Score);
+                RecordScore();
             }
             else Data.owed = DebtFor(Week);
             // Haftalık borç önce gelir, tefeci kalanla yetinir, banka en sonda çeker.
@@ -392,7 +395,7 @@ namespace Okey.Core.Career
             get
             {
                 long total = Math.Min(Data.money, 100000000) / 100 + Data.fame * 5L + (CareerGoods.Worth(Data.goods) + HomeDecorWorth) / 50 + VenueWorth / 100
-                    + RegularsBeaten * 400L + WinRate * 20L + Data.paidWeeks * 500L - Data.loan / 100;
+                    + RegularsBeaten * 400L + WinRate * 20L + Data.paidWeeks * 500L + (OwnsAll ? 10000 : 0) - Data.loan / 100;
                 return (int)Math.Max(0, Math.Min(int.MaxValue, Hard ? total * 3 / 2 : total));
             }
         }

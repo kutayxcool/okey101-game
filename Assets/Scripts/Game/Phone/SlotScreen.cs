@@ -597,10 +597,10 @@ namespace Okey.Game
                 {
                     Vector2 mid = default;
                     foreach (int c in w.Cells) mid += Spot(c);
-                    long money = w.Pay * w.Factor * f.Factor * Bet / 100;
-                    if (money > 0) Rise(World(mid / w.Cells.Length), ScreenKit.Cash(money), Mathf.Lerp(38, 62, Mathf.Clamp01((float)w.Pay * w.Factor / 1000)), over);
+                    long money = w.Pay * w.Factor * f.Factor * Bet;
+                    if (money > 0) Rise(World(mid / w.Cells.Length), ScreenKit.Coins(money), Mathf.Lerp(38, 62, Mathf.Clamp01((float)w.Pay * w.Factor / 1000)), over);
                 }
-            else Rise(World(new Vector2(0, -10)), ScreenKit.Cash(f.Pay * Bet / 100), Mathf.Lerp(54, 92, strength), over);
+            else Rise(World(new Vector2(0, -10)), ScreenKit.Coins(f.Pay * Bet), Mathf.Lerp(54, 92, strength), over);
             float hold = tumbles ? .62f : f.Wins.Count > 2 ? .95f : .8f;
             yield return Over(hold, t =>
             {
@@ -689,7 +689,7 @@ namespace Okey.Game
             if (!free && G.ScatterPay(scatters) > 0 && scatters >= G.ScatterNeed)
             {
                 ShowWin(after);
-                Rise(World(new Vector2(0, 40)), ScreenKit.Cash((long)G.ScatterPay(scatters) * Bet / 100), 74, over);
+                Rise(World(new Vector2(0, 40)), ScreenKit.Coins((long)G.ScatterPay(scatters) * Bet), 74, over);
                 yield return Wait(.5f);
             }
         }
@@ -760,7 +760,7 @@ namespace Okey.Game
                 if (sum > 0)
                 {
                     long pay = sum * 100 * spin.Factor;
-                    Rise(World(man.At), ScreenKit.Cash(pay * Bet / 100), 64, over);
+                    Rise(World(man.At), ScreenKit.Coins(pay * Bet), 64, over);
                     roundPay += pay;
                     ShowWin(roundPay);
                     ScreenSound.Play("kazan0", .8f);

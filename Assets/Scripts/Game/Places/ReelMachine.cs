@@ -293,7 +293,7 @@ namespace Okey.Game
         protected override void Display()
         {
             betText.text = Num(Bet);
-            winText.text = Num(LastWin);
+            winText.text = Coin(LastWin);
         }
 
         void Update()
@@ -323,6 +323,7 @@ namespace Okey.Game
         protected override IEnumerator Round(int bet)
         {
             wins.Clear();
+            gamble = 0;
             if (arm)
             {
                 armSwing = 1;
@@ -332,12 +333,13 @@ namespace Okey.Game
             bool hit = false;
             var target = crown ? Core.Casino.Jackpot.Spin(Luck, bet, out hit) : game.Spin(Luck);
             yield return Roll(target);
-            int prize = game.Score(stops, bet, wins), pot = crown ? S.PlayJackpot(bet, hit) : 0;
-            Prize(bet, prize + pot, pot > 0 ? $"BÜYÜK İKRAMİYE! {Interface.Cash(pot)}" : null);
+            int prize = game.Score(stops, bet * 100, wins), pot = crown ? S.PlayJackpot(bet, hit) : 0;
+            PrizeCents(bet, prize + pot * 100L, pot > 0 ? $"BÜYÜK İKRAMİYE! {Interface.Cash(pot)}" : null);
             if (pot > 0) RiskLife.JackpotFell(pot);
             // Meyve makinesi: kazanç alınmadan önce ikiye katlanabilir. Şans tam yarı yarıyadır.
-            if (lever || crown || prize == 0) yield break;
-            gamble = prize;
+            // Bir dolardan küçük kazanç katlanmaz; büyüğün tam doları ortaya konur.
+            if (lever || crown || prize < 100) yield break;
+            gamble = prize / 100;
             doubles = 0;
         }
 
@@ -400,7 +402,7 @@ namespace Okey.Game
             if (arm) armSwing = 1;
             yield return new WaitForSeconds(.2f);
             yield return Roll(game.Spin(Luck));
-            LastWin = game.Score(stops, Bet, wins);
+            LastWin = game.Score(stops, Bet * 100, wins);
             Won = LastWin > 0;
             Display();
             rolling = false;

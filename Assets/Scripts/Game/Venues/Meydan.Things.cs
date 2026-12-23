@@ -102,7 +102,7 @@ namespace Okey.Game
         }
 
         // Uca doğru incelen dal.
-        static Mesh Taper(IReadOnlyList<Vector3> path, float from, float to, int sides)
+        internal static Mesh Taper(IReadOnlyList<Vector3> path, float from, float to, int sides)
         {
             var v = new List<Vector3>();
             var u = new List<Vector2>();
@@ -130,7 +130,7 @@ namespace Okey.Game
         }
 
         // Yaprak kümeleri: koyu, pürüzlü çekirdek ve yüzeyine serpilmiş, dışa bakan normalli yapraklar.
-        static void Foliage(Transform g, List<(Vector3 at, float size)> crowns, int leaves, float leaf, System.Random r, int[] greens)
+        internal static void Foliage(Transform g, List<(Vector3 at, float size)> crowns, int leaves, float leaf, System.Random r, int[] greens)
         {
             float R(float a, float b) => a + (float)r.NextDouble() * (b - a);
             var core = (v: new List<Vector3>(), n: new List<Vector3>(), t: new List<int>());
@@ -185,7 +185,7 @@ namespace Okey.Game
         }
 
         // Meydanın küçük ağaçları: demir ızgaralı, budanmış ıhlamur.
-        static void Linden(Transform k, Vector3 at, System.Random r)
+        internal static void Linden(Transform k, Vector3 at, System.Random r)
         {
             var g = Group(k, "Ihlamur", at, r.Next(360));
             float R(float a, float b) => a + (float)r.NextDouble() * (b - a);
@@ -344,22 +344,23 @@ namespace Okey.Game
 
         // ---------- Banklar, fenerler, satıcılar ----------
 
+        internal static void Bench(Transform k, Vector3 at, float yaw)
+        {
+            var g = Group(k, "Bank", at, yaw); // oturan +Z'ye bakar
+            var iron = Finish(0x1f3a2c, .4f, .2f);
+            var wood = Finish(0x9a643a, .32f);
+            foreach (int s in new[] { -1, 1 })
+                Put(g, "Ayak", Tube(Smooth(5, P(s * .72f, 0, .20f), P(s * .72f, .30f, .16f), P(s * .72f, .43f, .22f), P(s * .72f, .43f, -.16f), P(s * .72f, .62f, -.23f), P(s * .72f, .90f, -.31f)), .022f, 6), iron);
+            foreach (int s in new[] { -1, 1 }) { Put(g, "Arka ayak", Tube(new[] { P(s * .72f, .43f, -.16f), P(s * .72f, 0, -.26f) }, .022f, 6), iron); Put(g, "Kolçak", Tube(Smooth(4, P(s * .72f, .43f, .22f), P(s * .72f, .66f, .20f), P(s * .72f, .68f, -.10f), P(s * .72f, .70f, -.25f)), .018f, 6), iron); }
+            for (int i = 0; i < 4; i++) Soft(g, P(0, .455f, .19f - i * .105f), P(1.66f, .035f, .088f), .010f, wood);
+            for (int i = 0; i < 4; i++) Soft(g, P(0, .56f + i * .105f, -.205f - i * .032f), P(1.66f, .088f, .030f), .010f, wood).localEulerAngles = P(-16, 0, 0);
+            Blocker(g, P(0, .45f, -.02f), P(1.7f, .9f, .6f));
+        }
+
         static void Furniture(Transform k, Transform live, Transform lamps, System.Random r)
         {
-            void Bench(Vector3 at, float yaw)
-            {
-                var g = Group(k, "Bank", at, yaw); // oturan +Z'ye bakar
-                var iron = Finish(0x1f3a2c, .4f, .2f);
-                var wood = Finish(0x9a643a, .32f);
-                foreach (int s in new[] { -1, 1 })
-                    Put(g, "Ayak", Tube(Smooth(5, P(s * .72f, 0, .20f), P(s * .72f, .30f, .16f), P(s * .72f, .43f, .22f), P(s * .72f, .43f, -.16f), P(s * .72f, .62f, -.23f), P(s * .72f, .90f, -.31f)), .022f, 6), iron);
-                foreach (int s in new[] { -1, 1 }) { Put(g, "Arka ayak", Tube(new[] { P(s * .72f, .43f, -.16f), P(s * .72f, 0, -.26f) }, .022f, 6), iron); Put(g, "Kolçak", Tube(Smooth(4, P(s * .72f, .43f, .22f), P(s * .72f, .66f, .20f), P(s * .72f, .68f, -.10f), P(s * .72f, .70f, -.25f)), .018f, 6), iron); }
-                for (int i = 0; i < 4; i++) Soft(g, P(0, .455f, .19f - i * .105f), P(1.66f, .035f, .088f), .010f, wood);
-                for (int i = 0; i < 4; i++) Soft(g, P(0, .56f + i * .105f, -.205f - i * .032f), P(1.66f, .088f, .030f), .010f, wood).localEulerAngles = P(-16, 0, 0);
-                Blocker(g, P(0, .45f, -.02f), P(1.7f, .9f, .6f));
-            }
-            for (int i = 0; i < 4; i++) { var q = Quaternion.Euler(0, 45 + i * 90, 0); Bench(P(Axis, 0, 20) + q * P(0, 0, 5.0f), 45 + i * 90 + 180); }
-            Bench(P(-22.6f, 0, 17.6f), 90); Bench(P(-22.6f, 0, 26.4f), 90); Bench(P(22.6f, 0, 14.6f), -90); Bench(P(22.6f, 0, 25.6f), -90);
+            for (int i = 0; i < 4; i++) { var q = Quaternion.Euler(0, 45 + i * 90, 0); Bench(k, P(Axis, 0, 20) + q * P(0, 0, 5.0f), 45 + i * 90 + 180); }
+            Bench(k, P(-22.6f, 0, 17.6f), 90); Bench(k, P(-22.6f, 0, 26.4f), 90); Bench(k, P(22.6f, 0, 14.6f), -90); Bench(k, P(22.6f, 0, 25.6f), -90);
 
             // İki kollu dökme demir fenerler.
             void Lantern(float x, float z)
@@ -559,9 +560,7 @@ namespace Okey.Game
         readonly List<Bird> birds = new();
         static readonly Vector3 flock = new(-3.4f, 0, 18.2f);
 
-        sealed class Walker { public Folk Folk; public int Route, Step; public bool Back; public float Speed, Wait; }
-        readonly List<Walker> walkers = new();
-        Transform folkRoot;
+        Passers passers;
         System.Random rng;
 
         // Yürüyüş yolları: yan sokak ağızlarından ve kaldırımdan girilir, ağacın ve şadırvanın çevresinden geçilir.
@@ -575,7 +574,7 @@ namespace Okey.Game
         internal void Begin(Transform live)
         {
             rng = new System.Random(41);
-            folkRoot = Root(live, "Yayalar");
+            passers = new Passers(Root(live, "Yayalar"), routes, hour => hour is > 7.5f and < 21 ? 5 : hour is > 21 or < 1 ? 2 : 1, 43);
             water = KiraathanePeople.Source(Water.gameObject, 13);
             water.loop = true;
             water.clip = Stream();
@@ -588,7 +587,7 @@ namespace Okey.Game
         static Transform Root(Transform p, string name, Vector3 at = default) => Shapes.Root(p, name, at);
 
         // Akan suyun sesi: süzülmüş gürültü ve ince damlalar, uçları birbirine bağlı.
-        static AudioClip Stream()
+        internal static AudioClip Stream()
         {
             const int Rate = 22050, N = Rate * 4, Fade = Rate / 2;
             var r = new System.Random(3);
@@ -641,8 +640,7 @@ namespace Okey.Game
 
         void OnDisable()
         {
-            foreach (var w in walkers) w.Folk.Free();
-            walkers.Clear();
+            passers?.Free();
         }
 
         void Update()
@@ -662,10 +660,10 @@ namespace Okey.Game
             Hum(air, KiraathanePeople.Quiet ? 0 : (hour is > 7 and < 20 ? .20f : .06f) * (indoors ? .15f : 1));
             if (HouseHud.Frozen) return;
             Birds(at, hour);
-            Stroll(at, hour);
+            passers.Tick(at, hour);
         }
 
-        static void Hum(AudioSource s, float want)
+        internal static void Hum(AudioSource s, float want)
         {
             want *= KiraathanePeople.Volume;
             s.volume = Mathf.MoveTowards(s.volume, want, Time.deltaTime * .3f);
@@ -728,11 +726,37 @@ namespace Okey.Game
                 else b.Head.localRotation = Quaternion.Euler(Mathf.Max(0, Mathf.Sin(now * 7 + b.Phase)) * (Mathf.Sin(now * .9f + b.Phase) > 0 ? 88 : 6), 0, 0);
             }
         }
+    }
 
-        void Stroll(Vector3 at, float hour)
+    // Bir semtin yayaları: verilen yollarda gider gelir, oyuncunun içinden geçmez.
+    internal sealed class Passers
+    {
+        sealed class Walker { public Folk Folk; public int Route, Step; public bool Back; public float Speed; }
+        readonly List<Walker> walkers = new();
+        readonly Transform root;
+        readonly Vector3[][] routes;
+        readonly System.Func<float, int> want;
+        readonly System.Random rng;
+
+        internal Passers(Transform root, Vector3[][] routes, System.Func<float, int> want, int seed)
         {
-            int want = hour is > 7.5f and < 21 ? 5 : hour is > 21 or < 1 ? 2 : 1;
-            if (walkers.Count < want && Time.frameCount % 20 == 0)
+            this.root = root;
+            this.routes = routes;
+            this.want = want;
+            rng = new System.Random(seed);
+        }
+
+        internal void Free()
+        {
+            foreach (var w in walkers) w.Folk.Free();
+            walkers.Clear();
+        }
+
+        /// <summary>at: gözün semt kökündeki yeri.</summary>
+        internal void Tick(Vector3 at, float hour)
+        {
+            var flat = new Vector3(at.x, 0, at.z);
+            if (walkers.Count < want(hour) && Time.frameCount % 20 == 0)
             {
                 int i = rng.Next(1000), route = rng.Next(routes.Length);
                 bool back = rng.Next(2) == 0;
@@ -740,8 +764,7 @@ namespace Okey.Game
                 var start = back ? path[^1] : path[0];
                 if ((start - at).sqrMagnitude > 64)
                 {
-                    int style = i % 8;
-                    var f = Folk.Create(folkRoot, style, Cosmetics.Set(0, Cosmetics.Slot.Outfit, i % 6), i);
+                    var f = Folk.Create(root, i % 8, Cosmetics.Set(0, Cosmetics.Slot.Outfit, i % 6), i);
                     if (f != null)
                     {
                         f.Hands = FolkHands.Swing;
@@ -759,7 +782,7 @@ namespace Okey.Game
                 var path = routes[w.Route];
                 var p = w.Folk.Frame.localPosition;
                 // Oyuncunun içinden geçilmez: önündeyken durup bakar.
-                bool blocked = (P(at.x, 0, at.z) - p).sqrMagnitude < 1.1f && Vector3.Dot(w.Folk.Frame.localRotation * Vector3.forward, P(at.x, 0, at.z) - p) > 0;
+                bool blocked = (flat - p).sqrMagnitude < 1.1f && Vector3.Dot(w.Folk.Frame.localRotation * Vector3.forward, flat - p) > 0;
                 float speed = blocked ? 0 : w.Speed;
                 if (!blocked)
                 {

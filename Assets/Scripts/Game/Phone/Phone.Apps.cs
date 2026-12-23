@@ -290,13 +290,14 @@ namespace Okey.Game
             ("Beylerbeyi Kahvehanesi", "Satranç, dama ve müdavimlerin masaları", 596, 640, CareerPlace.Beylerbeyi, (int)CareerVenue.Beylerbeyi, "E08A2A"),
             ("Risk - Rich", "Takım elbise aranır. Makineler, kart masaları, VIP", 650, 200, CareerPlace.RiskRich, (int)CareerVenue.RiskRich, "E0B030"),
             ("Çınaraltı Meydanı", "Ulu çınar, şadırvan, saat kulesi ve eski dükkânlar", 318, 742, CareerPlace.Meydan, -1, "9A5AF0"),
+            ("Fener Burnu", "Deniz feneri, balıkçı barınağı ve burundaki saray", 690, 424, CareerPlace.Fener, -1, "E0508A"),
         };
 
         void MapApp(int pick = -1)
         {
             var p = Sheet(Home);
             float k = W / 884, mapH = 1200 * k;
-            if (pick < 0) pick = S.Place switch { CareerPlace.Beylerbeyi => 2, CareerPlace.RiskRich => 3, CareerPlace.Meydan => 4, _ => 0 };
+            if (pick < 0) pick = S.Place switch { CareerPlace.Beylerbeyi => 2, CareerPlace.RiskRich => 3, CareerPlace.Meydan => 4, CareerPlace.Fener => 5, _ => 0 };
             var map = ScreenKit.Pic(p, "harita", 0, H / 2 - mapH / 2, W, mapH);
             for (int i = 0; i < spots.Length; i++)
             {
@@ -312,7 +313,7 @@ namespace Okey.Game
                 var tag = ScreenKit.Plate(map.transform, x + side * (104 + (on ? 5 : 0)), y, 158, 26, new Color(.04f, .06f, .12f, .78f), 13);
                 ScreenKit.Txt(tag.transform, s.name, 0, 0, 146, 24, 15, Color.white, heavy: true);
             }
-            var me = S.Place switch { CareerPlace.Beylerbeyi => spots[2], CareerPlace.RiskRich => spots[3], CareerPlace.Meydan => spots[4], _ => spots[0] };
+            var me = S.Place switch { CareerPlace.Beylerbeyi => spots[2], CareerPlace.RiskRich => spots[3], CareerPlace.Meydan => spots[4], CareerPlace.Fener => spots[5], _ => spots[0] };
             var here = ScreenKit.Plate(map.transform, (me.x - 442) * k, (600 - me.y) * k + (S.Place == CareerPlace.Meydan ? -36 : 36), 92, 26, ScreenKit.Hex("FFFFFF"), 13);
             ScreenKit.Txt(here.transform, "Buradasın", 0, 0, 88, 26, 15, ScreenKit.Hex("1A2A4A"), heavy: true);
             ScreenKit.Btn(p, -W / 2 + 40, H / 2 - 82, 46, 46, "‹", new Color(.05f, .07f, .14f, .85f), Back, 32, 23).Sound = "kapat";
@@ -324,7 +325,7 @@ namespace Okey.Game
             ScreenKit.Txt(info.transform, at.name, 0, cy, W - 48, 36, 26, Color.white, TextAnchor.MiddleLeft, true);
             ScreenKit.Txt(info.transform, at.note, 0, cy - 32, W - 48, 26, 17, soft, TextAnchor.MiddleLeft);
             bool open = at.venue < 0 || S.IsOpen((CareerVenue)at.venue);
-            ScreenKit.Txt(info.transform, pick == 4 ? S.VenueOf(VenueKind.Kahvehane) is { } own ? $"{own.Name} burada" : "Satılık bir kahvehane var" : at.venue < 0 ? "Kapın hep açık" : (open ? "Şimdi açık" : "Şimdi kapalı") + "   ·   " + CareerState.HoursOf((CareerVenue)at.venue), 0, cy - 64, W - 48, 26, 17, open ? green : red, TextAnchor.MiddleLeft, true);
+            ScreenKit.Txt(info.transform, pick >= 4 ? S.VenueOf(pick == 4 ? VenueKind.Kahvehane : VenueKind.Kumarhane) is { } own ? $"{own.Name} burada" : pick == 4 ? "Satılık bir kahvehane var" : "Terk edilmiş bir saray satılık" : at.venue < 0 ? "Kapın hep açık" : (open ? "Şimdi açık" : "Şimdi kapalı") + "   ·   " + CareerState.HoursOf((CareerVenue)at.venue), 0, cy - 64, W - 48, 26, 17, open ? green : red, TextAnchor.MiddleLeft, true);
             if (at.at == S.Place) ScreenKit.Txt(info.transform, pick == 1 ? "Sokağın sonunda, sağda. Yürüyerek gidilir" : "Buradasın", 0, cy - 122, W - 48, 30, 18, Color.white, heavy: true);
             else
             {

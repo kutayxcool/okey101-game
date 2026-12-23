@@ -33,7 +33,6 @@ namespace Okey.Game
         void VenuesApp()
         {
             var all = S.Venues;
-            if (all.Count == 1 && S.VenueOf(VenueKind.Kahvehane) != null) { VenuePage(all[0], Home); return; }
             var c = App("Mekânlarım", VenueHue, Home, note: all.Count == 0 ? "Henüz bir yerin yok" : $"{all.Count} mekân, toplam değeri {ScreenKit.Cash(S.VenueWorth)}");
             foreach (var v in all)
             {
@@ -54,6 +53,16 @@ namespace Okey.Game
                 ScreenKit.Txt(big, $"Çınaraltı Meydanı'nda, {plan.Shops[0].Tables} masa. Turnuva, maç yayını, mutfak, bahçe ve teras. Bedeli {ScreenKit.Cash(plan.Price)}.", 0, -34, c.Wide - 40, 52, 16, soft);
                 ScreenKit.Btn(big, 0, -82, c.Wide - 48, 44, "Haritada göster", ScreenKit.Hex("6A3AC8"), () => MapApp(4), 18, 16);
             }
+            if (S.VenueOf(VenueKind.Kumarhane) == null && all.Count > 0)
+            {
+                var plan = VenueSpec.All[(int)VenueKind.Kumarhane];
+                var big = c.Card(226, ScreenKit.Hex("4A2030"));
+                ScreenKit.Rim(big, new Color(1, .84f, .55f, .4f), 18);
+                ScreenKit.Pic(big, "i_mekan", 0, 66, 76, 76);
+                ScreenKit.Txt(big, "Fener Burnu sarayı", 0, 8, c.Wide - 40, 34, 24, Color.white, heavy: true);
+                ScreenKit.Txt(big, $"Denize uzanan burunda terk edilmiş saray. Kumar masaları, makineler, VIP salon ve sahne. Bedeli {ScreenKit.Cash(plan.Price)}.", 0, -34, c.Wide - 40, 52, 16, soft);
+                ScreenKit.Btn(big, 0, -82, c.Wide - 48, 44, "Haritada göster", ScreenKit.Hex("B8892E"), () => MapApp(5), 18, 16);
+            }
             if (S.VenueOf(VenueKind.Kiraathane) != null) return;
             var spec = VenueSpec.All[(int)VenueKind.Kiraathane];
             var top = c.Card(196, brown);
@@ -73,6 +82,7 @@ namespace Okey.Game
 
         void VenuePage(Venue v, Action back)
         {
+            if (v.IsHouse) { HousePage(v, back); return; }
             Action again = () => VenuePage(v, back);
             var d = v.D;
             var c = App(v.Name, VenueHue, back, note: v.Present ? "Şu an içeridesin" : v.RunsAlone ? "Sen yokken işçilerin bakıyor" : "İşçin olmadan sen yokken açılmaz");
@@ -317,7 +327,7 @@ namespace Okey.Game
             var tabs = c.Empty(48);
             ScreenKit.Btn(tabs, -c.Wide / 4, 0, c.Wide / 2 - 6, 42, "Kadron", seek ? card : ScreenKit.Hex("C2557A"), () => StaffPage(v, back, false), 18, 16);
             ScreenKit.Btn(tabs, c.Wide / 4, 0, c.Wide / 2 - 6, 42, "İş arayanlar", seek ? ScreenKit.Hex("C2557A") : card, () => StaffPage(v, back, true), 18, 16);
-            if (!v.RunsAlone) c.Line("Sen yokken dükkânın dönmesi için en az bir ocakçı ve bir garson gerekir.", 46, 16, amber, TextAnchor.MiddleCenter);
+            if (!v.RunsAlone) c.Line(v.IsHouse ? "Sen yokken salonun dönmesi için en az bir krupiye ve bir veznedar gerekir." : "Sen yokken dükkânın dönmesi için en az bir ocakçı ve bir garson gerekir.", 46, 16, amber, TextAnchor.MiddleCenter);
             void Person(WorkerData w, bool hired)
             {
                 int level = VenueStaff.LevelOf(w.work);
@@ -355,13 +365,14 @@ namespace Okey.Game
             if (!seek)
             {
                 foreach (var w in v.D.staff) Person(w, true);
-                if (v.D.staff.Count == 0) c.Line("Kimse çalışmıyor. Çayı da sen demliyorsun, tepsiyi de sen taşıyorsun.", 60, 17, soft, TextAnchor.MiddleCenter);
+                if (v.D.staff.Count == 0) c.Line(v.IsHouse ? "Kimse çalışmıyor. Krupiyesiz masalar boş kalır." : "Kimse çalışmıyor. Çayı da sen demliyorsun, tepsiyi de sen taşıyorsun.", 60, 17, soft, TextAnchor.MiddleCenter);
                 c.Title("Kim ne iş yapar");
-                for (int i = 0; i < (v.HasDen ? VenueStaff.JobNames.Length : VenueStaff.CafeJobs); i++)
+                foreach (var job in VenueStaff.JobsAt(v))
                 {
+                    int i = (int)job;
                     var row = c.Card(58, ScreenKit.Hex("161B2F"), null, 6);
                     ScreenKit.Txt(row, VenueStaff.JobNames[i], 0, 12, c.Wide - 36, 24, 17, v.HasJob((StaffJob)i) ? green : Color.white, TextAnchor.MiddleLeft, true);
-                    ScreenKit.Txt(row, VenueStaff.JobNotes[i], 0, -12, c.Wide - 36, 22, 15, soft, TextAnchor.MiddleLeft);
+                    ScreenKit.Txt(row, VenueStaff.NoteFor(job, v), 0, -12, c.Wide - 36, 22, 15, soft, TextAnchor.MiddleLeft);
                 }
                 return;
             }

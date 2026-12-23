@@ -102,7 +102,7 @@ namespace Okey.Tests
             Assert.IsFalse(big.OnMenu(VenueMenu.Pide));
             Assert.IsTrue(big.BuyGear(VenueGear.Oven, out var why), why);
             Assert.IsTrue(big.OnMenu(VenueMenu.Pide) && big.OnMenu(VenueMenu.Kunefe) && big.OnMenu(VenueMenu.Lahmacun));
-            Assert.AreEqual(VenueGear.All.Length, VenueMenu.All.Max(m => m.Gear) + 2, "Dev perde menü açmaz, son donanım odur");
+            Assert.AreEqual(VenueGear.Curtain, VenueMenu.All.Max(m => m.Gear) + 1, "Dev perde menü açmaz, kahvehanenin son donanımı odur");
         }
 
         [Test]

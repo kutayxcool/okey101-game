@@ -285,6 +285,8 @@ namespace Okey.Game
             friendNotice = box;
             if (mobile) mobile.App.Say($"✉ {msg.senderName}: {previewText}");
             friendNoticeUntil = Time.unscaledTime + 9f;
+            box.gameObject.SetActive(!finale);
+            app.StartCoroutine(HideFriendNotice());
         }
     }
 

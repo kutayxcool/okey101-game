@@ -212,8 +212,8 @@ namespace Okey.Game
         // ---------- Tabela ----------
 
         static Font serif, round;
-        static Font Serif => serif ? serif : serif = Font.CreateDynamicFontFromOSFont(new[] { "Georgia", "Times New Roman", "Arial" }, 96);
-        static Font RoundFont => round ? round : round = Font.CreateDynamicFontFromOSFont(new[] { "Arial Rounded MT Bold", "Trebuchet MS", "Arial" }, 96);
+        internal static Font Serif => serif ? serif : serif = Font.CreateDynamicFontFromOSFont(new[] { "Georgia", "Times New Roman", "Arial" }, 96);
+        internal static Font RoundFont => round ? round : round = Font.CreateDynamicFontFromOSFont(new[] { "Arial Rounded MT Bold", "Trebuchet MS", "Arial" }, 96);
 
         internal static string Loud(string s) => s.Replace('i', 'İ').Replace('ı', 'I').ToUpperInvariant();
 
@@ -312,7 +312,7 @@ namespace Okey.Game
             NightLights(style, mid, w);
         }
 
-        static Color Shade(Color c, float k, float alpha = 1)
+        internal static Color Shade(Color c, float k, float alpha = 1)
         {
             if (k > 1) c = Color.Lerp(c, Color.white, (k - 1) * .75f);
             else c *= k;

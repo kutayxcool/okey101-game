@@ -30,8 +30,10 @@ namespace Okey.Game
             if (v == null || !careerRoot || !careerCard.gameObject.activeSelf)
             {
                 if (venueCard) venueCard.gameObject.SetActive(false);
+                if (houseCard) houseCard.gameObject.SetActive(false);
                 return;
             }
+            if (v.IsHouse) { HouseHudCard(v); return; }
             if (!venueCard)
             {
                 venueCard = Surface(careerRoot, 0, 0, 262, 206, HudGlass, radius: 12, rimHex: HudRim, gradient: .04f);
@@ -121,8 +123,9 @@ namespace Okey.Game
             float y = 156;
             void Row(string label, string value, string ink = NotebookDeep) { CareerRow(p, y, label, value, ink, 540); y -= 35; }
             Row("Devir bedeli", Cash(spec.Price), s.Money >= spec.Price ? NotebookGreen : NotebookRed);
-            Row("Haftalık kira ve faturalar", Cash(place.Rent + spec.Bills));
-            Row("Sığan masa", $"{place.Tables}, {(kind == VenueKind.Kahvehane ? "bahçe ve terasla" : "yan dükkân ve üst katla")} {place.Tables + spec.Grow[0].tables + spec.Grow[1].tables}");
+            bool house = kind == VenueKind.Kumarhane;
+            Row(house ? "Haftalık faturalar (kira yok)" : "Haftalık kira ve faturalar", Cash(place.Rent + spec.Bills));
+            Row(house ? "Oyun masası" : "Sığan masa", $"{place.Tables}, {kind switch { VenueKind.Kahvehane => "bahçe ve terasla", VenueKind.Kumarhane => "VIP salon ve asma katla", _ => "yan dükkân ve üst katla" }} {place.Tables + spec.Grow[0].tables + spec.Grow[1].tables}");
             Row("Yerin işlekliği", place.Demand > 1.1f ? "Çok işlek" : place.Demand > .95f ? "İşlek" : "Sakin");
             CareerLine(p, "Adı ne olsun?", y - 8, 22, 540, NotebookDeep, FontStyle.Bold);
             y -= 52;
@@ -132,7 +135,7 @@ namespace Okey.Game
                 Action(p, spec.Titles[i], y, () => VenueBuyPanel(kind, shop, pick), x: 20, w: 480, bg: title == i ? "B8893E" : Walnut, h: 40, fontSize: 18);
                 y -= 47;
             }
-            CareerLine(p, !ok ? why : title < 0 ? "Tabelaya yazılacak adı seç." : "Kepenk kapalı devredilir. Birkaç masa ve biraz mal içeride.", y - 4, 19, 580, ok ? NotebookMuted : NotebookRed, ok ? FontStyle.Normal : FontStyle.Bold);
+            CareerLine(p, !ok ? why : title < 0 ? "Tabelaya yazılacak adı seç." : house ? "Mühür sökülür, ilk ruhsat hazır. Altı masa ve on dört makine içeride." : "Kepenk kapalı devredilir. Birkaç masa ve biraz mal içeride.", y - 4, 19, 580, ok ? NotebookMuted : NotebookRed, ok ? FontStyle.Normal : FontStyle.Bold);
             if (ok && title >= 0)
                 Action(p, "Satın Al", -238, () => { CloseCareerPage(); careerRunner.Venues.Buy(kind, shop, title); }, x: 130, w: 210, bg: Pine, h: 44, fontSize: 18);
             Action(p, ok && title >= 0 ? "Vazgeç" : "Kapat", -238, CloseCareerPage, x: ok && title >= 0 ? -96 : 20, w: 170, bg: Crimson, h: 44, fontSize: 17);

@@ -26,6 +26,7 @@ namespace Okey.Game
                 case 42: d.A = New("düz", a, .8f, .6f); Heater(g, d); break;
                 case 43: d.A = New("sıva", a); Olive(g, d, r); break;
                 case 44: d.A = New("düz", a, .45f, .3f); GroundLantern(g, d); break;
+                default: BuildHouse(g, d, item, a, b, r); break;
             }
         }
 

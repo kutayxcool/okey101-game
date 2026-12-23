@@ -361,7 +361,7 @@ namespace Okey.Game
         // ---------- Rotunda ----------
 
         // Halının göz alıcı orta deseni: yelpaze halkalı, altın bordürlü yuvarlak.
-        static void Round(Transform k, Vector3 c, float r, Material m, float tile)
+        internal static void Round(Transform k, Vector3 c, float r, Material m, float tile)
         {
             var outline = new List<Vector2>();
             for (int i = 0; i < 72; i++) { float a = i * Mathf.PI / 36; outline.Add(new(r * Mathf.Cos(a), r * Mathf.Sin(a))); }
@@ -382,7 +382,7 @@ namespace Okey.Game
             }
         }
 
-        static List<Vector3> Hoop(Vector3 c, float r, int n = 72)
+        internal static List<Vector3> Hoop(Vector3 c, float r, int n = 72)
         {
             var ring = new List<Vector3>();
             for (int i = 0; i < n; i++) ring.Add(c + Quaternion.Euler(0, i * 360f / n, 0) * P(0, 0, r));
@@ -597,6 +597,25 @@ namespace Okey.Game
             }
         }
 
+        /// <summary>Kuyruklu piyano; çalan, yerelinde z=-.75'teki tabureye oturur.</summary>
+        internal static Transform GrandPiano(Transform k, Vector3 at, float yaw)
+        {
+            var lacquer = Finish(0x0c0c10, .95f);
+            var piano = Group(k, "Piyano", at, yaw);
+            var shape = Smooth(6, P(-.75f, 0, .0f), P(-.75f, 0, .9f), P(-.68f, 0, 1.55f), P(-.30f, 0, 1.85f), P(.10f, 0, 1.55f), P(.32f, 0, 1.0f), P(.75f, 0, .62f), P(.75f, 0, .0f)).ConvertAll(q => new Vector2(q.x, q.z));
+            shape.Reverse();
+            Put(piano, "Kasa", Prism(shape, .28f), lacquer, P(0, .66f, 0));
+            var lid = Put(piano, "Kapak", Prism(shape, .025f), lacquer, P(-.72f, .96f, 0));
+            lid.localRotation = Quaternion.Euler(0, 0, 38) * Quaternion.identity;
+            lid.localPosition = P(-.16f, .98f - .44f + .0f, 0) + P(.0f, .42f, 0);
+            Block(piano, P(.40f, 1.18f, .55f), P(.018f, .55f, .018f), Gold, 0xd2a142).localEulerAngles = P(0, 0, 14);
+            Soft(piano, P(0, .74f, -.14f), P(1.46f, .10f, .30f), .02f, lacquer, "Klavye tablası");
+            Block(piano, P(0, .797f, -.15f), P(1.22f, .014f, .16f), Finish(0xf4efe2, .8f), 0xf4efe2);
+            for (int i = 0; i < 35; i++) if (i % 7 is 0 or 1 or 3 or 4 or 5) Block(piano, P(-.582f + i * .0353f, .810f, -.12f), P(.019f, .016f, .09f), Paint(0x0a0a0a), 0x0a0a0a);
+            foreach (var (x, z) in new[] { (-.6f, .1f), (.6f, .1f), (-.35f, 1.5f) }) Disc(piano, P(x, .33f, z), .07f, .66f, 0x0c0c10).GetComponent<Renderer>().sharedMaterial = lacquer;
+            return piano;
+        }
+
         // ---------- Orkestra sahnesi ----------
 
         static void Stage(Transform k)
@@ -614,19 +633,7 @@ namespace Okey.Game
                 var ray = Block(k, P(20, .5f, 29.66f) + Quaternion.Euler(0, 0, -i * 12) * P(0, 1.75f, 0), P(.05f, 2.4f, .02f), Paint(0xffd98a, true), 0);
                 ray.localEulerAngles = P(0, 0, -i * 12);
             }
-            // Kuyruklu piyano.
-            var piano = Group(k, "Piyano", P(22.35f, .43f, 27.75f), -90);
-            var shape = Smooth(6, P(-.75f, 0, .0f), P(-.75f, 0, .9f), P(-.68f, 0, 1.55f), P(-.30f, 0, 1.85f), P(.10f, 0, 1.55f), P(.32f, 0, 1.0f), P(.75f, 0, .62f), P(.75f, 0, .0f)).ConvertAll(q => new Vector2(q.x, q.z));
-            shape.Reverse();
-            Put(piano, "Kasa", Prism(shape, .28f), lacquer, P(0, .66f, 0));
-            var lid = Put(piano, "Kapak", Prism(shape, .025f), lacquer, P(-.72f, .96f, 0));
-            lid.localRotation = Quaternion.Euler(0, 0, 38) * Quaternion.identity;
-            lid.localPosition = P(-.16f, .98f - .44f + .0f, 0) + P(.0f, .42f, 0);
-            Block(piano, P(.40f, 1.18f, .55f), P(.018f, .55f, .018f), Gold, 0xd2a142).localEulerAngles = P(0, 0, 14);
-            Soft(piano, P(0, .74f, -.14f), P(1.46f, .10f, .30f), .02f, lacquer, "Klavye tablası");
-            Block(piano, P(0, .797f, -.15f), P(1.22f, .014f, .16f), Finish(0xf4efe2, .8f), 0xf4efe2);
-            for (int i = 0; i < 35; i++) if (i % 7 is 0 or 1 or 3 or 4 or 5) Block(piano, P(-.582f + i * .0353f, .810f, -.12f), P(.019f, .016f, .09f), Paint(0x0a0a0a), 0x0a0a0a);
-            foreach (var (x, z) in new[] { (-.6f, .1f), (.6f, .1f), (-.35f, 1.5f) }) Disc(piano, P(x, .33f, z), .07f, .66f, 0x0c0c10).GetComponent<Renderer>().sharedMaterial = lacquer;
+            GrandPiano(k, P(22.35f, .43f, 27.75f), -90);
             Disc(k, P(23.10f, .43f + .22f, 27.75f), .34f, .44f, 0x101014);
             Soft(k, P(23.10f, .43f + .46f, 27.75f), P(.40f, .08f, .40f), .035f, Finish(0x0e5a41, .4f), "Tabure");
             foreach (float x in new[] { 17.2f, 18.45f, 19.7f })
