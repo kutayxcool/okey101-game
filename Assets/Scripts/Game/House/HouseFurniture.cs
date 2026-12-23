@@ -93,7 +93,9 @@ namespace Okey.Game
             var coffee=Table(p,new(-2.5f,0,-2.2f),1,.45f,.55f,90); // kanepeye yakın: oturunca sigara, çakmak, küllük kalkmadan alınır
             foreach (Transform part in coffee) d.Worn(CareerGoods.Sofa,part);
             HouseClutter.Coffee(coffee,d);
-            d.Worn(CareerGoods.Sofa,Solid(p,new(1,1,-2.42f),new(.055f,2,.86f),Trim)).localEulerAngles=new(0,0,-7);
+            var leaning=d.Worn(CareerGoods.Sofa,Solid(p,new(1,1,-2.42f),new(.055f,2,.86f),Trim));
+            leaning.localEulerAngles=new(0,0,-7);
+            leaning.name="Dayalı kapı";
         }
 
         // Cabinet fronts face local +Z. The left edge swings out at negative yaw.

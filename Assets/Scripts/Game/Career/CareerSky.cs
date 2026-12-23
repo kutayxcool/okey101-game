@@ -64,7 +64,7 @@ namespace Okey.Game
         // Evin ve kıraathanenin iç hacmi, ev kökünün yerel uzayında.
         static SkyZone HomeZone(Vector3 p)
         {
-            if (Mathf.Abs(p.x) < 6 && Mathf.Abs(p.z) < 4.5f && p.y > -1 || Apartman.Contains(p)) return SkyZone.Inside;
+            if (Mathf.Abs(p.x) < 6 && Mathf.Abs(p.z) < 4.5f && p.y > -1 || Apartman.Contains(p) || OwnShop.Holds(p)) return SkyZone.Inside;
             var k = Quaternion.Euler(0, -Kiraathane.Yaw, 0) * (p - Kiraathane.Center);
             return Mathf.Abs(k.x) < 7.4f && Mathf.Abs(k.z) < 4.75f ? SkyZone.Inside : SkyZone.Outside;
         }

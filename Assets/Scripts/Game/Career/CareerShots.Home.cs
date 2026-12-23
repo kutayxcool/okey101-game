@@ -62,6 +62,8 @@ namespace Okey.Game
                 Check(!s.Owns(CareerGoods.Sofa) && !Runner.Busy, "22:00'den sonra sipariş alınmaz");
                 data.minute = 11 * 60;
             }
+            // Eski ev: hiçbir şey alınmamışken de düzenlenir.
+            if (picks != null && Pick(10)) { yield return HomeDecorating(); yield break; }
             float from = Time.realtimeSinceStartup;
             Own(Everything);
             Debug.Log($"OKEY kariyer ev kuruldu {(Time.realtimeSinceStartup - from) * 1000:F0} ms");
@@ -100,6 +102,7 @@ namespace Okey.Game
                     yield return FrameTime("ev " + name);
                 }
             if (Pick(9)) yield return Computer();
+            if (Pick(11)) yield return HomeDecorating();
             if (picks != null && Pick(4)) yield return CatalogPictures();
         }
 

@@ -22,6 +22,7 @@ namespace Okey.Game
 
         /// <summary>Kedinin uyuduğu yerin yüksekliği: eski kanepede çamaşır yığınının üstü.</summary>
         internal float SofaTop => S.Owns(CareerGoods.Sofa) ? .50f : .61f;
+        internal HomeDecor Decor { get; private set; }
         internal HomePet Pet(int id) => built.TryGetValue(id, out var t) && t ? t.GetComponent<HomePet>() : null;
 
         internal void Init(CareerRunner owner, HouseLayout home)
@@ -30,7 +31,8 @@ namespace Okey.Game
             layout = home;
             tv = home.TvScreen.GetComponent<HouseTv>();
             goods = Root(HouseMode.Root, "Ev eşyaları");
-            Phone(goods);
+            Decor = HomeDecor.Create(goods, home);
+            Phone(Decor.Anchor(HomePieces.Phone));
             Park(CareerPlace.Home, HouseMode.Root.Find("Mahalle"));
             Refresh();
         }
@@ -47,6 +49,19 @@ namespace Okey.Game
                 Apply(id, own);
                 if (own) shown.Add(id); else shown.Remove(id);
             }
+            Decor.Refresh();
+            bool set = S.Owns(CareerGoods.Tv);
+            if (tv) tv.Fit(set ? Decor.Carry(HomePieces.Tv, HomeKit.TvScreenAt) : (Vector3?)null, set ? HomeKit.TvSize : layout.TvScreenSize);
+        }
+
+        internal bool Inside => S.Place == CareerPlace.Home && HomeDecor.Inside(HouseMode.Root.InverseTransformPoint(HouseMode.Eye.transform.position));
+
+        /// <summary>Evin içindeyken düzenleme ekranını açar.</summary>
+        internal DecorEditor Decorate()
+        {
+            if (runner.Busy || !Inside) return null;
+            HouseInteraction.Instance.Stand();
+            return DecorEditor.Begin(new HomeSite(Decor), runner);
         }
 
         void Apply(int id, bool own)
@@ -66,8 +81,6 @@ namespace Okey.Game
                 Debug.Log($"OKEY kariyer eşya {CareerGoods.All[id].Name} {(Time.realtimeSinceStartup - from) * 1000:F0} ms");
             }
             if (built.TryGetValue(id, out var t)) t.gameObject.SetActive(own);
-            if (id == CareerGoods.Tv && tv)
-                tv.Fit(own ? HomeKit.TvScreenAt : (Vector3?)null, own ? HomeKit.TvSize : layout.TvScreenSize);
         }
 
         Transform Make(int id)
@@ -75,9 +88,17 @@ namespace Okey.Game
             if (id is CareerGoods.Cat or CareerGoods.Dog) return HomePet.Build(goods, this, id == CareerGoods.Dog).transform;
             var d = new HouseLayout();
             var t = HomeKit.Build(id, goods, layout, d);
-            if (id is not (CareerGoods.Stereo or CareerGoods.Kitchen or CareerGoods.Walls or CareerGoods.Wiring)) Weld(t, 0);
-            else if (id == CareerGoods.Kitchen) Weld(t, 0, d.CabinetDoors.ToArray());
+            // Taşınabilen parçalar kendi içinde birleşir.
+            var loose = HomeDecor.Loose(t, id);
+            if (id is not (CareerGoods.Stereo or CareerGoods.Walls or CareerGoods.Wiring))
+            {
+                var apart = new List<Transform>(d.CabinetDoors);
+                apart.AddRange(loose);
+                Weld(t, 0, apart.ToArray());
+                foreach (var part in loose) Weld(part, 0);
+            }
             HouseInteraction.Instance.Bind(d);
+            Decor.Gather(t, id);
             if (d.TvBody) HouseInteraction.Instance.BindTv(d.TvBody);
             return t;
         }
@@ -94,7 +115,7 @@ namespace Okey.Game
         void Phone(Transform p)
         {
             Vector3 P(float x, float y, float z) => new(x, y, z);
-            var s = Group(p, "Telefon sehpası", P(-.45f, 0, .03f), 180);
+            var s = Group(p, "Telefon sehpası", Vector3.zero);
             var wood = Finish(0x4a2c1a, .45f);
             Soft(s, P(0, .70f, 0), P(.62f, .03f, .36f), .01f, wood);
             Soft(s, P(0, .62f, 0), P(.56f, .12f, .32f), .008f, wood);

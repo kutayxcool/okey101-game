@@ -47,6 +47,7 @@ namespace Okey.Game
         public readonly List<(int id, System.Action<bool> set)> Goods = new();
         public readonly List<(Transform at, float width)> Windows = new();
         public readonly List<Transform> Bulbs = new();
+        public readonly List<Renderer> Grounds = new(); // evin döşemesi: oyuncu başka zemin seçince gizlenir
 
         /// <summary>Eşya alınınca kalkan eski parça.</summary>
         public Transform Worn(int id, Transform part)

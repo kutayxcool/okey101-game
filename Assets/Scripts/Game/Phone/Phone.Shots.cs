@@ -10,6 +10,100 @@ namespace Okey.Game
     // Geliştirici testi (-okeyCareerPart telefon): bütün sayfaları açar, para ve saat hareketlerini denetler.
     internal sealed partial class Phone
     {
+        // Mekânlarım sayfaları: dükkân yokken, dükkân varken, işlemler ve olay cevapları.
+        internal IEnumerator HomePage(System.Func<string, IEnumerator> shot)
+        {
+            S.Data.phone.model = Math.Max(S.Data.phone.model, 2);
+            Toggle();
+            yield return new WaitForSecondsRealtime(1);
+            Home();
+            yield return new WaitForSecondsRealtime(.3f);
+            yield return shot("q1_telefon");
+            HomeApp();
+            yield return new WaitForSecondsRealtime(.3f);
+            yield return shot("q1_evim");
+            Close(true);
+            yield return null;
+        }
+
+        internal IEnumerator VenueParade(Func<string, IEnumerator> shot, Action<bool, string> check, Func<Venue> buy)
+        {
+            var d = S.Data;
+            IEnumerator Page(string name, Action open, float at = 1)
+            {
+                open();
+                yield return null;
+                if (at < 1) foreach (var s in rig.GetComponentsInChildren<UnityEngine.UI.ScrollRect>()) s.verticalNormalizedPosition = at;
+                yield return new WaitForSecondsRealtime(.45f);
+                yield return shot("m_" + name);
+            }
+            d.phone.model = 2;
+            d.money = 120000;
+            Toggle();
+            yield return new WaitForSecondsRealtime(.8f);
+            yield return Page("ana", Home);
+            yield return Page("yok", VenuesApp);
+            Close(true);
+            yield return null;
+            var v = buy();
+            v.D.tabs.Add(new TabData { who = "Bekir Taş", amount = 450, due = d.day + 2 });
+            v.D.today.sales = 6420; v.D.today.guests = 61; v.D.today.served = 118; v.D.today.lost = 3; v.D.today.spent = 1890;
+            v.D.till = 6420;
+            Toggle();
+            yield return new WaitForSecondsRealtime(.8f);
+            yield return Page("mekan", VenuesApp);
+            yield return Page("mekan_alt", VenuesApp, 0);
+            IEnumerator Trouble(VenueTrouble what)
+            {
+                v.D.open = true;
+                v.Plan(what);
+                v.D.troubleAt = v.D.clock;
+                float end = Time.realtimeSinceStartup + 15;
+                while (!v.Asking && Time.realtimeSinceStartup < end) yield return null;
+                check(v.Asking, "telefona soru düştü: " + what);
+            }
+            // Sipariş: para gider, mal yolda görünür.
+            Action back = VenuesApp;
+            for (int i = 0; i < v.D.stock.Length; i++) v.D.stock[i] = i % 5 == 0 ? 0 : i * 9;
+            yield return Page("stok", () => StockPage(v, back));
+            long money = S.Money;
+            var list = v.Shortage(120);
+            check(list.Count > 0 && v.Order(list, out _), "toptancıya sipariş verildi");
+            check(S.Money < money && v.Coming(list[0].item) == list[0].count, "para ödendi, mal yolda");
+            Spent();
+            yield return Page("stok_yolda", () => StockPage(v, back), .4f);
+            v.SetPrice(0, 60); v.SetPrice(1, 45);
+            yield return Page("menu", () => MenuPage(v, back));
+            yield return Page("menu_alt", () => MenuPage(v, back), 0);
+            yield return Page("arayan", () => StaffPage(v, back, true));
+            var pool = v.Seekers();
+            check(v.Hire(pool[0], out _), "ocakçı işe alındı");
+            check(v.Hire(pool[0], out _), "garson işe alındı");
+            check(v.RunsAlone, "dükkân kendi başına dönebilir");
+            v.D.staff[0].work = 300;
+            yield return Page("kadro", () => StaffPage(v, back, false));
+            yield return Page("donanim", () => GearPage(v, back));
+            yield return Page("donanim_alt", () => GearPage(v, back), 0);
+            yield return Page("rapor", () => ReportPage(v, back));
+            yield return Page("rapor_alt", () => ReportPage(v, back), 0);
+            v.D.rentDue = 5500; v.D.rentLate = 1;
+            yield return Trouble(VenueTrouble.Racket);
+            yield return Page("uyari", VenuesApp);
+            yield return Page("harac", () => AnswerPage(v, back));
+            money = S.Money;
+            v.AnswerRacket(2);
+            check(!v.Asking && (S.Money == money || S.Money == money - Venue.GlassDamage), "polis çağrıldı, haraç verilmedi");
+            yield return Trouble(VenueTrouble.Tab);
+            yield return Page("veresiye", () => AnswerPage(v, back));
+            v.AnswerTab(true);
+            check(v.D.tabs.Count == 2, "veresiye deftere yazıldı");
+            check(v.PayRent() && v.D.rentDue == 0, "kira telefondan ödendi");
+            // Düzenleme telefondan açılır.
+            Close(true);
+            yield return null;
+            check(!HouseHud.Paused, "telefon kapandı");
+        }
+
         internal IEnumerator Parade(Func<string, IEnumerator> shot, Action<bool, string> check, string folder, bool smartOnly)
         {
             var d = S.Data;

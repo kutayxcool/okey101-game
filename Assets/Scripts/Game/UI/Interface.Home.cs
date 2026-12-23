@@ -53,7 +53,8 @@ namespace Okey.Game
                 NoteRule(p, y - 56, 800, "A8231B33");
                 y -= 114;
             }
-            catalogNote = CareerLine(p, $"Cebinde {Cash(s.Money)}   ·   Saat {s.Clock}   ·   Sipariş 22:00'ye kadar alınır", -286, 21, 560, NotebookDeep, FontStyle.Bold, TextAnchor.MiddleLeft, -30);
+            catalogNote = CareerLine(p, $"Cebinde {Cash(s.Money)}   ·   Saat {s.Clock}   ·   Sipariş 22:00'ye kadar", -286, 18, 470, NotebookDeep, FontStyle.Bold, TextAnchor.MiddleLeft, -170);
+            Action(p, "Evi Düzenle", -286, () => { CloseCareerPage(); careerRunner.Home.Decorate(); }, x: 152, w: 148, bg: Pine, h: 40, fontSize: 17);
             Action(p, "Kapat", -286, CloseCareerPage, x: 306, w: 150, bg: Crimson, h: 40, fontSize: 17);
         }
 

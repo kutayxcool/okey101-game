@@ -22,7 +22,7 @@ namespace Okey.Game
         /// <summary>Kıraathane masasında gerçek oyun açık (Board bu sırada dünya merkezindedir).</summary>
         public static bool AtTable => Active && runner.Table >= 0;
         /// <summary>Kahvehanede değil, kumar salonunda oturuluyor (Room salon mobilyası kurar).</summary>
-        internal static bool InSalon => AtTable && runner.Tables[runner.Table].Venue >= CareerVenue.Cellar;
+        internal static bool InSalon => AtTable && runner.Tables[runner.Table].Venue is CareerVenue.Cellar or CareerVenue.RiskRich or CareerVenue.RiskVip;
         internal static bool Volatile; // görsel doğrulama çalıştırması oyuncunun kaydına dokunmaz
         static CareerRunner runner;
 
@@ -130,6 +130,7 @@ namespace Okey.Game
         internal CareerPlaces Places => places;
         internal CareerErrands Errands { get; private set; }
         internal CareerHome Home { get; private set; }
+        internal CareerVenues Venues { get; private set; }
         internal Phone Phone { get; private set; }
         bool rematch; // masadaki maç müdavimin rövanşı
         internal Interface Ui => ui;
@@ -160,6 +161,8 @@ namespace Okey.Game
             Home.Init(this, layout);
             Phone = gameObject.AddComponent<Phone>();
             Phone.Init(this);
+            Venues = gameObject.AddComponent<CareerVenues>();
+            Venues.Init(this);
             if (S.Place != CareerPlace.Home) places.Enter(S.Place); // kayıt başka semtte kalmış
             sky.Snap(S.Data.minute);
             Refresh();
@@ -239,6 +242,7 @@ namespace Okey.Game
             Courier();
 
             bool morning = S.Pass(Time.deltaTime * CareerMode.MinutesPerSecond);
+            Venues.Tick();
             sky.Apply(S.Data.minute);
             if ((int)S.Data.minute != shownMinute) Refresh();
             Warn();

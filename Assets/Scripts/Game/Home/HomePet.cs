@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Okey.Core.Career;
 using UnityEngine;
 
 namespace Okey.Game
@@ -99,16 +100,33 @@ namespace Okey.Game
                 foreach (var (a, b) in Ways)
                 {
                     int m = a == n ? b : b == n ? a : -1;
-                    if (m >= 0 && from[m] < 0) { from[m] = n; open.Enqueue(m); }
+                    if (m >= 0 && from[m] < 0 && home.Decor.Open(Nodes[a], Nodes[b])) { from[m] = n; open.Enqueue(m); }
                 }
             }
+            if (from[to] < 0) return; // yol kapalı: eşya konmuş
+            path.Clear();
             var steps = new List<Vector2>();
             for (int n = to; n != node; n = from[n]) steps.Add(Nodes[n]);
             steps.Reverse();
-            path.Clear();
             foreach (var s in steps) path.Enqueue(s);
             node = to;
             if (path.Count > 0) mood = Mood.Walk;
+        }
+
+        /// <summary>Ev yeniden düzenlendi: kanepedeki kedi kanepeyle gider, eşyanın altında kalan boş yere geçer.</summary>
+        internal void Rearranged()
+        {
+            path.Clear();
+            if (mood == Mood.Walk || mood == Mood.Jump) Settle(Mood.Stand, 2);
+            if (onSofa) { transform.localPosition = home.Decor.Carry(HomePieces.Sofa, new Vector3(-1.60f, home.SofaTop, -2.2f)); return; }
+            var p = transform.localPosition;
+            int best = -1;
+            for (int i = 0; i < Nodes.Length; i++)
+                if (home.Decor.Open(Nodes[i], Nodes[i]) && (best < 0 || Far(i) < Far(best))) best = i;
+            float Far(int i) => (Nodes[i] - new Vector2(p.x, p.z)).sqrMagnitude;
+            if (best < 0) return;
+            node = best;
+            transform.localPosition = new Vector3(Nodes[best].x, 0, Nodes[best].y);
         }
 
         static int Nearest(Vector3 p)
@@ -159,17 +177,35 @@ namespace Okey.Game
                 return;
             }
             if (onSofa) { Jump(false); return; }
-            if (mood == Mood.Sit && node == 0 && rand.NextDouble() < .6) { Jump(true); return; }
-            if (mood == Mood.Sit || mood == Mood.Sleep) Go(rand.NextDouble() < .45 ? 0 : rand.Next(Nodes.Length));
+            int couch = Couch();
+            if (mood == Mood.Sit && node == couch && rand.NextDouble() < .6) { Jump(true); return; }
+            if (mood == Mood.Sit || mood == Mood.Sleep) Go(rand.NextDouble() < .45 && couch >= 0 ? couch : rand.Next(Nodes.Length));
             if (mood != Mood.Walk) Settle(Mood.Sit, Next(7, 14));
+        }
+
+        // Kediye kanepeye sıçranacak en yakın durak; kanepe uzağa taşındıysa -1.
+        int Couch()
+        {
+            if (!home.Decor.Moved(HomePieces.Sofa)) return 0;
+            var sofa = home.Decor.Anchor(HomePieces.Sofa);
+            int best = -1;
+            float near = 2.3f;
+            for (int i = 0; i < Nodes.Length; i++)
+            {
+                var p = sofa.InverseTransformPoint(sofa.parent.TransformPoint(new(Nodes[i].x, 0, Nodes[i].y)));
+                if (p.z < 0 && Mathf.Abs(p.x) < 1.2f || p.magnitude >= near) continue; // sırtlığın arkasından sıçramaz
+                near = p.magnitude;
+                best = i;
+            }
+            return best;
         }
 
         // Kedi kanepenin yanından ortasına sıçrar ve orada uyur.
         void Jump(bool up)
         {
-            var seat = new Vector3(-1.60f, home.SofaTop, -2.2f);
+            var seat = home.Decor.Carry(HomePieces.Sofa, new Vector3(-1.60f, home.SofaTop, -2.2f));
             jumpFrom = transform.localPosition;
-            jumpTo = up ? seat : new Vector3(Nodes[0].x, 0, Nodes[0].y);
+            jumpTo = up ? seat : new Vector3(Nodes[node].x, 0, Nodes[node].y);
             onSofa = up;
             jump = 0;
             mood = Mood.Jump;
@@ -184,7 +220,7 @@ namespace Okey.Game
             Face(jumpTo - jumpFrom, 14);
             if (jump < 1) return;
             Settle(onSofa ? Mood.Sleep : Mood.Sit, onSofa ? Next(45, 90) : Next(4, 8));
-            if (onSofa) turn = -90; // televizyona doğru kıvrılır
+            if (onSofa) turn = home.Decor.Anchor(HomePieces.Sofa).localEulerAngles.y; // televizyona doğru kıvrılır
         }
 
         void Face(Vector3 dir, float rate)

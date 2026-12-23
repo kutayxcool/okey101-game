@@ -279,7 +279,7 @@ namespace Okey.Game
         static Mesh seatDisc, seatRing, backOuter, backInner, frontLeg, backLeg, legRing;
 
         /// <summary>Thonet kahve sandalyesi: buharla bükülmüş gürgen, hasır oturak. Adı "Sandalye"dir; önü +Z.</summary>
-        internal static Transform Thonet(Transform p, Vector3 at, float yaw, int wood = 0x4a2614)
+        internal static Transform Thonet(Transform p, Vector3 at, float yaw, int wood = 0x4a2614, Material finish = null)
         {
             if (!seatDisc)
             {
@@ -292,7 +292,7 @@ namespace Okey.Game
                 legRing = Tube(Arc(new(0, .22f, 0), .17f, 0, 330, 11), .009f, 6, true);
             }
             var c = Group(p, "Sandalye", at, yaw);
-            var m = Finish(wood, .48f);
+            var m = finish ? finish : Finish(wood, .48f);
             Put(c, "Oturak", seatDisc, Finish(0xc3a063, .2f));
             Put(c, "Çember", seatRing, m);
             Put(c, "Sırt", backOuter, m);

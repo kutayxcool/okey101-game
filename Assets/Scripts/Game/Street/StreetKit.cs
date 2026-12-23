@@ -357,7 +357,7 @@ namespace Okey.Game
                 Box(b, c + new Vector3(i * .24f, 0, .14f), new(.025f, 1.35f, .025f), Iron);
         }
 
-        static void Entrance(Transform b, Vector3 c, int color, System.Random r, bool narrow = false)
+        internal static void Entrance(Transform b, Vector3 c, int color, System.Random r, bool narrow = false)
         {
             float w = narrow ? .9f : 1.2f;
             Box(b, c + new Vector3(0, 1.15f, .02f), new(w + .2f, 2.4f, .06f), Darker(color, .6f));

@@ -603,7 +603,7 @@ namespace Okey.Game
             return ps;
         }
 
-        static ParticleSystem Smoke(Transform parent, Vector3 pos, float rate)
+        internal static ParticleSystem Smoke(Transform parent, Vector3 pos, float rate)
         {
             var ps = Root(parent, "Duman", pos).gameObject.AddComponent<ParticleSystem>();
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);

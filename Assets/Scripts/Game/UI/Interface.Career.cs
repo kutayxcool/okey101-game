@@ -160,7 +160,7 @@ namespace Okey.Game
         {
             if (!careerCard) return;
             var s = CareerMode.State;
-            careerCard.gameObject.SetActive(!CareerMode.AtTable && s.Running);
+            careerCard.gameObject.SetActive(!CareerMode.AtTable && s.Running && !DecorEditor.Current);
             careerDay.text = (s.Free ? $"{s.Data.day + 1}. gün" : $"{s.Week}. hafta") + $"  ·  {s.DayName}  ·  {s.Clock}";
             careerFame.text = s.NextTitleFame == 0 ? $"{s.TitleName}  ·  Ün {s.Fame}" : $"{s.TitleName}  ·  Ün {s.Fame} / {s.NextTitleFame}";
             careerMoney.text = s.Chips > 0 ? "Fiş " + Cash(s.Chips) : "Cebinde " + Cash(s.Money);
@@ -437,23 +437,35 @@ namespace Okey.Game
             for (int i = 0; i < CareerRegulars.Count; i++)
                 if (s.WantsRematch(i, out int asked) && s.Data.rematch[i] - 1 == s.Data.day) caller = $"{CareerRegulars.All[i].Name} haber yolladı: {Cash(asked)} bahisle rövanş istiyor.";
             bool lender = report.LoanPaid >= 0;
-            float extra = lender ? s.Loan > 0 ? 62 : 38 : 0;
-            var p = CareerPaper(600, (report.DebtDay ? 440 + (report.Seized.Count > 0 ? 76 : 0) : 400) + extra, slept ? "Günaydın" : "Sabahı Ettin", Done);
-            float y = (report.DebtDay ? 104 + (report.Seized.Count > 0 ? 38 : 0) : 84) + extra / 2;
+            // Haciz önce mekândaki eşyaya, sonra eve gelir.
+            var taken = new System.Collections.Generic.List<string>(report.Taken);
+            foreach (int id in report.Seized) taken.Add(CareerGoods.All[id].Name);
+            // Dün kapısını açan her mekânın kârı bir satırdır.
+            var shops = new System.Collections.Generic.List<Venue>();
+            foreach (var v in s.Venues) if (v.D.last.guests + v.D.last.sales + v.D.last.wages + v.D.last.spent + v.D.last.fines > 0) shops.Add(v);
+            float extra = (lender ? s.Loan > 0 ? 62 : 38 : 0) + shops.Count * 38;
+            var p = CareerPaper(600, (report.DebtDay ? 440 + (taken.Count > 0 ? 76 : 0) : 400) + extra, slept ? "Günaydın" : "Sabahı Ettin", Done);
+            float y = (report.DebtDay ? 104 + (taken.Count > 0 ? 38 : 0) : 84) + extra / 2;
             NoteLabel(p, (s.Free ? $"{s.Data.day + 1}. gün" : $"{s.Week}. hafta") + $"   ·   {s.DayName}   ·   {s.Clock}", 24, y, 23, 480, NotebookDeep, 34, FontStyle.Bold);
             y -= 46;
             CareerRow(p, y, report.Fame > 0 ? $"Günlük para, evden +{report.Fame} ün" : "Günlük para", "+" + Cash(report.Allowance), NotebookGreen, 420);
+            foreach (var v in shops)
+            {
+                y -= 38;
+                long net = v.D.last.sales - v.D.last.wages - v.D.last.spent - v.D.last.fines;
+                CareerRow(p, y, $"{v.Name}, dün", net > 0 ? "+" + Cash(net) : net < 0 ? "-" + Cash(-net) : Cash(0), net >= 0 ? NotebookGreen : NotebookRed, 420);
+            }
             if (report.DebtDay)
             {
                 y -= 38;
                 CareerRow(p, y, report.Paid > 0 ? "Haftalık borç kapıda alındı" : "Haftalık borç önceden ödenmişti", report.Paid > 0 ? "-" + Cash(report.Paid) : "✓", NotebookRed, 420);
-                if (report.Seized.Count > 0)
+                if (taken.Count > 0)
                 {
                     y -= 42;
-                    var names = new System.Collections.Generic.List<string>();
-                    foreach (int id in report.Seized) names.Add(CareerGoods.All[id].Name);
+                    int more = taken.Count - 3;
+                    if (more > 1) taken.RemoveRange(3, more);
                     CareerLine(p, "Paran yetmedi, haciz geldi", y + 8, 21, 460, NotebookRed, FontStyle.Bold);
-                    CareerLine(p, string.Join(", ", names), y - 16, 17, 480, NotebookRed);
+                    CareerLine(p, string.Join(", ", taken) + (more > 1 ? $" ve {more} parça daha" : ""), y - 16, 17, 500, NotebookRed);
                 }
                 y -= 38;
                 CareerRow(p, y, "Yapılan ödeme", $"{s.Data.paidWeeks} / {CareerState.Weeks}", NotebookGreen, 420);
@@ -461,7 +473,7 @@ namespace Okey.Game
             if (lender)
             {
                 y -= 38;
-                CareerRow(p, y, "Tefecinin adamları kapıda aldı", "-" + Cash(report.LoanPaid), NotebookRed, 420);
+                CareerRow(p, y, "Tefeciye kapıda ödenen", "-" + Cash(report.LoanPaid), NotebookRed, 420);
                 if (s.Loan > 0)
                 {
                     y -= 24;
@@ -473,7 +485,7 @@ namespace Okey.Game
             y -= 38;
             CareerRow(p, y, s.Free ? "Borç" : s.Owed == 0 ? "Bu haftanın borcu" : "Pazartesiye borç", s.Free ? "Yok" : s.Owed == 0 ? "Ödendi" : $"{Cash(s.Owed)}, {s.DaysLeft} gün", s.Owed == 0 ? NotebookGreen : NotebookRed, 420);
             if (caller != "") CareerLine(p, caller, y - 32, 17, 520, NotebookDeep, FontStyle.Bold);
-            Action(p, "Güne Başla", (report.DebtDay ? report.Seized.Count > 0 ? -198 : -160 : -138) - extra / 2, Done, x: 20, w: 220, bg: Pine, h: 44, fontSize: 18);
+            Action(p, "Güne Başla", (report.DebtDay ? taken.Count > 0 ? -198 : -160 : -138) - extra / 2, Done, x: 20, w: 220, bg: Pine, h: 44, fontSize: 18);
         }
 
         internal void CareerEndPanel()
@@ -488,7 +500,7 @@ namespace Okey.Game
             CareerRow(p, 70, "Yapılan ödeme / dayandığın gün", $"{s.Data.paidWeeks} / {s.Data.day}");
             CareerRow(p, 34, "Ün", $"{s.TitleName}, {s.Fame}");
             CareerRow(p, -2, "Cebinde kalan", Cash(s.Money), NotebookGreen);
-            CareerRow(p, -38, "Evin ve eşyaların", Cash(CareerGoods.Worth(s.Data.goods)));
+            CareerRow(p, -38, "Evin ve eşyaların", Cash(CareerGoods.Worth(s.Data.goods) + s.HomeDecorWorth));
             CareerRow(p, -74, "Yenilen müdavim", $"{s.RegularsBeaten} / {CareerRegulars.Count}");
             CareerRow(p, -110, "Oynanan maç / kazanma oranı", $"{s.Data.games} / %{s.WinRate}");
             if (won)

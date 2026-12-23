@@ -9,6 +9,8 @@ namespace Okey.Game
     {
         public static HouseInteraction Instance { get; private set; }
         public bool Busy { get; private set; }
+        /// <summary>Düzenleme sürerken bakılan yerlere dokunulmaz.</summary>
+        internal static bool Idle;
         HouseWalker walker;
         Transform eye;
         Vector3 standingPosition;
@@ -22,6 +24,7 @@ namespace Okey.Game
         internal void Setup(HouseWalker player,Camera camera,HouseLayout layout,HouseTv tv)
         {
             Instance=this;
+            Idle=false;
             walker=player;
             eye=camera.transform;
             Bind(layout);
@@ -67,12 +70,29 @@ namespace Okey.Game
             action.Prompt=spot.Prompt;
             var machine=spot.Machine;
             if (machine) action.DynamicPrompt=()=>machine.PromptAt(spot.Target);
-            action.Use=()=>{ if (!machine || machine.CanSitAt(spot.Target)) Sit(spot,bed); };
+            // Eşya taşınabilir: göz yeri hedefe göre saklanır, oturulduğu an hesaplanır.
+            var place=spot.Target;
+            var at=place.InverseTransformPoint(spot.EyePos);
+            var turn=Quaternion.Inverse(place.rotation)*Quaternion.Euler(spot.EyeEuler);
+            var glass=!bed && !machine && HouseMode.Layout!=null ? HouseMode.Layout.TvScreen : null;
+            // Baştan televizyona bakan koltuk, taşındıktan sonra da onu arar.
+            bool watches=glass && Vector3.Angle(glass.position-spot.EyePos,Quaternion.Euler(spot.EyeEuler)*Vector3.forward)<4;
+            action.Use=()=>
+            {
+                if (machine && !machine.CanSitAt(spot.Target)) return;
+                var now=spot;
+                now.EyePos=place.TransformPoint(at);
+                var look=place.rotation*turn;
+                if (watches && glass && HomeDecor.Watch(now.EyePos,look*Vector3.forward,glass.position) is { } to) look=Quaternion.LookRotation(to);
+                now.EyeEuler=look.eulerAngles;
+                Sit(now,bed);
+            };
         }
 
         void LateUpdate()
         {
             if (HouseHud.Paused || moving || !walker.enabled) return;
+            if (Idle) { HouseHud.Focus(false); HouseHud.SetPrompt(""); return; }
             var keys=Keyboard.current;
             bool use=keys!=null && keys.eKey.wasPressedThisFrame;
             if (Busy && current.Machine)
@@ -125,9 +145,42 @@ namespace Okey.Game
             var target=FindTarget();
             Seen=target ? target.CurrentPrompt : null;
             HouseHud.Focus(target);
-            HouseHud.SetPrompt(target ? "[E] "+target.CurrentPrompt : "");
-            if (use && target) target.Use?.Invoke();
+            string stop=target && target.Blocked!=null ? target.Blocked() : null;
+            float wait=target && target.Hold!=null && stop==null ? target.Hold() : 0;
+            if (stop!=null) use=false;
+            HouseHud.SetPrompt(target ? stop ?? (target.Use==null ? target.CurrentPrompt : (wait>0 ? "[E] basılı tut · " : "[E] ")+target.CurrentPrompt) : "");
+            if (wait<=0)
+            {
+                HouseHud.Progress(0);
+                held=0;
+                if (use && target) target.Use?.Invoke();
+                return;
+            }
+            // Basılı tutulan iş: başka yere bakınca ya da tuş bırakılınca baştan başlar.
+            if (Holding is { } forced ? !forced : keys==null || !keys.eKey.isPressed || target!=holding && held>0 && !use) held=0;
+            else if (use || Holding==true || target==holding && (held>0 || again)) held+=Time.deltaTime;
+            again=held>0;
+            holding=target;
+            HouseHud.Progress(held/wait);
+            if (held<wait) return;
+            held=0;
+            target.Use?.Invoke();
         }
+
+        HouseInteractable holding;
+        float held;
+        /// <summary>Şu an basılı tutularak yapılan iş ve ilerlemesi (0–1).</summary>
+        internal HouseInteractable Working(out float part)
+        {
+            part=held>0 && holding ? held/Mathf.Max(.01f,holding.Hold?.Invoke() ?? 1) : 0;
+            return held>0 ? holding : null;
+        }
+        bool again; // iş bitti, tuş hâlâ basılı: aynı yerdeyse sıradakine geçer
+        /// <summary>Denemelerde E'nin basılı tutulması.</summary>
+        internal bool? Holding;
+
+        /// <summary>Şu an bakılan nesne (denemeler için).</summary>
+        internal HouseInteractable Aimed()=>FindTarget();
 
         /// <summary>Şu an bakılan nesnenin yazısı (denemeler için).</summary>
         internal string Seen { get; private set; }

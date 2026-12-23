@@ -140,9 +140,9 @@ namespace Okey.Game
             d.Goods.Add((CareerGoods.Walls,Repaint));
             var stain = d.Worn(CareerGoods.Walls,Root(d.CeilingRoot,"Tavan lekesi"));
             d.Fresh(CareerGoods.Walls,Box(d.CeilingRoot,new(0,2.697f,0),new(11.9f,.006f,8.9f),0xeee8da));
-            Solid(root,new(-2.4f,-.06f,-2.1f),new(7.2f,.12f,4.8f),Wood,parquet);
-            Solid(root,new(3.6f,-.06f,-2.1f),new(4.8f,.12f,4.8f),Wood,lino);
-            Solid(root,new(0,-.06f,2.4f),new(12,.12f,4.2f),Wood,parquet);
+            d.Grounds.Add(Solid(root,new(-2.4f,-.06f,-2.1f),new(7.2f,.12f,4.8f),Wood,parquet).GetComponent<Renderer>());
+            d.Grounds.Add(Solid(root,new(3.6f,-.06f,-2.1f),new(4.8f,.12f,4.8f),Wood,lino).GetComponent<Renderer>());
+            d.Grounds.Add(Solid(root,new(0,-.06f,2.4f),new(12,.12f,4.2f),Wood,parquet).GetComponent<Renderer>());
             Solid(d.CeilingRoot,new(0,2.76f,0),new(12,.12f,9),0xbab093);
             var rand = new System.Random(41);
             // Adjacent strips trace a single irregular tide mark on the plaster.

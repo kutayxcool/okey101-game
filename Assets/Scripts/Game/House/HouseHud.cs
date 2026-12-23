@@ -52,6 +52,14 @@ namespace Okey.Game
             }
             marker = Label(root,"•",0,19,30);
             dot = marker.rectTransform;
+            ring = Rect(root,"Halka",54,54,0).gameObject.AddComponent<Image>();
+            ring.sprite = Ring();
+            ring.type = Image.Type.Filled;
+            ring.fillMethod = Image.FillMethod.Radial360;
+            ring.fillOrigin = (int)Image.Origin360.Top;
+            ring.color = new Color(1,.82f,.42f);
+            ring.raycastTarget = false;
+            Progress(0);
             Focus(false);
             prompt = Label(root,"",62,21,920);
             prompt.rectTransform.anchorMin = prompt.rectTransform.anchorMax = new Vector2(.5f,0);
@@ -68,6 +76,8 @@ namespace Okey.Game
         }
 
         public static void SetPrompt(string value) { if (prompt) prompt.text = value; }
+        /// <summary>Elde tepsi varken yazı tepsinin üstüne çıkar.</summary>
+        internal static void LiftPrompt(bool up) { if (prompt) prompt.rectTransform.anchoredPosition = new Vector2(0,up ? 232 : 62); }
         public static void SetHint(string value)
         {
             if (!hint) return;
@@ -75,14 +85,41 @@ namespace Okey.Game
             hint.enabled = !Paused && !string.IsNullOrEmpty(value);
         }
 
+        static Image ring;
+        static Sprite ringSprite;
+        static Sprite Ring()
+        {
+            if (ringSprite) return ringSprite;
+            const int N = 96;
+            var tex = new Texture2D(N,N,TextureFormat.RGBA32,false);
+            for (int y = 0; y < N; y++) for (int x = 0; x < N; x++)
+            {
+                float r = new Vector2(x-N/2f+.5f,y-N/2f+.5f).magnitude;
+                tex.SetPixel(x,y,new Color(1,1,1,Mathf.Clamp01(5.5f-Mathf.Abs(r-40))));
+            }
+            tex.Apply(false,true);
+            return ringSprite = Sprite.Create(tex,new Rect(0,0,N,N),new Vector2(.5f,.5f));
+        }
+
+        /// <summary>Basılı tutulan işin ilerlemesi (0–1).</summary>
+        internal static void Progress(float part)
+        {
+            if (!ring) return;
+            ring.enabled = part > 0;
+            ring.fillAmount = part;
+        }
+
         internal static void Focus(bool active)
         {
             marker.fontSize = active ? 28 : 19;
             marker.color = active ? Color.white : new Color(1,1,1,.62f);
         }
+        /// <summary>Esc'yi duraklatmadan önce dinleyen (düzenleme ekranı).</summary>
+        internal static System.Action Escape;
         internal static void Toggle()
         {
             if (modal) cancelModal?.Invoke();
+            else if (Escape != null) Escape();
             else Pause(!paused);
         }
         static void Pause(bool value)
@@ -125,7 +162,7 @@ namespace Okey.Game
             Hide();
             Object.Destroy(root.gameObject);
             paused = modal = live = false;
-            cancelModal = null;
+            cancelModal = Escape = null;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
         }
