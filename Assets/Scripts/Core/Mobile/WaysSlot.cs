@@ -6,6 +6,7 @@ namespace Okey.Core.Mobile
     /// <summary>
     /// Altı makara, her dönüşte iki ile yedi satır arası: en çok 117.649 yol. Soldan bitişik üç ve daha çok makarada görülen simge
     /// kaç yoldan geçiyorsa o kadar kez öder ve patlar. Bedava dönüşte her patlama çarpanı bir artırır, çarpan geri dönmez.
+    /// Çarklı oyunda (WheelSpins) dönüş sayısıyla çarpan baştan çarkta belirlenir ve sabit kalır.
     /// </summary>
     public sealed class WaysSlot : SlotGame
     {
@@ -13,11 +14,23 @@ namespace Okey.Core.Mobile
 
         public int[][] Pays;                               // 3, 4, 5, 6 makara (yol başına)
         public int Spins = 12, SuperStart = 10;
+        public int[] Tall = { 7, 7, 7, 7, 7, 7 };          // makaraların en uzun hâli
+        public bool WildDoubles;
+        public int[] WheelSpins, WheelFactors;
+        public double[] SpinWeights, FactorWeights, SuperFactors;
+        Odds wheelSpins, wheelFactors, superFactors;
 
         Odds odds;
-        public override void Tune() => odds = Odds.Tilted(Regular, Tilt);
+        public override void Tune()
+        {
+            odds = Odds.Tilted(Regular, Tilt);
+            if (WheelSpins == null) return;
+            wheelSpins = new Odds(SpinWeights);
+            wheelFactors = new Odds(FactorWeights);
+            superFactors = new Odds(SuperFactors);
+        }
 
-        protected override int FeatureScatters(Luck luck) { double u = luck.Unit(); return u < .92 ? 4 : u < .995 ? 5 : 6; }
+        protected override int FeatureScatters(Luck luck) { double u = luck.Unit(); return ScatterNeed + (u < .92 ? 0 : u < .995 ? 1 : 2); }
 
         public override IEnumerable<(string, int)> PayTable(int symbol)
         {
@@ -36,11 +49,17 @@ namespace Okey.Core.Mobile
         protected override void Feature(SlotRound r, Luck luck, bool super)
         {
             int total = Spins + 3 * (r.Scatters - 4), meter = super ? SuperStart : 1;
+            if (WheelSpins != null)
+            {
+                r.WheelSpins = WheelSpins[wheelSpins.Pick(luck)];
+                r.WheelFactor = meter = WheelFactors[(super ? superFactors : wheelFactors).Pick(luck)];
+                total = r.WheelSpins + 2 * (r.Scatters - ScatterNeed);
+            }
             for (int i = 1; i <= total; i++)
             {
                 var spin = r.Open(true, i, total);
                 bool more = total < 60 && luck.Chance(.025);
-                long pay = Tumble(r, spin, luck, Knob[super ? 2 : 1], more ? 3 : 0, false, true, ref meter);
+                long pay = Tumble(r, spin, luck, Knob[super ? 2 : 1], more ? ScatterNeed - 1 : 0, false, true, ref meter);
                 if (more) { spin.Added = 5; total += 5; }
                 if (!r.Close(spin, pay)) break;
             }
@@ -64,7 +83,7 @@ namespace Okey.Core.Mobile
                 for (int i = 0; i < grid.Length; i++) grid[i] = -1;
                 for (int c = 0; c < Reels; c++)
                 {
-                    heights[c] = 2 + luck.Next(6);
+                    heights[c] = 2 + luck.Next(Tall[c] - 1);
                     for (int row = 0; row < heights[c]; row++) Fill(At(c, row));
                 }
                 if (scatters > 0) Scatters(grid, scatters, luck, heights);
@@ -75,7 +94,7 @@ namespace Okey.Core.Mobile
                         if (luck.Chance(ScatterReel)) { grid[At(c, luck.Next(heights[c]))] = Scatter; seen++; }
                 }
             }
-            while (silent && Score(grid, heights, gone, null, true) > 0);
+            while (silent && WaysScore(Pays, grid, heights, gone, null, true) > 0);
             Array.Clear(gone, 0, gone.Length);
 
             long total = 0;
@@ -83,49 +102,13 @@ namespace Okey.Core.Mobile
             {
                 var shot = Shot(r, spin, grid, null, null, heights);
                 shot.Factor = meter;
-                long pay = Score(grid, heights, gone, shot.Wins, r.Quiet);
+                long pay = WaysScore(Pays, grid, heights, gone, shot.Wins, r.Quiet, WildDoubles);
                 if (pay == 0) break;
                 total += shot.Pay = pay * meter;
-                if (free) meter++;
+                if (free && WheelSpins == null) meter++;
                 Fall(grid, null, gone, Fill, heights);
             }
             spin.Meter = meter;
-            return total;
-        }
-
-        long Score(int[] grid, int[] heights, bool[] gone, List<SlotWin> wins, bool quiet)
-        {
-            long total = 0;
-            int done = 0;
-            for (int first = 0; first < heights[0]; first++)
-            {
-                int s = grid[first];
-                if (s < 0 || s >= Regular || (done >> s & 1) != 0) continue;
-                done |= 1 << s;
-                long ways = 1;
-                int reels = 0;
-                for (int c = 0; c < Reels; c++)
-                {
-                    int n = 0;
-                    for (int row = 0; row < heights[c]; row++) { int g = grid[c * Rows + row]; if (g == s || g == Wild) n++; }
-                    if (n == 0) break;
-                    ways *= n;
-                    reels++;
-                }
-                if (reels < 3) continue;
-                long pay = Pays[s][reels - 3] * ways;
-                total += pay;
-                List<int> cells = quiet ? null : new List<int>();
-                for (int c = 0; c < reels; c++)
-                    for (int row = 0; row < heights[c]; row++)
-                    {
-                        int at = c * Rows + row;
-                        if (grid[at] != s && grid[at] != Wild) continue;
-                        gone[at] = true;
-                        cells?.Add(at);
-                    }
-                if (!quiet) wins.Add(new SlotWin { Symbol = s, Count = reels, Pay = pay, Cells = cells.ToArray() });
-            }
             return total;
         }
     }

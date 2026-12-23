@@ -96,7 +96,7 @@ namespace Okey.Game
             {
                 var d = dragons[k];
                 var at = World(d.At);
-                ScreenSound.Play("kukreme", .9f);
+                ScreenSound.Play(G is GoldSlot ? "kukreme" : "vin", .9f);
                 Shake(14);
                 Sparks.Wave(at, Tint(d), cw * 5, .8f);
                 Sparks.Firework(at, Tint(d), cw * 1.4f, 30);

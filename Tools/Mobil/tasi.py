@@ -1,6 +1,6 @@
 """Bitmiş görselleri Assets/Resources/Mobil altına, BC7'nin istediği 4'ün katı boyutlarla taşır."""
 import os,sys,glob,shutil,numpy as np; from PIL import Image
-S=os.path.dirname(os.path.abspath(__file__))+'/'; O=S+'out/'; N=S+'son/'; D='Assets/Resources/Mobil/'; os.makedirs(D+'Ses',exist_ok=True)
+S=os.environ.get('MOBIL',os.path.dirname(os.path.abspath(__file__)))+'/'; O=S+'out/'; N=S+'son/'; D='Assets/Resources/Mobil/'; os.makedirs(D+'Ses',exist_ok=True)
 def four(im): w,h=-(-im.width//4)*4,-(-im.height//4)*4; o=Image.new('RGBA',(w,h)); o.paste(im,((w-im.width)//2,(h-im.height)//2)); return o
 def bleed(im):
     a=np.asarray(im.convert('RGBA')).copy(); m=a[...,3]<3
@@ -11,9 +11,9 @@ def put(src,name,maxw=None):
     im=Image.open(src).convert('RGBA')
     if maxw and im.width>maxw: im=im.resize((maxw,round(im.height*maxw/im.width)),Image.LANCZOS)
     bleed(four(im)).save(D+name+'.png',optimize=True)
-only=sys.argv[1:]
+ONLY=[int(a) for a in sys.argv[1:] if a.isdigit()]; only=[a for a in sys.argv[1:] if not a.isdigit()] # sayı: yalnız bu oyunlar
 want=lambda k: not only or k in only
-if want('l'): [put(f'{O}L{i}.png',f'l{i}',560) for i in range(34)]
+if want('l'): [put(f'{O}L{i}.png',f'l{i}',560) for i in ONLY or range(46)]
 if want('y'): [put(f'{O}Y{i}.png',f'y{i}',760) for i in range(9) if os.path.exists(f'{O}Y{i}.png')]
 if want('q'):
     for f in glob.glob(O+'q_*.png'):
@@ -24,11 +24,11 @@ if want('q'):
 if want('i'): [put(f,os.path.basename(f)[:-4]) for f in glob.glob(O+'i_*.png')]
 if want('t'): [put(O+f't_{n}.png','t_'+n) for n in ('el0','el1','tuslu')]; [put(O+n+'.png',n) for n in ('kenar','siyah','ekran')]
 if want('b'):
-    for f in glob.glob(O+'b[0-9]*.jpg')+[O+'lobi.jpg',O+'banka.jpg']+glob.glob(O+'w[0-7].jpg'): shutil.copy(f,D)
+    for f in [f'{O}b{i}.jpg' for i in ONLY] or glob.glob(O+'b[0-9]*.jpg')+[O+'lobi.jpg',O+'banka.jpg']+glob.glob(O+'w[0-7].jpg'): shutil.copy(f,D)
 if want('k'):
     for f in glob.glob(N+'k*.jpg'): shutil.copy(f,D)
 if want('s'):
-    for i in (*range(12),*range(24,31)): bleed(Image.open(f'{N}s{i}.png')).save(D+f's{i}.png',optimize=True)
+    for i in ONLY or (*range(12),*range(24,31),*range(34,46)): bleed(Image.open(f'{N}s{i}.png')).save(D+f's{i}.png',optimize=True)
 if want('p'):
     for n in ('rakam0','rakam1','parca','isin','vinyet'): bleed(Image.open(N+n+'.png')).save(D+n+'.png',optimize=True) if n[:3]=='rak' else shutil.copy(N+n+'.png',D)
 if want('ses'):

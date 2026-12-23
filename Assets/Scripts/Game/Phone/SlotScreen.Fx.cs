@@ -37,7 +37,7 @@ namespace Okey.Game
             back.color = ScreenKit.Hex(accent, .16f);
             back.gameObject.AddComponent<SlowTurn>().Speed = 3;
             ScreenKit.Plate(board, 0, -6, bw + 40, bh + 38, new Color(0, 0, 0, .34f), 30);
-            var frame = ScreenKit.Plate(board, 0, 0, bw + 26, bh + 26, ScreenKit.Hex(look.Panel, .94f), 26, .30f);
+            var frame = ScreenKit.Plate(board, 0, 0, bw + 26, bh + 26, ScreenKit.Hex(look.Panel, .985f), 26, .30f); // arkadaki ay, güneş leke gibi görünmesin
             ScreenKit.Rim(frame.transform, ScreenKit.Hex(accent, .95f), 26, 5);
             ScreenKit.Rim(frame.transform, new Color(1, 1, 1, .5f), 26, 1.4f);
             if (!tumbles)

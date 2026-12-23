@@ -5,8 +5,8 @@ using UnityEngine;
 
 namespace Okey.Game
 {
-    // Geliştirici testi: -okeyMobilShots <klasör> [-okeyMobilPart lobi | slot:0,1 | bonus:0,1 | hizli:12,13] mobil oyunları
-    // kayda dokunmadan oynatır, görüntü alır ve bakiyenin tuttuğunu denetler. -okeyMobilTel telefon ölçüsünü kullanır.
+    // Geliştirici testi: -okeyMobilShots <klasör> [-okeyMobilPart lobi | slot:0,1 | bonus:0,1[:saniye] | hizli:12,13] mobil oyunları
+    // kayda dokunmadan oynatır, görüntü alır ve bakiyenin tuttuğunu denetler. saniye: bonusun sonuna kadar bu aralıkla çeker. -okeyMobilTel telefon ölçüsünü kullanır.
     internal static class MobileShots
     {
         internal static bool Running { get; private set; } // gerçek kayda yazılmasın
@@ -14,6 +14,7 @@ namespace Okey.Game
         static int[] picks = System.Array.Empty<int>();
         static int errors;
         static long cash = 5000000;
+        static float gap;                                  // 0: ilk 24 kare, 1,6 saniyede bir
         static int stake;                                  // 0: oyunun kendi ilk bahsi
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -30,6 +31,7 @@ namespace Okey.Game
                 var bits = args[p + 1].Split(':');
                 part = bits[0];
                 if (bits.Length > 1) picks = System.Array.ConvertAll(bits[1].Split(','), int.Parse);
+                if (bits.Length > 2) gap = float.Parse(bits[2], System.Globalization.CultureInfo.InvariantCulture);
             }
             int b = System.Array.IndexOf(args, "-okeyMobilBahis");
             if (b >= 0 && b + 1 < args.Length) int.TryParse(args[b + 1], out stake);
@@ -54,8 +56,8 @@ namespace Okey.Game
 
         static IEnumerator Every(string name, float each, int count, System.Func<bool> until)
         {
-            for (int i = 0; i < count && !until(); i++) { yield return Shot($"{name}_{i:00}"); yield return new WaitForSecondsRealtime(each); }
-            float limit = Time.realtimeSinceStartup + 90;
+            for (int i = 0; i < count && !until(); i++) { yield return Shot($"{name}_{i:000}"); yield return new WaitForSecondsRealtime(each); }
+            float limit = Time.realtimeSinceStartup + 170;
             while (!until() && Time.realtimeSinceStartup < limit) { yield return null; }
             Check(until(), name + " bitti");
         }
@@ -131,7 +133,7 @@ namespace Okey.Game
                     else
                     {
                         g.Try(picks.Length > 0 && id % 2 == 0 ? BuyKind.Free : BuyKind.Super);
-                        yield return Every($"b{id:00}", 1.6f, 24, () => !g.Busy);
+                        yield return Every($"b{id:00}", gap > 0 ? gap : 1.6f, gap > 0 ? 900 : 24, () => !g.Busy);
                     }
                     Check(wallet.Data.rounds > rounds, $"{GameList.Of(id).Name} {wallet.Data.rounds - rounds} tur, para hareketi {(wallet.Cents - before) / 100m}");
                 }

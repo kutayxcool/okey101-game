@@ -8,7 +8,8 @@ namespace Okey.Core.Mobile
     /// <summary>
     /// Altı sütun, beş satır; aynı simgeden sekiz ve daha çoğu nerede olursa olsun öder, kazananlar patlar, yenileri düşer.
     /// Bombalar yalnız bedava dönüşte gelir ve dönüşün kazancını toplamlarıyla çarpar. Küreler her zaman gelebilir, bedava
-    /// dönüşte birikir. Merdivende her patlama çarpanı bir basamak çıkarır.
+    /// dönüşte birikir. Merdivende her patlama çarpanı bir basamak çıkarır. Çatılı oyunda (Roof) en üst sıra kapalıdır: her patlama bir
+    /// kapağı açar, bedava dönüşte açılan kapak kapanmaz.
     /// </summary>
     public sealed class AnywhereSlot : SlotGame
     {
@@ -21,6 +22,8 @@ namespace Okey.Core.Mobile
         public int[] Values, SuperValues;
         public double[] ValueWeights, SuperWeights;
         public int[] Ladder, FreeLadder, SuperLadder;
+        public bool Roof;
+        bool[] open;                                       // çatının açık sütunları
 
         Odds odds, values, superValues;
 
@@ -46,6 +49,7 @@ namespace Okey.Core.Mobile
         {
             var spin = r.Open(false);
             int meter = 0;
+            open = new bool[Reels];
             long pay = Tumble(r, spin, luck, Knob[0], scatters, ScatterNeed - 1, silent, BaseOrb, values, Values, Ladder, false, ref meter);
             r.Close(spin, pay + ScatterPay(scatters));
         }
@@ -53,7 +57,8 @@ namespace Okey.Core.Mobile
         protected override void Feature(SlotRound r, Luck luck, bool super)
         {
             int total = Spins, meter = 0;
-
+            open = new bool[Reels];
+            if (super) for (int c = 0; c < Reels; c++) open[c] = true;
             for (int i = 1; i <= total; i++)
             {
                 var spin = r.Open(true, i, total);
@@ -75,6 +80,7 @@ namespace Okey.Core.Mobile
             int seen = 0, last = -1;                       // last: en son konan sıradan simgenin hücresi
             void Fill(int at)
             {
+                if (Roof && at % Rows == 0 && !open[at / Rows]) { grid[at] = Lock; return; }
                 if (scatters == 0 && seen < cap && luck.Chance(ScatterCell)) { grid[at] = Scatter; seen++; }
                 else if (extra > 0 && luck.Chance(extra)) { grid[at] = Special; value[at] = worths[worth.Pick(luck)]; }
                 else
@@ -90,20 +96,34 @@ namespace Okey.Core.Mobile
                 Array.Clear(value, 0, value.Length);
                 for (int i = 0; i < grid.Length; i++) Fill(i);
                 if (scatters > 0) Scatters(grid, scatters, luck);
+                if (Roof && scatters > 0)                  // saçılım kapağın altında kalmasın
+                    for (int c = 0; c < Reels; c++)
+                        if (!open[c] && grid[At(c, 0)] == Scatter) { grid[At(c, 0)] = Lock; grid[At(c, 1 + luck.Next(Rows - 1))] = Scatter; }
                 for (int i = 0; i < grid.Length; i++) if (grid[i] != Special) value[i] = 0;
             }
             while (silent && Score(grid, gone, null, true) > 0);
             Array.Clear(gone, 0, gone.Length);
 
             long total = 0;
+            int opened = -1;
             for (int step = 0; ; step++)
             {
                 var shot = Shot(r, spin, grid, value);
+                if (opened >= 0) shot.Act(ActKind.Open, opened, 0);
+                opened = -1;
                 long pay = Score(grid, gone, shot.Wins, r.Quiet);
                 if (pay == 0) break;
                 shot.Factor = ladder == null ? 1 : ladder[Math.Min(step, ladder.Length - 1)];
                 total += shot.Pay = pay * shot.Factor;
                 last = -1;
+                if (Roof)
+                {
+                    int shut = 0;
+                    foreach (bool o in open) if (!o) shut++;
+                    int pick = shut > 0 ? luck.Next(shut) : -1;
+                    for (int c = 0; c < Reels && pick >= 0; c++)
+                        if (!open[c] && pick-- == 0) { open[c] = true; opened = At(c, 0); gone[opened] = true; }
+                }
                 Fall(grid, value, gone, Fill);
             }
             int sum = 0;

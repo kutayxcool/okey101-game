@@ -39,7 +39,9 @@ namespace Okey.Game
             new(24, "m_deniz"), new(25, "m_deniz"), new(26, "m_kuzey"), new(27, "m_kuzey"), new(28, "m_uzay"), new(29, "m_uzay"), new(30, "m_ejder"),
             new(31, "m_retro", GameKind.Quick, "Keno", "5AA0FF", "5.000x"),
             new(32, "m_seker", GameKind.Quick, "Bardak Altı", "FF7A4A", "5.000x"),
-            new(33, "m_yaris", GameKind.Quick, "At Yarışı", "7AD85A", "678x")
+            new(33, "m_yaris", GameKind.Quick, "At Yarışı", "7AD85A", "678x"),
+            new(34, "m_irlanda"), new(35, "m_noel"), new(36, "m_epik"), new(37, "m_meksika"), new(38, "m_gizem"), new(39, "m_epik"),
+            new(40, "m_retro"), new(41, "m_tiki"), new(42, "m_uzay"), new(43, "m_gizem"), new(44, "m_bati"), new(45, "m_salon")
         };
 
         internal static int Count => all.Length;
@@ -53,7 +55,7 @@ namespace Okey.Game
             return list;
         }
 
-        const int FirstNew = 24;
+        const int FirstNew = 34;
         /// <summary>Kartında YENİ yazan oyunlar.</summary>
         internal bool Fresh => Id >= FirstNew;
     }

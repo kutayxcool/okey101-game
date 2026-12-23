@@ -14,6 +14,7 @@ namespace Okey.Game
         /// <summary>Basamaklı simge tek resmin parçalarıdır: hücreler aralıksız çizilir.</summary>
         internal bool Tall;
         internal string Special = "değer taşır", Lock = "Altı küple başlar, küpler kilitlenir.", Refill = "her yeni küp hakları tazeler";
+        internal string[] Notes;                           // özel simgelerin açıklaması, sırayla; null: ortak açıklama
         internal string Tints;                             // atlas sırasıyla patlama rengi: karenin baskın rengi
         Color[] made;
 
@@ -264,6 +265,159 @@ namespace Okey.Game
                     "20 çizgi ve dört satır, soldan sağa öder. İnci jokerdir, altın sikkelerin üstünde para yazar.",
                     "6 ve daha çok sikke yerine kilitlenir ve 3 hak başlar; her yeni simge hakları tazeler.",
                     "Zümrüt ejder gelirse o an görünen bütün değerlerin toplamını taşır. Tahta dolarsa 2.000 kat daha eklenir."
+                }
+            },
+            // Dört Küp Altın
+            [34] = new SlotLook
+            {
+                Accent = "6AE06A", Panel = "0A2E1A", Super = "Yoncalar en az 8 kat", Lock = "Altı yonca altınıyla başlar, altınlar kilitlenir.", Refill = "her yeni simge hakları tazeler",
+                Notes = new[] { "joker", "değer taşır", "2, 3 ya da 5 ile katlar", "bütün değerleri toplar", "gizli ödül açar", "üç küpten birine döner" },
+                Tints = "DD7646 F4BE4D D8AC4C 5BD870 D8A848 DF615D 5E9AE6 BA75E9 6ED890 EA9B55 66D873 FFC84A B878FF 5AA8FF FF5A5A FFC84A",
+                Rules = new[]
+                {
+                    "20 çizgi, soldan sağa öder. Dört yapraklı yonca jokerdir, yonca altınlarının üstünde para yazar.",
+                    "6 ve daha çok yonca altını yerine kilitlenir ve 3 hak başlar; her yeni simge hakları tazeler.",
+                    "Mor küp bütün değerleri katlar, mavi küp hepsinin toplamını taşır, kırmızı küp gizli ödül açar, altın küp üçünden birine döner. Tahta dolarsa 3.000 kat eklenir."
+                }
+            },
+            // Yılbaşı Hediyesi
+            [35] = new SlotLook
+            {
+                Accent = "8AD0FF", Panel = "0E1A46", Super = "Bütün makaralar 5 kattan başlar",
+                Notes = new[] { "hediyeden çıkan joker", "3 tanesi özelliği açar", "açılınca makara joker olur", "çarpanları ikiye katlar" },
+                Tints = "D8565D D89068 D88E5C E1545B DC585E E0605E 609BE5 BA76E9 6ED891 EF9D57 7FC9F2 FFC84A FF5A5A A9E3FD",
+                Rules = new[]
+                {
+                    "15 çizgi ve beş satır, soldan sağa öder. Hediye açılınca bulunduğu yerden en alta kadar joker olur.",
+                    "Jokerler hediyenin çarpanını taşır; ekrandaki her Kutup Yıldızı çarpanları ikiye katlar.",
+                    "3 kızak çanı 10 bedava dönüş verir. Bedava dönüşte her makaranın çarpanı birikir ve bir daha geri dönmez."
+                }
+            },
+            // Gladyatör ve Goril
+            [36] = new SlotLook
+            {
+                Accent = "FFB04A", Panel = "2A1006", Super = "Üç joker hazır başlar, kapışmalar daha sık olur",
+                Notes = new[] { "joker", "3 tanesi özelliği açar", "gladyatör ile goril dövüşür" },
+                Tints = "D8A143 C8A0A8 D89C3E D8555F F2C850 DB5D58 5893E1 B46FE6 69D88E E89B56 E7AE50 D8B684 FF9A4A",
+                Rules = new[]
+                {
+                    "15 çizgi ve beş satır, soldan sağa öder. Kapışma simgesi makarasını boydan boya joker yapar.",
+                    "Gladyatör kazanırsa makara 100 kata kadar çarpan taşır; goril kazanırsa çarpan küçüktür ama ekrana 5 jokere kadar saçar.",
+                    "3 kolezyum 10 bedava dönüş verir. Gorilin saçtığı jokerler bedava dönüşün sonuna kadar yerinde kalır."
+                }
+            },
+            // Acı Biber Fiesta
+            [37] = new SlotLook
+            {
+                Accent = "FF7A3A", Panel = "3A0A24", Super = "Biberler en az 10 kat, iki joker hazır başlar",
+                Notes = new[] { "joker", "3 tanesi özelliği açar", "para taşır", "bütün biberleri toplar" },
+                Tints = "53AAD8 D88954 DA6B5B 5DD878 D85C5A DE615D 5E9AE5 B26EE2 6BD88F ED9E5A F7CE6B D86159 FF4A3A F2AE4C",
+                Rules = new[]
+                {
+                    "20 çizgi, soldan sağa öder. Acı biberlerin üstünde para yazar.",
+                    "Pinyata gelirse kırılır ve ekrandaki bütün biberleri toplar.",
+                    "3 fiesta davulu 10 bedava dönüş verir. Biberler ve joker biberler yerinde kalır, pinyata gelene kadar birikir; son dönüşte kalanların hepsi ödenir."
+                }
+            },
+            // Falcı Bacı
+            [38] = new SlotLook
+            {
+                Accent = "D88AFF", Panel = "1E0A3A", Super = "Çarkın çarpanı en az 10",
+                Tints = "D8A165 AC82F4 4C62DB 9F76D8 DEAC64 DA6258 5D99E3 AE6BDF 6BD88F E69853 EDA25A FFC85A",
+                Rules = new[]
+                {
+                    "Her dönüşte makaralar 2 ile 8 satır arasında boy değiştirir: en çok 200.704 yol. Kazananlar patlar.",
+                    "Kahve fincanı jokerdir; içinde olduğu kazanç ikiye katlanır.",
+                    "4 kader çarkı bedava dönüş verir: çark önce dönüş sayısını (5-12), sonra bütün kazançların çarpanını (2-25) belirler."
+                }
+            },
+            // Bilge Tanrıça
+            [39] = new SlotLook
+            {
+                Accent = "8AC8FF", Panel = "0C2A5A", Super = "Bilgelik küreleri çok daha sık gelir",
+                Notes = new[] { null, "500 kata kadar çarpar", "her patlamada biri kırılır" },
+                Tints = "D89A3C 527BE3 D8AC4B D87E5B 77D86F F96273 5F93F5 61EE8B F2BB59 FFD26A 73C6FB E8DCC0",
+                Rules = new[]
+                {
+                    "Aynı simgeden 8 ve daha çoğu nerede olursa olsun öder; kazananlar patlar, yenileri düşer.",
+                    "En üst sıra mermer kapaklarla kapalıdır; her patlama bir kapağı kırar ve yerine simge gelir.",
+                    "4 tanrıça 10 bedava dönüş verir. Bilgelik küreleri kazancı çarpar; bedava dönüşte değerleri birikir."
+                }
+            },
+            // Kırk Ateş Yonca
+            [40] = new SlotLook
+            {
+                Accent = "FF6A2A", Panel = "2A0606", Super = "Kart ikramiyesinde kupa ve maça çok daha sık",
+                Tints = "F17056 D8A446 6AD875 8651D9 BC53D8 EE944D EFD852 D84A52 6EDD77 FFD24A",
+                Rules = new[]
+                {
+                    "40 çizgi ve dört satır, soldan sağa öder. Ateş yoncası jokerdir ve üst üste gelir.",
+                    "3, 4 ve 5 yıldız nerede olursa olsun 2, 10 ve 50 kat öder; 10 bedava dönüş de verir.",
+                    "Bedava dönüşün sonunda 12 kapalı kart açılır: üç sinek 15, üç karo 40, üç kupa 120, üç maça 1.000 kat öder."
+                }
+            },
+            // Tiki Adası
+            [41] = new SlotLook
+            {
+                Accent = "5AE0C8", Panel = "0A2A3A", Super = "Üç kapak açık, çarpan 4'ten başlar",
+                Notes = new[] { "joker", "3 tanesi özelliği açar", "bedava dönüşte çarpan +1", "bedava dönüşte açılır" },
+                Tints = "D8695A 5C8AD8 E65B54 E19C4A D8975D EB5F87 DA615B 5D99E4 B16DE2 6BD88E FF7A3A FFB04A FFC84A D8B073",
+                Rules = new[]
+                {
+                    "Altı makara, 729 yol. Tersine patlama: kazananlar yerinde durur, ötekiler yenilenir; kazanç büyüdükçe sürer.",
+                    "En üst sıra bambu kapaklarla kapalıdır. Bedava dönüşte her büyüme bir kapağı sonuna kadar açar: 4.096 yola çıkar.",
+                    "3 meşale 8 bedava dönüş verir. Altın maske, dönüşlerin sonuna kadar süren çarpanı bir artırır."
+                }
+            },
+            // Ateş Geçidi
+            [42] = new SlotLook
+            {
+                Accent = "FF7A2A", Panel = "200A1E", Super = "3 kat iki geçit hazır başlar",
+                Notes = new[] { "3 tanesi özelliği açar", "atladıkça büyüyen joker" },
+                Tints = "FC6C50 F89E3C F89F5B F6B344 83D2FE A5FD8F EB91FE F99645 C87AFF",
+                Rules = new[]
+                {
+                    "Kenar kenara değen 5 ve daha çok aynı simge öder ve patlar; kümenin ardında geçit doğabilir. Geçit jokerdir.",
+                    "Kazanca katılan geçit yan hücreye atlar, çarpanı bir büyür. İki geçit buluşursa çarpanları çarpılır, 100 kata kadar.",
+                    "3 alev kapısı 10 bedava dönüş verir; bedava dönüşte geçitler sonuna kadar kalır."
+                }
+            },
+            // Delilik Kitabı
+            [43] = new SlotLook
+            {
+                Accent = "B88AFF", Panel = "120A2C", Super = "Bütün kazançlar 3 kat, ilk sayfa hep açık",
+                Tints = "83D8C8 D8AA49 ED6774 60D88D 5B93F9 5EEF89 F36978 C67AFE B17BD8 70ECEB",
+                Rules = new[]
+                {
+                    "Kenar kenara değen 4 ve daha çok aynı simge öder ve patlar. Patlayan her simge kitabı doldurur.",
+                    "Sayfalar 7, 14, 27 ve 42'de açılır: iki joker, silinen satır ve sütun, jokere dönen simge, dev joker.",
+                    "3 kadim mühür 8 bedava dönüş verir; her dönüşte ikiye ikilik dev joker belirir."
+                }
+            },
+            // Kovboy Tilki
+            [44] = new SlotLook
+            {
+                Accent = "FFA04A", Panel = "2A1408", Super = "Bronz para çıkmaz, altıpatlar daha sık gelir",
+                Notes = new[] { "joker", "3 tanesi özelliği açar", "üstünde kurşun sayısı yazar", "1-4 kat", "5-20 kat", "25-100 kat", "150-500 kat", "paraları 10 kata kadar katlar", "bütün paraları toplar" },
+                Tints = "D89B6C D87866 BBD879 D8AE72 DC655E 5D96E1 AF6CE1 6AD88E E69754 FFD24A FF9A5A C8D0E0 D88A4A D0D8E8 FFC84A 8AD0F2 5ED876 D8A45F",
+                Rules = new[]
+                {
+                    "Kenar kenara değen 5 ve daha çok aynı simge öder ve patlar.",
+                    "Kümeler bitince altıpatlar ateşlenir: vurduğu her simge 500 kata kadar para olur. Yonca paraları katlar, kese hepsini toplayıp tabancayı doldurur.",
+                    "3 kovboy tilki 8 bedava dönüş verir; altıpatlar çok daha sık gelir, bazen iki tane birden."
+                }
+            },
+            // Yuvarlanan Zarlar
+            [45] = new SlotLook
+            {
+                Accent = "E08AFF", Panel = "2A0A3E", Super = "Her dönüşte iki zar gelir", Stepped = 11, Steps = new[] { 1, 2, 3, 4, 5, 6 },
+                Notes = new[] { "3 tanesi özelliği açar", "yuvarlanan joker" },
+                Tints = "E55B63 E3BB53 E0B356 D89B4A D84A52 D95D58 5B98E3 B36EE4 6FD891 E99B51 B87AFF FF5A6A E8E4F4 E8E4F4 E8E4F4 E8E4F4 E8E4F4 E8E4F4",
+                Rules = new[]
+                {
+                    "10 çizgi, soldan sağa öder. Joker zar orta üç makaraya düşer.",
+                    "Zar yerinde yuvarlanır; kaç gelirse çevresindeki o kadar hücre joker olur.",
+                    "3 şans yıldızı 8 bedava dönüş verir; bedava dönüşte her çevirmede en az bir zar vardır."
                 }
             }
         };

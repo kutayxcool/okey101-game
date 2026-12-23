@@ -3,11 +3,13 @@
 `Assets/Resources/Mobil` altındaki her resim ve ses bu klasördeki betiklerle sıfırdan üretilir; dışarıdan dosya alınmaz.
 
 - `kit.py`: modelleme takımı. Şekiller numpy ile uzaklık alanı olarak kurulur, OpenVDB ile ağa çevrilir, Blender 5.2'de Cycles ile çizilir.
-- `g0.py` … `g11.py`, `g24.py` … `g30.py`: slotların simgeleri (sayı, oyunun numarasıdır). `viking.py`: dört hücrelik dev vikingin dilimleri. `bg*.py`, `duvar.py`, `zemin*.py`: arka planlar. `app.py`: telefon uygulama simgeleri. `el.py`: telefonu tutan el ve tuşlu telefon. `krup.py`: krupiyeler. `q.py`, `q2.py`, `q3.py`, `para.py`, `ates.py`: hızlı oyunların parçaları.
+- `g0.py` … `g11.py`, `g24.py` … `g30.py`, `g34.py` … `g45.py`: slotların simgeleri (sayı, oyunun numarasıdır). `viking.py`: dört hücrelik dev vikingin dilimleri. `bg*.py`, `duvar.py`, `zemin*.py`: arka planlar. `app.py`: telefon uygulama simgeleri. `el.py`: telefonu tutan el ve tuşlu telefon. `krup.py`: krupiyeler. `q.py`, `q2.py`, `q3.py`, `para.py`, `ates.py`: hızlı oyunların parçaları.
+- `ortak.py`: üçüncü paketin ortak parçaları (kartlar, yüzler, küpler). `bg5.py`: o paketin on iki arka planı. `renk.py`: simgelerin baskın rengini `SlotLook.Tints` için yazar.
 - `logo*.py`, `rakam.py`, `cerceve.py`, `kart.py`, `harita.py`, `sayfa.py`: PIL ile çizilen yazılar, rakamlar, çerçeveler, kartlar, şehir haritası ve simge sayfaları.
 - `ses.py`: bütün sesler ve arka plan ezgileri (numpy ve scipy).
 - `ses2.py`: efektlerin ek sesleri (kalp atışı, havai fişek, rüzgâr, jeton).
 - `ses3.py`: ikinci oyun paketinin ezgileri (deniz, kuzey, uzay, ejder, yarış) ve efektleri.
+- `ses4.py`: üçüncü paketin ezgileri (İrlanda, yılbaşı, fiesta, gizem, ada) ve efektleri.
 - `tasi.py`: bitmiş dosyaları `Assets/Resources/Mobil` altına taşır (depo kökünden çalıştırılır).
 
 Blender betikleri: `blender -b -P Tools/Mobil/g0.py -- <tam yol verilmiş çıktı klasörü> [parça adları]`. Çıktı klasörünü tam yolla verin: Blender göreli yolu sürücünün köküne yazar.

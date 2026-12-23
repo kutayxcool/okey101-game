@@ -264,5 +264,7 @@ def shoot(name, scale=None, size=None, pad=1.07):
 def run(jobs, prefix):
     for name, f in jobs.items():
         if ONLY and not any(name == o or name.startswith(o + '*') for o in ONLY): continue
-        k = f() or {}
+        try: k = f() or {}
+        except Exception as e:
+            import traceback; traceback.print_exc(); clear(); continue
         shoot(prefix + name, **k)

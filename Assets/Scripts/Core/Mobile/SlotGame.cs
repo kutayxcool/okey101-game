@@ -14,8 +14,18 @@ namespace Okey.Core.Mobile
         public int[] Cells;
     }
 
-    /// <summary>Karenin bir öncekinden nasıl geldiği: olağan akış, jokerler yerindeyken yeniden çevirme, itilen dev simge, lazerin sildikleri.</summary>
-    public enum FrameMove { Flow, Respin, Nudge, Blast }
+    /// <summary>Karenin bir öncekinden nasıl geldiği: olağan akış, jokerler yerindeyken yeniden çevirme, itilen dev simge, lazerin sildikleri, kazananlar dururken yenilenenler.</summary>
+    public enum FrameMove { Flow, Respin, Nudge, Blast, Refill }
+
+    /// <summary>Kareye gelirken ızgarada olan olay. Ekran bunları sırayla oynatır, sonra kareyi yerleştirir.</summary>
+    public enum ActKind { Turn, Reveal, Gather, Multiply, Expand, Boost, Duel, Wilds, Roll, Roam, Merge, Charge, Shoot, Clover, Open }
+
+    public sealed class SlotAct
+    {
+        public ActKind Kind;
+        public int Cell, Value, Extra;                     // Cell: olayın kaynağı
+        public int[] Cells;                                // etkilenen hücreler
+    }
 
     /// <summary>Ekranda görülen tek kare: ızgara, üstündeki değerler ve o karede ödenenler. Kazananlar patlarsa sonraki kare yeni dizilimdir.</summary>
     public sealed class SlotFrame
@@ -28,6 +38,13 @@ namespace Okey.Core.Mobile
         public long Pay;                   // bu karenin kazancı (kendi çarpanlarıyla)
         public int Factor = 1;             // bu karede geçerli genel çarpan
         public FrameMove Move;
+        public int Meter;                  // karenin sonunda dolan sayaç (kitabın sayfaları)
+        public readonly List<SlotAct> Acts = new List<SlotAct>();
+
+        internal void Act(ActKind kind, int cell, int value, int[] cells = null, int extra = 0)
+        {
+            if (Grid != null) Acts.Add(new SlotAct { Kind = kind, Cell = cell, Value = value, Cells = cells, Extra = extra });
+        }
     }
 
     /// <summary>Tek dönüş: bir ya da daha çok kare. Factor, kareler bittikten sonra toplam kazanca uygulanan çarpandır.</summary>
@@ -40,7 +57,9 @@ namespace Okey.Core.Mobile
         public long Pay;                   // dönüşün son kazancı
         public int Added;                  // bu dönüşün eklediği bedava dönüş
         public int Collectors;             // balıkçı oyununda bu dönüşte gelen balıkçı
-        public int Prize;                  // korsan oyununda açılan sandığın ödülü (bahsin katı)
+        public int Prize;                  // sandık, pinyata, tabanca ya da kart ödülü (bahsin katı)
+        public int[] Columns;              // makaraların biriken çarpanları (Yılbaşı Hediyesi)
+        public int[] Cards;                // açılış sırasıyla kartların takımı (Kırk Ateş Yonca)
     }
 
     /// <summary>Tek bahisle oynanan bütün tur. Sonuç baştan bellidir, ekran kareleri sırayla canlandırır.</summary>
@@ -52,6 +71,7 @@ namespace Okey.Core.Mobile
         public BuyKind Buy;
         public bool Feature, Capped;
         public int Scatters, FreeSpins, Chosen = -1;
+        public int WheelSpins, WheelFactor; // kader çarkının verdiği dönüş sayısı ve çarpan
         public long Pay;                   // bahsin yüzde biri
         internal int[] Carry;              // ana dönüşten özelliğe taşınan değerler
 
@@ -92,6 +112,8 @@ namespace Okey.Core.Mobile
         public string[] Symbols;                          // en değerliden ucuza; özel simgeler sonda
         public int Regular;                               // ödeyen sıradan simge sayısı
         public int Scatter = -1, Wild = -1, Special = -1;
+        /// <summary>Kapalı hücrenin simgesi: ödemez, düşmez, açılınca yerine simge gelir.</summary>
+        public int Lock = -1;
         public int ScatterNeed = 4;
         /// <summary>
         /// Oranı tutturan üç ayar: ana oyun, bedava dönüş, süper bedava dönüş. Simge tekrarı (komşu hücreyi yineleme olasılığı)
@@ -103,6 +125,8 @@ namespace Okey.Core.Mobile
         public int Cells => Reels * Rows;
         /// <summary>Bedava dönüşte gelen joker sonuna kadar yerinde kalır.</summary>
         public virtual bool Sticky => false;
+        /// <summary>Yapışan oyunda hangi simgeler yerinde kalır?</summary>
+        public virtual bool Stays(int symbol) => symbol == Wild;
         /// <summary>Simgenin üstünde değeri yazılır mı?</summary>
         public virtual bool Shows(int symbol, int value) => symbol == Special ? value > 0 : value > 1;
 
@@ -155,13 +179,14 @@ namespace Okey.Core.Mobile
             for (int i = 0; i < count; i++) grid[At(order[i % Reels], luck.Next(heights == null ? Rows : heights[order[i % Reels]]))] = Scatter;
         }
 
-        /// <summary>Kazanan hücreleri boşaltır, üsttekileri düşürür, boşalan yerleri doldurur.</summary>
+        /// <summary>Kazanan hücreleri boşaltır, üsttekileri düşürür, boşalan yerleri doldurur. Kapalı hücreler yerinden oynamaz.</summary>
         protected void Fall(int[] grid, int[] value, bool[] gone, Action<int> fill, int[] heights = null)
         {
             for (int c = 0; c < Reels; c++)
             {
                 int height = heights == null ? Rows : heights[c], to = height - 1;
-                for (int row = height - 1; row >= 0; row--)
+                int top = Lock >= 0 && grid[At(c, 0)] == Lock && !gone[At(c, 0)] ? 1 : 0;
+                for (int row = height - 1; row >= top; row--)
                 {
                     int at = At(c, row);
                     if (gone[at]) continue;
@@ -169,7 +194,7 @@ namespace Okey.Core.Mobile
                     grid[dst] = grid[at];
                     if (value != null) value[dst] = value[at];
                 }
-                for (; to >= 0; to--)
+                for (; to >= top; to--)
                 {
                     int at = At(c, to);
                     if (value != null) value[at] = 0;
@@ -191,6 +216,48 @@ namespace Okey.Core.Mobile
             return f;
         }
 
+        /// <summary>
+        /// Yol kazancı: soldan bitişik üç ve daha çok makarada görülen simge, geçtiği yol sayısı kadar öder. Kazanan hücreler gone'a
+        /// yazılır. twice verilirse joker içeren kazanç ikiye katlanır.
+        /// </summary>
+        protected long WaysScore(int[][] pays, int[] grid, int[] heights, bool[] gone, List<SlotWin> wins, bool quiet, bool twice = false)
+        {
+            long total = 0;
+            int done = 0;
+            for (int first = 0; first < (heights == null ? Rows : heights[0]); first++)
+            {
+                int s = grid[first];
+                if (s < 0 || s >= Regular || (done >> s & 1) != 0) continue;
+                done |= 1 << s;
+                long ways = 1;
+                int reels = 0;
+                bool wild = false;
+                for (int c = 0; c < Reels; c++)
+                {
+                    int n = 0, height = heights == null ? Rows : heights[c];
+                    for (int row = 0; row < height; row++) { int g = grid[c * Rows + row]; if (g == s) n++; else if (g == Wild) { n++; wild = true; } }
+                    if (n == 0) break;
+                    ways *= n;
+                    reels++;
+                }
+                if (reels < 3) continue;
+                long pay = pays[s][reels - 3] * ways;
+                int factor = twice && wild ? 2 : 1;
+                total += pay * factor;
+                List<int> cells = quiet ? null : new List<int>();
+                for (int c = 0; c < reels; c++)
+                    for (int row = 0; row < (heights == null ? Rows : heights[c]); row++)
+                    {
+                        int at = c * Rows + row;
+                        if (grid[at] != s && grid[at] != Wild) continue;
+                        gone[at] = true;
+                        cells?.Add(at);
+                    }
+                if (!quiet) wins.Add(new SlotWin { Symbol = s, Count = reels, Pay = pay, Factor = factor, Cells = cells.ToArray() });
+            }
+            return total;
+        }
+
         // ---------- Çizgiler (beş makaralı oyunlar) ----------
 
         /// <summary>Üç satırlı oyunların yirmi çizgisi; on çizgili oyunlar ilk onunu kullanır.</summary>
@@ -210,6 +277,23 @@ namespace Okey.Core.Mobile
             new[] { 0, 1, 2, 3, 3 }, new[] { 3, 2, 1, 0, 0 }, new[] { 1, 0, 1, 2, 1 }, new[] { 2, 3, 2, 1, 2 }, new[] { 0, 1, 0, 1, 0 },
             new[] { 3, 2, 3, 2, 3 }, new[] { 0, 1, 1, 1, 0 }, new[] { 3, 2, 2, 2, 3 }, new[] { 1, 1, 0, 1, 1 }, new[] { 2, 2, 3, 2, 2 }
         };
+
+        /// <summary>Dört satırlı oyunların kırk çizgisi: ilk yirmisi Lines4, kalanı onların arasını doldurur.</summary>
+        public static readonly int[][] Lines40 = Forty();
+        static int[][] Forty()
+        {
+            var more = new[]
+            {
+                new[] { 0, 0, 1, 0, 0 }, new[] { 3, 3, 2, 3, 3 }, new[] { 1, 1, 2, 1, 1 }, new[] { 2, 2, 1, 2, 2 }, new[] { 1, 2, 2, 2, 1 },
+                new[] { 2, 1, 1, 1, 2 }, new[] { 1, 2, 1, 2, 1 }, new[] { 2, 1, 2, 1, 2 }, new[] { 0, 1, 2, 1, 0 }, new[] { 3, 2, 1, 2, 3 },
+                new[] { 0, 0, 2, 0, 0 }, new[] { 3, 3, 1, 3, 3 }, new[] { 1, 0, 1, 0, 1 }, new[] { 2, 3, 2, 3, 2 }, new[] { 0, 2, 2, 2, 0 },
+                new[] { 3, 1, 1, 1, 3 }, new[] { 1, 1, 0, 0, 0 }, new[] { 2, 2, 3, 3, 3 }, new[] { 0, 0, 1, 1, 1 }, new[] { 3, 3, 2, 2, 2 }
+            };
+            var all = new int[40][];
+            Array.Copy(Lines4, all, 20);
+            Array.Copy(more, 0, all, 20, 20);
+            return all;
+        }
 
         /// <summary>Beş satırlı düello oyununun on beş çizgisi.</summary>
         public static readonly int[][] Lines5 =
