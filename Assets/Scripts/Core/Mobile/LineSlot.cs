@@ -226,9 +226,14 @@ namespace Okey.Core.Mobile
     public sealed class KennelSlot : LineSlot
     {
         const double ScatterReel = .13;
-        public double WildCell = .035;
+        public double WildCell = .035, MoreChance;
         public int Spins = 12;
+        public int[] Factors = { 2, 3 };
+        public double[] FactorWeights = { 60, 40 };
+        Odds factors;
         public override bool Sticky => true;
+        public override void Tune() { base.Tune(); factors = new Odds(FactorWeights); }
+        int Factor(Luck luck) => Factors[factors.Pick(luck)];
 
         void Kennels(int[] grid, int[] value, Luck luck, double chance)
         {
@@ -236,7 +241,7 @@ namespace Okey.Core.Mobile
                 for (int row = 0; row < Rows; row++)
                 {
                     int at = At(c, row);
-                    if (grid[at] != Scatter && luck.Chance(chance)) { grid[at] = Wild; value[at] = luck.Chance(.4) ? 3 : 2; }
+                    if (grid[at] != Scatter && luck.Chance(chance)) { grid[at] = Wild; value[at] = Factor(luck); }
                 }
         }
 
@@ -255,18 +260,25 @@ namespace Okey.Core.Mobile
         {
             int total = Spins + 4 * (r.Scatters - 3);
             var kept = new int[Cells];
-            if (super) for (int c = 1; c < 4; c++) kept[At(c, luck.Next(Rows))] = luck.Chance(.4) ? 3 : 2;
+            if (super) for (int c = 1; c < 4; c++) kept[At(c, luck.Next(Rows))] = Factor(luck);
             var grid = new int[Cells];
             for (int i = 1; i <= total; i++)
             {
                 var spin = r.Open(true, i, total);
                 Deal(grid, Knob[0], luck, 0, 0, 0);
+                if (MoreChance > 0 && total < 24 && luck.Chance(MoreChance))
+                {
+                    // Jokerler orta makaralarda kalır; iki saçılım kenar makaralara düşer.
+                    grid[At(0, luck.Next(Rows))] = grid[At(Reels - 1, luck.Next(Rows))] = Scatter;
+                    spin.Added = 4;
+                    total += 4;
+                }
                 for (int at = 0; at < grid.Length; at++) if (kept[at] > 0) grid[at] = Wild;
                 for (int c = 1; c < 4; c++)
                     for (int row = 0; row < Rows; row++)
                     {
                         int at = At(c, row);
-                        if (kept[at] == 0 && luck.Chance(Knob[super ? 2 : 1])) { grid[at] = Wild; kept[at] = luck.Chance(.4) ? 3 : 2; }
+                        if (kept[at] == 0 && luck.Chance(Knob[super ? 2 : 1])) { grid[at] = Wild; kept[at] = Factor(luck); }
                     }
                 var shot = Shot(r, spin, grid, kept);
                 if (!r.Close(spin, shot.Pay = Score(grid, kept, shot.Wins, r.Quiet))) break;

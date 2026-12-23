@@ -15,6 +15,8 @@ namespace Okey.Game
         internal bool Tall;
         internal string Special = "değer taşır", Lock = "Altı küple başlar, küpler kilitlenir.", Refill = "her yeni küp hakları tazeler";
         internal string[] Notes;                           // özel simgelerin açıklaması, sırayla; null: ortak açıklama
+        internal bool Centred;                             // değer simgenin ortasına yazılır (ortası boş çizilmiştir)
+        internal bool Doubles;                             // kazanç ikiye katlanabilir
         internal string Tints;                             // atlas sırasıyla patlama rengi: karenin baskın rengi
         Color[] made;
 
@@ -418,6 +420,82 @@ namespace Okey.Game
                     "10 çizgi, soldan sağa öder. Joker zar orta üç makaraya düşer.",
                     "Zar yerinde yuvarlanır; kaç gelirse çevresindeki o kadar hücre joker olur.",
                     "3 şans yıldızı 8 bedava dönüş verir; bedava dönüşte her çevirmede en az bir zar vardır."
+                }
+            },
+            // Kurt Gecesi
+            [46] = new SlotLook
+            {
+                Accent = "8AB4FF", Panel = "0A1238", Super = "10 dönüş, çarpan 3'ten başlar, dev kurt çok daha sık", Centred = true,
+                Notes = new[] { "joker", "3 tanesi özelliği açar", "üstünde kat yazar, kilitlenir" },
+                Tints = "D88E68 D8915B D88F5A D87E58 E49867 669EDF BC82E2 7DD8AB E27E91 F9BE5A E48F55 FBE7A6",
+                Rules = new[]
+                {
+                    "20 çizgi, soldan sağa öder. 6 ve daha çok dolunay düşünce dolunay turu başlar: aylar kilitlenir, 3 hakla boş yerler döner.",
+                    "Her yeni ay hakları tazeler; sonunda ayların toplamı ödenir. Ekran aylarla dolarsa 1.000 kat eklenir.",
+                    "3 kızıl kanyon 8 bedava dönüş verir: orta üç makarayı tek dev simge kaplar. Dev kurt çarpanı bir artırır, çarpan sona kadar kalır."
+                }
+            },
+            // Yirmi Süper Meyve
+            [47] = new SlotLook
+            {
+                Accent = "FF5A3A", Panel = "2E0408", Super = "Kart ikramiyesinde kupa ve maça çok daha sık", Doubles = true,
+                Tints = "FB955A D84954 805BD8 B6E059 F8A954 F7EA64 6F5ADD D84A52 EC9052 D8A953",
+                Rules = new[]
+                {
+                    "20 çizgi ve üç satır, soldan sağa öder. Ateşli joker üst üste gelir ve bütün meyvelerin yerine geçer.",
+                    "3, 4 ve 5 yıldız nerede olursa olsun 2, 10 ve 50 kat öder; 8 bedava dönüş de verir. Sonunda kart ikramiyesi açılır.",
+                    "Her kazancı ikiye katlayabilirsin: kapalı kartın rengini bil, en çok 5 kez."
+                }
+            },
+            // Aztek Taşları
+            [48] = new SlotLook
+            {
+                Accent = "4AE0B8", Panel = "06302E", Super = "Toplam çarpan 20'den başlar", Centred = true,
+                Notes = new[] { "joker", "3 tanesi özelliği açar", "ortadaki kazancı çarpar" },
+                Tints = "E54D56 5583E9 4FDA7B D8A84C D89E49 D8AA4C B9E25C D89B42 E4A24F 64D8D4",
+                Rules = new[]
+                {
+                    "Üçe üç taş, 5 çizgi. Aynı üç taş bir çizgide yan yana gelince öder.",
+                    "Yandaki makaranın orta gözünde duran taş bütün kazancı 15 kata kadar çarpar.",
+                    "3 güneş taşı 8 bedava dönüş verir; bedava dönüşte orta gözden geçen çarpanlar toplanır ve sona kadar kalır."
+                }
+            },
+            // Güneş Kitabı
+            [49] = new SlotLook
+            {
+                Accent = "FFC23A", Panel = "2E1404", Super = "Seçilen simge hep değerli dörtlüden", Doubles = true,
+                Tints = "D8B181 D8A248 E27D48 D8A746 E07062 609AE8 B67BE6 6BD899 EEAC63 D8A94F",
+                Rules = new[]
+                {
+                    "10 çizgi, soldan sağa öder. Güneş kitabı hem joker hem saçılımdır.",
+                    "3 kitap 10 bedava dönüş verir; kitap açılır ve bir simge seçilir. O simge düştüğü makarayı boydan boya kaplar.",
+                    "Her kazancı ikiye katlayabilirsin: kapalı kartın rengini bil, en çok 5 kez."
+                }
+            },
+            // Yıldız Prensesi
+            [50] = new SlotLook
+            {
+                Accent = "FF9AE8", Panel = "34165E", Super = "Dilek küreleri çok daha sık gelir", Centred = true,
+                Notes = new[] { null, "500 kata kadar çarpar" },
+                Tints = "D85073 D89D44 F8DA75 D8AB51 F1697C BA6CEE F7E569 5FEE93 63B6FD E382C3 9B6DD8",
+                Rules = new[]
+                {
+                    "Aynı simgeden 8 ve daha çoğu ekranda nerede olursa olsun öder; kazananlar patlar, yenileri düşer.",
+                    "Dilek küreleri 2 ile 500 kat arası çarpan taşır; dönüşün sonunda kürelerin toplamı kazancı çarpar.",
+                    "4 yıldız prensesi 15 bedava dönüş verir; bedava dönüşte kürelerin değeri toplam çarpanda birikir."
+                }
+            },
+            // Vahşi Altın Kasabası
+            [51] = new SlotLook
+            {
+                Accent = "FFB43A", Panel = "3A1006", Super = "Üç şerif yıldızı hazır başlar",
+                Notes = new[] { "2, 3 ya da 5 kat joker", "3 tanesi özelliği açar" },
+                Tints = "D89066 D84C53 D8A17C D85760 D8A462 D8956D DD625D 5995E2 B16CE3 6BD88E E89853 D8A851 EEAE60",
+                Rules = new[]
+                {
+                    "Dört satır, 40 çizgi, soldan sağa öder. Şerif yıldızı orta üç makaraya düşen jokerdir; 2, 3 ya da 5 kat taşır.",
+                    "Bir çizgide birden çok yıldız varsa çarpanları toplanır.",
+                    "3 gün batımı 8 bedava dönüş verir. Gelen her yıldız sona kadar yerinde kalır; iki gün batımı daha 4 dönüş ekler."
                 }
             }
         };

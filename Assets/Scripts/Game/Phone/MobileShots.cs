@@ -137,6 +137,35 @@ namespace Okey.Game
                     }
                     Check(wallet.Data.rounds > rounds, $"{GameList.Of(id).Name} {wallet.Data.rounds - rounds} tur, para hareketi {(wallet.Cents - before) / 100m}");
                 }
+            // Seyrek olayları bekletmeden gösterir: dolunay turu, çarpanlı kazanç, ikiye katlama.
+            if (part == "ozel")
+                foreach (int id in picks)
+                {
+                    app.Play(id);
+                    var g = (SlotScreen)app.Game;
+                    yield return new WaitForSecondsRealtime(1.5f);
+                    bool Moves(SlotRound r) { foreach (var s in r.Spins) foreach (var f in s.Frames) if (f.Move == FrameMove.Respin) return true; return false; }
+                    g.Wanted = id switch
+                    {
+                        46 => Moves, 48 => r => r.Pay >= 300 && r.Spins[0].Factor >= 5, 50 => r => r.Spins[0].Factor > 1 && r.Pay > 200, 51 => r => r.Pay >= 500, _ => r => r.Pay is >= 100 and < 2000
+                    };
+                    g.Try(BuyKind.None);
+                    yield return Every($"o{id:00}", gap > 0 ? gap : .7f, 40, () => !g.Busy);
+                    if (SlotLook.Of(id).Doubles)
+                    {
+                        yield return Shot($"o{id:00}_dugme");
+                        long before = wallet.Cents;
+                        g.SendMessage("DoublePanel");
+                        yield return new WaitForSecondsRealtime(.4f);
+                        yield return Shot($"o{id:00}_katla0");
+                        g.TryDouble(true);
+                        yield return Every($"o{id:00}_katla", .5f, 8, () => !g.Busy);
+                        yield return new WaitForSecondsRealtime(.3f);
+                        yield return Shot($"o{id:00}_katla_son");
+                        app.ClosePop();
+                        Check(wallet.Cents != before, $"{GameList.Of(id).Name} ikiye katlama, para hareketi {(wallet.Cents - before) / 100m}");
+                    }
+                }
             if (part == "hizli")
                 foreach (int id in picks)
                 {

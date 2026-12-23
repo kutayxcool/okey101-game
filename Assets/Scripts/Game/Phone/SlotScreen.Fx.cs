@@ -44,7 +44,8 @@ namespace Okey.Game
                 for (int c = 0; c < G.Reels; c++)
                 {
                     // Makaranın kendi zemini ve aralarındaki ince ışık.
-                    ScreenKit.Plate(board, -bw / 2 + (c + .5f) * cw, 0, cw - 6, bh, new Color(1, 1, 1, c % 2 == 0 ? .055f : .03f), 14);
+                    if (c == side) { SideFrame(); continue; }
+                    ScreenKit.Plate(board, ColX(c), 0, cw - 6, bh, new Color(1, 1, 1, c % 2 == 0 ? .055f : .03f), 14);
                     if (c > 0) ScreenKit.Plate(board, -bw / 2 + c * cw, 0, 2, bh, ScreenKit.Hex(accent, .35f), 0);
                 }
             var view = ScreenKit.Node(board, 0, 0, bw + 14, bh + 14, "Pencere");
@@ -55,6 +56,7 @@ namespace Okey.Game
             art = QuadSheet.Rich(view, ScreenKit.Tex("s" + Id));
             marks = QuadSheet.On(view, ScreenKit.Tex("rakam0"));
             lines = QuadSheet.On(view, ScreenKit.Tex("parca"), true);
+            if (side >= 0) SideMark();
             ring = LightRing.On(board, bw + 24, bh + 24, 25, ScreenKit.Hex(accent), 48, 11);
             sweepNext = Time.unscaledTime + 1.2f;
         }
@@ -79,7 +81,7 @@ namespace Okey.Game
             {
                 thump = now + .34f;
                 ScreenSound.Play("kalp", .8f);
-                float x = -bw / 2 + (hotColumn + .5f) * cw;
+                float x = ColX(hotColumn);
                 Sparks.Spray(World(new Vector2(x, -bh / 2)), Vector2.up, .5f, 8, bh * 1.3f, ScreenKit.Hex("FFB03A"), 40);
             }
             if (!running && now > sweepNext) { sweep = 0; sweepNext = now + 4.6f; }
@@ -120,7 +122,7 @@ namespace Okey.Game
         // Makara durunca dibinden kalkan toz.
         void Dust(int c)
         {
-            var at = World(new Vector2(-bw / 2 + (c + .5f) * cw, -bh / 2 + 6));
+            var at = World(new Vector2(ColX(c), -bh / 2 + 6));
             var tone = Color.Lerp(ScreenKit.Hex(accent), Color.white, .5f);
             Sparks.Spray(at, Vector2.left, .5f, 4, cw * 2.6f, tone, 26);
             Sparks.Spray(at, Vector2.right, .5f, 4, cw * 2.6f, tone, 26);
@@ -167,12 +169,14 @@ namespace Okey.Game
                 if (only >= 0 && k != only || wins[k].Cells.Length == 0) continue;
                 var w = wins[k];
                 var tone = w.Line >= 0 ? lineTones[w.Line % lineTones.Length] : Color.Lerp(grid[w.Cells[0]] is { } lead ? Tint(lead) : Color.white, Color.white, .25f);
-                Edge(new HashSet<int>(w.Cells), tone);
+                var set = new HashSet<int>(w.Cells);
+                if (giant >= 0) for (int i = GiantFrom * G.Rows; i < (GiantTo + 1) * G.Rows; i++) set.Add(i);
+                Edge(set, tone);
                 if (w.Line < 0) continue;
-                var rows = ((LineSlot)G).Lines[w.Line];
-                var points = new Vector2[G.Reels + 2];
+                var rows = G is LineSlot l ? l.Lines[w.Line] : GemsSlot.Five[w.Line];
+                var points = new Vector2[rows.Length + 2];
                 points[0] = Spot(rows[0]) - new Vector2(cw * .5f, 0);
-                for (int c = 0; c < G.Reels; c++) points[c + 1] = Spot(c * G.Rows + rows[c]);
+                for (int c = 0; c < rows.Length; c++) points[c + 1] = Spot(c * G.Rows + rows[c]);
                 points[^1] = points[^2] + new Vector2(cw * .5f, 0);
                 float length = 0;
                 for (int i = 1; i < points.Length; i++) length += (points[i] - points[i - 1]).magnitude;

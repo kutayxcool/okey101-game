@@ -40,7 +40,7 @@ namespace Okey.Core.Mobile
     /// </summary>
     public sealed class MobileWallet
     {
-        public const int Games = 46;
+        public const int Games = 52;
         public const int WelcomeCap = 5000, WelcomeTurnover = 20, MinDeposit = 1;
         public static readonly string[] Levels = { "Bronz", "Gümüş", "Altın", "Platin", "Elmas" };
         public static readonly long[] LevelAt = { 0, 250000, 1000000, 5000000, 25000000 };
@@ -163,6 +163,26 @@ namespace Okey.Core.Mobile
             if (factor < 5000 && prize < 100000) return;
             Data.mine.Insert(0, new BigWin { who = "Sen", game = game, factor = factor, prize = prize, mine = true });
             if (Data.mine.Count > 12) Data.mine.RemoveAt(12);
+        }
+
+        public const int DoubleSteps = 5;
+        /// <summary>Kupa ve karo kırmızıdır (kart sırası: maça, kupa, karo, sinek).</summary>
+        public static bool Red(int card) => card / 13 is 1 or 2;
+
+        /// <summary>
+        /// İkiye katlama: son kazanç (sent) kapalı kartın rengine konur; bilen iki katını alır, bilemeyen kazancı kaybeder.
+        /// card: açılan kart, 0-51. Para yetmiyorsa -1. Oynanan tutara sayılmaz.
+        /// </summary>
+        public bool Double(long cents, bool red, Luck luck, out int card)
+        {
+            card = -1;
+            if (cents <= 0 || cents > Cents) return false;
+            card = luck.Next(52);
+            bool won = Red(card) == red;
+            Move(won ? cents : -cents);
+            Data.dayNet += Carry(ref Data.dayCents, won ? cents : -cents);
+            if (won) Data.won += cents / 100;
+            return won;
         }
 
         /// <summary>Henüz sonucu belli olmayan tur bozuldu (uygulama kapandı): bahis (sent) geri verilir.</summary>

@@ -13,7 +13,7 @@ def put(src,name,maxw=None):
     bleed(four(im)).save(D+name+'.png',optimize=True)
 ONLY=[int(a) for a in sys.argv[1:] if a.isdigit()]; only=[a for a in sys.argv[1:] if not a.isdigit()] # sayı: yalnız bu oyunlar
 want=lambda k: not only or k in only
-if want('l'): [put(f'{O}L{i}.png',f'l{i}',560) for i in ONLY or range(46)]
+if want('l'): [put(f'{O}L{i}.png',f'l{i}',560) for i in ONLY or range(52)]
 if want('y'): [put(f'{O}Y{i}.png',f'y{i}',760) for i in range(9) if os.path.exists(f'{O}Y{i}.png')]
 if want('q'):
     for f in glob.glob(O+'q_*.png'):
@@ -21,14 +21,15 @@ if want('q'):
     for n in ('cevir','dur','hiz','oto'): put(f'{O}d_{n}.png','d_'+n)
     a=Image.new('RGBA',(2048,1152)); [a.paste(Image.open(f'{O}q_at{h}_{k}.png').convert('RGBA'),(k*256,h*192)) for h in range(6) for k in range(8)]; bleed(a).save(D+'q_atlar.png',optimize=True)
     c=Image.new('RGBA',(512,256)); [c.paste(Image.open(f'{O}d_para{k}.png').convert('RGBA'),(k%4*128,k//4*128)) for k in range(8)]; bleed(c).save(D+'para.png',optimize=True)
+if want('u'): [put(f,os.path.basename(f)[:-4]) for f in glob.glob(O+'u_*.png')] # uygulamanın sandığı, kupası, hilali
 if want('i'): [put(f,os.path.basename(f)[:-4]) for f in glob.glob(O+'i_*.png')]
 if want('t'): [put(O+f't_{n}.png','t_'+n) for n in ('el0','el1','tuslu')]; [put(O+n+'.png',n) for n in ('kenar','siyah','ekran')]
 if want('b'):
     for f in [f'{O}b{i}.jpg' for i in ONLY] or glob.glob(O+'b[0-9]*.jpg')+[O+'lobi.jpg',O+'banka.jpg']+glob.glob(O+'w[0-7].jpg'): shutil.copy(f,D)
 if want('k'):
-    for f in glob.glob(N+'k*.jpg'): shutil.copy(f,D)
+    for f in [f'{N}k{i}.jpg' for i in ONLY] or glob.glob(N+'k*.jpg'): shutil.copy(f,D)
 if want('s'):
-    for i in ONLY or (*range(12),*range(24,31),*range(34,46)): bleed(Image.open(f'{N}s{i}.png')).save(D+f's{i}.png',optimize=True)
+    for i in ONLY or (*range(12),*range(24,31),*range(34,52)): bleed(Image.open(f'{N}s{i}.png')).save(D+f's{i}.png',optimize=True)
 if want('p'):
     for n in ('rakam0','rakam1','parca','isin','vinyet'): bleed(Image.open(N+n+'.png')).save(D+n+'.png',optimize=True) if n[:3]=='rak' else shutil.copy(N+n+'.png',D)
 if want('ses'):

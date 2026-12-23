@@ -41,6 +41,17 @@ namespace Okey.Game
             anteButton = ScreenKit.Btn(normal, 0, top - 398, 268, 62, "", ScreenKit.Hex("14122EE0"), () => { ante = !ante; Refresh(); }, 18, 18);
             anteText = ScreenKit.Txt(anteButton.transform, "", 0, 0, 244, 54, 17, Color.white, heavy: true);
 
+            if (look.Doubles)
+            {
+                // Bekleyen kazanç varken görünür.
+                doubleButton = ScreenKit.Btn(normal, 0, top - 482, 268, 78, "", ScreenKit.Hex("1F8A4AF2"), DoublePanel, 20, 18);
+                ScreenKit.Rim(doubleButton.transform, ScreenKit.Hex("B8FFC8", .9f), 18, 3);
+                ScreenKit.Shade(ScreenKit.Txt(doubleButton.transform, "İKİYE KATLA", 0, 16, 246, 30, 22, Color.white, heavy: true));
+                doubleText = ScreenKit.Shade(ScreenKit.Txt(doubleButton.transform, "", 0, -16, 246, 30, 20, ScreenKit.Hex("FFE48A"), heavy: true));
+                Gloss.On(doubleButton.transform, 268, 78, 3);
+                doubleButton.gameObject.SetActive(false);
+            }
+
             // Bedava dönüş sayacı
             bonus = ScreenKit.Node(Root, x, 0, left, H, "Bedava");
             Shiny.On(bonus, gold ? "y7" : "y3", 34, top - 84, 212, 124, 2.5f);
@@ -136,6 +147,7 @@ namespace Okey.Game
             if (running) spinFace.rectTransform.localRotation = Quaternion.identity;
             turboButton.Face.color = turbo ? Color.white : new Color(.55f, .55f, .62f);
             ((Image)autoButton.Face).sprite = ScreenKit.Art(auto > 0 ? "d_dur" : "d_oto");
+            RefreshDouble();
             autoLabel.text = auto > 0 ? $"{auto} çevirme kaldı" : "";
             freeButton.Enabled = superButton.Enabled = idle && auto == 0;
             anteButton.Enabled = idle;
@@ -144,7 +156,7 @@ namespace Okey.Game
             anteText.text = (ante ? "<color=#8AF0A0>AÇIK</color>  " : "<color=#FFD873>KAPALI</color>  ") + $"İki kat bonus şansı\n<size=15><color=#CFC8F0>Çevirme {ScreenKit.Coins(SlotGame.Cost(BuyKind.Ante, Bet))}</color></size>";
         }
 
-        protected override void BetChanged() { ShowWin(0, true); StopCycle(); Refresh(); }
+        protected override void BetChanged() { DoubleOffer(0); ShowWin(0, true); StopCycle(); Refresh(); }
 
         void Badge(int factor, bool pop = false)
         {
@@ -152,7 +164,8 @@ namespace Okey.Game
             badge.gameObject.SetActive(true);
             badgeTitle.text = G is AnywhereSlot a && a.Extra == AnywhereExtra.Orbs && free ? "TOPLAM ÇARPAN" : G is FruitSlot ? "HER KAZANÇ" : "ÇARPAN";
             if (G is PortalSlot) badgeTitle.text = "EN BÜYÜK GEÇİT";
-            badgeNote.text = G is FruitSlot ? "bu katla ödenir" : G is WaysSlot { WheelSpins: not null } ? "çarktan gelen çarpan" : G is WaysSlot ? "her patlama +1" : G is TikiSlot ? "her maske +1" : G is PortalSlot ? "her atlayış +1" : G is NudgeSlot ? "her itiş +1" : G is StarSlot ? "her yıldız +1" : G is ClusterSlot ? "her lazer +1" : "";
+            if (G is GemsSlot) badgeTitle.text = "TOPLAM ÇARPAN";
+            badgeNote.text = G is WolfSlot ? "her dev kurt +1" : G is GemsSlot ? "yandaki makara ekler" : G is FruitSlot ? "bu katla ödenir" : G is WaysSlot { WheelSpins: not null } ? "çarktan gelen çarpan" : G is WaysSlot ? "her patlama +1" : G is TikiSlot ? "her maske +1" : G is PortalSlot ? "her atlayış +1" : G is NudgeSlot ? "her itiş +1" : G is StarSlot ? "her yıldız +1" : G is ClusterSlot ? "her lazer +1" : "";
             badgeNumber.Value = "x" + factor;
             StartCoroutine(Go());
             IEnumerator Go()
@@ -303,7 +316,7 @@ namespace Okey.Game
             ShowChips(true, super && G is GiftSlot gift ? gift.SuperStart : 0);
             if (G is TomeSlot) Book(0);
             if (G is FruitSlot) Badge(super ? 10 : 3);
-            int start = !super ? 1 : G is WaysSlot w ? w.SuperStart : G is NudgeSlot n ? n.SuperStart : G is StarSlot s ? s.SuperStart : G is ClusterSlot { Lasers: true } c ? c.SuperStart : G is TikiSlot k ? k.SuperStart : 1;
+            int start = !super ? 1 : G is WolfSlot v ? v.SuperStart : G is GemsSlot e ? e.SuperStart : G is WaysSlot w ? w.SuperStart : G is NudgeSlot n ? n.SuperStart : G is StarSlot s ? s.SuperStart : G is ClusterSlot { Lasers: true } c ? c.SuperStart : G is TikiSlot k ? k.SuperStart : 1;
             if (start > 1) Badge(start);
             Meter(new SlotSpin { Meter = super && G is FishingSlot ? FishingSlot.LevelUp : 0 });
             yield return Over(.3f, t => { layer.localScale = Vector3.one * (1 + t * .15f); dark.color = ScreenKit.Hex(look.Panel, .8f * (1 - t)); rays.color = new Color(1, 1, 1, 1 - t); word.Alpha = 1 - t; word.Draw(); });

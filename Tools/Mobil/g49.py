@@ -1,0 +1,38 @@
+# Güneş Kitabı: kâşif, altın lahit, güneş kuşu, bok böceği, taş harfler, güneş yüzlü altın kitap.
+import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from ortak import *
+setup()
+LACI = lambda: mat('#1E5BE0', .22, coat=.8, bottom='#0A2A96'); TURK = lambda: mat('#18C8B8', .22, coat=.8, bottom='#0A7A86'); KIZIL = lambda: mat('#F0402A', .22, coat=.9, bottom='#A00E12')
+def kasif():
+    skin = mat('#E8AC7C', .45, sss=.22); add(U(ball((.40, .37, .44), (0, 0, .06)), ball((.09, .13, .09), (0, -.38, .04)), ball((.30, .24, .20), (0, -.08, -.28)), mirror(ball((.08, .07, .11), (.40, .02, .04))), k=.06), skin)
+    hat = mat('#D8BC84', .7, bottom='#A8844A', noise=None); u = np.sqrt(X * X + (Y * 1.2) ** 2); dome = np.maximum(ball((.52, .48, .52), (0, .02, .34)), .32 - Z); brim = np.maximum(np.abs(Z - .32 + .10 * u) - .04, u - .80) * .8; add(U(dome, brim, k=.05), hat); add(np.maximum(ball((.545, .505, .545), (0, .02, .34)), np.abs(Z - .42) - .055), mat('#6A3A1A', .5, coat=.4)); add(U(ball((.07, .07, .05), (0, .02, .87))), hat)
+    add(U(cyl(.13, .05, (0, -.50, .47), axis='y', e=.02)), GOLD()); add(cyl(.10, .055, (0, -.52, .47), axis='y', e=.02), gem('#4AE8FF', '#0A7AD8'))
+    add(mirror(ball((.085, .05, .075), (.155, -.335, .13))), WHITE()); add(mirror(ball((.045, .035, .05), (.15, -.375, .13))), mat('#2A6A4A', .1, coat=1)); add(mirror(ball((.024, .025, .028), (.148, -.402, .13))), INK()); hair = mat('#6A3A1A', .6, noise=('#3E1E0A', 9)); add(mirror(cap((.06, -.37, .235), (.26, -.29, .245), .034, .022)), hair)
+    add(U(mirror(tube(curve([(.02, -.43, -.06), (.16, -.39, -.10), (.30, -.27, -.02)], 10), .075, .025)), tuft_(), k=.03), hair); add(tube(curve([(-.10, -.355, -.17), (0, -.38, -.20), (.10, -.355, -.17)], 8), .022), mat('#A8483A', .4))
+    add(U(ball((.68, .38, .34), (0, .08, -.88)), k=0), mat('#C8A468', .7, bottom='#8A6A3A')); add(U(torus(.28, .09, (0, 0, -.50), axis='z', rx=8), slab([(-.24, .08), (.24, .08), (.04, -.36), (-.04, -.36)], .07, .05, at=(0, -.30, -.60), puff=.1), k=.04), KIZIL()); add(mirror(tube([(.30, -.20, -.62), (.40, -.30, -.96)], .05)), mat('#6A3A1A', .5, coat=.4)); tilt(3, 12)
+def tuft_(): return U(ball((.25, .14, .16), (0, -.22, -.34)), *[cap((x_, -.24, -.34), (x_ * .8, -.28, -.52 + abs(x_) * .3), .08, .02) for x_ in (-.18, -.06, .06, .18)], k=.03)
+def lahit():
+    g = GOLD(.16); f = slab(smooth([(0, 1.06), (.34, .92), (.40, .58), (.62, .34), (.60, .0), (.40, -.60), (.42, -1.02), (-.42, -1.02), (-.40, -.60), (-.60, 0), (-.62, .34), (-.40, .58), (-.34, .92)], 5), .20, .10, puff=.24); s = np.sin(Z * 26) * .05; bant = np.maximum(np.abs(X) - .30, Z - .05) ; add(f, g)
+    add(I(f - .02, np.maximum(-s, np.maximum(Z + .16, -.90 - Z)), k=.01), LACI()); add(I(f - .035, np.abs(X) - .07, k=.01) if False else box((.075, .06, .40), .03, (0, -.47, -.50)), g)
+    add(U(ball((.25, .18, .30), (0, -.28, .62)), ball((.05, .07, .10), (0, -.47, .58)), k=.04), mat('#FFD86A', .22, .35, coat=.8, bottom='#F0A02A', emit=.18, emit_color='#FFB02A')); add(mirror(U(ball((.07, .04, .04), (.105, -.445, .66)))), WHITE()); add(mirror(ball((.032, .03, .034), (.10, -.475, .66))), INK()); add(mirror(U(cap((.04, -.45, .725), (.20, -.41, .74), .02), cap((.18, -.42, .655), (.26, -.36, .63), .015))), LACI()); add(cap((0, -.44, .36), (0, -.48, .12), .05, .065), LACI())
+    k = slab(smooth([(-.30, .92), (.30, .92), (.38, .40), (.30, .20), (.25, .56), (.18, .80), (-.18, .80), (-.25, .56), (-.30, .20), (-.38, .40)], 4), .14, .06, at=(0, -.24, 0), puff=.10); t = np.sin(Z * 34) * .05; add(I(k, t), g); add(I(k, -t), LACI())
+    add(U(mirror(tube([(.52, -.26, .10), (.24, -.46, -.02), (-.10, -.50, .10)], .085, .07))), g); add(U(cap((.10, -.54, .10), (.22, -.52, .34), .035), cap((-.10, -.54, .10), (-.22, -.52, .34), .035)), KIZIL()); add(ball((.10, .06, .10), (0, -.52, -.14)), gem('#FF3040', '#B00010')); add(U(cap((0, -.36, .90), (0, -.44, 1.02), .05, .06)), g); tilt(5, 16)
+def kus():
+    # Kanatları açık güneş kuşu: tüyler üç sıra, başında güneş yuvarlağı.
+    kat = ((1.02, .42, GOLD()), (.80, .34, LACI()), (.58, .27, KIZIL()))
+    for j, (L, w, m) in enumerate(kat):
+        q = None
+        for i in range(8):
+            a = math.radians(8 + i * 15 - 30); r0 = (.18, .10 - .03 * i); p = (r0[0] + math.cos(a) * L * (.98 - .035 * abs(i - 4)), .10 + math.sin(a) * L * .84); c = cap((r0[0], .10 - .10 * j, .10), (p[0], .12 - .10 * j, p[1]), .05, .105 * (.9 if j else 1)); q = c if q is None else U(q, c)
+        add(mirror(q), m)
+    add(slab(smooth([(-.16, 0), (.16, 0), (.42, -.78), (.14, -.92), (0, -.84), (-.14, -.92), (-.42, -.78)], 5), .06, .04, at=(0, .02, -.16), puff=.10), TURK()); add(U(ball((.24, .24, .42), (0, -.12, .0)), ball((.19, .20, .19), (0, -.20, .44)), k=.10), GOLD(.16)); add(U(cap((-.02, -.38, .43), (-.02, -.54, .36), .07, .03), cap((-.02, -.54, .36), (-.02, -.54, .26), .035, .012)), mat('#2A2E3A', .2, coat=1)); add(mirror(ball((.055, .05, .055), (.10, -.355, .49))), WHITE()); add(mirror(ball((.030, .03, .034), (.10, -.395, .49))), INK())
+    add(ball((.15, .10, .18), (0, -.34, .02)), gem('#2BE8D8', '#0A8A9A')); add(cyl(.25, .07, (0, .02, .86), axis='y', e=.05), mat('#FF6A1E', .12, coat=1, emit=.9, emit_color='#FF5A10', bottom='#E02A0A')); add(torus(.27, .045, (0, .0, .86), axis='y'), GOLD()); tilt(4, 0)
+def bocek():
+    g = GOLD(.14); b = D(ball((.50, .34, .60), (0, 0, -.16)), U(box((.018, 1, .7), .01, (0, -.3, -.3)), box((1, 1, .022), .01, (0, 0, .20)))); add(b, g); add(U(*[I(ball((.515, .355, .615), (0, 0, -.16)), box((.030, .5, .5), .02, (sx * x_, -.3, -.36), ry=sx * -8)) for sx in (1, -1) for x_ in (.17, .33)]), LACI()); add(U(ball((.36, .28, .20), (0, -.04, .40)), ball((.24, .20, .13), (0, -.06, .62)), k=.05), TURK()); add(mirror(ball(.05, (.13, -.24, .66))), INK())
+    add(mirror(U(tube([(.36, 0, .28), (.66, -.05, .46), (.50, 0, .80)], .065, .045), tube([(.46, 0, -.08), (.80, -.05, -.02), (.92, 0, -.32)], .065, .045), tube([(.40, 0, -.44), (.68, -.05, -.62), (.62, 0, -.98)], .065, .045))), g); add(ball(.27, (0, -.02, .98)), mat('#FFB02A', .1, coat=1, emit=.8, emit_color='#FF9A1A', bottom='#FF5A0A')); add(torus(.29, .035, (0, 0, .98), axis='y'), KIZIL()); add(ball((.09, .06, .12), (0, -.34, -.02)), gem('#FF3040', '#B00010')); tilt(10, -12)
+def kitap():
+    add(box((.74, .24, .94), .07), GOLD(.18)); add(box((.70, .18, .89), .02, (.07, 0, 0)), mat('#FFF0C8', .6)); add(D(box((.64, .262, .84), .04), box((.54, .8, .74), .03)), KIZIL()); add(box((.55, .25, .75), .02), mat('#1A3A9A', .3, coat=.8, noise=('#0A1C5A', 7)))
+    add(ball((.27, .12, .27), (0, -.24, .04)), mat('#FFD84A', .14, .8, coat=1, bottom='#F08A1A', emit=.35, emit_color='#FFA01A')); add(U(*[slab([(-.07, 0), (.07, 0), (0, .20 + .06 * (i % 2))], .04, .02, at=(math.sin(a) * .29, -.25, .04 + math.cos(a) * .29), ry=math.degrees(a)) for i, a in enumerate(np.linspace(0, 2 * math.pi, 16, endpoint=False))]), GOLD(.12)); add(mirror(ball((.045, .03, .03), (.095, -.355, .10))), INK()); add(tube(curve([(-.10, -.345, -.04), (0, -.365, -.08), (.10, -.345, -.04)], 8), .022), INK())
+    add(U(*[ball(.075, (sx * .59, -.25, sz * .79)) for sx in (1, -1) for sz in (1, -1)]), gem('#2BE8D8', '#0A8A9A')); add(U(box((.09, .09, .13), .03, (.76, 0, .40)), box((.09, .09, .13), .03, (.76, 0, -.40))), GOLD()); yazi('KİTAP', (0, -.34, -.60), (1.10, .26), a='#FFF6C0', b='#FFC21A', rim='#0A1C5A', font='ariblk.ttf'); tilt(7, 22, 5)
+T = (('#FF6A4A', '#B0241A'), ('#4AA8FF', '#1250B8'), ('#C87AFF', '#6A22B0'), ('#4AD88A', '#128A4A'), ('#FFB84A', '#D0700E'))
+run(dict(s0=kasif, s1=lahit, s2=kus, s3=bocek, **harfler(4, font='ROCKEB.TTF', rim='#E8C88A', rim2='#A8743A', tones=T), s9=kitap), 'g49_')

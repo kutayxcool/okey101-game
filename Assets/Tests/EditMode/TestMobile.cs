@@ -353,9 +353,9 @@ namespace Okey.Tests
         }
 
         [Test]
-        public void ThreeCardsOfASuitPayItsPrize()
+        public void ThreeCardsOfASuitPayItsPrize([Values(40, 47)] int id)
         {
-            var g = SlotLibrary.Create(40);
+            var g = SlotLibrary.Create(id);
             var luck = new Luck(31);
             var won = new HashSet<int>();
             for (int n = 0; n < 200; n++)
@@ -495,6 +495,153 @@ namespace Okey.Tests
                 Assert.That(act.Cells.Length, Is.EqualTo(Math.Min(act.Value, free)));
             }
             Assert.That(rolls, Is.GreaterThan(300));
+        }
+
+        [Test]
+        public void MoonsStayAndTheirSumIsPaid()
+        {
+            var g = (WolfSlot)SlotLibrary.Create(46);
+            var luck = new Luck(5150);
+            int howls = 0, refilled = 0;
+            for (int n = 0; n < 6000; n++)
+            {
+                var spin = g.Play(luck).Spins[0];
+                int first = 0;
+                foreach (int s in spin.Frames[0].Grid) if (s == g.Special) first++;
+                Assert.That(first >= WolfSlot.MoonNeed, Is.EqualTo(spin.Frames.Count > 1), "altı ay turu başlatır, daha azı başlatmaz");
+                if (spin.Frames.Count == 1) continue;
+                howls++;
+                long sum = 0;
+                int left = WolfSlot.Respins;
+                for (int k = 1; k < spin.Frames.Count; k++)
+                {
+                    var (was, now) = (spin.Frames[k - 1], spin.Frames[k]);
+                    int fresh = 0;
+                    for (int i = 0; i < g.Cells; i++)
+                    {
+                        if (was.Value[i] > 0) Assert.That((now.Grid[i], now.Value[i]), Is.EqualTo((g.Special, was.Value[i])), "ay yerinden oynamaz");
+                        else if (now.Value[i] > 0) fresh++;
+                    }
+                    if (k == spin.Frames.Count - 1) { foreach (int v in now.Value) sum += v; Assert.That(fresh, Is.Zero); break; }
+                    Assert.That(now.Move, Is.EqualTo(FrameMove.Respin));
+                    Assert.That(now.Meter, Is.EqualTo(fresh > 0 ? WolfSlot.Respins : left - 1), "yeni ay hakları tazeler");
+                    if (fresh > 0) refilled++;
+                    left = now.Meter;
+                }
+                Assert.That(spin.Frames[^1].Pay, Is.EqualTo((sum + spin.Prize) * 100));
+            }
+            Assert.That(howls, Is.GreaterThan(15));
+            Assert.That(refilled, Is.GreaterThan(10));
+        }
+
+        [Test]
+        public void GiantSymbolCoversTheMiddleAndWolvesRaiseTheFactor()
+        {
+            var g = (WolfSlot)SlotLibrary.Create(46);
+            var luck = new Luck(616);
+            int wolves = 0, moons = 0;
+            for (int n = 0; n < 200; n++)
+            {
+                bool super = n % 2 == 1;
+                var r = g.Play(luck, super ? BuyKind.Super : BuyKind.Free);
+                int factor = super ? g.SuperStart : 1;
+                for (int i = 1; i < r.Spins.Count; i++)
+                {
+                    var spin = r.Spins[i];
+                    var f = spin.Frames[0];
+                    int giant = f.Meter - 1;
+                    for (int c = 1; c < 4; c++) for (int row = 0; row < g.Rows; row++) Assert.That(f.Grid[c * g.Rows + row], Is.EqualTo(giant));
+                    if (giant == g.Wild) { factor = Math.Min(g.TopFactor, factor + 1); wolves++; }
+                    if (giant == g.Special) { moons++; Assert.That(spin.Frames.Count, Is.GreaterThan(2)); }
+                    Assert.That(spin.Added, Is.EqualTo(giant == g.Scatter ? 3 : 0));
+                    Assert.That((f.Factor, spin.Meter), Is.EqualTo((factor, factor)));
+                }
+            }
+            Assert.That(wolves, Is.GreaterThan(100));
+            Assert.That(moons, Is.GreaterThan(10));
+        }
+
+        [Test]
+        public void SideReelMultipliesTheWin()
+        {
+            var g = (GemsSlot)SlotLibrary.Create(48);
+            var luck = new Luck(808);
+            int big = 0;
+            for (int n = 0; n < 600; n++)
+            {
+                var buy = n % 3 == 0 ? BuyKind.Super : n % 3 == 1 ? BuyKind.Free : BuyKind.None;
+                var r = g.Play(luck, buy);
+                if (r.Capped) continue;
+                int total = buy == BuyKind.Super ? g.SuperStart : 0;
+                for (int i = 0; i < r.Spins.Count; i++)
+                {
+                    var (spin, f) = (r.Spins[i], r.Spins[i].Frames[0]);
+                    for (int row = 0; row < g.Rows; row++) Assert.That(f.Grid[g.Side * g.Rows + row], Is.EqualTo(g.Special), "yandaki makarada yalnız çarpan durur");
+                    int middle = f.Value[g.Side * g.Rows + 1];
+                    if (i > 0) total = Math.Min(g.TopFactor, total + middle);
+                    Assert.That(spin.Factor, Is.EqualTo(i == 0 ? middle : total));
+                    Assert.That(spin.Pay, Is.EqualTo(f.Pay * spin.Factor));
+                    if (f.Pay > 0 && spin.Factor > 4) big++;
+                }
+            }
+            Assert.That(big, Is.GreaterThan(100));
+        }
+
+        [Test]
+        public void SheriffStarsStayWithTheirFactor()
+        {
+            var g = (KennelSlot)SlotLibrary.Create(51);
+            int added = 0;
+            var seen = new HashSet<int>();
+            SlotRound last = null;
+            var kept = new Dictionary<int, int>();
+            foreach (var (r, spin) in Bonus(g, 300, BuyKind.Super))
+            {
+                if (r != last) { last = r; kept.Clear(); }
+                var f = spin.Frames[0];
+                foreach (var (cell, factor) in kept) Assert.That((f.Grid[cell], f.Value[cell]), Is.EqualTo((g.Wild, factor)));
+                int marks = 0;
+                for (int i = 0; i < g.Cells; i++)
+                {
+                    if (f.Grid[i] == g.Scatter) marks++;
+                    if (f.Grid[i] != g.Wild) continue;
+                    Assert.That(i / g.Rows, Is.InRange(1, 3), "yıldız orta makaralara düşer");
+                    kept[i] = f.Value[i];
+                    seen.Add(f.Value[i]);
+                }
+                Assert.That(kept.Count, Is.GreaterThanOrEqualTo(3), "süperde üç yıldız hazırdır");
+                Assert.That(marks, Is.EqualTo(spin.Added > 0 ? 2 : 0), "iki gün batımı dönüş ekler");
+                if (spin.Added > 0) { added++; Assert.That(spin.Added, Is.EqualTo(4)); }
+            }
+            Assert.That(added, Is.GreaterThan(20));
+            Assert.That(seen, Is.EquivalentTo(new[] { 2, 3, 5 }));
+        }
+
+        [Test]
+        public void DoublingIsFairAndKeepsTheBooks()
+        {
+            var w = new MobileWallet(new WalletData { balance = 1000 });
+            var luck = new Luck(2025);
+            long cents = w.Cents;
+            int won = 0;
+            const int tries = 20000;
+            for (int i = 0; i < tries; i++)
+            {
+                bool red = i % 2 == 0;
+                w.Win(47, 135, 135);
+                cents += 135;
+                bool hit = w.Double(135, red, luck, out int card);
+                Assert.That(card, Is.InRange(0, 51));
+                Assert.That(hit, Is.EqualTo(MobileWallet.Red(card) == red));
+                cents += hit ? 135 : -135;
+                Assert.That(w.Cents, Is.EqualTo(cents), "bilen iki katını alır, bilemeyen kazancı verir");
+                if (hit) won++;
+            }
+            Assert.That(won / (double)tries, Is.EqualTo(.5).Within(.015));
+            Assert.That(w.Data.wagered, Is.Zero, "katlama oynama tutarına sayılmaz");
+            var poor = new MobileWallet(new WalletData { balance = 1 });
+            Assert.That(poor.Double(500, true, luck, out int none), Is.False);
+            Assert.That((none, poor.Cents), Is.EqualTo((-1, 100L)), "parası yetmeyenin hesabı değişmez");
         }
 
         [Test]
