@@ -158,7 +158,7 @@ namespace Okey.Game
                 SyncRadio(net);
                 app.Toast($"Radyo: {app.board.Radio.CurrentName} ({app.board.Radio.CurrentFreq})");
             }
-            if ((k.nKey.wasPressedThisFrame || k.rightArrowKey.wasPressedThisFrame) && app.board?.Radio != null)
+            if ((k.nKey.wasPressedThisFrame || k.rightArrowKey.wasPressedThisFrame && app.board?.Sport == null) && app.board?.Radio != null)
             {
                 if (app.board.Radio.SeekForward(60f))
                 {
@@ -242,6 +242,7 @@ namespace Okey.Game
                 return;
             }
 
+            if (app.board.Sport != null) { SportInput(v, net, k, m); return; }
             if (k.spaceKey.wasPressedThisFrame) SetTopDown(!TopDown);
             bool zooming = k.shiftKey.isPressed;
             app.board.Zooming = zooming;

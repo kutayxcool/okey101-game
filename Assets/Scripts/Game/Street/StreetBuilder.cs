@@ -36,6 +36,7 @@ namespace Okey.Game
             // Sokak lambaları cephenin arkasındaki merdivene vurmasın.
             foreach (var lamp in lights.GetComponentsInChildren<Light>()) lamp.cullingMask &= ~(1 << Apartman.Inside);
             KiraathaneTop = Kiraathane.Build(world, statik, lights, d);
+            SportHall.InStreet(world, statik, d);
 
             d.Shots.Add(("sokak_evin_onu", Offset + new Vector3(-7.3f, 1.75f, 3.2f), new(4, 186, 0)));
             d.Shots.Add(("sokak_genel", Offset + new Vector3(-11.5f, 15, 16), new(24, 184, 0)));
@@ -204,7 +205,7 @@ namespace Okey.Game
             Building(s, "Ev", new(-17, 0, 11.5f), 90, 13, 10, 2, 0xd4c1a8, r);
             Building(s, "Ev", new(-17, 0, 0), 90, 10, 10, 2, 0xcfb79a, r);
             Building(s, "Apartman", new(-17, 0, -11), 90, 12, 10, 4, 0xbfc4c9, r);
-            Building(s, "Ev", new(-17, 0, -22.5f), 90, 11, 10, 3, 0xd7c7b0, r);
+            // z=-22,5: zemininde bilardo salonu olan bina (SportHall.InStreet).
             Building(s, "Apartman", new(-17.02f, 0, -75.5f), 90, 13, 10, 4, 0xc9b8a3, r);
         }
 
@@ -214,7 +215,7 @@ namespace Okey.Game
         {
             float Next() => (float)r.NextDouble();
             Slab(s, new(-30.1f, 1.1f, -36), new(.25f, 2.2f, 16.5f), Brick, 1.5f, true, "Arka duvar");
-            Slab(s, new(-28.5f, 1.1f, -27.9f), new(3.2f, 2.2f, .25f), Brick, 1.5f, true, "Yan duvar");
+            Slab(s, new(-29.22f, 1.1f, -27.9f), new(1.76f, 2.2f, .25f), Brick, 1.5f, true, "Yan duvar");
             // Yamuk tel çit: sokak ve ara sokak tarafı, birkaç direği eğik, bir yerinde açık.
             void Fence(Vector3 a, Vector3 b, int posts, int gapAt)
             {

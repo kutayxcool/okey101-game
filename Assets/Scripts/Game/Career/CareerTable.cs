@@ -10,7 +10,7 @@ namespace Okey.Game
     /// </summary>
     internal sealed class CareerTable
     {
-        public int Game;
+        public int Game, Variant; // çeşit: bilardoda sekiz top/üç bant, dartta 301/501
         public CareerVenue Venue;
         public Transform Spot;
         public Vector3 At;          // oyun masasının merkezi ve yönü, ev kökünün yerelinde

@@ -1,3 +1,4 @@
+using Okey.Core;
 using UnityEngine;
 using static Okey.Game.Shapes;
 using static Okey.Game.RoomArt;
@@ -13,9 +14,15 @@ namespace Okey.Game
         static bool salon; // kariyerin kumar salonları: kahve lambası ve tahta sandalye yerine salon mobilyası
         // map: 0 Mahalle Kahvesi, 1 Cerrahpaşalılar Kahvehanesi, 2 Yazlık Çay Bahçesi (RoomRules.MapNames).
         // Ana masa, oyuncu lambaları, çay ocağı ve tavan lambası her haritada aynı yerdedir; Cemal Dayı'nın yolu değişmez.
-        public static void Build(Transform root, int map = 0, int tableSpot = 0, float[] casinoYaws = null, Vector3[] casinoShifts = null, int casinoShape = 0)
+        public static void Build(Transform root, int map = 0, int tableSpot = 0, float[] casinoYaws = null, Vector3[] casinoShifts = null, int casinoShape = 0, int game = 0, int variant = 0)
         {
             salon = CareerMode.InSalon;
+            if (RoomRules.IsSportGame(game))
+            {
+                // Kariyerde salon zaten sokaktadır; masa ya da tahtayı SportTable kurar.
+                if (!CareerMode.AtTable) SportHall.BuildRoom(Root(root, "Mekan"), game, variant);
+                return;
+            }
             if (CareerMode.AtTable)
             {
                 // Kariyer: mekân zaten Çiçek Kıraathanesi'nin kendisidir (HouseMode.Suspend); yalnızca masa kurulur.

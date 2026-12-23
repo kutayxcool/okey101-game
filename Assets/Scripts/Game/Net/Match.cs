@@ -90,6 +90,7 @@ namespace Okey.Game
                 CasinoLimit = rules.CasinoLimit, PokerTournament = rules.PokerTournament,
                 BatakVariant = rules.BatakVariant, BatakHands = rules.BatakHands, Skill = rules.Skill,
                 DamaMaxCapture = rules.DamaMaxCapture, DamaOneVsOneDraw = rules.DamaOneVsOneDraw,
+                DartPlayers = rules.DartPlayers, DartStart = rules.DartStart, DartLegs = rules.DartLegs, PoolVariant = rules.PoolVariant,
                 PartnerDoubling = rules.Teams && rules.Doubling && rules.PartnerDoubling
             };
             seats = Enumerable.Range(0, this.rules.SeatCount).Select(_ => new Chair()).ToArray();
@@ -360,6 +361,7 @@ namespace Okey.Game
                     case Intent.CardPass: case Intent.CardTakeDiscard: case Intent.CardUndo: case Intent.CardOpen: case Intent.CardMeld:
                     case Intent.CardLayOff: case Intent.CardDiscard: case Intent.DiceRoll: case Intent.DiceMove:
                     case Intent.BoardMove: case Intent.BoardResign: case Intent.BoardDraw:
+                    case Intent.DartThrow: case Intent.PoolAim: case Intent.PoolPlace: case Intent.PoolShoot: case Intent.SportResign:
                         if (parlor.Handle(s, cmd, session.Now)) Publish();
                         return;
                     case Intent.NewMatch:

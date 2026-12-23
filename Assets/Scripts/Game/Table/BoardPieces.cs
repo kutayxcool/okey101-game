@@ -170,7 +170,7 @@ namespace Okey.Game
             var left = new List<int>();
             for (int i = 0; i < p.Length; i++) left.Add(i);
             var tris = new List<(int, int, int)>();
-            for (int guard = 0; left.Count > 3 && guard < 500; guard++)
+            for (int guard = 0, most = p.Length * p.Length; left.Count > 3 && guard < most; guard++)
             {
                 int k = guard % left.Count, a = left[(k + left.Count - 1) % left.Count], b = left[k], c = left[(k + 1) % left.Count];
                 if (Cross(p[a], p[b], p[c]) <= 0) continue;

@@ -1249,11 +1249,12 @@ namespace Okey.Game
                     ("♥ Batak", "4 çeşit, ihaleli", RoomRules.Batak), ("♛ King", "20 el, ceza ve koz", RoomRules.King),
                     ("7 Pis Yedili", "101'de elenir", RoomRules.PisYedili), ("♦ Konken", "51 ile açılır", RoomRules.Konken),
                 }, NotebookGreen),
-                ("ZAR VE TAHTA", new[]
+                ("ZAR, TAHTA VE SALON", new[]
                 {
                     ("⚀ Büyük Zar", "En büyük atan alır", RoomRules.BuyukZar), ("⚅ Barbut", "6-6 kazanır, 1-1 yanar", RoomRules.Barbut),
                     ("◐ Tavla", "2 kişi, mars iki kat", RoomRules.Tavla), ("♚ Satranç", "2 kişi, 10 dakika", RoomRules.Satranc),
-                    ("⛂ Dama", "Türk daması, 2 kişi", RoomRules.Dama),
+                    ("⛂ Dama", "Türk daması, 2 kişi", RoomRules.Dama), ("◎ Dart", "501 / 301, çiftle biter", RoomRules.Dart),
+                    ("⑧ Bilardo", "Sekiz top ya da üç bant", RoomRules.Bilardo),
                 }, NotebookDeep),
                 ("KUMAR", new[]
                 {
@@ -1451,7 +1452,7 @@ namespace Okey.Game
                 }
                 else if (parlorHost)
                 {
-                    ParlorOptions(rules);
+                    ParlorOptions(rules, online);
                 }
                 else if (damaHost)
                 {
@@ -1526,7 +1527,7 @@ namespace Okey.Game
                     formatValue: v =>
                     {
                         int amt = steps[Mathf.RoundToInt(v)];
-                        int mult = pistiHost && !rules.PistiFour ? 2 : parlorHost ? RoomRules.SeatsFor(rules.Game) : 4;
+                        int mult = pistiHost && !rules.PistiFour ? 2 : parlorHost ? rules.SeatCount : 4;
                         return amt <= 0 ? "Bahissiz ($0)" : $"{FormatMoney(amt)} (Pot: {FormatMoney(amt * mult)})";
                     },
                     onChanged: v => rules.Stake = steps[Mathf.RoundToInt(v)],
@@ -3476,7 +3477,7 @@ namespace Okey.Game
             bool show = !string.IsNullOrEmpty(text) && !resume.activeSelf && !app.RadioOpen && !app.EmoteOpen;
             hintBox.SetActive(show);
             // Kumar çubuğu açıkken ipucu onun üstünde durur.
-            if (show) ((RectTransform)hintBox.transform).anchoredPosition = new Vector2(0, casinoBar && casinoBar.gameObject.activeInHierarchy ? 162 : 20);
+            if (show) ((RectTransform)hintBox.transform).anchoredPosition = new Vector2(0, casinoBar && casinoBar.gameObject.activeInHierarchy ? 162 : app.board?.Sport != null ? 84 : 20);
             if (show) hint.text = text;
         }
 
@@ -3589,6 +3590,7 @@ namespace Okey.Game
 
         public bool Tick(Snapshot v)
         {
+            SportFrame(v);
             TableOverlays(v); // her kare: zar durunca ve sonuç süresi bitince hemen tepki versin
             if (BookletTick(v)) return false; // ilk oturuşta oyun rehberi açık: masa girdisi işlenmez
             if (v.IsCasino) CasinoKeys(v);

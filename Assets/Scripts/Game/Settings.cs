@@ -56,7 +56,11 @@ namespace Okey.Game
             BatakVariant = PlayerPrefs.GetInt("batakVariant", 0),
             BatakHands = PlayerPrefs.GetInt("batakHands", 11),
             DamaMaxCapture = PlayerPrefs.GetInt("damaMaxCapture", 1) != 0,
-            DamaOneVsOneDraw = PlayerPrefs.GetInt("damaOneVsOneDraw", 1) != 0
+            DamaOneVsOneDraw = PlayerPrefs.GetInt("damaOneVsOneDraw", 1) != 0,
+            DartPlayers = PlayerPrefs.GetInt("dartPlayers", 2),
+            DartStart = PlayerPrefs.GetInt("dartStart", 501),
+            DartLegs = PlayerPrefs.GetInt("dartLegs", 1),
+            PoolVariant = PlayerPrefs.GetInt("poolVariant", 0)
         };
         public ushort port = 7777;
         public string address = "127.0.0.1";
@@ -166,6 +170,10 @@ namespace Okey.Game
             PlayerPrefs.SetInt("batakHands", rules.BatakHands);
             PlayerPrefs.SetInt("damaMaxCapture", rules.DamaMaxCapture ? 1 : 0);
             PlayerPrefs.SetInt("damaOneVsOneDraw", rules.DamaOneVsOneDraw ? 1 : 0);
+            PlayerPrefs.SetInt("dartPlayers", rules.DartPlayers);
+            PlayerPrefs.SetInt("dartStart", rules.DartStart);
+            PlayerPrefs.SetInt("dartLegs", rules.DartLegs);
+            PlayerPrefs.SetInt("poolVariant", rules.PoolVariant);
             PlayerPrefs.Save();
         }
     }

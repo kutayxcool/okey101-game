@@ -163,7 +163,7 @@ namespace Okey.Game
         }
 
         // Kanat menteşeden yerel s·X yönüne uzanır; kol, iki kanadın buluştuğu kenardadır.
-        static void DoorLeaf(Transform hinge, int s)
+        internal static void DoorLeaf(Transform hinge, int s)
         {
             const int Wood = 0x6b4a2e, Brass = 0xb8a060;
             var leaf = Root(hinge, "Kanat", P(.33f * s, 0, 0));

@@ -91,6 +91,7 @@ namespace Okey.Game
             if (part == "rich") yield return RiskNight();
             if (part == "ev") yield return Evim();
             if (part == "plan") yield return Plans();
+            if (part == "salon") yield return Salon();
             if (part == "dukkan") yield return OwnShell();
             if (part == "meydan") yield return Cafe();
             if (part == "saray") yield return Saray();

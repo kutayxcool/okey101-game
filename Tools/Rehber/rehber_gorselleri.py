@@ -1,7 +1,7 @@
 """Oyun rehberi (kitapçık) görsellerini üretir.
 
 Kullanım:
-    python rehber_gorselleri.py <masa_görüntüleri_kökü> <çıktı_klasörü>
+    python rehber_gorselleri.py <masa_görüntüleri_kökü> <çıktı_klasörü> [oyun numaraları]
 
 <masa_görüntüleri_kökü> içinde shots_v2_g{oyun}/ klasörleri beklenir
 (okey101.exe -okeyGame N -okeyShots <klasör> ile alınır). Çıktı:
@@ -622,6 +622,102 @@ def tavla_intro():
 
 # ---------- Sayfa listesi ----------
 
+# ---------- Dart ve bilardo ----------
+SPOR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Assets", "Resources", "Spor")
+
+
+def dart_board():
+    im = paper(); d = ImageDraw.Draw(im)
+    heading(d, "Halkalar ve puanlar")
+    board = Image.open(os.path.join(SPOR, "tahta.jpg")).convert("RGBA").resize((400, 400), Image.LANCZOS)
+    mask = Image.new("L", (400, 400), 0)
+    ImageDraw.Draw(mask).ellipse((3, 3, 397, 397), fill=255)
+    im.paste(board, (28, 104), mask)
+    cx, cy, k = 228, 304, 200 / 225.5
+    rows = [("Çift halka", "sayı × 2", BLU, (164, -20)), ("Üçlü halka", "sayı × 3", RED, (102, 6)),
+            ("Yeşil merkez", "25 puan", GREEN, (12, -6)), ("Kırmızı merkez", "50 puan, çift sayılır", RED, (0, 0))]
+    for i, (name, worth, color, (x, y)) in enumerate(rows):
+        ty = 124 + i * 92
+        text(d, (470, ty), name, 26, color, True)
+        text(d, (470, ty + 32), worth, 20, SOFT)
+        d.line((462, ty + 20, cx + x * k, cy + y * k), fill=(255, 255, 255), width=6)
+        d.line((462, ty + 20, cx + x * k, cy + y * k), fill=color, width=3)
+        d.ellipse((cx + x * k - 5, cy + y * k - 5, cx + x * k + 5, cy + y * k + 5), fill=color, outline=(255, 255, 255))
+    text(d, (470, 490), "En yüksek ok: T20 = 60", 20, INK, True)
+    return im
+
+
+def dart_finish():
+    im = paper(); d = ImageDraw.Draw(im)
+    heading(d, "Bitiriş örnekleri")
+    rows = [("170", ["T20", "T20", "BULL"]), ("100", ["T20", "D20"]), ("60", ["20", "D20"]), ("40", ["D20"]), ("32", ["D16"])]
+    text(d, (92, 104), "Kalan", 20, SOFT); text(d, (250, 104), "Atılacak oklar", 20, SOFT)
+    for i, (left, way) in enumerate(rows):
+        y = 138 + i * 66
+        text(d, (118, y + 25), left, 34, INK, True, "mm")
+        for j, w in enumerate(way):
+            color = RED if w[0] == "T" else GREEN if w[0] in "DB" else INK
+            shadow_box(im, (250 + j * 130, y, 366 + j * 130, y + 50), 12, (255, 251, 240), color, 4, (2, 3))
+            text(ImageDraw.Draw(im), (308 + j * 130, y + 25), w, 26, color, True, "mm")
+        d = ImageDraw.Draw(im)
+    text(d, (W // 2, 492), "Son ok hep yeşil: çift ya da kırmızı merkez", 22, GREEN, True, "mm")
+    return im
+
+
+def ball(im, n, x, y, size=66):
+    sheet = Image.open(os.path.join(SPOR, "simge.png")).convert("RGBA")
+    c = sheet.width // 8
+    b = sheet.crop((n % 8 * c, n // 8 * c, n % 8 * c + c, n // 8 * c + c)).resize((size, size), Image.LANCZOS)
+    im.paste(b, (int(x - size / 2), int(y - size / 2)), b)
+
+
+def pool_groups():
+    im = paper(); d = ImageDraw.Draw(im)
+    heading(d, "Takımlar")
+    for i, (name, first, color) in enumerate((("Düzler", 1, RED), ("Çizgililer", 9, BLU))):
+        y = 150 + i * 138
+        text(d, (60, y - 44), name, 26, color, True)
+        for j in range(7):
+            ball(im, first + j, 100 + j * 86, y + 30, 74)
+    ball(im, 8, 100, 446, 88)
+    text(d, (164, 420), "Siyah sekiz: yedi topun bitince", 24, INK, True)
+    text(d, (164, 452), "Onu sokan maçı kazanır, erken sokan kaybeder", 20, SOFT)
+    return im
+
+
+def pool_fouls():
+    im = paper(); d = ImageDraw.Draw(im)
+    heading(d, "Faul sayılanlar")
+    rows = [(0, "Beyaz deliğe girdi"), (12, "Önce rakibin topuna değdi"), (3, "Hiçbir topa değmedi"), (5, "Değdi ama hiçbir top banda gitmedi")]
+    for i, (n, s) in enumerate(rows):
+        y = 146 + i * 76
+        ball(im, n, 110, y, 60)
+        cross(d, 150, y + 18, 18)
+        text(d, (196, y), s, 25, INK, True, "lm")
+    shadow_box(im, (60, 442, W - 60, 506), 14, (222, 238, 224), GREEN, 4, (2, 3))
+    text(ImageDraw.Draw(im), (W // 2, 474), "Ceza: beyaz top rakibin eline geçer", 25, GREEN, True, "mm")
+    return im
+
+
+def pool_carom():
+    im = paper(); d = ImageDraw.Draw(im)
+    heading(d, "Örnek bir sayı")
+    x0, y0, x1, y1 = 70, 116, 650, 406
+    shadow_box(im, (x0 - 22, y0 - 22, x1 + 22, y1 + 22), 16, (92, 52, 28))
+    d = ImageDraw.Draw(im)
+    d.rectangle((x0, y0, x1, y1), fill=(34, 104, 60), outline=(22, 74, 42), width=6)
+    way = [(170, 352), (424, 250), (548, 122), (644, 214), (470, 400), (300, 190)]
+    for a, b in zip(way, way[1:]):
+        d.line((*a, *b), fill=(250, 246, 230), width=4)
+    for i, (x, y) in enumerate(way[2:5]):
+        d.ellipse((x - 17, y - 17, x + 17, y + 17), fill=RED, outline=(255, 255, 255), width=2)
+        text(d, (x, y), str(i + 1), 20, (255, 255, 255), True, "mm")
+    ball(im, 16, *way[0], 40); ball(im, 18, 440, 228, 40); ball(im, 17, 286, 176, 40)
+    text(d, (W // 2, 462), "Beyaz önce kırmızıya değer, üç bant görür, sarıya ulaşır", 23, INK, True, "mm")
+    text(d, (W // 2, 498), "Üç bant ikinci toptan önce tamamlanmalı", 20, SOFT, False, "mm")
+    return im
+
+
 def pages(shots):
     def ph(g, name):
         for n in (name, "oturan.png", "genel_guney.png"):
@@ -663,13 +759,18 @@ def pages(shots):
         10: [ph(10, "oturan.png"), barbut_combos, lambda: dice_keys],
         11: [ph(11, "masa_ust_0.png"), lambda: tavla_board("Pulları oynamak", "move"), lambda: tavla_board("Kırık pul", "bar"),
              lambda: tavla_board("Mars", "mars"), ph(11, "yan_0.png")],
+        14: [ph(14, "hat.png"), dart_board, ph(14, "dart_y1.png"), dart_finish],
+        15: [ph(15, "masa.png"), pool_groups, ph(15, "nisan_sade.png"), pool_fouls, pool_carom],
     }
 
 
 def main():
     shots, out = sys.argv[1], sys.argv[2]
     os.makedirs(out, exist_ok=True)
+    only = [int(a) for a in sys.argv[3:]]        # istenirse yalnız verilen oyunlar
     for g, makers in pages(shots).items():
+        if only and g not in only:
+            continue
         for i, make in enumerate(makers):
             im = make()
             if callable(im):

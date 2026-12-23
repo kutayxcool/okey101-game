@@ -156,19 +156,22 @@ namespace Okey.Core.Career
             RoomRules.Barbut => 15,
             RoomRules.Satranc => 40,
             RoomRules.Dama => 30,
+            RoomRules.Dart => 20,
+            RoomRules.Bilardo => 30,
             _ => 0
         };
 
         /// <summary>Kariyer masasının kuralları. Oyuncunun kayıtlı oda ayarlarına dokunmaz.</summary>
-        public static RoomRules RulesFor(int game, int stake, int skill = -1) => new RoomRules
+        public static RoomRules RulesFor(int game, int stake, int skill = -1, int variant = 0) => new RoomRules
         {
             Game = game, Stake = stake, Skill = skill, Rounds = 3, Assisted = true, Penalties = true,
-            PistiFour = true, PistiTarget = 101, BatakVariant = 0, BatakHands = 5, TurnSeconds = 0
+            PistiFour = true, PistiTarget = 101, BatakVariant = 0, BatakHands = 5, TurnSeconds = 0,
+            DartPlayers = 2, DartLegs = 1, DartStart = variant == 1 ? 501 : 301, PoolVariant = variant
         };
 
         public static readonly string[] SkillNames = { "Yeni öğreniyor", "Acemi", "Orta", "İyi", "Usta", "Çok usta" };
 
-        /// <summary>Satranç ve dama rakibinin gücü: boş masaya her gün başka biri oturur, müdavim rövanşa çalışıp gelir.</summary>
+        /// <summary>Satranç, dama, dart ve bilardo rakibinin gücü: boş masaya her gün başka biri oturur, müdavim rövanşa çalışıp gelir.</summary>
         public int OpponentSkill(int game, int regular, bool asRematch) =>
             !RoomRules.HasSkill(game) ? -1 : regular >= 0 ? asRematch ? 4 : 3 : (Data.day * 5 + 1) % 3;
 

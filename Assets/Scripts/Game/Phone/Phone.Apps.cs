@@ -291,9 +291,10 @@ namespace Okey.Game
             ("Risk - Rich", "Takım elbise aranır. Makineler, kart masaları, VIP", 650, 200, CareerPlace.RiskRich, (int)CareerVenue.RiskRich, "E0B030"),
             ("Çınaraltı Meydanı", "Ulu çınar, şadırvan, saat kulesi ve eski dükkânlar", 318, 742, CareerPlace.Meydan, -1, "9A5AF0"),
             ("Fener Burnu", "Deniz feneri, balıkçı barınağı ve burundaki saray", 690, 424, CareerPlace.Fener, -1, "E0508A"),
+            ("Bilardo Salonu", "Sekiz top, üç bant ve dart", 150, 1000, CareerPlace.Home, (int)CareerVenue.Salon, "3AB8D8"),
         };
 
-        void MapApp(int pick = -1)
+        internal void MapApp(int pick = -1)
         {
             var p = Sheet(Home);
             float k = W / 884, mapH = 1200 * k;
@@ -325,8 +326,8 @@ namespace Okey.Game
             ScreenKit.Txt(info.transform, at.name, 0, cy, W - 48, 36, 26, Color.white, TextAnchor.MiddleLeft, true);
             ScreenKit.Txt(info.transform, at.note, 0, cy - 32, W - 48, 26, 17, soft, TextAnchor.MiddleLeft);
             bool open = at.venue < 0 || S.IsOpen((CareerVenue)at.venue);
-            ScreenKit.Txt(info.transform, pick >= 4 ? S.VenueOf(pick == 4 ? VenueKind.Kahvehane : VenueKind.Kumarhane) is { } own ? $"{own.Name} burada" : pick == 4 ? "Satılık bir kahvehane var" : "Terk edilmiş bir saray satılık" : at.venue < 0 ? "Kapın hep açık" : (open ? "Şimdi açık" : "Şimdi kapalı") + "   ·   " + CareerState.HoursOf((CareerVenue)at.venue), 0, cy - 64, W - 48, 26, 17, open ? green : red, TextAnchor.MiddleLeft, true);
-            if (at.at == S.Place) ScreenKit.Txt(info.transform, pick == 1 ? "Sokağın sonunda, sağda. Yürüyerek gidilir" : "Buradasın", 0, cy - 122, W - 48, 30, 18, Color.white, heavy: true);
+            ScreenKit.Txt(info.transform, pick is 4 or 5 ? S.VenueOf(pick == 4 ? VenueKind.Kahvehane : VenueKind.Kumarhane) is { } own ? $"{own.Name} burada" : pick == 4 ? "Satılık bir kahvehane var" : "Terk edilmiş bir saray satılık" : at.venue < 0 ? "Kapın hep açık" : (open ? "Şimdi açık" : "Şimdi kapalı") + "   ·   " + CareerState.HoursOf((CareerVenue)at.venue), 0, cy - 64, W - 48, 26, 17, open ? green : red, TextAnchor.MiddleLeft, true);
+            if (at.at == S.Place) ScreenKit.Txt(info.transform, pick == 1 ? "Sokağın sonunda, sağda. Yürüyerek gidilir" : pick == 6 ? "Karşı sırada, boş arsanın yanında. Yürüyerek gidilir" : "Buradasın", 0, cy - 122, W - 48, 30, 18, Color.white, heavy: true);
             else
             {
                 bool can = S.Money >= CareerState.CabFare;

@@ -273,8 +273,13 @@ namespace Okey.Game
             Action(p, "Haydi Bakalım", -210, CloseCareerPage, x: 20, w: 240, bg: Pine, h: 44, fontSize: 18);
         }
 
-        static string CareerStakes(int game) => game switch
+        internal static string CareerSportName(CareerTable t) => t.Game == RoomRules.Dart ? t.Variant == 1 ? "Dart 501" : "Dart 301" : RoomRules.PoolVariantNames[t.Variant];
+
+        static string CareerStakes(int game, int variant) => game switch
         {
+            RoomRules.Dart => $"2 kişi, {(variant == 1 ? 501 : 301)}'den geriye, çiftle biter\nPuanını önce sıfırlayan iki bahsi alır",
+            RoomRules.Bilardo when variant == 1 => "2 kişi, deliksiz masa, 5 sayı\nBeş sayıya önce ulaşan iki bahsi alır",
+            RoomRules.Bilardo => "2 kişi, takımını sok, sonra siyahı\nKazanan iki bahsi alır, siyahı erken sokan kaybeder",
             RoomRules.Okey => "4 kişi, 3 el\nBirinci bahsinin 3 katını, ikinci bahsini geri alır",
             RoomRules.Pisti => "4 kişi eşli, 101 sayı\nKazanan taraf bahsinin 2 katını alır",
             RoomRules.Batak => "4 kişi, ihaleli tekli, 5 el\nKazanan ortadaki dört bahsi alır",
@@ -297,7 +302,7 @@ namespace Okey.Game
             int max = (int)Math.Min(s.StakeCap(game), s.Money);
             bool regular = spot.Regular >= 0, rematch = regular && s.WantsRematch(spot.Regular, out asked);
             bool ok = s.CanPlay(game, min, out var why, spot.Venue);
-            var p = CareerPaper(660, regular ? 530 : 440, RoomRules.GameNames[game] + " Masası", CloseCareerPage);
+            var p = CareerPaper(660, regular ? 530 : 440, RoomRules.IsSportGame(game) ? CareerSportName(spot) : RoomRules.GameNames[game] + " Masası", CloseCareerPage);
             float y = 104;
             if (regular)
             {
@@ -310,7 +315,7 @@ namespace Okey.Game
                     86, 20, 540, rematch ? NotebookRed : NotebookGreen, FontStyle.Bold);
                 y = 48;
             }
-            var stakes = CareerStakes(game).Split('\n');
+            var stakes = CareerStakes(game, spot.Variant).Split('\n');
             int skill = s.OpponentSkill(game, spot.Regular, rematch);
             CareerLine(p, skill < 0 ? stakes[0] : $"{stakes[0]}  ·  rakip: {CareerState.SkillNames[skill].ToLower(Turkish)}", y, 23, 540, NotebookDeep, FontStyle.Bold);
             CareerLine(p, stakes[1], y - 32, 22, 540);
@@ -326,7 +331,7 @@ namespace Okey.Game
             CareerLine(p, CareerState.IsDice(game) ? $"Zar sınırı {Cash(s.StakeCap(game))}, ünle artar. Bugün {s.DiceLeft} zar maçın kaldı."
                 : $"Maç bitmeden kalkarsan bahsin masada kalır, ünün {CareerState.FleePenalty} düşer.", y - 176, 19, 520, NotebookMuted);
             float foot = regular ? -194 : -142;
-            Action(p, "Masaya Otur", foot, () =>
+            Action(p, RoomRules.IsSportGame(game) ? "Oyna" : "Masaya Otur", foot, () =>
             {
                 int stake = app.casinoChip;
                 CloseCareerPage();

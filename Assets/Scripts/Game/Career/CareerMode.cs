@@ -166,6 +166,7 @@ namespace Okey.Game
             Phone.Init(this);
             Venues = gameObject.AddComponent<CareerVenues>();
             Venues.Init(this);
+            SportHall.AddTables(this);
             if (S.Place != CareerPlace.Home) places.Enter(S.Place); // kayıt başka semtte kalmış
             sky.Snap(S.Data.minute);
             Refresh();
@@ -187,7 +188,7 @@ namespace Okey.Game
             var spot = table.Spot.gameObject.AddComponent<HouseInteractable>();
             string game = RoomRules.GameNames[table.Game];
             bool casino = RoomRules.IsCasinoGame(table.Game);
-            string sit = table.Regular < 0 ? game + " masasına otur" : $"{CareerRegulars.All[table.Regular].Name} ile {game} oyna";
+            string sit = RoomRules.IsSportGame(table.Game) ? Interface.CareerSportName(table) + " oyna" : table.Regular < 0 ? game + " masasına otur" : $"{CareerRegulars.All[table.Regular].Name} ile {game} oyna";
             spot.DynamicPrompt = () => !S.IsOpen(table.Venue) ? S.ClosedReason(table.Venue)
                 : CareerState.IsDice(table.Game) && S.DiceLeft == 0 ? game + ": bugünlük zar hakkın bitti"
                 : table.Venue == CareerVenue.RiskVip && !S.CanEnterVip ? "VIP masa: yalnızca davetliler"
@@ -479,7 +480,7 @@ namespace Okey.Game
         {
             busy = true;
             int skill = cup != null ? CareerState.CupSkill(cup) : -1;
-            yield return ui.CareerFade(1, .45f, cup != null ? $"{Venue.CupRounds[cup.Cup.round]}\n{cup.CupRival} karşına oturdu…" : RoomRules.GameNames[game] + " masasına oturuyorsun…");
+            yield return ui.CareerFade(1, .45f, cup != null ? $"{Venue.CupRounds[cup.Cup.round]}\n{cup.CupRival} karşına oturdu…" : RoomRules.IsSportGame(game) ? game == RoomRules.Dart ? "Oklarını alıyorsun…" : "Istakanı seçiyorsun…" : RoomRules.GameNames[game] + " masasına oturuyorsun…");
             var app = Bootstrap.Current;
             // Önceki masanın bağlantısı tamamen kapanmadan yenisi açılamaz.
             for (float until = Time.unscaledTime + 8; !app.TableReady && Time.unscaledTime < until;) yield return null;
@@ -511,7 +512,7 @@ namespace Okey.Game
             spot.Clear?.Invoke(true);
             sky.Apply(S.Data.minute);
             ui.CareerHud();
-            app.OpenCareerTable(casino ? S.CasinoRules(game, spot.Venue) : cup != null ? CareerState.CupRules(game, skill) : CareerState.RulesFor(game, stake, S.OpponentSkill(game, spot.Regular, rematch)));
+            app.OpenCareerTable(casino ? S.CasinoRules(game, spot.Venue) : cup != null ? CareerState.CupRules(game, skill) : CareerState.RulesFor(game, stake, S.OpponentSkill(game, spot.Regular, rematch), spot.Variant));
             // Masa açılamazsa Bootstrap.Leave StandUp'ı çağırır ve Table yeniden -1 olur.
             while (Table >= 0 && app.board == null) yield return null;
             if (Table >= 0) yield return new WaitForSecondsRealtime(.35f);

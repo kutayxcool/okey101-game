@@ -94,7 +94,9 @@ namespace Okey.Game
         // Kart masaları (Batak, King, Pis Yedili, Konken), zar masaları ve Türk Daması.
         CardPlay, CardBid, CardChoose, CardBury, CardDraw, CardPass, CardTakeDiscard, CardUndo, CardOpen, CardMeld, CardLayOff, CardDiscard,
         DiceRoll, DiceMove, DamaMove,
-        BoardMove, BoardResign, BoardDraw
+        BoardMove, BoardResign, BoardDraw,
+        // Dart ve bilardo
+        DartThrow, PoolAim, PoolPlace, PoolShoot, SportResign
     }
 
     [Serializable]
@@ -203,7 +205,7 @@ namespace Okey.Game
         public bool pokerTournament;
         public CasinoInfo casino;
         public bool IsCasino => RoomRules.IsCasinoGame(game);
-        public int batakVariant, batakHands;
+        public int batakVariant, batakHands, dartStart, dartLegs, poolVariant;
         public ParlorInfo parlor;
         public bool IsParlor => RoomRules.IsParlorGame(game);
         public bool damaMaxCapture = true, damaOneVsOneDraw = true;
@@ -231,6 +233,9 @@ namespace Okey.Game
             pokerTournament = rules.PokerTournament;
             batakVariant = rules.BatakVariant;
             batakHands = rules.BatakHands;
+            dartStart = rules.DartStart;
+            dartLegs = rules.DartLegs;
+            poolVariant = rules.PoolVariant;
             damaMaxCapture = rules.DamaMaxCapture;
             damaOneVsOneDraw = rules.DamaOneVsOneDraw;
         }

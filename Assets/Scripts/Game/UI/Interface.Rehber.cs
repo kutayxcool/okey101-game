@@ -20,7 +20,7 @@ namespace Okey.Game
         static readonly string[] GuideNames =
         {
             "Okey 101", "Pişti", "Yirmibir", "Texas Hold'em Poker", "Rulet", "Batak",
-            "King", "Pis Yedili", "Konken", "Büyük Zar", "Barbut", "Tavla", "Türk Daması", "Satranç"
+            "King", "Pis Yedili", "Konken", "Büyük Zar", "Barbut", "Tavla", "Türk Daması", "Satranç", "Dart", "Bilardo"
         };
 
         internal static readonly GuidePage[][] Guides =
@@ -348,6 +348,50 @@ namespace Okey.Game
                     "Önce taşına, sonra yeşil noktalı kareye sol tıkla. Alınabilecek taşlar kırmızı halkayla gösterilir. Sağ tık vazgeçer.\n\n" +
                     "Alttaki çubuktan beraberlik önerebilir ya da pes edebilirsin.\n\n" +
                     "Boşluk: kuş bakışı · Alt basılı: etrafa bak · Esc: oyun menüsü."),
+            },
+            // 14 · Dart
+            new GuidePage[]
+            {
+                new("Dart",
+                    "İki, üç ya da dört kişi oynar. Herkes aynı puanla başlar: 501 ya da 301.\n\n" +
+                    "Sırası gelen üç ok atar, tutturduğu puan kalanından düşer.\n\n" +
+                    "Amaç puanı tam sıfıra indirmektir. Bunu önce yapan legi alır; masayı kuran kaç leg gerektiğini seçer."),
+                new("Tahta nasıl okunur?",
+                    "Dilimlerin sayısı kenarda yazar. En yüksek dilim 20'dir, iki yanı 1 ve 5'tir.\n\n" +
+                    "Dıştaki ince halka çifttir: sayıyı ikiyle çarpar (D). Ortadaki ince halka üçlüdür: üçle çarpar (T).\n\n" +
+                    "Merkezin yeşili 25, kırmızısı 50'dir ve kırmızı çift sayılır. Bir okla en çok 60 (T20), bir turda en çok 180 alınır."),
+                new("Ok atmak: iki çubuk",
+                    "Sıra sana gelince tahtanın önünde dik bir çubuk hızla sağa sola kayar. Sol tıkla ya da Boşluk tuşuyla durdur.\n\n" +
+                    "Sonra yatay çubuk yukarı aşağı kayar. Onu da durdurunca ok iki çubuğun kesiştiği yere saplanır.\n\n" +
+                    "Shift basılıyken tahtaya yakınlaşırsın. Rakipler ustalaştıkça çubuklar hızlanır."),
+                new("Çiftle bitir",
+                    "Turnuva kuralı geçerlidir: son ok bir çifte ya da kırmızı merkeze girmelidir. 40 kaldıysa D20, 32 kaldıysa D16 gerekir.\n\n" +
+                    "Sıfırın altına inersen, 1 bırakırsan ya da çiftsiz sıfırlarsan patlarsın: o turun puanı geri döner, sıra geçer.\n\n" +
+                    "170 ve altında, üç okla bitirme yolu sağ üstteki tabloda yazar."),
+            },
+            // 15 · Bilardo
+            new GuidePage[]
+            {
+                new("Bilardo",
+                    "İki kişi oynar. Masayı kuran iki oyundan birini seçer: delikli masada Sekiz Top ya da deliksiz masada Üç Bant.\n\n" +
+                    "Toplar masada gerçekte olduğu gibi yuvarlanır, bantta hız kaybeder, falso alır.\n\n" +
+                    "Vuruşun geçerliyse ve top soktuysan (Üç Bant'ta sayı yaptıysan) yeniden vurursun."),
+                new("Sekiz Top",
+                    "Açılıştan sonra ilk giren top takımını belirler: düzler (1-7) ya da çizgililer (9-15).\n\n" +
+                    "Yedi topunu da soktuktan sonra siyah sekizi sokan kazanır.\n\n" +
+                    "Siyahı erken sokan ya da siyahla birlikte beyazı da sokan maçı kaybeder."),
+                new("Nişan ve vuruş",
+                    "Fareyi sağa sola götürünce ıstaka döner; Shift basılıyken çok ince döner. Beyaz çizgi topun gideceği yolu, sarı çizgi vurulan topun yönünü gösterir.\n\n" +
+                    "Sol tuşu basılı tutup fareyi geri çek: güç dolar. Bırakınca vurur; sağ tık vazgeçer.\n\n" +
+                    "WASD beyaza nereden vuracağını seçer: alttan vurunca top geri döner, yandan vurunca banttan sapar. Boşluk masaya yukarıdan baktırır."),
+                new("Faul",
+                    "Beyazı deliğe sokmak, hiçbir topa değmemek, önce rakibin topuna değmek ya da değdikten sonra hiçbir topu banda ulaştırmamak fauldür.\n\n" +
+                    "Faulden sonra beyaz top rakibin eline geçer: masada istediği yere koyup vurur.\n\n" +
+                    "Sıra sana böyle geldiyse masa yukarıdan görünür; yeri seçip sol tıkla. F ile yeniden taşıyabilirsin."),
+                new("Üç Bant",
+                    "Masada delik yoktur, üç top vardır. Beyaz ve sarı oyuncuların toplarıdır, kırmızı ortaktır.\n\n" +
+                    "Kendi topun öteki iki topa da değmeli, ikincisine değmeden önce en az üç kez banda çarpmalıdır. O zaman bir sayı alırsın.\n\n" +
+                    "Beş sayıya ilk ulaşan kazanır. Burada faulün cezası yalnızca sıranın geçmesidir."),
             },
         };
 

@@ -40,28 +40,32 @@ namespace Okey.Core
 
         // Masada oynanan oyun: Okey 101, Pişti, kumar/kart/zar masaları ve Türk Daması.
         public const int Okey = 0, Pisti = 1, Blackjack = 2, Poker = 3, Roulette = 4,
-            Batak = 5, King = 6, PisYedili = 7, Konken = 8, BuyukZar = 9, Barbut = 10, Tavla = 11, Dama = 12, Satranc = 13;
+            Batak = 5, King = 6, PisYedili = 7, Konken = 8, BuyukZar = 9, Barbut = 10, Tavla = 11, Dama = 12, Satranc = 13,
+            Dart = 14, Bilardo = 15;
         public static readonly string[] GameNames = { "Okey 101", "Pişti", "Yirmibir", "Poker", "Rulet",
-            "Batak", "King", "Pis Yedili", "Konken", "Büyük Zar", "Barbut", "Tavla", "Dama", "Satranç" };
+            "Batak", "King", "Pis Yedili", "Konken", "Büyük Zar", "Barbut", "Tavla", "Dama", "Satranç", "Dart", "Bilardo" };
         private int game, pistiTarget = 151;
         public int Game { get => game; set => game = value >= 0 && value < GameNames.Length ? value : Okey; }
         public bool IsCasino => IsCasinoGame(game);
         public static bool IsCasinoGame(int game) => game is Blackjack or Poker or Roulette;
-        // Kart (Batak, King, Pis Yedili, Konken), zar (Büyük Zar, Barbut, Tavla) masaları ve satranç.
+        // Kart (Batak, King, Pis Yedili, Konken), zar (Büyük Zar, Barbut, Tavla) masaları, satranç, dart ve bilardo.
         public bool IsParlor => IsParlorGame(game);
-        public static bool IsParlorGame(int game) => game >= Batak && game <= Tavla || game == Satranc;
+        public static bool IsParlorGame(int game) => game >= Batak && game <= Tavla || game is Satranc or Dart or Bilardo;
         public static bool IsDiceGame(int game) => game >= BuyukZar && game <= Tavla;
         public static bool IsBoardGame(int game) => game == Satranc;
+        /// <summary>Ayakta oynananlar: masa ve sandalye yerine bilardo salonu kurulur.</summary>
+        public static bool IsSportGame(int game) => game is Dart or Bilardo;
         /// <summary>Rakibin gücü kişiye göre ayarlanabilen (0..5) oyunlar.</summary>
-        public static bool HasSkill(int game) => game is Satranc or Dama;
+        public static bool HasSkill(int game) => game is Satranc or Dama or Dart or Bilardo;
         public bool IsDama => game == Dama;
         public static bool IsDamaGame(int game) => game == Dama;
         // Türk Daması kuralları: varsayılan resmi kurallar (en çok taş alma zorunlu, 1'e 1 otomatik beraberlik).
         public bool DamaMaxCapture { get; set; } = true;
         public bool DamaOneVsOneDraw { get; set; } = true;
         // Poker ve rulet 6 kişilik masada, tavla ve satranç 2 kişilik; diğer oyunlar 4 koltuk (dama 0 ve 2 numaralı koltuklarda oynanır).
-        public static int SeatsFor(int game) => game is Poker or Roulette ? 6 : game is Tavla or Satranc ? 2 : 4;
-        public int SeatCount => SeatsFor(game);
+        public static int SeatsFor(int game) => game is Poker or Roulette ? 6 : game is Tavla or Satranc or Dart or Bilardo ? 2 : 4;
+        // Dartta oyuncu sayısını kurucu seçer.
+        public int SeatCount => game == Dart ? dartPlayers : SeatsFor(game);
         public const int MaxSeats = 6;
 
         // Kumar masaları: masa limiti (en düşük bahis ya da poker büyük körü) ve poker türü.
@@ -80,6 +84,14 @@ namespace Okey.Core
         public int BatakHands { get => batakHands; set => batakHands = BatakHandOptions.Contains(value) ? value : 11; }
         public int PistiTarget { get => pistiTarget; set => pistiTarget = value <= 51 ? 51 : value <= 101 ? 101 : 151; }
         public bool PistiFour { get; set; } = true;
+
+        // Dart: oyuncu sayısı, başlangıç sayısı (501, 301) ve kazanılacak leg. Bilardo: sekiz top ya da üç bant.
+        private int dartPlayers = 2, dartStart = 501, dartLegs = 1, poolVariant;
+        public int DartPlayers { get => dartPlayers; set => dartPlayers = Math.Max(2, Math.Min(4, value)); }
+        public int DartStart { get => dartStart; set => dartStart = value == 301 ? 301 : 501; }
+        public int DartLegs { get => dartLegs; set => dartLegs = Math.Max(1, Math.Min(3, value)); }
+        public static readonly string[] PoolVariantNames = { "Sekiz Top", "Üç Bant" };
+        public int PoolVariant { get => poolVariant; set => poolVariant = value == 1 ? 1 : 0; }
 
         public static int Partner(int seat) => (seat + 2) % 4;
         public bool SameTeam(int a, int b) => a == b || (Teams && Partner(a) == b);

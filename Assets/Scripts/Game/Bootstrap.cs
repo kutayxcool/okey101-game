@@ -45,8 +45,9 @@ namespace Okey.Game
         public bool CursorFree => TopDown || EmoteOpen || RadioOpen || ChatOpen || TableCursor;
         // Kumar, kart ve zar masalarında fare imleci hep açık (düğmeler ve fişler Esc'siz tıklanır);
         // sol Alt basılıyken imleç kilitlenir ve fareyle etrafa bakılır.
+        // Bilardoda nişan alırken tersidir: imleç kilitli, Alt basılıyken serbest.
         public bool TableCursor => View != null && View.playing && (View.IsCasino || View.IsParlor || View.IsDama) && !TopDown &&
-            UnityEngine.InputSystem.Keyboard.current?.altKey.isPressed != true;
+            (UnityEngine.InputSystem.Keyboard.current?.altKey.isPressed == true) == (board?.Sport?.Steering == true);
         public float FlipProgress => controls != null ? controls.FlipProgress : 0f;
         public string HoverPrompt => controls?.HoverPrompt;
         public Spot? ActiveRadioKnob => controls?.ActiveRadioKnob;
@@ -54,6 +55,7 @@ namespace Okey.Game
         NetworkManager manager;
         Interface ui;
         internal Interface UI => ui;
+        internal void SetTopDown(bool on) => controls?.SetTopDown(on);
         Controls controls;
         KahvehaneMenuMusicGenerator musicGenerator;
         bool smoke, waiting, leaving, shotAuto;
@@ -146,6 +148,8 @@ namespace Okey.Game
             // Geliştirici testi: -okeyGame 2|3|4 (Yirmibir, Poker, Rulet), -okeyTournament poker turnuvası.
             if (int.TryParse(Arg("-okeyGame", ""), out int gameArg)) settings.rules.Game = gameArg;
             if (args.Contains("-okeyTournament")) settings.rules.PokerTournament = true;
+            if (int.TryParse(Arg("-okeyVariant", ""), out int kind)) settings.rules.PoolVariant = kind;
+            if (int.TryParse(Arg("-okeyDartPlayers", ""), out int darters)) settings.rules.DartPlayers = darters;
             string shots = Arg("-okeyShots", "");
             string menuShot = Arg("-okeyMenuShot", "");
             string looks = Arg("-okeyLookShots", "");
@@ -416,6 +420,7 @@ namespace Okey.Game
         {
             board?.ParlorCue(seat, code, message);
             if (View == null) return;
+            if (code >= ParlorHost.DartCueBase) { SportCue(seat, code, message); return; }
             if (code >= ParlorHost.BoardCueBase) { BoardCue(seat, (Okey.Core.Board.BoardEventKind)(code - ParlorHost.BoardCueBase - 1), message); return; }
             if (code >= ParlorHost.DiceCueBase) { DiceCue(seat, (Okey.Core.Dice.DiceEventKind)(code - ParlorHost.DiceCueBase - 1), message); return; }
             var kind = (Okey.Core.Cards.CardEventKind)(code - 1);
@@ -434,6 +439,31 @@ namespace Okey.Game
                     break;
             }
             ParlorVoice(seat, kind, message);
+        }
+
+        // Dart ve bilardo: kısa yazı, sonuç göründükten sonra çıkar.
+        void SportCue(int seat, int code, string message)
+        {
+            string who = (uint)seat < View.chairs.Length && View.chairs[seat].name != null ? (seat == View.me ? "Sen" : View.chairs[seat].name) : "";
+            string text = null;
+            float delay = .1f;
+            if (code >= ParlorHost.PoolCueBase)
+            {
+                var kind = (Okey.Core.Sport.PoolEventKind)(code - ParlorHost.PoolCueBase - 1);
+                if (kind is Okey.Core.Sport.PoolEventKind.Assigned) text = seat == View.me ? message : $"{who}: {(message.StartsWith("Düz") ? "düzler" : "çizgililer")} onun";
+                else if (kind is Okey.Core.Sport.PoolEventKind.Foul) text = $"Faul · {who}: {message}";
+                else if (kind is Okey.Core.Sport.PoolEventKind.Point) text = $"{who}: {message}";
+                else if (kind is Okey.Core.Sport.PoolEventKind.Won) text = seat == View.me ? $"Kazandın · {message}" : $"{who} kazandı · {message}";
+            }
+            else
+            {
+                var kind = (Okey.Core.Sport.DartEventKind)(code - ParlorHost.DartCueBase - 1);
+                delay = .75f;
+                if (kind is Okey.Core.Sport.DartEventKind.Visit && seat != View.me) text = $"{who}: {message}";
+                else if (kind is Okey.Core.Sport.DartEventKind.Bust or Okey.Core.Sport.DartEventKind.LegWon or Okey.Core.Sport.DartEventKind.Max) text = $"{who}: {message}";
+                else if (kind is Okey.Core.Sport.DartEventKind.NewLeg) text = message;
+            }
+            if (!string.IsNullOrEmpty(text)) StartCoroutine(Later(delay, () => Toast(text)));
         }
 
         void BoardCue(int seat, Okey.Core.Board.BoardEventKind kind, string message)
@@ -666,7 +696,7 @@ namespace Okey.Game
                 if (becameMyTurn) board?.PlayTurnCue();
             }
             TrackStats(v, previous);
-            if (smoke && v.parlor != null && quitAt == 0 && (v.parlor.handNumber >= 3 || v.parlor.winners.Length > 0 || v.parlor.rollSeq >= 6 || v.parlor.plies >= 12))
+            if (smoke && v.parlor != null && quitAt == 0 && (v.parlor.handNumber >= 3 || v.parlor.winners.Length > 0 || v.parlor.rollSeq >= 6 || v.parlor.plies >= 12 || v.parlor.throwSeq >= 9 || v.parlor.shotSeq >= 4))
             {
                 Debug.Log($"OKEY parlor game={v.game} hands={v.parlor.handNumber} rolls={v.parlor.rollSeq}");
                 Debug.Log("OKEY smoke round complete");
@@ -960,6 +990,7 @@ namespace Okey.Game
             yield return new WaitForSeconds(1f);
             if (link) link.Send(Intent.Start);
             while ((board == null || View?.playing != true) && Time.time < until) yield return null;
+            if (RoomRules.IsSportGame(View?.game ?? 0)) { yield return SportShots.Run(this, folder); yield break; }
             yield return new WaitForSeconds(3.4f); // dağıtım gösterisi bitsin
             var poses = new (string name, Vector3 pos, Vector3 euler)[]
             {
