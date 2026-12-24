@@ -7204,7 +7204,7 @@ Martı 125	Seagull 125
 Doğan 250	Falcon 250
 Yaşlı ama inatçı. İlk motor diye herkes bunu alır.	Old but stubborn. Everyone's first bike.
 Kromu parlak, sesi tok. Kaptan Orhan'dan yadigâr.	Shiny chrome, deep voice. Once Captain Orhan's.
-Mahallenin en hızlısı. Gaza dikkat, köşeler çabuk gelir.	The fastest around. Mind the throttle, corners come quickly.
+Mahallenin en hızlısı. Gaza dikkat, köşeler çabuk gelir.	Fastest around. Mind the throttle in corners.
 En çok {0} km/sa	Top speed {0} km/h
 km/sa	km/h
 Kaldırımda hazır bekler	Waiting on the pavement
