@@ -3,7 +3,7 @@ using static Okey.Game.Shapes;
 
 namespace Okey.Game
 {
-    internal sealed class PlayerFigure
+    internal sealed partial class PlayerFigure
     {
         const int Skin = 0xd89568, Dark = 0x2e211c, Grey = 0xb2a798;
         readonly Transform root, head, right, left;
@@ -132,6 +132,7 @@ namespace Okey.Game
             tea.Sync(c.sip);
             cigarette.Sync(c.cig, c.cigLit);
             cigarette.SetButts(c.butts);
+            SyncTreat(c);
             if (previous != null)
             {
                 if ((previous.sip > 0 && c.sip == 0) || (previous.prop == PropState.TeaClink && c.prop == PropState.Rest && c.sip == 0))
@@ -287,6 +288,8 @@ namespace Okey.Game
             }
             tea.Tick(drinking, teaClink);
 
+            if (state != PropState.Rest) biteAt = -9;
+            var treatHand = TreatHand(Time.deltaTime);
             // Solve left arm in seat space (never camera-turret rotated) so looking left/down never twists the arm backward!
             if (teaClink)
             {
@@ -321,7 +324,7 @@ namespace Okey.Game
             }
             else if (!teaHeld)
             {
-                figure.MoveLeft(leftHand ?? rest, leftHand.HasValue ? t * .7f : t);
+                figure.MoveLeft(treatHand ?? leftHand ?? rest, treatHand.HasValue ? t * .8f : leftHand.HasValue ? t * .7f : t, treatHand.HasValue ? 22 : 0);
             }
 
             // Apply articulated finger pose for Left hand!
@@ -329,6 +332,7 @@ namespace Okey.Game
                 : cigHeld ? HandPose.CigarettePinch
                 : state == PropState.RosaryPull ? HandPose.RosaryPull
                 : state == PropState.RosaryHand ? HandPose.RosaryHold
+                : treatHand.HasValue ? HandPose.CigarettePinch
                 : HandPose.Relaxed;
             figure.PoseLeftFingers(leftPose, t);
 

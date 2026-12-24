@@ -17,10 +17,12 @@ namespace Okey.Game
         void Animate(GameEvent action);
         void Notify(ulong id, string message);
         void Log(string message);
+        /// <summary>Aynı oyuncunun geride kalan eski bağlantısını keser.</summary>
+        void Drop(ulong id) { }
     }
 
     // This object exists only on the server. Never serialize it.
-    internal sealed class Match
+    internal sealed partial class Match
     {
         readonly RuleMode mode;
         readonly RoomRules rules;
@@ -110,14 +112,25 @@ namespace Okey.Game
         public const string CemalReplyTag = "cemal";
         float cemalSpokeAt = -100f;
 
-        public bool Join(ulong id, string name, int avatar, int finishMove = 0, int look = 0, int wallet = StakeLedger.DefaultStartingWallet)
+        public bool Join(ulong id, string name, int avatar, int finishMove = 0, int look = 0, int wallet = StakeLedger.DefaultStartingWallet, string key = null)
         {
             if (Seat(id) >= 0) return true;
             if (string.IsNullOrWhiteSpace(name) || name.Length > 18 || name.StartsWith("Bot · ", StringComparison.OrdinalIgnoreCase) ||
                 name.Any(c => char.IsControl(c) || c == '<' || c == '>')) return false;
             int s = Array.FindIndex(seats, p => string.Equals(p.name, name, StringComparison.OrdinalIgnoreCase));
             if (s < 0 && !Started) s = Enumerable.Range(0, N).Where(i => !clients[i].HasValue && SeatInPlay(i)).DefaultIfEmpty(-1).First();
-            if (s < 0 || clients[s].HasValue) return false;
+            if (s < 0) return false;
+            bool owner = !string.IsNullOrEmpty(key) && keys[s] == key;
+            if (clients[s].HasValue)
+            {
+                // Sunucu eski kopuşu henüz fark etmemiş olabilir: aynı oyuncu yeni bağlantısıyla yerine oturur.
+                if (!owner) return false;
+                session.Drop(clients[s].Value);
+            }
+            else if (Away(s) && !owner) return false;
+            EndWait(s);
+            goodbye[s] = false;
+            keys[s] = key;
             clients[s] = id;
             brought[s] = Math.Max(0, wallet);
             if (!hostClient.HasValue) hostClient = id;
@@ -145,11 +158,9 @@ namespace Okey.Game
             if (!Started) seats[s] = new Chair();
             else
             {
-                seats[s].bot = true;
                 seats[s].selected = 0;
                 SetProp(s, PropState.Rest);
-                next = session.Now + Delay;
-                session.Log($"OKEY bot takeover seat={s}");
+                if (!Hold(s)) TakeOver(s);
             }
             Publish();
         }
@@ -162,7 +173,7 @@ namespace Okey.Game
             int host = Array.FindIndex(clients, c => c.HasValue), across = (Math.Max(0, host) + N / 2) % N;
             for (int s = 0; s < N; s++)
             {
-                if (clients[s].HasValue) continue;
+                if (Human(s)) continue;
                 if (!SeatInPlay(s)) { seats[s] = new Chair { discards = new int[0] }; continue; }
                 if (Guest != null && s == across)
                 {
@@ -189,11 +200,11 @@ namespace Okey.Game
                 {
                     SeatBots();
                     if (rules.Stake < ParlorHost.MinStake) rules.Stake = ParlorHost.MinStake; // her kart/zar masasında para limiti
-                    parlor = new ParlorHost(rules, random, difficulty, seats, s => clients[s].HasValue && !AutoplayHumans,
+                    parlor = new ParlorHost(rules, random, difficulty, seats, s => Human(s) && !AutoplayHumans,
                         (s, m) => { if ((uint)s < N && clients[s].HasValue) session.Notify(clients[s].Value, m); },
                         (s, code, m) => session.Animate(new GameEvent(EventKind.ParlorCue, s, null, code, m ?? "")));
                     parlor.Start(brought, session.Now);
-                    for (int s = 0; s < N; s++) { SetProp(s, PropState.Rest); seats[s].wallet = parlor.Wallet(s); }
+                    for (int s = 0; s < N; s++) { SetProp(s, PropState.Rest); seats[s].wallet = Math.Max(0, parlor.Wallet(s) - tab[s]); }
                     teaAt = session.Now + 12;
                 }
                 Publish();
@@ -204,11 +215,11 @@ namespace Okey.Game
                 if (casino == null)
                 {
                     SeatBots();
-                    casino = new CasinoHost(rules, random, difficulty, seats, s => clients[s].HasValue,
+                    casino = new CasinoHost(rules, random, difficulty, seats, Human,
                         (s, m) => { if ((uint)s < N && clients[s].HasValue) session.Notify(clients[s].Value, m); },
                         (s, code, m) => session.Animate(new GameEvent(EventKind.CasinoCue, s, null, code, m ?? "")));
                     casino.Start(brought, session.Now);
-                    for (int s = 0; s < N; s++) { SetProp(s, PropState.Rest); seats[s].wallet = casino.Wallet(s); }
+                    for (int s = 0; s < N; s++) { SetProp(s, PropState.Rest); seats[s].wallet = Math.Max(0, casino.Wallet(s) - tab[s]); }
                     teaAt = session.Now + 12;
                 }
                 Publish();
@@ -219,7 +230,7 @@ namespace Okey.Game
                 if (dama == null)
                 {
                     SeatBots();
-                    dama = new DamaHost(rules, random, difficulty, seats, s => clients[s].HasValue,
+                    dama = new DamaHost(rules, random, difficulty, seats, Human,
                         (s, m) => { if ((uint)s < N && clients[s].HasValue) session.Notify(clients[s].Value, m); },
                         (s, code, m) => session.Animate(new GameEvent(EventKind.DamaCue, s, null, code, m ?? "")));
                     dama.Start(brought, session.Now);
@@ -348,6 +359,7 @@ namespace Okey.Game
         {
             if (s < 0 || cmd == null) return;
             if (cmd.kind == Intent.Chat) { HandleChat(s, cmd.text); return; }
+            if (cmd.kind == Intent.StopWaiting) { if (IsHostSeat(s)) StopWaiting(); return; }
             if (!Started)
             {
                 if (IsHostSeat(s) && cmd.kind == Intent.Start) Deal();
@@ -372,7 +384,7 @@ namespace Okey.Game
                         Restake(cmd.value);
                         if (parlor.Handle(s, cmd, session.Now)) Publish();
                         return;
-                    case Intent.ServeTea: case Intent.Prop: case Intent.SmokeRing: case Intent.CemalReply: case Intent.Emote:
+                    case Intent.ServeTea: case Intent.Prop: case Intent.SmokeRing: case Intent.CemalReply: case Intent.Emote: case Intent.Treat:
                     case Intent.Reach: case Intent.Radio: case Intent.StubCigarette: case Intent.FlickCigarette:
                         break;
                     default: return;
@@ -389,7 +401,7 @@ namespace Okey.Game
                     case Intent.NewMatch:
                         if (IsHostSeat(s) && casino.Handle(s, cmd, session.Now)) Publish();
                         return;
-                    case Intent.ServeTea: case Intent.Prop: case Intent.SmokeRing: case Intent.CemalReply: case Intent.Emote:
+                    case Intent.ServeTea: case Intent.Prop: case Intent.SmokeRing: case Intent.CemalReply: case Intent.Emote: case Intent.Treat:
                     case Intent.Reach: case Intent.Radio: case Intent.StubCigarette: case Intent.FlickCigarette:
                         break;
                     default: return;
@@ -409,7 +421,7 @@ namespace Okey.Game
                         Restake(cmd.value);
                         Deal(true);
                         return;
-                    case Intent.ServeTea: case Intent.Prop: case Intent.SmokeRing: case Intent.CemalReply: case Intent.Emote:
+                    case Intent.ServeTea: case Intent.Prop: case Intent.SmokeRing: case Intent.CemalReply: case Intent.Emote: case Intent.Treat:
                     case Intent.Reach: case Intent.Radio: case Intent.StubCigarette: case Intent.FlickCigarette:
                         break; // çay, sigara, tespih, radyo ve sözler damada da aynı
                     default: return;
@@ -431,7 +443,7 @@ namespace Okey.Game
                         Restake(cmd.value);
                         Deal(true);
                         return;
-                    case Intent.ServeTea: case Intent.Prop: case Intent.SmokeRing: case Intent.CemalReply: case Intent.Emote:
+                    case Intent.ServeTea: case Intent.Prop: case Intent.SmokeRing: case Intent.CemalReply: case Intent.Emote: case Intent.Treat:
                     case Intent.Reach: case Intent.Radio: case Intent.StubCigarette: case Intent.FlickCigarette:
                         break; // çay, sigara, tespih, radyo ve sözler piştide de aynı
                     default: return;
@@ -515,9 +527,16 @@ namespace Okey.Game
                     int lineIdx = cmd.value >= 0 && cmd.value < Emotes.CemalLines.Length ? cmd.value : -1;
                     if (lineIdx >= 0) cemalSpokeAt = session.Now;
                     session.Animate(new GameEvent(EventKind.TeaServed, ts, null, lineIdx));
+                    ServeTreat(ts);
                     break;
                 }
+                case Intent.Treat: OrderTreat(s, x, cmd.seat); break;
                 case Intent.Prop:
+                    if ((PropState)x == PropState.Treat)
+                    {
+                        if (c.prop != PropState.Rest || !Bite(s)) return;
+                        break;
+                    }
                     if (c.prop == PropState.TeaMouth && session.Now < sipUntil[s] &&
                         (PropState)x is PropState.TeaHand or PropState.Rest)
                     {
@@ -899,9 +918,11 @@ namespace Okey.Game
                 if (autoStart && clients.Count(x => x.HasValue) >= 2) Deal();
                 return;
             }
+            WatchAway();
             bool propChanged = false;
             for (int i = 0; i < N; i++) propChanged |= UpdateProps(i);
             if (propChanged) Publish();
+            WatchTreats();
             if (parlor != null)
             {
                 BotTea(parlor.Turn);
@@ -942,7 +963,7 @@ namespace Okey.Game
                 pending = null;
                 bool changed = false;
                 for (int i = 0; i < 4; i++)
-                    if (seats[i].bot && !seats[i].confirmed) changed |= game.ConfirmEnd(i).Ok;
+                    if ((seats[i].bot || Away(i)) && !seats[i].confirmed) changed |= game.ConfirmEnd(i).Ok;
                 if (changed) Publish();
                 return;
             }
@@ -1017,6 +1038,8 @@ namespace Okey.Game
         {
             if (rules.TurnSeconds <= 0) return;
             if (turnDeadline <= 0f) ResetTurnTimer();
+            // Sıradaki kopmuşsa süre işlemez; dönünce düşünecek payı kalır.
+            if (Away(activeSeat)) { turnDeadline = Math.Max(turnDeadline, session.Now + Math.Min(12, rules.TurnSeconds)); return; }
             if (session.Now >= turnDeadline)
             {
                 if (dama != null)
@@ -1184,12 +1207,12 @@ namespace Okey.Game
             if (casino != null)
             {
                 nextCasinoPublish = session.Now + 1f;
-                for (int s = 0; s < N; s++) seats[s].wallet = casino.Wallet(s);
+                for (int s = 0; s < N; s++) seats[s].wallet = Math.Max(0, casino.Wallet(s) - tab[s]);
             }
             if (parlor != null)
             {
                 nextCasinoPublish = session.Now + 1f;
-                for (int s = 0; s < N; s++) seats[s].wallet = parlor.Wallet(s);
+                for (int s = 0; s < N; s++) seats[s].wallet = Math.Max(0, parlor.Wallet(s) - tab[s]);
             }
             if (Started && casino == null && parlor == null)
             {

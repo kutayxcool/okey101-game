@@ -1695,6 +1695,14 @@ namespace Okey.Game
                 NoteToggle(card, () => "Rastgele Efektler", () => prefs.randomAmbientSfx, -98,
                     () => { prefs.randomAmbientSfx = !prefs.randomAmbientSfx; prefs.Apply(true); }, x: -140, w: 268, h: 50, fontSize: 19);
 
+                Button voiceBtn = null;
+                voiceBtn = NoteButton(card, "Mikrofon: " + VoiceChat.Modes[prefs.voiceMode], -160, () =>
+                {
+                    prefs.voiceMode = (prefs.voiceMode + 1) % 3;
+                    prefs.Apply(true);
+                    voiceBtn.GetComponentInChildren<Text>().text = "Mikrofon: " + VoiceChat.Modes[prefs.voiceMode];
+                }, x: 140, w: 268, h: 50, inkHex: NotebookInk, fontSize: 18);
+
                 NoteButton(card, "♪  Radyo Klasörü", -98, () =>
                 {
                     Radio.OpenMusicFolder();
@@ -2270,9 +2278,9 @@ namespace Okey.Game
             resumeButton.onClick.AddListener(Lock);
             resume = overlay.gameObject;
 
-            var menuCard = Surface(overlay, 0, 0, 356, CareerMode.AtTable ? 454 : 434, "120C09F5", radius: 16, rimHex: "E9C47E55", shadow: true, gradient: .08f);
+            var menuCard = Surface(overlay, 0, 0, 356, CareerMode.AtTable ? 454 : 482, "120C09F5", radius: 16, rimHex: "E9C47E55", shadow: true, gradient: .08f);
             menuCard.GetComponent<Image>().raycastTarget = true;
-            float mh = CareerMode.AtTable ? 227f : 217f;
+            float mh = CareerMode.AtTable ? 227f : 241f;
             Surface(menuCard, 0, mh - 12f, 96, 3, Gold, radius: 2, rimHex: null, gradient: 0f);
             Label(menuCard, "OYUN MENÜSÜ", 0, mh - 42f, 22, 320, Cream, 32, FontStyle.Bold);
             pauseModeLabel = Label(menuCard, "", 0, mh - 70f, 12, 320, HudAccent, 22);
@@ -2293,7 +2301,8 @@ namespace Okey.Game
             }, 0, 276, Walnut, 40, accentHex: SoftGold, fontSize: 15);
             Action(menuCard, "Nasıl Oynanır?", mh - 270f, () => OpenBooklet(app.View?.game ?? 0, true), 0, 276, "1E4B42EE", 40, accentHex: SoftGold, fontSize: 15);
             Action(menuCard, "Radyo (Y)", mh - 318f, OpenRadioFromPause, 0, 276, Amber, 40, accentHex: SoftGold, fontSize: 15);
-            Action(menuCard, CareerMode.AtTable ? "Masadan Kalk" : "Ana Menü / Ayrıl", mh - 372f, () => app.Leave(), 0, 276, Crimson, 40, accentHex: "FF9E94", fontSize: 15);
+            if (!CareerMode.AtTable) Action(menuCard, "Sesli Konuşma", mh - 366f, () => OpenVoiceCard(overlay), 0, 276, "2C3F5AEE", 40, accentHex: SoftGold, fontSize: 15);
+            Action(menuCard, CareerMode.AtTable ? "Masadan Kalk" : "Ana Menü / Ayrıl", mh - (CareerMode.AtTable ? 372f : 420f), () => app.Leave(), 0, 276, Crimson, 40, accentHex: "FF9E94", fontSize: 15);
             if (CareerMode.AtTable)
                 Label(menuCard, CareerMode.InSalon ? "El bitmeden kalkarsan koyduğun bahis masada kalır." : "Maç bitmeden kalkarsan bahsin masada kalır.", 0, -mh + 22f, 11, 320, "FF9E94", 20);
             pauseCard = menuCard.gameObject;
@@ -2386,6 +2395,7 @@ namespace Okey.Game
                 }
             }
             wheel.gameObject.SetActive(false);
+            BuildTreatStrip(wheel, wheelH);
             emoteWheel = wheel;
 
             BuildRadioPanel();
@@ -2507,7 +2517,8 @@ namespace Okey.Game
                 "KAHVEHANE VE SOHBET\n" +
                 "  E  ·  Sehpa & Eşya    |    B  ·  Çay / Sigara / Tespih    |    O  ·  Halka\n" +
                 "  Q  ·  Sigara söndür / fırlat    |    Y / M / N  ·  Radyo / Kanal / +1 dk\n" +
-                "  Enter  ·  Sohbet / El Sonu Onayı    |    T  ·  Sözler    |    Tab  ·  Defter",
+                "  Enter  ·  Sohbet / El Sonu Onayı    |    T  ·  Sözler, çay ısmarla    |    Tab  ·  Defter\n" +
+                "  Z  ·  Basılı tut, konuş",
                 0, 0, 12, 504, Cream, 282);
             txt.alignment = TextAnchor.MiddleLeft;
             txt.resizeTextForBestFit = true;
@@ -3588,6 +3599,7 @@ namespace Okey.Game
 
         public bool Tick(Snapshot v)
         {
+            AwayStrip(v);
             SportFrame(v);
             PartyFrame(v);
             TableOverlays(v); // her kare: zar durunca ve sonuç süresi bitince hemen tepki versin
@@ -3634,7 +3646,8 @@ namespace Okey.Game
             bool showControls = inGameControlsCard && inGameControlsCard.activeSelf && !showScores;
             if (inGameSettingsCard && showScores) inGameSettingsCard.SetActive(false);
             if (inGameControlsCard && showScores) inGameControlsCard.SetActive(false);
-            if (pauseCard) pauseCard.SetActive(!showScores && !showSettings && !showControls);
+            if (VoiceCardOpen && (showScores || !resume.activeSelf)) CloseVoiceCard();
+            if (pauseCard) pauseCard.SetActive(!showScores && !showSettings && !showControls && !VoiceCardOpen);
             if (emoteWheel) emoteWheel.gameObject.SetActive(!resume.activeSelf && !showScores && app.EmoteOpen);
             bool yPressed = Keyboard.current?.yKey.wasPressedThisFrame == true;
             if (resume.activeSelf && yPressed && !showScores)

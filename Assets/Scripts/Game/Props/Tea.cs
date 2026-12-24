@@ -15,6 +15,7 @@ namespace Okey.Game
         readonly AudioSource sipSource;
         bool wasSipping;
         static AudioClip clinkClip, pourClip, sipClip;
+        internal static AudioClip SipSound => sipClip;
         static Mesh shell, saucer;
         // Shared levels, one per millimetre. Never shrink the waist with the liquid.
         const int Depth = 78;

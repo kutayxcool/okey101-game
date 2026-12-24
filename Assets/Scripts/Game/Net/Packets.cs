@@ -81,7 +81,8 @@ namespace Okey.Game
     public enum PropState
     {
         Rest = 0, TeaHand = 1, TeaMouth = 2, CigaretteHand = 3, CigaretteMouth = 4,
-        CigaretteUnlit = 5, CigaretteLighting = 6, TeaClink = 7, RosaryHand = 8, RosaryPull = 9
+        CigaretteUnlit = 5, CigaretteLighting = 6, TeaClink = 7, RosaryHand = 8, RosaryPull = 9,
+        Treat = 10 // ısmarlanan kahve ya da tatlıdan alma isteği; koltuğun durumu olmaz
     }
 
     public enum Intent
@@ -98,7 +99,10 @@ namespace Okey.Game
         // Dart ve bilardo
         DartThrow, PoolAim, PoolPlace, PoolShoot, SportResign,
         // Tombala, Kızma Birader, Blöf, bilek güreşi, Amiral Battı
-        PartyMark, PartyClaim, PartyMove, PartyLay, PartyPass, PartyCall, PartyPush, PartyPlace, PartyShoot
+        PartyMark, PartyClaim, PartyMove, PartyLay, PartyPass, PartyCall, PartyPush, PartyPlace, PartyShoot,
+        // Kopan oyuncunun koltuğu beklenmesin
+        StopWaiting,
+        Treat
     }
 
     [Serializable]
@@ -141,8 +145,10 @@ namespace Okey.Game
         public bool cigLit = true;
         public byte butts; // Küllükteki izmarit sayısı (oturum boyunca birikir, en çok ButtMax).
         public const byte ButtMax = 14;
+        public byte coming, treat, bite; // yolda olan ve sehpada duran ikram (Treats sırası + 1), kalan lokma
         public const byte CigEmpty = 150; // Exact 15 seconds of holding B to finish a cigarette.
         public bool bot, confirmed;
+        public int away; // bağlantısı koptuysa koltuğun daha kaç saniye bekleyeceği
         public int[] discards;
         public int[] remains; // elde kalan taşlar, yalnızca el bitince gönderilir
         public int score, total, teamTotal, penalty;

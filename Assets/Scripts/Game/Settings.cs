@@ -63,6 +63,22 @@ namespace Okey.Game
             PoolVariant = PlayerPrefs.GetInt("poolVariant", 0),
             KizmaPawns = PlayerPrefs.GetInt("kizmaPawns", 2)
         };
+        // Bu bilgisayarın masadaki kimliği: rastgele bir sayıdır, yalnız kopan oyuncunun kendi koltuğuna dönmesine yarar.
+        internal static string SeatKey
+        {
+            get
+            {
+                string key = PlayerPrefs.GetString("koltukAnahtari", "");
+                if (key.Length == 32) return key;
+                PlayerPrefs.SetString("koltukAnahtari", key = Guid.NewGuid().ToString("N"));
+                PlayerPrefs.Save();
+                return key;
+            }
+        }
+        // Sesli konuşma: 0 kapalı, 1 bas konuş, 2 hep açık.
+        public int voiceMode = Mathf.Clamp(PlayerPrefs.GetInt("sesModu", 1), 0, 2);
+        public float voiceVolume = Mathf.Clamp(PlayerPrefs.GetFloat("konusmaSeviyesi", 1f), 0, 1.5f);
+        public string micDevice = PlayerPrefs.GetString("mikrofon", "");
         public ushort port = 7777;
         public string address = "127.0.0.1";
 
@@ -137,6 +153,9 @@ namespace Okey.Game
             PlayerPrefs.SetFloat("volume", volume);
             PlayerPrefs.SetFloat("musicVolume", musicVolume);
             PlayerPrefs.SetFloat("sfxVolume", sfxVolume);
+            PlayerPrefs.SetInt("sesModu", voiceMode);
+            PlayerPrefs.SetFloat("konusmaSeviyesi", voiceVolume);
+            PlayerPrefs.SetString("mikrofon", micDevice);
             PlayerPrefs.SetInt("menuMusic", menuMusic ? 1 : 0);
             PlayerPrefs.SetInt("menuMusicTrack", menuMusicTrack);
             PlayerPrefs.SetInt("ambientAudio", ambientAudio ? 1 : 0);

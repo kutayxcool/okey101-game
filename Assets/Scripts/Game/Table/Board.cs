@@ -822,6 +822,7 @@ namespace Okey.Game
         public Vector3 HeadWorld(int seat) => Sport != null ? Sport.HeadWorld(seat) :
             (uint)seat < seatCount && people[seat] != null ? people[seat].HeadWorld : Vector3.up * 1.8f;
 
+        internal CemalDayiNpc Cemal => cemalDayi;
         public void RequestTea(int seat) => cemalDayi?.RequestServiceForSeat(seat);
 
         public Vector3 CemalHeadWorld => cemalDayi != null ? cemalDayi.HeadWorld : new Vector3(2.25f, 1.85f, 4.25f);
@@ -1209,6 +1210,7 @@ namespace Okey.Game
             if (Cigarette.PackTarget.IntersectRay(ray)) return PropState.CigaretteUnlit;
             if (Cigarette.LighterTarget.IntersectRay(ray)) return PropState.CigaretteLighting;
             if (Cigarette.Target.IntersectRay(ray)) return PropState.CigaretteHand;
+            if (myChair.treat > 0 && myChair.bite > 0 && PlayerFigure.TreatTarget.IntersectRay(ray)) return PropState.Treat;
             return null;
         }
 
@@ -1248,6 +1250,7 @@ namespace Okey.Game
                     PropState.RosaryHand => Rosary.Target,
                     PropState.CigaretteUnlit => Cigarette.PackTarget,
                     PropState.CigaretteLighting => Cigarette.LighterTarget,
+                    PropState.Treat => PlayerFigure.TreatTarget,
                     _ => Cigarette.Target
                 };
                 Outline(seats[me], bounds.center, new(bounds.size.x, bounds.size.z), true);

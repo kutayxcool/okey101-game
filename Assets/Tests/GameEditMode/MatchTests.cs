@@ -255,6 +255,7 @@ namespace Okey.Tests
             Assert.AreEqual(30, output.views[1].chairs[0].sip);
             output.Now = 6;
             Send(PropState.TeaMouth);
+            match.Bye(1);
             match.Leave(1);
             output.Now = 8;
             Assert.True(match.Join(3, "B", 1));
@@ -277,6 +278,7 @@ namespace Okey.Tests
         public void RejoinReclaimsSameRack()
         {
             var rack = output.views[1].rack;
+            match.Bye(1); // kendi kalktı: koltuk beklemeden bota geçer
             match.Leave(1);
             Assert.True(output.views[0].chairs[1].bot);
             Assert.False(match.Join(2, "C", 0));

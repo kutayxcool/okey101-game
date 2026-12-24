@@ -12,7 +12,7 @@ namespace Okey.Game
     {
         readonly Bootstrap app;
         const float MaxYaw = 128, Down = -80, Up = 35;
-        static readonly Vector2 Forward = new(0, -32);
+        internal static readonly Vector2 Forward = new(0, -32);
         Vector2 look = Forward, target = Forward;
         const float FlipHoldSeconds = 2f;
         float sendAt, pendingAt, holdStart, radioSyncAt;
@@ -51,6 +51,10 @@ namespace Okey.Game
             Cursor.lockState = free ? CursorLockMode.None : CursorLockMode.Locked;
             Cursor.visible = free;
         }
+
+        // Deneme çekimleri: söz panelini açar, bakışı çevirir.
+        internal void ShowEmote(bool on) => EmoteOpen = on;
+        internal void Aim(Vector2 at) => look = target = ClampLook(at);
 
         public void SetRadioOpen(bool open)
         {
@@ -886,6 +890,7 @@ namespace Okey.Game
                         PropState.CigaretteUnlit => "[E] Paketten Yeni Sigara Al",
                         PropState.CigaretteLighting => "Önce Paketten [E] ile Sigara Al",
                         PropState.RosaryHand => "[E] Tespihi Al",
+                        PropState.Treat => "[E] " + (Treats.Of(chair.treat)?.Use ?? "Al"),
                         _ => null
                     };
                 }

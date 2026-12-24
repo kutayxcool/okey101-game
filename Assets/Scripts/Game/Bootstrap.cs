@@ -53,12 +53,14 @@ namespace Okey.Game
         public Spot? ActiveRadioKnob => controls?.ActiveRadioKnob;
         public Spot? HoveredRadioKnob => controls?.HoveredRadioKnob;
         NetworkManager manager;
-        Interface ui;
+        internal Interface ui;
+        internal Controls Input => controls;
+        internal bool DropPlanned { get; private set; }
         internal Interface UI => ui;
         internal void SetTopDown(bool on) => controls?.SetTopDown(on);
         Controls controls;
         KahvehaneMenuMusicGenerator musicGenerator;
-        bool smoke, waiting, leaving, shotAuto;
+        bool smoke, waiting, leaving, quitting, shotAuto;
         float deadline, nextMove, quitAt;
         int smokeTurn = -1;
         readonly string[] args = Environment.GetCommandLineArgs();
@@ -120,16 +122,31 @@ namespace Okey.Game
             musicPlayer.SetVolumeScale(settings.musicVolume);
             MenuMusic = musicPlayer;
             manager = GetComponent<NetworkManager>();
+            GetComponent<UnityTransport>().DisconnectTimeoutMS = 12000; // kopuş yarım dakika sonra değil hemen anlaşılsın
+            Back = Rejoin.Attach(this, manager);
+            Voice = VoiceChat.Attach(this);
         }
+
+        /// <summary>Kopunca masaya geri dönüş.</summary>
+        internal Rejoin Back { get; private set; }
+        /// <summary>Masadaki sesli konuşma.</summary>
+        internal VoiceChat Voice { get; private set; }
 
         void Start()
         {
+            Application.wantsToQuit += BeforeQuit;
             if (!manager.NetworkConfig.Prefabs.Contains(sessionPrefab)) manager.AddNetworkPrefab(sessionPrefab);
             manager.OnClientDisconnectCallback += Disconnected;
             manager.OnTransportFailure += Failed;
             settings.name = Arg("-name", settings.name);
             settings.address = Arg("-okeyJoin", settings.address);
             autoStart = args.Contains("-okeyAutoStart");
+            // Deneme: -okeyDropAt <saniye> istemcinin hattını keser (geri dönüş sınaması); -okeyHold duman testinde de koltuğu bekletir.
+            Match.HoldInTests = args.Contains("-okeyHold");
+            if (float.TryParse(Arg("-okeyDropAt", ""), out float dropAt)) { DropPlanned = true; StartCoroutine(DropLater(dropAt)); }
+            DropPlanned |= Match.HoldInTests;
+            string table = Arg("-okeyMasaShots", "");
+            if (table.Length > 0) StartCoroutine(FriendShots.Run(this, table));
             smoke = args.Contains("-okeySmoke");
             Match.AutoplayHumans = smoke;
             FrameProbe.On = args.Contains("-okeyFrameLog");
@@ -328,14 +345,21 @@ namespace Okey.Game
             if (host) Instantiate(sessionPrefab).GetComponent<NetworkObject>().Spawn();
         }
 
-        void Failed() => Leave(Online ? "Masa dolu veya bağlantı kurulamadı." : "Bağlantı kurulamadı.");
+        void Failed()
+        {
+            if (Back.On) return; // geri dönüş kendisi yeniden dener
+            Leave(Online ? "Masa dolu veya bağlantı kurulamadı." : "Bağlantı kurulamadı.");
+        }
         void Disconnected(ulong id)
         {
             if (leaving || (manager.IsServer && id != manager.LocalClientId)) return;
-            string reason = manager.DisconnectReason;
-            if (string.IsNullOrEmpty(reason))
-                reason = !manager.IsServer && View != null ? "Kurucu (Host) masadan ayrıldı" : "Bağlantı koptu";
-            Leave(reason);
+            string said = manager.DisconnectReason ?? "";
+            // Kapı bilerek kapandıysa (kurucu kalktı, masa dolu) geri dönülmez; hat kendiliğinden koptuysa dönülür.
+            string closed = said.Contains("shutting down") ? "Kurucu (Host) masadan ayrıldı"
+                : said.Contains(Session.Refusal) ? Session.Refusal : said.Contains(Session.Elsewhere) ? Session.Elsewhere : null;
+            if (Back.On) { Back.Dropped(closed); return; }
+            if (closed == null && !manager.IsServer && View?.playing == true) { Back.Begin(Online, TableCode); return; }
+            Leave(closed ?? (View != null ? "Bağlantı koptu" : Online ? "Masa dolu veya bağlantı kurulamadı." : "Bağlantı kurulamadı."));
         }
 
         public void Leave(string reason = "")
@@ -343,6 +367,8 @@ namespace Okey.Game
             if (leaving) return;
             leaving = true;
             waiting = false;
+            Back.Stop();
+            if (link && !manager.IsServer && manager.IsConnectedClient) link.ByeRpc();
             connectAttempt++;
             bool wasOnline = Online;
             Online = false;
@@ -666,6 +692,35 @@ namespace Okey.Game
             cemalReplyUntil = Time.time + 7.5f;
         }
 
+        /// <summary>Koltukta oynayan biri var mı?</summary>
+        internal bool SeatTaken(int s) => View?.chairs != null && (uint)s < View.chairs.Length && !string.IsNullOrEmpty(View.chairs[s].name) &&
+            (View.pisti == null || !View.IsPisti || View.pisti.Plays(s)) && (View.dama == null || !View.IsDama || View.dama.Plays(s));
+
+        internal void OrderTreat(int item, int seat, int cost)
+        {
+            if (Stats != null && Stats.CurrentBalance < cost) { Toast("Cüzdanın buna yetmiyor."); return; }
+            if (link) link.Send(Intent.Treat, item, seat: seat);
+            controls?.CloseEmote();
+        }
+
+        internal void TreatOrdered(int from, int item, string guests)
+        {
+            if (View?.chairs == null || (uint)from >= View.chairs.Length || (uint)item >= Treats.All.Length) return;
+            var to = guests.Split(',');
+            var t = Treats.All[item];
+            string whom = to.Length > 1 ? "Bütün masaya" : int.TryParse(to[0], out int g) && (uint)g < View.chairs.Length ? (g == View.me ? "Sana" : View.chairs[g].name + " için") : "Masaya";
+            ui?.ShowCemalBubble($"{whom} {t.InText}, {(from == View.me ? "senden" : View.chairs[from].name + " ısmarladı")}!");
+            // Kumar ve kart masalarında cüzdanı sunucu tutar, hesabı da o düşer.
+            if (from == View.me && Stats != null && !View.IsCasino && !View.IsParlor) Stats.SetBalance(Stats.CurrentBalance - t.Price * to.Length);
+        }
+
+        internal void TreatServed(int seat, int item, string from)
+        {
+            if (View == null || seat != View.me || (uint)item >= Treats.All.Length) return;
+            var t = Treats.All[item];
+            Toast(t.Use == "" ? $"{from} sana çay ısmarladı. Afiyet olsun!" : $"{from} sana {t.InText} ısmarladı. Solundaki sehpaya bak, E ile al.");
+        }
+
         float cemalReplyUntil;
         public bool CemalReplyOpen => Time.time < cemalReplyUntil && View != null && View.playing;
 
@@ -711,6 +766,7 @@ namespace Okey.Game
         public void Receive(Snapshot v)
         {
             waiting = false;
+            if (Back.On) Back.Landed();
             var previous = View;
             View = v;
             if (previous == null) Debug.Log($"OKEY joined name={settings.name} seat={v.me}");
@@ -934,7 +990,7 @@ namespace Okey.Game
 
         void Update()
         {
-            if (leaving && !manager.ShutdownInProgress && !manager.IsListening) leaving = false;
+            if (leaving && !quitting && !manager.ShutdownInProgress && !manager.IsListening) leaving = false;
             if (waiting && Time.time > deadline) Leave("Bağlantı zaman aşımına uğradı.");
             if (quitAt != 0 && Time.time >= quitAt) { Application.Quit(); return; }
             if (View?.playing != true || !link) return;
@@ -956,7 +1012,34 @@ namespace Okey.Game
 
         void LateUpdate() => FrameProbe.EndFrame();
 
-        void OnApplicationQuit() => leaving = true;
+        // Oyunu kapatan önce masadakilere haber verir: vedası gitmezse bağlantısı kopmuş sanılır ve koltuğu boşuna bekletilir.
+        bool BeforeQuit()
+        {
+            if (quitting || !manager || !manager.IsListening) return true;
+            quitting = leaving = true;
+            Back.Stop();
+            if (manager.IsServer) manager.Shutdown();
+            else if (link && manager.IsConnectedClient) link.ByeRpc();
+            else return true;
+            StartCoroutine(QuitSoon());
+            return false;
+        }
+
+        System.Collections.IEnumerator QuitSoon()
+        {
+            yield return new WaitForSecondsRealtime(.35f);
+            Application.Quit();
+        }
+
+        void OnDestroy() => Application.wantsToQuit -= BeforeQuit;
+
+        System.Collections.IEnumerator DropLater(float after)
+        {
+            while (View?.playing != true) yield return null;
+            yield return new WaitForSecondsRealtime(after);
+            Debug.Log("OKEY drop test");
+            GetComponent<UnityTransport>().DisconnectLocalClient();
+        }
 
         void OnApplicationFocus(bool hasFocus) => HandleFocusOrPause(hasFocus);
 

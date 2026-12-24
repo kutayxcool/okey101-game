@@ -16,6 +16,7 @@ namespace Okey.Game
     public static class RelayConnector
     {
         public const int MaxRemotePlayers = 3; // 4 seats including host
+        internal const string BadCode = "Geçersiz masa kodu";
         const string Protocol = "dtls";
 
         public static string NormalizeCode(string code) =>
@@ -65,7 +66,7 @@ namespace Okey.Game
             {
                 string reason = relay.Reason.ToString();
                 if (reason.Contains("JoinCode") || reason.Contains("NotFound") || reason.Contains("InvalidRequest"))
-                    return "Geçersiz masa kodu";
+                    return BadCode;
                 if (reason.Contains("Full") || reason.Contains("Capacity"))
                     return "Masa dolu";
                 if (reason.Contains("Network") || reason.Contains("Transport"))

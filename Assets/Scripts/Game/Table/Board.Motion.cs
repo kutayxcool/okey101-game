@@ -652,7 +652,7 @@ namespace Okey.Game
                 foreach (float x in voiceSamples) level += x * x;
                 level = Mathf.Clamp01(Mathf.Sqrt(level / voiceSamples.Length) * 7f);
             }
-            people[s].Talk(level);
+            people[s].Talk(Mathf.Max(level, app.Voice.LevelOf(s) * 1.5f)); // oyuncunun kendi sesi de ağzı oynatır
         }
 
         void TickMotion(Snapshot v, float dt)

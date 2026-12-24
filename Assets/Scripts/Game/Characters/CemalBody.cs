@@ -18,6 +18,8 @@ namespace Okey.Game
         readonly float scale;
         float swing;
         bool full;
+        Transform onTray, inHand; // ısmarlanan kahve ya da tatlı; yoksa çay bardakları
+        int load = -1;
 
         public Vector3 HeadWorld => folk != null ? folk.HeadTop : Frame.TransformPoint(new Vector3(0, 1.84f * scale, 0));
         public Vector3 TeaWorld => Frame.TransformPoint(new Vector3(.16f, 1.10f, .34f) * scale);
@@ -158,10 +160,13 @@ namespace Okey.Game
                 folk.Bend = offer ? blend * 13 : 5;
                 folk.RightGoal = offer ? Vector3.Lerp(CarryAt, ServeAt, blend) * scale : null;
                 folk.LeftGoal = offer ? Vector3.Lerp(new Vector3(.10f, .86f, .30f), new Vector3(-.06f, .93f, .50f), blend) * scale : null;
-                if (cup) cup.gameObject.SetActive(offer && full && blend > .2f);
+                var give = inHand ? inHand : cup;
+                if (cup) cup.gameObject.SetActive(give == cup && offer && full && blend > .2f);
+                if (inHand) inHand.gameObject.SetActive(offer && full && blend > .2f);
             }
             Pose(dt, 0);
             if (cup && cup.gameObject.activeSelf) cup.position = folk.Grip(-1) + Vector3.up * .01f;
+            if (inHand && inHand.gameObject.activeSelf) inHand.position = folk.Grip(-1) + Vector3.up * .01f;
         }
 
         public void Idle(float dt)
@@ -174,14 +179,30 @@ namespace Okey.Game
                 folk.RightGoal = Carrying ? CarryAt * scale : null;
             }
             if (cup) cup.gameObject.SetActive(false);
+            if (inHand) inHand.gameObject.SetActive(false);
             Pose(dt, 0);
+        }
+
+        /// <summary>Tepside ne taşınacak: menü kalemi, −1 çay bardakları.</summary>
+        public void Load(int item)
+        {
+            if (!tray || item == load) return;
+            load = item;
+            if (onTray) Object.Destroy(onTray.gameObject);
+            if (inHand) Object.Destroy(inHand.gameObject);
+            onTray = inHand = null;
+            if (item < 0) return;
+            onTray = VenueProps.Put(item, 2, tray, new Vector3(0, -.326f, 0));
+            inHand = VenueProps.Put(item, 2, Frame, Vector3.zero);
+            inHand.gameObject.SetActive(false);
         }
 
         public void ShowTea(bool visible)
         {
             full = visible;
             if (!tray) return;
-            glasses.gameObject.SetActive(visible);
+            glasses.gameObject.SetActive(visible && !onTray);
+            if (onTray) onTray.gameObject.SetActive(visible);
             if (visible) tray.gameObject.SetActive(true); // boşalan tepsi ocağa dönene kadar elinde kalır
         }
     }
