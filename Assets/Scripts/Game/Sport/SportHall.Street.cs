@@ -59,6 +59,29 @@ namespace Okey.Game
                     Clear = seated => street.Stations[spot].gameObject.SetActive(!seated)
                 });
             }
+            var hall = street.Root;
+            HouseInteractable Touch(string name, Vector3 at, Vector3 size, System.Func<string> prompt, System.Action use)
+            {
+                var t = Root(hall, name, at);
+                var box = t.gameObject.AddComponent<BoxCollider>();
+                box.isTrigger = true;
+                box.size = size;
+                var it = t.gameObject.AddComponent<HouseInteractable>();
+                it.DynamicPrompt = prompt;
+                it.Use = () => { if (!runner.Busy) use(); };
+                return it;
+            }
+            // Bar: tezgâhın üstündeki boşluk barmene seslenir.
+            Touch("Bar", P(2.85f, 1.45f, -2.86f), P(2.9f, .70f, .30f), () => CareerMode.State.IsOpen(CareerVenue.Salon) ? "Bardan bir şey al" : "Bar kapalı",
+                () =>
+                {
+                    if (!CareerMode.State.IsOpen(CareerVenue.Salon)) return;
+                    var barman = street.People ? street.People.Barman : null;
+                    if (barman != null) barman.Talking = true;
+                    runner.Ui.CounterPage("Salonun Barı", "Ne alırsın? Biran soğuk, tostun sıcak.", Dishes.Bar);
+                });
+            Touch("Müzik dolabı", P(-4.43f, .95f, -4.54f), P(.95f, 1.5f, .34f), () => Jukebox.Song < 0 ? "Müzik dolabından parça seç" : $"Müzik dolabı: {Jukebox.Songs[Jukebox.Song].name}", runner.Ui.JukeboxPage).transform.localRotation = Quaternion.Euler(0, 22, 0);
+            OpenBoard.Create(hall, runner);
         }
 
         // Sokak cephesi: sıva, kapı, neon tabela, vitrin yazıları.
@@ -91,8 +114,14 @@ namespace Okey.Game
             Shapes.Ball(live, P(-4.45f, 3.02f, .27f), Vector3.one * .46f, 0x101012);
             Disc(live, P(-4.45f, 3.02f, .495f), .24f, .012f, 0xf4efe2, true).localRotation = Quaternion.Euler(90, 0, 0);
             Sign(live, "8", P(-4.45f, 3.02f, .505f), .20f, new Color(.05f, .05f, .06f), 180);
-            Sign(live, "SEKİZ TOP · ÜÇ BANT · DART", P(-2.25f, 2.36f, -.09f), .12f, new Color(.95f, .92f, .82f), 180);
-            Sign(live, "10.00 – 02.00", P(3.25f, 1.42f, .12f), .075f, new Color(.95f, .92f, .82f), 180);
+            Sign(live, "SEKİZ TOP · ÜÇ BANT", P((Windows[0].a + Windows[0].b) / 2, 2.36f, -.09f), .12f, new Color(.95f, .92f, .82f), 180);
+            Sign(live, "DART · BAR", P((Windows[1].a + Windows[1].b) / 2, 2.36f, -.09f), .12f, new Color(.95f, .92f, .82f), 180);
+            // Çalışma saatleri: pencere ile kapı arasındaki duvarda pirinç çerçeveli levha.
+            float px = (Windows[1].b + DoorA) / 2;
+            Box(k, P(px, 1.62f, f + .11f), P(.74f, .50f, .02f), 0xb98d45);
+            Box(k, P(px, 1.62f, f + .117f), P(.70f, .46f, .02f), 0x141c2e);
+            Sign(live, "HER GÜN AÇIK", P(px, 1.73f, .131f), .075f, new Color(1, .80f, .42f), 180);
+            Sign(live, "10.00 – 02.00", P(px, 1.56f, .131f), .10f, new Color(.95f, .92f, .82f), 180);
             Lamp(live, P(-1.1f, 2.5f, .9f), 1.5f, new Color(1, .56f, .42f), 4.6f);
             // Kapı: kasanın yerel +Z yönü salona bakar, kanatlar oyuncudan uzağa açılır.
             var frame = Group(home, "Salon kapısı", P((DoorA + DoorB) / 2, 0, HalfZ + T / 2), 180);

@@ -72,7 +72,7 @@ namespace Okey.Game
             betField = box.gameObject.AddComponent<InputField>();
             betField.targetGraphic = box.GetComponent<Image>();
             var txt = Label(box, "", 0, 0, 14, 84, Cream, 26, FontStyle.Bold);
-            betField.textComponent = txt;
+            betField.textComponent = txt.Plain();
             var ph = Label(box, "Yaz…", 0, 0, 12, 84, HudMuted, 26, FontStyle.Italic);
             betField.placeholder = ph;
             betField.contentType = InputField.ContentType.IntegerNumber;

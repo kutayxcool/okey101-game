@@ -274,7 +274,7 @@ namespace Okey.Game
             {
                 lookout?.Free();
                 lookoutName = who.Data.name;
-                lookout = Folk.Create(live, new[] { 3, 5, 0, 7, 1, 4 }[Mathf.Abs(who.Data.face) % 6], Cosmetics.Set(0, Cosmetics.Slot.Outfit, 3), who.Data.face);
+                lookout = Folk.Create(live, OwnLife.Body(who.Data).style, Cosmetics.Set(Cosmetics.Set(0, Cosmetics.Slot.Outfit, 3), Cosmetics.Slot.Hair, OwnLife.Body(who.Data).hair), who.Data.face);
                 if (lookout == null) return;
                 lookout.Frame.localPosition = P(-7.55f, 0, .62f);
                 lookout.Frame.localRotation = Quaternion.Euler(0, 24, 0);

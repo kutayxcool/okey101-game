@@ -166,7 +166,7 @@ namespace Okey.Core.Career
                 case CrewTrouble.Brother when pick == 0:
                     if (D.staff.Count >= MaxStaff) break;
                     var kin = Seeker((StaffJob)w.job, Gossip);
-                    kin.name = VenueStaff.Names[Gossip.Next(VenueStaff.Names.Length)] + " " + w.name.Substring(w.name.LastIndexOf(' ') + 1);
+                    kin.name = VenueStaff.FirstName((StaffJob)w.job, Gossip) + " " + w.name.Substring(w.name.LastIndexOf(' ') + 1);
                     if (kin.name == w.name || D.staff.Exists(o => o.name == kin.name)) kin.name = "Küçük " + w.name;
                     kin.speed = Math.Min(VenueStaff.MaxSkill, Math.Max(3, kin.speed));
                     kin.wage = WageFor((StaffJob)kin.job, kin.speed, kin.smile);

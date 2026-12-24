@@ -21,7 +21,7 @@ namespace Okey.Game
         }
 
         static Button ButtonNamed(string label) => Object.FindObjectsByType<Button>()
-            .FirstOrDefault(b => b.isActiveAndEnabled && b.GetComponentInChildren<Text>() is { } t && t.text.Contains(label));
+            .FirstOrDefault(b => b.isActiveAndEnabled && b.GetComponentInChildren<Text>() is { } t && t.Said().Contains(label));
 
         static void Point(Vector2 at, bool down)
         {

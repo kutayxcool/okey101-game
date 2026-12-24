@@ -191,7 +191,7 @@ namespace Okey.Game
 
         static Text MakeLabel(Transform parent, Font font, string text, float x, float y, int size, float w, Color color, FontStyle style)
         {
-            var t = MakeRect(parent, "Yazi", x, y, w, size * 1.6f).gameObject.AddComponent<Text>();
+            var t = MakeRect(parent, "Yazi", x, y, w, size * 1.6f).gameObject.AddText();
             t.font = font;
             t.text = text;
             t.fontSize = size;

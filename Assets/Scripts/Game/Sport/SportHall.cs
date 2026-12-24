@@ -22,8 +22,8 @@ namespace Okey.Game
         {
             (RoomRules.Bilardo, 0, new(-2.2f, 2.75f), 0),
             (RoomRules.Bilardo, 1, new(-2.0f, -1.25f), 0),
-            (RoomRules.Dart, 0, new(HalfX - .05f - SportKit.Oche, 1.05f), 90),
-            (RoomRules.Dart, 0, new(HalfX - .05f - SportKit.Oche, 2.85f), 90),
+            (RoomRules.Dart, 0, new(HalfX - .08f - SportKit.Oche, 1.05f), 90),
+            (RoomRules.Dart, 0, new(HalfX - .08f - SportKit.Oche, 2.85f), 90),
         };
 
         internal static int SpotOf(int game, int variant) => game == RoomRules.Dart ? 0 + 2 : variant == 1 ? 1 : 0;
@@ -145,6 +145,7 @@ namespace Okey.Game
             Lamp(p, P(3.2f, 2.7f, 3.4f), 3.2f, new Color(1, .84f, .66f), 5f);      // kapı ve dart hattı
             Reflect(p, P(0, 1.6f, 0), P(2 * HalfX, Height, 2 * HalfZ), new Color(.20f, .13f, .09f), new Color(.10f, .075f, .06f), new Color(.16f, .10f, .07f), new Color(1.5f, 1.25f, .85f));
             hall.People = HallPeople.Create(p);
+            hall.Music = Jukebox.Create(p, P(-4.40f, 1.1f, -4.55f));
             return hall;
         }
 
@@ -153,6 +154,7 @@ namespace Okey.Game
             internal Transform Root;
             internal readonly Transform[] Stations = new Transform[Spots.Length];
             internal HallPeople People;
+            internal Jukebox Music;
         }
 
         // ---------- Kabuk ----------

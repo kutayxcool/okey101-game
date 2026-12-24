@@ -129,6 +129,7 @@ namespace Okey.Game
 
             NoteLabel(row, head, textX, 14, 13, textWidth, headCol, 20, FontStyle.Italic, align);
             var bodyLbl = NoteLabel(row, m.text, textX, -9, 17, textWidth, bodyCol, 28, FontStyle.Bold, align);
+            if (!m.HasRoomInvite) bodyLbl.Plain();
             bodyLbl.resizeTextForBestFit = true;
             bodyLbl.resizeTextMinSize = 12;
             bodyLbl.resizeTextMaxSize = 17;
@@ -260,7 +261,9 @@ namespace Okey.Game
             string previewText = msg.HasRoomInvite
                 ? $"{msg.gameName ?? "Online"} oda kodu: {msg.roomCode}"
                 : (msg.text.Length > 42 ? msg.text.Substring(0, 41) + "…" : msg.text);
-            Label(box, previewText, -18, 1, 13, 280, NotebookInk, 22).alignment = TextAnchor.MiddleLeft;
+            var preview = Label(box, previewText, -18, 1, 13, 280, NotebookInk, 22);
+            preview.alignment = TextAnchor.MiddleLeft;
+            if (!msg.HasRoomInvite) preview.Plain();
             if (msg.HasRoomInvite)
             {
                 string code = msg.roomCode;

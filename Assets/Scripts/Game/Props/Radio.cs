@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using Okey.Game.Audio;
 using UnityEngine;
+using Okey.Core;
 using UnityEngine.Networking;
 using static Okey.Game.Shapes;
 using Debug = UnityEngine.Debug;
@@ -529,7 +530,7 @@ namespace Okey.Game
             // Viewer looking at +Z sees +X on left and -X on right, so +0.075 -> -0.075 slides left-to-right!
             if (needle) needle.localPosition = new Vector3(.115f + Mathf.Lerp(.075f, -.075f, dial), .212f, .133f);
             if (dialText)
-                dialText.text = channelIndex < 0 ? "KAPALI" : $"{CurrentName}\n{CurrentFreq}";
+                dialText.text = channelIndex < 0 ? Lang.T("KAPALI") : $"{CurrentName}\n{CurrentFreq}";
         }
 
         // Kumar masalarında koltuklar farklı yerlerde durur: radyo sehpası koltuk 0'ın yanındaki boş yere taşınır.

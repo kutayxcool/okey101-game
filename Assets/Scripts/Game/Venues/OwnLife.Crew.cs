@@ -12,6 +12,20 @@ namespace Okey.Game
 
         static int Suit(StaffJob job, int style) => Cosmetics.Set(0, Cosmetics.Slot.Outfit, job == StaffJob.Manager ? 3 : Cosmetics.WhiteJacket);
 
+        /// <summary>Çalışanın gövdesi: çırak işlerinde genç yüzler, ustalık isteyenlerde daha yaşlılar; kadınsa saç rengi.</summary>
+        internal static (int style, int hair, int face) Body(WorkerData w)
+        {
+            int face = Mathf.Abs(w.face * 7 + w.name.GetHashCode() % 97);
+            if (VenueStaff.Girl(w.name)) return (0, 1 + face % 5, face);
+            int[] from = (StaffJob)w.job switch
+            {
+                StaffJob.Cook => new[] { 5, 3, 7 }, StaffJob.Hearth => new[] { 3, 7, 0, 2 }, StaffJob.Manager => new[] { 3, 5, 6 }, StaffJob.Host => new[] { 3, 6 },
+                StaffJob.Guard or StaffJob.Lookout => new[] { 3, 7, 5 },
+                _ => new[] { 2, 7, 3 }
+            };
+            return (from[face % from.Length], 0, face);
+        }
+
         void Crew(float dt)
         {
             foreach (var w in V.Crew) if (w.Job is not (StaffJob.Dealer or StaffJob.Lookout or StaffJob.Courier) && !hands.Exists(h => h.Worker == w)) Hire(w); // krupiye ve gözcü OwnDen'de, kurye OwnPost'tadır
@@ -27,9 +41,8 @@ namespace Okey.Game
 
         void Hire(Worker w)
         {
-            int face = Mathf.Abs(w.Data.face * 7 + w.Data.name.GetHashCode() % 97);
-            int style = new[] { 2, 7, 3, 0, 5, 1 }[face % 6];
-            var folk = Folk.Create(Shop.Live, style, Suit(w.Job, style), face);
+            var (style, hair, face) = Body(w.Data);
+            var folk = Folk.Create(Shop.Live, style, Cosmetics.Set(Suit(w.Job, style), Cosmetics.Slot.Hair, hair), face);
             if (folk == null) return;
             var h = new Hand { W = new Walker { Folk = folk }, Worker = w };
             hands.Add(h);

@@ -1,5 +1,6 @@
 using Okey.Core.Career;
 using UnityEngine;
+using Okey.Core;
 
 namespace Okey.Game
 {
@@ -134,7 +135,7 @@ namespace Okey.Game
             if (on is not { } m)
             {
                 if (!led || !card) { led = card = true; Poster(); }
-                (score.text, minute.text, head.text, line.text) = ("", "", title, note);
+                (score.text, minute.text, head.text, line.text) = ("", "", Lang.T(title), Lang.T(note));
                 return;
             }
             if (!led || card || left != m.Home || right != m.Away)

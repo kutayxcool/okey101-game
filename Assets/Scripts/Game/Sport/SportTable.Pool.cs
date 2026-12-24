@@ -168,6 +168,8 @@ namespace Okey.Game
         {
             Calm();
             Replay(dt);
+            // Sarhoş el ıstakayı tutamaz: nişan kendiliğinden kayar.
+            if (Aiming && CareerNeeds.Reel > .02f) Aim += (Mathf.Sin(Time.time * 1.7f) + Mathf.Sin(Time.time * 4.3f) * .8f) * CareerNeeds.Reel * 2.6f * dt;
             for (int i = 0; i < spec.Balls; i++)
             {
                 if (sinking[i] < 0) continue;
@@ -301,23 +303,23 @@ namespace Okey.Game
             Circle(ghost, stop, r, r);
             if (ball >= 0)
             {
-                // Vurulan topun yönü, sonra beyazın kısa sapması.
+                // Vurulan topun yönü, sonra beyazın sapması. Çizgiler bilerek kısadır: yönü sezdirir, deliği göstermez.
                 targetLine.enabled = true;
                 float cut = Mathf.Clamp01(-Vector2.Dot(d, normal));
                 targetLine.SetPosition(0, Flat(spots[ball] - normal * r, r));
-                targetLine.SetPosition(1, Flat(spots[ball] - normal * (r + .10f + .30f * cut), r));
+                targetLine.SetPosition(1, Flat(spots[ball] - normal * (r + .025f + .075f * cut), r));
                 var side = d + normal * cut;
                 if (side.sqrMagnitude < .0004f) return;
                 driftLine.enabled = true;
                 driftLine.SetPosition(0, Flat(stop, r));
-                driftLine.SetPosition(1, Flat(stop + side * .26f, r));
+                driftLine.SetPosition(1, Flat(stop + side * .065f, r));
             }
             else
             {
                 var back = d - 2 * Vector2.Dot(d, normal) * normal;
                 driftLine.enabled = true;
                 driftLine.SetPosition(0, Flat(stop, r));
-                driftLine.SetPosition(1, Flat(stop + back * (spec.Pockets ? .22f : .55f), r));
+                driftLine.SetPosition(1, Flat(stop + back * (spec.Pockets ? .055f : .1375f), r));
             }
         }
 

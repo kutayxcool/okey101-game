@@ -10,8 +10,8 @@ namespace Okey.Core.Career
     {
         public const int Rounds = 6, SeatCount = 4;
         public const int Take = 0, Push = 1, Even = 2, ThreeTwo = 3;
-        public static readonly string[] CardCalls = { "Al", "Berabere", "Öde 1 : 1", "Öde 3 : 2" };
-        public static readonly string[] WheelCalls = { "Al", "1 : 1", "2 : 1", "8 : 1", "17 : 1", "35 : 1" };
+        public static readonly string[] CardCalls = { "Kasa alır", "Berabere", "Öde 1 : 1", "Öde 3 : 2" };
+        public static readonly string[] WheelCalls = { "Kasa alır", "1 : 1", "2 : 1", "8 : 1", "17 : 1", "35 : 1" };
         static readonly int[] odds = { 0, 1, 2, 8, 17, 35 };
         static readonly string[] names = { "Suna", "Kenan", "Belgin", "Orhan", "Meltem", "Tarık", "Feride", "Cihan", "Nalan", "Rıza", "Jale", "Umut" };
 

@@ -14,6 +14,8 @@ namespace Okey.Game
         AudioSource feet;
         internal Vector2? Drive;  // geliştirici sınaması: klavye yerine bu noktaya (x, z) gerçek hareketle yürür
         internal bool DriveFast;
+        /// <summary>Kariyer: açlık, yorgunluk ve içki yürüyüşü değiştirir. Pace hız çarpanı, Stagger 0–1 yalpalama.</summary>
+        internal static float Pace = 1, Stagger;
         Vector3 ground;
         float falling;
 
@@ -86,7 +88,14 @@ namespace Okey.Game
                 if (keys.sKey.isPressed) move -= transform.forward;
                 if (keys.dKey.isPressed) move += transform.right;
                 if (keys.aKey.isPressed) move -= transform.right;
-                move = move.normalized * (keys.shiftKey.isPressed ? 4.2f : 2.6f);
+                move = move.normalized * (keys.shiftKey.isPressed ? 4.2f : 2.6f) * Pace;
+                if (Stagger > .02f && move != default)
+                {
+                    // Yalpalar: ayak yana kayar, baş ağır ağır döner.
+                    float wander = Mathf.Sin(Time.time * 1.15f) * .7f + Mathf.Sin(Time.time * .47f + 2) * .5f;
+                    move += transform.right * (wander * Stagger * 1.5f);
+                    transform.Rotate(0, wander * Stagger * 16 * Time.deltaTime, 0);
+                }
             }
             if (Drive is Vector2 goal)
             {
@@ -117,13 +126,15 @@ namespace Okey.Game
             travel.y = 0;
             float distance = travel.magnitude;
             if (body.isGrounded) stride += distance;
-            if (stride >= .78f)
+            if (stride >= 1.15f)
             {
-                stride %= .78f;
-                HouseSounds.Play(feet,HouseSounds.Cue.Step,.38f);
+                stride %= 1.15f;
+                // Hafif ve hep aynı çıkmayan adım: evdeki en sessiz ses.
+                feet.pitch = Random.Range(.92f, 1.08f);
+                HouseSounds.Play(feet, HouseSounds.Cue.Step, Random.Range(.075f, .105f));
             }
             phase += distance * 4;
-            Look(distance > .0001f ? Mathf.Sin(phase) * .008f : 0);
+            Look(distance > .0001f ? Mathf.Sin(phase) * (.008f + .03f * Stagger) : 0);
         }
     }
 }

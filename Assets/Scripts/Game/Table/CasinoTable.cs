@@ -243,7 +243,7 @@ namespace Okey.Game
             var tm = t.gameObject.AddComponent<TextMesh>();
             tm.font = font;
             t.GetComponent<MeshRenderer>().sharedMaterial = font.material;
-            tm.text = text;
+            tm.text = Lang.T(text);
             tm.fontSize = 64;
             tm.characterSize = .5f;
             tm.lineSpacing = .95f;
@@ -769,7 +769,7 @@ namespace Okey.Game
                     extra = "\n" + PokerHand.Name(info.scores[s]);
             }
             int chips = game == RoomRules.Poker ? info.bank[s] : info.bank[s];
-            labels[s].text = name + "\n" + CasinoHost.Money(chips) + extra;
+            labels[s].text = name + "\n" + Lang.T(CasinoHost.Money(chips) + extra);
             labels[s].color = info.turnSeat == s ? new Color(1f, .85f, .35f) : Color.white;
         }
 
@@ -819,7 +819,7 @@ namespace Okey.Game
                     Stack($"ins{s}", SeatPoint(s, new Vector3(0, Felt + .001f, -.48f)), seats[s].localRotation, info.insurance[s]);
             }
             // Masa göstergeleri açıkken krupiyenin puanı kartlarının üstündeki rozette yazar; çuhadaki yazıyla üst üste binmesin.
-            centerText.text = dc > 0 && !app.settings.tableOverlays ? $"Krupiye {(info.dealer.Contains(-1) ? info.dealerTotal + " + ?" : info.dealerTotal.ToString())}" : "";
+            centerText.text = dc > 0 && !app.settings.tableOverlays ? Lang.T($"Krupiye {(info.dealer.Contains(-1) ? info.dealerTotal + " + ?" : info.dealerTotal.ToString())}") : "";
             if (info.round != lastRound && info.stage == (int)BjStage.Playing) lastRound = info.round;
             if (dealer != null && info.turnSeat >= 0) dealer.LookAt(SeatPoint(info.turnSeat, new Vector3(0, 1.2f, -1.6f)));
         }
@@ -851,7 +851,7 @@ namespace Okey.Game
             int pot = info.pot - (info.bets?.Sum() ?? 0);
             Stack("pot", new Vector3(0, Felt + .001f, -.16f), Quaternion.identity, Mathf.Max(0, pot));
             centerText.transform.localPosition = face * new Vector3(0, Felt + .002f, -.26f);
-            centerText.text = info.pot > 0 ? "Pot " + CasinoHost.Money(info.pot) : "";
+            centerText.text = info.pot > 0 ? Lang.T("Pot " + CasinoHost.Money(info.pot)) : "";
             if (dealerButton)
             {
                 dealerButton.gameObject.SetActive(info.button >= 0);

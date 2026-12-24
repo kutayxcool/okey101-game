@@ -252,7 +252,7 @@ namespace Okey.Core.Career
             bool taken;
             do
             {
-                name = VenueStaff.Names[luck.Next(VenueStaff.Names.Length)] + " " + VenueStaff.Surnames[luck.Next(VenueStaff.Surnames.Length)];
+                name = VenueStaff.FirstName(job, luck) + " " + VenueStaff.Surnames[luck.Next(VenueStaff.Surnames.Length)];
                 taken = false;
                 foreach (var w in D.staff) taken |= w.name == name;
                 foreach (var w in D.pool) taken |= w.name == name;

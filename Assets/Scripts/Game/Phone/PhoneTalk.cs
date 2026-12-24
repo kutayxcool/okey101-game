@@ -42,6 +42,7 @@ namespace Okey.Game
                 new("Cemal Dayı", S.StoryReady || S.StoryOffered ? "Seninle konuşmak istiyor" : S.QuestReady ? "Hakkını almaya bekliyor" : S.QuestOffered ? "Bir işi var" : "Çiçek Kıraathanesi'nin çaycısı", "3E8A4A", Cemal),
                 new("Ocakçı Hamdi", "Beylerbeyi Kahvehanesi", "9A6A2A", Hamdi),
                 new("Taksi Durağı", $"Bulunduğun yerden alır, {Cash(S.CabPrice)}", "D8A21A", Taxi),
+                new("Kapıda", S.Orders.Count > 0 ? $"Siparişin yolda, {S.OrderMinutes(S.Orders[0])} dakika" : "Yemek, içecek, bira, sigara", "D8402E", Courier),
                 new("Telefoncu", "Yeni telefon, eve ya da masaya getirir", "7A4AE0", Shop),
             };
             if (S.Loan > 0 || S.Data.cellarSeen) list.Add(new("Bilinmeyen numara", S.Loan > 0 ? "Paranı istiyor" : "Alt kattaki adam", "5A1E24", Lender));
@@ -174,6 +175,32 @@ namespace Okey.Game
                     var to = place;
                     t.Say($"{CareerState.PlaceNames[(int)place]}, {CareerState.RideMinutes(S.Place, place, true)} dk", () => { Phone.Ride(to); return null; });
                 }
+            return t.End("Vazgeç");
+        }
+
+        // ---------- Kapıda ----------
+
+        // Uygulaması olmayan telefondan da sipariş verilir; telefonda hazır paketler söylenir.
+        static readonly (string name, int[] items)[] packs =
+        {
+            ("Döner ve ayran", new[] { 4, Dishes.Ayran }), ("Simit ve su", new[] { Dishes.Simit, Dishes.Simit, Dishes.Water }), ("Çorba ve ayran", new[] { Dishes.Soup, Dishes.Ayran }),
+            ("Üç şişe su", new[] { Dishes.Water, Dishes.Water, Dishes.Water }), ("Altılı bira", new[] { Dishes.SixPack }), ("Sigara paketi", new[] { Dishes.Cigarettes }),
+        };
+
+        internal static PhoneTalk Courier()
+        {
+            var t = new PhoneTalk(S.Orders.Count > 0 ? $"Siparişin yolda, {S.OrderMinutes(S.Orders[0])} dakikaya kapındayız. Başka bir şey?" : $"Kapıda, buyurun! Kurye ücreti {Cash(CareerState.CourierFee)}, bulunduğun yere getiririz.");
+            foreach (var (name, items) in packs)
+            {
+                var basket = items;
+                int price = CareerState.BasketPrice(items);
+                t.Say($"{name}, {Cash(price)}", () =>
+                {
+                    if (!S.SendFood(basket)) { S.CanSendFood(basket, out var why); return new PhoneTalk(why).Say("Geri", Courier).End(); }
+                    Phone.Spent();
+                    return new PhoneTalk($"Aldık! {S.OrderMinutes(S.Orders[S.Orders.Count - 1])} dakikaya sende. Çantana koyarız, C ile açarsın.").End("Eyvallah");
+                });
+            }
             return t.End("Vazgeç");
         }
 

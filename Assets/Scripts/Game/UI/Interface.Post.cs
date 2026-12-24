@@ -22,7 +22,7 @@ namespace Okey.Game
                 postLine = Label(postStrip, "", 0, 0, 17, 440, Cream, 34, FontStyle.Bold);
             }
             postStrip.gameObject.SetActive(true);
-            if (postLine.text == text) return;
+            if (postLine.Said() == text) return;
             postLine.text = text;
             postLine.color = ColorOf(text.Contains("geç kaldın") ? "FF9E94" : Cream);
         }

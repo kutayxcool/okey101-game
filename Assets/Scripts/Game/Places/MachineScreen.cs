@@ -79,7 +79,7 @@ namespace Okey.Game
 
         internal Text Text(Transform p, string s, float x, float y, int size, float w, int rgb, TextAnchor anchor = TextAnchor.MiddleCenter, bool bold = true)
         {
-            var t = Rect(p, x, y, w, size * 1.5f + 4).gameObject.AddComponent<Text>();
+            var t = Rect(p, x, y, w, size * 1.5f + 4).gameObject.AddText();
             t.font = font;
             t.text = s;
             t.fontSize = size;

@@ -102,7 +102,7 @@ namespace Okey.Game
             Talk(Cashier, () => S.Chips > 0 ? "Vezne: fiş al ya da bozdur" : "Vezne: fiş al", runner.Ui.CareerCashier, 6);
             Talk(CoatCheck, () => S.Owns(CareerGoods.Suit) ? "Vestiyer görevlisiyle konuş" : "Vestiyer: takım elbise", Coat, 6);
             Talk(DoorGuard, () => "Kapıdaki korumayla konuş", () => runner.Ui.CareerRiskDoor());
-            Talk(Barman, () => "Barmenle konuş", Pour);
+            Talk(Barman, () => "Bardan bir şey al", Pour);
             foreach (var w in Waiters) Talk(w, () => "Garsonla konuş", () => runner.Ui.Toast("Garson: " + Next(ref waiterLine, WaiterLines)));
             foreach (var rope in ropes)
             {
@@ -134,7 +134,7 @@ namespace Okey.Game
         int waiterLine = -1, barLine = -1;
         static string Next(ref int at, string[] lines) => lines[at = (at + 1) % lines.Length];
 
-        void Pour() => runner.Ui.Toast("Barmen: " + Next(ref barLine, BarLines));
+        void Pour() => runner.Ui.CounterPage("Risk - Rich Barı", Next(ref barLine, BarLines), Dishes.Bar);
 
         void Coat()
         {

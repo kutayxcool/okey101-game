@@ -26,6 +26,30 @@ namespace Okey.Game
             yield return null;
         }
 
+        // Kapıda: dört sekme, sepet, siparişin yola çıkışı.
+        internal IEnumerator FoodParade(Func<string, IEnumerator> shot, Action<bool, string> check)
+        {
+            basket.Clear();
+            for (foodTab = 0; foodTab < foodTabs.Length; foodTab++)
+            {
+                FoodApp();
+                yield return new WaitForSecondsRealtime(.4f);
+                yield return shot("n5_kapida" + foodTab);
+            }
+            foodTab = 0;
+            foreach (int d in new[] { 4, Dishes.Simit, Dishes.Simit, Dishes.SixPack, Dishes.Cigarettes }) basket.Add(d);
+            FoodApp();
+            yield return new WaitForSecondsRealtime(.4f);
+            yield return shot("n5_sepet");
+            long before = S.Money;
+            int price = CareerState.BasketPrice(basket);
+            check(S.SendFood(basket) && S.Money == before - price, $"sipariş verildi: {price}, {before} → {S.Money}");
+            basket.Clear();
+            FoodApp();
+            yield return new WaitForSecondsRealtime(.4f);
+            yield return shot("n5_yolda");
+        }
+
         // Borsa: liste, bir kâğıdın grafiği, alış ve satış.
         internal IEnumerator MarketParade(Func<string, IEnumerator> shot, Action<bool, string> check)
         {

@@ -165,7 +165,7 @@ namespace Okey.Game
             if (pauseModeLabel) pauseModeLabel.text = ParlorLobbyLine(v);
             if (sport) SportHud(v);
             if (party) PartyHud(v);
-            if (pauseControls && !pauseControls.text.StartsWith("Kart masası") && !pauseControls.text.StartsWith("Tahta") && !pauseControls.text.StartsWith("Salon") && !pauseControls.text.StartsWith("Masa  ·"))
+            if (pauseControls && !pauseControls.Said().StartsWith("Kart masası") && !pauseControls.Said().StartsWith("Tahta") && !pauseControls.Said().StartsWith("Salon") && !pauseControls.Said().StartsWith("Masa  ·"))
                 pauseControls.text = party
                     ? PartyHelp(v.game) + "\nAlt basılı: etrafa bak  ·  Shift: yakınlaş" + (v.game == RoomRules.BilekGuresi ? "" : "  ·  Space: kuş bakışı") + "\n" +
                       "E  ·  Sehpa & Radyo   |   B  ·  Çay / Sigara   |   T  ·  Sözler   |   Tab  ·  Puan tablosu"

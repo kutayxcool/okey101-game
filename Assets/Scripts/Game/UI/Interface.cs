@@ -172,7 +172,7 @@ namespace Okey.Game
         Text Label(Transform p, string title, float x, float y, int size, float width = 420,
             string color = Cream, float height = 50, FontStyle style = FontStyle.Normal)
         {
-            var t = Rect(p, x, y, width, height).gameObject.AddComponent<Text>();
+            var t = Rect(p, x, y, width, height).gameObject.AddText();
             t.font = font;
             t.text = title;
             t.color = ColorOf(color);
@@ -423,7 +423,7 @@ namespace Okey.Game
             r.GetComponent<Image>().raycastTarget = true;
             var field = r.gameObject.AddComponent<InputField>();
             field.targetGraphic = r.GetComponent<Image>();
-            field.textComponent = Label(r, "", 0, 0, 19, width - 20, Ink, height - 4, FontStyle.Bold);
+            field.textComponent = Label(r, "", 0, 0, 19, width - 20, Ink, height - 4, FontStyle.Bold).Plain();
             if (!string.IsNullOrEmpty(placeholderText))
             {
                 var ph = Label(r, placeholderText, 0, 0, 14, width - 20, "7A6652", height - 4, FontStyle.Italic);
@@ -468,7 +468,7 @@ namespace Okey.Game
             string color = NotebookInk, float height = 42, FontStyle style = FontStyle.Normal,
             TextAnchor align = TextAnchor.MiddleCenter)
         {
-            var t = Rect(p, x, y, width, height).gameObject.AddComponent<Text>();
+            var t = Rect(p, x, y, width, height).gameObject.AddText();
             t.font = MenuNotebook.HandFont;
             t.text = text;
             t.color = ColorOf(color);
@@ -607,7 +607,7 @@ namespace Okey.Game
             var field = r.gameObject.AddComponent<InputField>();
             field.targetGraphic = hit;
             var txt = NoteLabel(r, "", 0, 2, 24, width - 16f, NotebookDeep, height - 6f, FontStyle.Bold);
-            field.textComponent = txt;
+            field.textComponent = txt.Plain();
             if (!string.IsNullOrEmpty(placeholderText))
             {
                 var ph = NoteLabel(r, placeholderText, 0, 2, 18, width - 16f, NotebookMuted, height - 6f, FontStyle.Italic);
@@ -1626,6 +1626,12 @@ namespace Okey.Game
                     avatarBtn.GetComponentInChildren<Text>().text = "Karakter: " + (prefs.avatar + 1) + " · " + AvatarNames[prefs.avatar];
                 }, x: 0, w: 548, h: 50, inkHex: NotebookDeep, fontSize: 21);
 
+                NoteButton(card, "Dil / Language:  " + Settings.Languages[prefs.language], -186, () =>
+                {
+                    prefs.language = (prefs.language + 1) % Settings.Languages.Length;
+                    if (TrySavePrefs()) Options(0);
+                }, x: 0, w: 548, h: 50, inkHex: NotebookDeep, fontSize: 21);
+
                 NoteSlider(card, "Fare Hassasiyeti", 0, 48, 548, 64,
                     min: 0.05f, max: 0.45f, initial: prefs.sensitivity, wholeNumbers: false,
                     formatValue: v => $"{v:F2}",
@@ -2529,6 +2535,7 @@ namespace Okey.Game
             chatLogGroup = logSurface.gameObject.AddComponent<CanvasGroup>();
             chatLogGroup.alpha = 0f;
             chatLogText = Label(logSurface, "", 0, 0, 12, 336, HudText, 118);
+            chatLogText.Plain();
             chatLogText.alignment = TextAnchor.LowerLeft;
             chatLogText.lineSpacing = 1.18f;
             chatLogText.resizeTextForBestFit = false;
@@ -2539,7 +2546,7 @@ namespace Okey.Game
             chatInput.targetGraphic = inputBox.GetComponent<Image>();
             var txt = Label(inputBox, "", 0, 0, 13, 336, Cream, 30);
             txt.alignment = TextAnchor.MiddleLeft;
-            chatInput.textComponent = txt;
+            chatInput.textComponent = txt.Plain();
             var ph = Label(inputBox, "Mesaj yaz ve Enter'a bas (Esc kapat)…", 0, 0, 12, 336, HudMuted, 30, FontStyle.Italic);
             ph.alignment = TextAnchor.MiddleLeft;
             chatInput.placeholder = ph;
@@ -2550,7 +2557,7 @@ namespace Okey.Game
         public void AddChatMessage(int seat, string sender, string text)
         {
             if (string.IsNullOrWhiteSpace(text)) return;
-            string line = $"{sender}: {text}";
+            string line = $"{sender}: {Lang.Phrase(text)}";
             chatMessages.Add(line);
             while (chatMessages.Count > 6) chatMessages.RemoveAt(0);
             if (chatLogText) chatLogText.text = string.Join("\n", chatMessages);
@@ -3001,7 +3008,7 @@ namespace Okey.Game
                     $"    •    {SideName(1 - mySide)}: {p.totals[1 - mySide]}  ({p.sideCards[1 - mySide]} kart, {p.sidePistis[1 - mySide]} pişti)";
             if (helpers) helpers.gameObject.SetActive(false);
             if (pauseModeLabel) pauseModeLabel.text = $"Pişti  •  {(v.pistiFour ? "4 kişi, eşli" : "2 kişi")}  •  Hedef {p.target}";
-            if (pauseControls && !pauseControls.text.StartsWith("Pişti"))
+            if (pauseControls && !pauseControls.Said().StartsWith("Pişti"))
                 pauseControls.text =
                     "Pişti  ·  Sıra sendeyken elindeki karta bak ve sol tıkla ortaya at\n" +
                     "Üst kartla aynı sayı yığını alır   |   Vale yerdeki tüm kartları alır\n" +

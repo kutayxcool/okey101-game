@@ -56,7 +56,7 @@ namespace Okey.Game
 
         Text Label(Transform parent,string value,float x,float y,float w,float h,int size,int rgb=White)
         {
-            var t=Rect(parent,x,y,w,h).gameObject.AddComponent<Text>();
+            var t=Rect(parent,x,y,w,h).gameObject.AddText();
             t.raycastTarget=false;
             t.font=font;
             t.fontSize=size;

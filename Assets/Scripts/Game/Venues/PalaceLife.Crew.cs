@@ -68,9 +68,9 @@ namespace Okey.Game
         void Hire(Worker w)
         {
             var job = w?.Job ?? StaffJob.Waiter;
-            int face = w == null ? 11 : Mathf.Abs(w.Data.face * 7 + w.Data.name.GetHashCode() % 97);
+            var (style, hair, face) = w == null ? (5, 0, 11) : OwnLife.Body(w.Data);
             int outfit = job is StaffJob.Guard or StaffJob.Eye or StaffJob.Host ? Cosmetics.BlackSuit : job == StaffJob.Manager ? 3 : Cosmetics.WhiteJacket;
-            var f = Folk.Create(palace.Live, new[] { 2, 7, 3, 0, 5, 1 }[face % 6], Cosmetics.Set(0, Cosmetics.Slot.Outfit, outfit), face);
+            var f = Folk.Create(palace.Live, style, Cosmetics.Set(Cosmetics.Set(0, Cosmetics.Slot.Outfit, outfit), Cosmetics.Slot.Hair, hair), face);
             if (f == null) return;
             Dress(f, job);
             var h = new Hand { W = new FolkWalker { Folk = f, Pace = 1.35f }, Worker = w };

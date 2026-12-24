@@ -164,7 +164,7 @@ namespace Okey.Game
                 yield return new WaitForSecondsRealtime(.5f);
                 yield return Shot("kulup_sandik");
                 long before = wallet.Cents;
-                foreach (var b in app.GetComponentsInChildren<Tap>()) if (b.Label && b.Label.text == "SANDIĞI AÇ") b.Press();
+                foreach (var b in app.GetComponentsInChildren<Tap>()) if (b.Label && b.Label.Said() == "SANDIĞI AÇ") b.Press();
                 yield return new WaitForSecondsRealtime(1.5f);
                 yield return Shot("kulup_sandik_acik");
                 Check(wallet.Cents > before && club.chest, $"sandık açıldı, para hareketi {(wallet.Cents - before) / 100m}");

@@ -48,7 +48,7 @@ namespace Okey.Game
             if (handScoreLabel) handScoreLabel.text = MyStatus(v);
             if (helpers) helpers.gameObject.SetActive(false);
             if (pauseModeLabel) pauseModeLabel.text = $"{GameTitle(v.game)}  •  {limit}";
-            if (pauseControls && !pauseControls.text.StartsWith("Kumar"))
+            if (pauseControls && !pauseControls.Said().StartsWith("Kumar"))
                 pauseControls.text = "Kumar masası  ·  Fareyle tıkla (Esc gerekmez)  ·  Alt basılı: etrafa bak  ·  Space: kuş bakışı\n" +
                     (v.game == RoomRules.Blackjack ? "1 Kart  ·  2 Dur  ·  3 İkiye katla  ·  4 Böl  ·  5 Dağıt\nBahis halkasına sol tık: fiş koy  ·  sağ tık: bahsi geri al\n"
                     : v.game == RoomRules.Poker ? "1 Pas  ·  2 Kontrol / Gör  ·  3 Artır  ·  4 Hepsi  ·  ←/→ artırma miktarı\n"

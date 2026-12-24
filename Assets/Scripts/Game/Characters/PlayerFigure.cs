@@ -221,7 +221,7 @@ namespace Okey.Game
             var glassCenter = local ? mouth : mouth - sip * new Vector3(0, .05f, -.03f);
             tea.Glass.localPosition = Vector3.Lerp(Tea.Rest, Vector3.Lerp(Hand, glassCenter, toMouth), teaLift);
             tea.Glass.localRotation = Quaternion.Slerp(Quaternion.identity, sip, teaLift * toMouth);
-            tea.Tick(state == PropState.TeaMouth, teaClink);
+            tea.Tick(state == PropState.TeaMouth, teaClink, local);
 
             var cigMouth = local ? Eye + Board.CameraLift + ClampedMouthGaze * new Vector3(-.05f, -.11f, .27f) : mouth;
             var cigHand = new Vector3(-.30f, 1.15f, -1.30f);
@@ -286,7 +286,7 @@ namespace Okey.Game
                 glass.localPosition = Vector3.Lerp(glass.localPosition, Tea.Rest, t);
                 glass.localRotation = Quaternion.Slerp(glass.localRotation, Quaternion.identity, t);
             }
-            tea.Tick(drinking, teaClink);
+            tea.Tick(drinking, teaClink, local);
 
             if (state != PropState.Rest) biteAt = -9;
             var treatHand = TreatHand(Time.deltaTime);

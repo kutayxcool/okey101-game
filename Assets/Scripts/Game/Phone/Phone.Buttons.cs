@@ -191,6 +191,7 @@ namespace Okey.Game
             Row("Rehber", Numbers);
             Row(S.Unread > 0 ? $"Mesajlar ({S.Unread})" : "Mesajlar", Mail);
             Row("Banka", () => Dial("Banka", PhoneTalk.Bank));
+            Row("Yemek söyle", () => Dial("Kapıda", PhoneTalk.Courier));
             Row("Taksi çağır", () => Dial("Taksi", PhoneTalk.Taxi));
             Row("Yılan oyunu", Snaking);
             Row("Akıllı telefon al", () => Dial("Telefoncu", PhoneTalk.Contacts().Find(c => c.Name == "Telefoncu").Call));

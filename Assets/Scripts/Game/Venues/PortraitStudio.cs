@@ -9,10 +9,16 @@ namespace Okey.Game
 
         internal static Texture2D Shoot(int face, int w, int h)
         {
+            var (style, look) = OwnLife.Looks(face);
+            return Shoot(style, look, face, w, h, true);
+        }
+
+        /// <summary>sepia: duvardaki eski fotoğraf; değilse renkli vesikalık.</summary>
+        internal static Texture2D Shoot(int style, int look, int seed, int w, int h, bool sepia)
+        {
             var root = new GameObject("Portre stüdyosu").transform;
             root.position = new Vector3(400, -330, 60);
-            var (style, look) = OwnLife.Looks(face);
-            var f = Folk.Create(root, style, look, face);
+            var f = Folk.Create(root, style, look, seed);
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, true) { name = "Portre", wrapMode = TextureWrapMode.Clamp, anisoLevel = 4 };
             if (f == null) { Object.DestroyImmediate(root.gameObject); return tex; }
             f.Frame.localRotation = Quaternion.Euler(0, 16, 0);
@@ -34,7 +40,7 @@ namespace Okey.Game
             cam.transform.SetParent(root, false);
             cam.enabled = false;
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(.30f, .30f, .30f);
+            cam.backgroundColor = sepia ? new Color(.30f, .30f, .30f) : new Color(.46f, .54f, .52f);
             cam.cullingMask = 1 << Layer;
             cam.fieldOfView = 20;
             cam.nearClipPlane = .05f;
@@ -63,6 +69,7 @@ namespace Okey.Game
             RenderTexture.ReleaseTemporary(target);
             RenderTexture.ReleaseTemporary(small);
             Object.DestroyImmediate(root.gameObject);
+            if (!sepia) { tex.Apply(true, true); return tex; }
             // Sıcak siyah beyaz, köşelere doğru hafif karanlık.
             var px = tex.GetPixels();
             for (int i = 0; i < px.Length; i++)

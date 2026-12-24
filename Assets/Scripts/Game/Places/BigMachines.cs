@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Okey.Core.Career;
 using Okey.Core.Casino;
 using UnityEngine;
+using Okey.Core;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using static Okey.Game.Shapes;
@@ -830,7 +831,7 @@ namespace Okey.Game
 
         protected override void Display()
         {
-            for (int s = 0; s < 4; s++) if (boards[s]) boards[s].text = $"JETON  {Num(Bet)}\nKAZANÇ  {Coin(LastWin)}";
+            for (int s = 0; s < 4; s++) if (boards[s]) boards[s].text = Lang.T($"JETON  {Num(Bet)}\nKAZANÇ  {Coin(LastWin)}");
         }
 
         protected override IEnumerator Round(int bet)

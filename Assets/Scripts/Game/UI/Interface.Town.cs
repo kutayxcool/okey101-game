@@ -140,7 +140,7 @@ namespace Okey.Game
             if (!TownLife.On) return;
             townChip = Surface(careerRoot, 0, 0, 262, 28, HudGlass, radius: 10, rimHex: HudRim, gradient: .04f);
             townChip.anchorMin = townChip.anchorMax = townChip.pivot = new Vector2(0, 1);
-            townChip.anchoredPosition = new Vector2(14, -147);
+            townChip.anchoredPosition = new Vector2(14, -177);
             townChipText = Label(townChip, "", 4, 0, 12, 240, HudText, 24, FontStyle.Bold);
             townChipText.alignment = TextAnchor.MiddleLeft;
             var shade = Box(careerRoot, 0, 0, 0, 0, "04060B");

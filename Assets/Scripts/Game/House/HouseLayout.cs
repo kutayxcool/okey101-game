@@ -29,6 +29,7 @@ namespace Okey.Game
         public readonly List<HouseSpot> Seats = new(), Beds = new();
         public Transform FridgeDoor, TvBody, TvScreen, CeilingRoot;
         public Light FridgeLight;
+        public Transform Tap; // mutfak musluğu
         public Vector2 TvScreenSize;
         public readonly List<Transform> FridgeBeers = new(), CabinetDoors = new(),
             Drawers = new(), RoomDoors = new();

@@ -68,6 +68,7 @@ namespace Okey.Game
             }
             if (SceneAudit.Enabled) SceneAudit.Run(root);
             StaticBatchingUtility.Combine(statik.gameObject);
+            StreetEnds.Build(world, lights);
             KiraathanePeople.Build(world.Find("Kıraathane canlı"), d); // hareketli, birleştirmenin dışında
         }
 
@@ -166,9 +167,6 @@ namespace Okey.Game
             Building(s, "Ev", new(-6.1f, 0, -45), -90, 10, 12, 2, 0xd7b46f, r);
             for (int i = 1; i < 3; i++)
                 Shops[i] = Building(s, "Apartman", new(-6.1f, 0, Lots[i].z), -90, Lots[i].width, 12, Lots[i].floors, Lots[i].color, new System.Random(33 + i), Ground.Shop);
-            // Sokağın iki ucunu kapatan binalar.
-            Building(s, "Apartman", new(-12, 0, 18), 180, 36, 10, 4, 0xb9a894, r);
-            Building(s, "Apartman", new(-18.05f, 0, -82), 0, 23.9f, 10, 5, 0xc2b59b, r); // sokağın sonu; doğu sırasının içine taşmaz
         }
 
         // ---------- Arka bahçeler ve arka sokağın binaları: yalnız üst kat pencerelerinden görünür ----------
@@ -272,7 +270,6 @@ namespace Okey.Game
         {
             Building(s, "Apartman", new(-40, 0, -44), 180, 20, 10, 3, 0xd9b1a3, r);
             Building(s, "Ev", new(-36, 0, -54), 0, 18, 10, 3, 0xcfb79a, r);
-            Building(s, "Apartman", new(-50, 0, -49), 90, 14, 10, 4, 0xbcb4a6, r);
         }
 
         // ---------- Lambalar, ağaçlar, direkler, arabalar, çöp ----------

@@ -158,6 +158,19 @@ namespace Okey.Core.Career
             "Hasan", "Yusuf", "Kemal", "Orhan", "İsmail", "Recep", "Selim", "Ferit", "Tahsin", "Nuri", "Cevat", "Bekir", "Halis", "Sadık", "Ramazan",
             "Adem", "Veli", "Şaban", "Turgut", "İlyas", "Metin", "Cengiz", "Erdal", "Zeki", "Bayram", "Suat", "Hikmet", "Rıfat", "Osman", "Levent"
         };
+        // Çıraklıktan başlayan işlerde gençler çalışır; aşçı, ocakçı, müdür ve ağırlayan daha yaşlıdır.
+        static readonly string[] lads = { "Efe", "Mert", "Kaan", "Emre", "Berk", "Arda", "Umut", "Eren", "Burak", "Can", "Onur", "Deniz", "Tolga", "Yiğit", "Serkan" };
+        static readonly string[] girls = { "Elif", "Zeynep", "Ece", "Derya", "Buse", "Melis", "İrem", "Selin", "Gizem", "Aslı" };
+        public static bool Senior(StaffJob job) => job is StaffJob.Hearth or StaffJob.Cook or StaffJob.Manager or StaffJob.Host;
+        /// <summary>Çalışan kadın mı? Modeli adından seçilir.</summary>
+        public static bool Girl(string name) => System.Array.Exists(girls, g => name.StartsWith(g + " ", System.StringComparison.Ordinal));
+        internal static string FirstName(StaffJob job, System.Random luck)
+        {
+            if (Senior(job)) return Names[luck.Next(Names.Length)];
+            int n = luck.Next(lads.Length + girls.Length);
+            return n < lads.Length ? lads[n] : girls[n - lads.Length];
+        }
+
         internal static readonly string[] Surnames =
         {
             "Demirel", "Kaplan", "Yıldız", "Şahin", "Korkmaz", "Aydın", "Öztürk", "Polat", "Kılıç", "Aslan", "Doğan", "Koç", "Kurt", "Çelik", "Acar",

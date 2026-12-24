@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Okey.Core.Career;
 using UnityEngine;
+using Okey.Core;
 using static Okey.Game.HouseRoom;
 using static Okey.Game.PlaceKit;
 using static Okey.Game.Shapes;
@@ -196,7 +197,7 @@ namespace Okey.Game
             foreach (var d in V.Post.drops) if (d.step is (int)DropStep.Asked or (int)DropStep.Packing) n++;
             var next = V.NextDrop;
             string text = next == null ? n == 0 ? "" : "hazırlanıyor" : $"{Short(V.Doors[next.door].Name)}\n{Mathf.Max(0, Mathf.CeilToInt(next.until - V.D.clock))} dk";
-            if (slip.text != text) slip.text = text;
+            if (slip.text != (text = Lang.T(text))) slip.text = text;
             if (n == shownBags) return;
             shownBags = n;
             for (int i = bags.childCount - 1; i >= 0; i--) Destroy(bags.GetChild(i).gameObject);
@@ -253,9 +254,8 @@ namespace Okey.Game
 
         void Hire(Worker w, int slot)
         {
-            int face = Mathf.Abs(w.Data.face * 7 + w.Data.name.GetHashCode() % 97);
-            int style = new[] { 3, 5, 0, 7, 1 }[face % 5];
-            var folk = Folk.Create(shop.Live, style, Cosmetics.Set(0, Cosmetics.Slot.Outfit, 1 + face % 3), face);
+            var (style, hair, face) = OwnLife.Body(w.Data);
+            var folk = Folk.Create(shop.Live, style, Cosmetics.Set(Cosmetics.Set(0, Cosmetics.Slot.Outfit, 1 + face % 3), Cosmetics.Slot.Hair, hair), face);
             if (folk == null) return;
             Park(slot);
             var r = new Rider { Worker = w, W = new FolkWalker { Folk = folk, Pace = 2.1f }, Bike = parked[slot], Slot = slot };

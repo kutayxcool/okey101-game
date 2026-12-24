@@ -130,7 +130,7 @@ namespace Okey.Game
         internal static Text Txt(Transform parent, string text, float x, float y, float w, float h, int size, Color color,
             TextAnchor align = TextAnchor.MiddleCenter, bool heavy = false, bool fit = true)
         {
-            var t = Node(parent, x, y, w, h, "Yazı").gameObject.AddComponent<Text>();
+            var t = Node(parent, x, y, w, h, "Yazı").gameObject.AddText();
             t.font = Face(heavy);
             t.text = text;
             t.fontSize = size;
@@ -498,9 +498,10 @@ namespace Okey.Game
                 sheet.Begin();
                 if (!string.IsNullOrEmpty(value))
                 {
-                    float size = Size, w = Digits.Width(value, size);
+                    string said = Okey.Core.Lang.T(value); // İngilizcede binlik ayracı virgüldür
+                    float size = Size, w = Digits.Width(said, size);
                     if (Room > 0 && w > Room) size *= Room / w;
-                    Digits.Draw(sheet, value, 0, 0, size, Tint, Align);
+                    Digits.Draw(sheet, said, 0, 0, size, Tint, Align);
                 }
                 sheet.End();
             }

@@ -32,7 +32,7 @@ namespace Okey.Game
             root.anchorMax = Vector2.one;
             Text Label(Transform parent, string value, float y, int size, float width)
             {
-                var label = Rect(parent,"Yazı",width,46,y).gameObject.AddComponent<Text>();
+                var label = Rect(parent,"Yazı",width,46,y).gameObject.AddText();
                 label.font = ui.UiFont;
                 label.fontSize = size;
                 label.alignment = TextAnchor.MiddleCenter;

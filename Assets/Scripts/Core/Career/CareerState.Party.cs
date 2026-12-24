@@ -11,7 +11,7 @@ namespace Okey.Core.Career
         public static int[] SideGames(CareerVenue venue) => venue switch
         {
             CareerVenue.Cicek => new[] { RoomRules.Tombala, RoomRules.KizmaBirader, RoomRules.Blof },
-            CareerVenue.Beylerbeyi => new[] { RoomRules.Tombala, RoomRules.Blof, RoomRules.BilekGuresi, RoomRules.AmiralBatti },
+            CareerVenue.Beylerbeyi => new[] { RoomRules.Satranc, RoomRules.Dama, RoomRules.BilekGuresi, RoomRules.AmiralBatti, RoomRules.Tombala, RoomRules.Blof },
             _ => new int[0]
         };
 

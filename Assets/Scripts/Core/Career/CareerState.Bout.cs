@@ -2,8 +2,8 @@ using System;
 
 namespace Okey.Core.Career
 {
-    /// <summary>Sıradan bahis masası olmayan maçlar: şehir şampiyonası, koğuştaki okey ve rakip patronla düello.</summary>
-    public enum Bout { None, Title, Cell, Duel }
+    /// <summary>Sıradan bahis masası olmayan maçlar: şehir şampiyonası, koğuştaki okey, rakip patronla düello ve salonun hafta sonu turnuvası.</summary>
+    public enum Bout { None, Title, Cell, Duel, Open }
 
     // Özel maçlara oturmak. Şampiyona ve koğuş maçında bahis yoktur; masaya konan jeton geri döner. Düelloda ortadaki para gerçektir.
     public sealed partial class CareerState
@@ -11,19 +11,20 @@ namespace Okey.Core.Career
         /// <summary>Oturulan özel maç; sıradan masada None.</summary>
         public Bout Bouting { get; private set; }
 
-        public int BoutGame(Bout b) => b switch { Bout.Title => City.game, Bout.Cell => RoomRules.Okey, Bout.Duel => RoomRules.Tavla, _ => RoomRules.Okey };
+        public int BoutGame(Bout b) => b switch { Bout.Title => City.game, Bout.Cell => RoomRules.Okey, Bout.Duel => RoomRules.Tavla, Bout.Open => OpenGame, _ => RoomRules.Okey };
         public int BoutStake(Bout b) => b == Bout.Duel ? Rival.stake : CupToken;
         public int BoutMinutes(Bout b) => b == Bout.Duel ? Duration(RoomRules.Tavla) : CupMinutes(BoutGame(b));
 
         /// <summary>Rakibin gücü: turlar ilerledikçe artar, finalde bile yenilebilir kalır.</summary>
-        public int BoutSkill(Bout b) => b == Bout.Title ? Math.Min(4, 1 + City.round) : 2;
+        public int BoutSkill(Bout b) => b == Bout.Title ? Math.Min(4, 1 + City.round) : b == Bout.Open ? OpenSkill : 2;
 
-        public string BoutRival(Bout b) => b switch { Bout.Title => TitleRival, Bout.Cell => CellMates.All[0].Name, Bout.Duel => RivalName, _ => "" };
+        public string BoutRival(Bout b) => b switch { Bout.Title => TitleRival, Bout.Cell => CellMates.All[0].Name, Bout.Duel => RivalName, Bout.Open => OpenRival, _ => "" };
 
         public RoomRules BoutRules(Bout b)
         {
             var r = CupRules(BoutGame(b), BoutSkill(b));
             r.Stake = BoutStake(b);
+            if (b == Bout.Open) r.Skill = Math.Min(4, BoutSkill(b));
             return r;
         }
 
@@ -34,6 +35,7 @@ namespace Okey.Core.Career
                 Bout.Title => TitleReady ? null : !City.begun ? "Şampiyona daha başlamadı." : City.joined && City.mine < 0 ? "Bu şampiyonada elendin." : "Şu an sıra sende değil.",
                 Bout.Cell => !InCell ? "Koğuşta değilsin." : Data.minute + BoutMinutes(b) > DayEnd - 10 ? "Neredeyse sabah oldu, taşlar toplandı." : null,
                 Bout.Duel => Rival.stake <= 0 ? "Ortada bir meydan okuma yok." : Data.money < Rival.stake ? "Ortaya koyacak paran yok." : null,
+                Bout.Open => !OpenReady ? "Turnuvada sıra sende değil." : !IsOpen(CareerVenue.Salon) ? ClosedReason(CareerVenue.Salon) : null,
                 _ => "Böyle bir maç yok."
             };
             // Cebi boş olan da oynayabilsin: jeton yalnız masanın göstergesidir.
@@ -70,6 +72,7 @@ namespace Okey.Core.Career
             {
                 case Bout.Title: TitleResult(won); break;
                 case Bout.Cell: CellResult(won); break;
+                case Bout.Open: OpenResult(won); break;
                 case Bout.Duel:
                     if (net == 0 && !fled) Data.money += stake;
                     else

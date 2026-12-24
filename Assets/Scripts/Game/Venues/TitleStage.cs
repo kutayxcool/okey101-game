@@ -47,9 +47,10 @@ namespace Okey.Game
         internal static (int style, int outfit, int hair) LookOf(string name)
         {
             foreach (var r in CareerRegulars.All) if (r.Name == name) return (r.Style, r.Outfit, r.Hair);
+            if (Challengers.Named(name) is { } c) return (c.Style, c.Outfit, c.Hair);
             if (name == CareerState.RivalName) return (Parlak.Style, Parlak.Outfit, 0);
             int h = 17;
-            foreach (char c in name) h = (h * 31 + c) & 0xffff;
+            foreach (char k in name) h = (h * 31 + k) & 0xffff;
             foreach (string w in new[] { "Müjgan", "Nevin", "Gülsüm", "Mebrure" }) if (name.EndsWith(w)) return (2, h % 6, 1 + h % 5);
             return (h % 8, h / 8 % 6, 0);
         }
@@ -128,7 +129,7 @@ namespace Okey.Game
             if (now == shown) return;
             shown = now;
             foreach (var f in crowd) f.Frame.gameObject.SetActive(crowded);
-            game.text = RoomRules.GameNames[t.game].ToUpper(ScreenKit.Turkish);
+            game.text = Lang.T(RoomRules.GameNames[t.game].ToUpper(ScreenKit.Turkish));
             Names();
             Setting();
             bool mine = t.over && t.joined && t.place == 1;

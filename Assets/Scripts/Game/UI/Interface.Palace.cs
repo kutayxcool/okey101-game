@@ -20,7 +20,7 @@ namespace Okey.Game
                 houseCard = Surface(careerRoot, 0, 0, 286, 158, HudGlass, radius: 12, rimHex: HudRim, gradient: .04f);
                 houseCard.SetSiblingIndex(careerCard.GetSiblingIndex() + 1);
                 houseCard.anchorMin = houseCard.anchorMax = houseCard.pivot = new Vector2(0, 1);
-                houseCard.anchoredPosition = new Vector2(14, TownLife.On ? -182 : -150);
+                houseCard.anchoredPosition = new Vector2(14, TownLife.On ? -212 : -180);
                 Surface(houseCard, -139, 0, 3, 126, HudAccent, radius: 1, rimHex: null, gradient: 0f);
                 Text Line(float y, int size, string color, FontStyle style = FontStyle.Normal)
                 {

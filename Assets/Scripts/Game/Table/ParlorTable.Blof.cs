@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Okey.Core;
 using Okey.Core.Party;
 using static Okey.Game.Shapes;
 
@@ -69,7 +70,7 @@ namespace Okey.Game
             string text = "";
             if (blofRevealing) text = info.honest ? "Doğruymuş!" : "Yalan!";
             else if (i.rank > 0) text = $"{i.lastCount} tane {BlofGame.RankNames[i.rank]}";
-            centerText.text = text;
+            centerText.text = Lang.T(text);
             centerText.fontStyle = FontStyle.Bold;
             centerText.color = blofRevealing ? info.honest ? new Color(.72f, 1f, .75f) : new Color(1f, .36f, .28f) : new Color(1f, .96f, .8f);
             // Söylenen sayı oyuncuya doğru yatık durur, oturduğu yerden rahat okunur.

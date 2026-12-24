@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Okey.Core.Career;
 using UnityEngine;
+using Okey.Core;
 using static Okey.Game.Shapes;
 using static Okey.Game.HouseRoom;
 using static Okey.Game.PlaceKit;
@@ -621,7 +622,7 @@ namespace Okey.Game
             if (V.CupOn || V.CupPlanned) Say(V.CupPlanned ? "TURNUVA 20:00" : "TURNUVA SÜRÜYOR", Okey.Core.RoomRules.GameNames[V.D.cup.game] + (V.D.cup.fee > 0 ? $", {Interface.Cash(V.D.cup.fee)}" : ""));
             if (n == 0) { lines[1] = V.Name.Split(' ')[0].ToUpper(ScreenKit.Turkish); lines[2] = "Çay demli, oyun hazır"; }
             lines[4] = n == 4 ? "" : V.D.open ? "AÇIĞIZ" : "KAPALIYIZ";
-            for (int i = 0; i < 5; i++) if (notice[i].text != lines[i])
+            for (int i = 0; i < 5; i++) if (notice[i].text != (lines[i] = Lang.T(lines[i])))
             {
                 // Uzun satır panoya sığacak kadar küçülür.
                 notice[i].transform.localScale *= 1 / shrink[i];

@@ -83,6 +83,19 @@ namespace Okey.Game
         public int voiceMode = Mathf.Clamp(PlayerPrefs.GetInt("sesModu", 1), 0, 2);
         public float voiceVolume = Mathf.Clamp(PlayerPrefs.GetFloat("konusmaSeviyesi", 1f), 0, 1.5f);
         public string micDevice = PlayerPrefs.GetString("mikrofon", "");
+        // Dil: 0 Türkçe, 1 İngilizce. Kod Türkçe yazar, Lang gösterilirken çevirir.
+        public static readonly string[] Languages = { "Türkçe", "English" };
+        public int language = LangArgument >= 0 ? LangArgument : Mathf.Clamp(PlayerPrefs.GetInt("dil", 0), 0, 1);
+        // Deneme: “-okeyDil 1” dili kaydetmeden seçer.
+        static int LangArgument
+        {
+            get
+            {
+                var args = Environment.GetCommandLineArgs();
+                int at = Array.IndexOf(args, "-okeyDil");
+                return at >= 0 && at + 1 < args.Length && args[at + 1] == "1" ? 1 : -1;
+            }
+        }
         public ushort port = 7777;
         public string address = "127.0.0.1";
 
@@ -148,7 +161,9 @@ namespace Okey.Game
         {
             ApplyAudio();
             ApplyDisplay(false);
+            LangKit.Use(language == 1);
             if (!save) return;
+            if (LangArgument < 0) PlayerPrefs.SetInt("dil", language);
             PlayerPrefs.SetString("player", name);
             PlayerPrefs.SetInt("avatar", avatar);
             PlayerPrefs.SetInt("finishMove", finishMove);

@@ -124,21 +124,22 @@ namespace Okey.Game
             Stretch(careerRoot);
             careerRoot.gameObject.name = "Kariyer";
 
-            careerCard = Surface(careerRoot, 0, 0, 262, 128, HudGlass, radius: 12, rimHex: HudRim, gradient: .04f);
+            careerCard = Surface(careerRoot, 0, 0, 262, 158, HudGlass, radius: 12, rimHex: HudRim, gradient: .04f);
             careerCard.anchorMin = careerCard.anchorMax = careerCard.pivot = new Vector2(0, 1);
             careerCard.anchoredPosition = new Vector2(14, -14);
-            Surface(careerCard, -127, 0, 3, 102, HudAccent, radius: 1, rimHex: null, gradient: 0f);
+            Surface(careerCard, -127, 0, 3, 130, HudAccent, radius: 1, rimHex: null, gradient: 0f);
             Text Line(float y, int size, string color, float h, FontStyle style = FontStyle.Normal)
             {
                 var t = Label(careerCard, "", 4, y, size, 238, color, h, style);
                 t.alignment = TextAnchor.MiddleLeft;
                 return t;
             }
-            careerDay = Line(47, 14, HudAccent, 22, FontStyle.Bold);
-            careerMoney = Line(23, 22, Cream, 30, FontStyle.Bold);
-            careerDebt = Line(-2, 13, HudText, 22);
-            careerFame = Line(-24, 13, HudText, 22);
-            Line(-49, 11, HudMuted, 18).text = "T  ·  Telefon     Tab  ·  Defter     H  ·  Eve dön";
+            careerDay = Line(62, 14, HudAccent, 22, FontStyle.Bold);
+            careerMoney = Line(38, 22, Cream, 30, FontStyle.Bold);
+            careerDebt = Line(13, 13, HudText, 22);
+            careerFame = Line(-8, 13, HudText, 22);
+            BuildNeeds(-36);
+            Line(-64, 11, HudMuted, 18).text = "T · Telefon    Tab · Defter    C · Çanta    H · Ev";
 
             var shade = Box(careerRoot, 0, 0, 0, 0, "000000");
             Stretch(shade);
@@ -201,6 +202,7 @@ namespace Okey.Game
             careerDebt.text = s.Free ? "Borcun yok" : s.Owed == 0 ? "Bu haftanın borcu ödendi"
                 : s.Chips > 0 ? $"Nakit {Cash(s.Money)}  ·  Borç {Cash(s.Owed)}"
                 : $"Borç {Cash(s.Owed)}  ·  {(last ? "yarın sabah!" : s.DaysLeft + " gün kaldı")}";
+            ShowNeeds();
             careerDebt.color = ColorOf(s.Owed == 0 ? "9BE3B0" : last && s.Money + s.DailyIncome < s.Owed ? "FF9E94" : HudText);
         }
 
@@ -253,7 +255,7 @@ namespace Okey.Game
 
         internal void CloseCareerPage()
         {
-            careerBook = careerCheat = townOpen = false;
+            careerBook = careerCheat = townOpen = bagOpen = false;
             if (!careerPage) return;
             careerPage.gameObject.SetActive(false);
             UnityEngine.Object.Destroy(careerPage.gameObject);
@@ -314,7 +316,8 @@ namespace Okey.Game
             : minutes % 60 == 0 ? $"{minutes / 60} saat" : $"{minutes / 60} saat {minutes % 60} dakika";
 
         /// <param name="choice">Boş masada seçilen oyun; -1 masanın kendi oyunu.</param>
-        internal void CareerSitPanel(int table, int choice = -1)
+        /// <param name="friendly">Beceri masasını arkadaşlarla kurmak için bahis seçimi; değilse rakip merdiveni açılır.</param>
+        internal void CareerSitPanel(int table, int choice = -1, bool friendly = false)
         {
             var s = CareerMode.State;
             var spot = careerRunner.Tables[table];
@@ -322,6 +325,8 @@ namespace Okey.Game
             bool friends = TownLife.On && !TownLife.Current.Lost && spot.Regular < 0 && TownLife.Current.Friends.Any();
             int game = choice >= 0 ? choice : spot.Game, min = s.MinStakeAt(spot.Venue), asked = 0;
             if (RoomRules.IsCasinoGame(game)) { CareerCasinoPanel(table); return; }
+            bool skilled = spot.Regular < 0 && Challengers.Row(game) >= 0 && spot.Venue != CareerVenue.Ev;
+            if (skilled && !friendly) { LadderPage(table, game); return; }
             // Müdavim kendi oyununu ister; boş masada eğlence oyunlarından biri de açılabilir.
             var side = spot.Regular < 0 ? CareerState.SideGames(spot.Venue) : new int[0];
             float grow = side.Length > 0 ? 34 : 0;
@@ -332,7 +337,7 @@ namespace Okey.Game
             float y = 104 - grow;
             if (side.Length > 0)
             {
-                var all = new[] { spot.Game }.Concat(side).ToArray();
+                var all = new[] { spot.Game }.Concat(side).Distinct().ToArray();
                 float w = 540f / all.Length;
                 for (int i = 0; i < all.Length; i++)
                 {
@@ -353,7 +358,7 @@ namespace Okey.Game
             }
             var stakes = CareerStakes(game, spot.Variant).Split('\n');
             int skill = s.OpponentSkill(game, spot.Regular, rematch);
-            CareerLine(p, skill < 0 ? stakes[0] : $"{stakes[0]}  ·  rakip: {CareerState.SkillNames[skill].ToLower(Turkish)}", y, 23, 540, NotebookDeep, FontStyle.Bold);
+            CareerLine(p, skill < 0 || skilled ? stakes[0] : $"{stakes[0]}  ·  rakip: {CareerState.SkillNames[skill].ToLower(Turkish)}", y, 23, 540, NotebookDeep, FontStyle.Bold);
             CareerLine(p, stakes[1], y - 32, 22, 540);
             CareerLine(p, s.InTown ? $"Saat {s.Clock}, sen oynarken de işler" : $"Saat {s.Clock}, yaklaşık {CareerTime(s.TableMinutes(game))} sürer", y - 64, 22, 520, NotebookGreen);
             if (!ok)
@@ -369,7 +374,7 @@ namespace Okey.Game
                 : $"Maç bitmeden kalkarsan bahsin masada kalır, ünün {CareerState.FleePenalty} düşer.", y - 176, 19, 520, NotebookMuted);
             float foot = (regular ? -194 : -142) - grow;
             // Mutfak masasında yalnız oturulmaz.
-            if (spot.Venue != CareerVenue.Ev) Action(p, RoomRules.IsSportGame(game) ? "Oyna" : "Masaya Otur", foot, () =>
+            if (spot.Venue != CareerVenue.Ev && !skilled) Action(p, RoomRules.IsSportGame(game) ? "Oyna" : "Masaya Otur", foot, () =>
             {
                 int stake = app.casinoChip;
                 CloseCareerPage();
@@ -382,6 +387,7 @@ namespace Okey.Game
                     CloseCareerPage();
                     careerRunner.HostTable(table, stake, game);
                 }, x: 198, w: 186, bg: "B8893E", h: 44, fontSize: 17);
+            if (skilled) Action(p, "Rakiplere Dön", foot, () => CareerSitPanel(table, game), x: 14, w: 170, bg: Walnut, h: 44, fontSize: 17);
             Action(p, "Vazgeç", foot, CloseCareerPage, x: friends ? -156 : -96, w: friends ? 150 : 170, bg: Crimson, h: 44, fontSize: 17);
         }
 
@@ -428,6 +434,7 @@ namespace Okey.Game
                 Action(p, "Şimdi Olmaz", -132, CloseCareerPage, x: -96, w: 180, bg: Crimson, h: 44, fontSize: 17);
             }
             else Action(p, "Kapat", -132, CloseCareerPage, x: 20, w: 180, bg: Crimson, h: 44, fontSize: 17);
+            Action(p, "Ocaktan bir şey al", -84, () => CounterPage("Cemal Dayı'nın Ocağı", "Ne içersin evlat?", Dishes.TeaHouse, CareerCemal), x: 20, w: 220, bg: Walnut, h: 32, fontSize: 15);
         }
 
         // ---------- Otobüs durağı ----------
@@ -606,8 +613,8 @@ namespace Okey.Game
             if (!CareerMode.AtTable || s.Seated) yield break;
             HideCareerResult();
             var spot = careerRunner.Tables[careerRunner.Table];
-            int min = s.MinStakeAt(spot.Venue), max = (int)Math.Min(s.StakeCap(spot.Game), s.Money);
-            bool again = !careerRunner.CupTable && s.CanPlay(spot.Game, min, out why, spot.Venue);
+            int min = s.MinStakeAt(spot.Venue), max = (int)Math.Min(s.StakeCap(spot.Game), s.Money), level = careerRunner.Level;
+            bool again = !careerRunner.CupTable && (level >= 0 ? s.CanFace(careerRunner.Playing, level, out why, spot.Venue) : s.CanPlay(spot.Game, min, out why, spot.Venue));
             careerBar = Surface(careerRoot, 0, 0, 860, careerRunner.CupTable ? 54 : 108, "0C100EF4", radius: 14, rimHex: net > 0 ? "7CE6B8AA" : "F5C47866", shadow: true, gradient: .04f);
             careerBar.anchorMin = careerBar.anchorMax = careerBar.pivot = new Vector2(.5f, 0);
             careerBar.anchoredPosition = new Vector2(0, 12);
@@ -625,6 +632,13 @@ namespace Okey.Game
             {
                 Label(careerBar, app.Host ? $"Bahis aynı: {Cash(s.Data.lastStake)}" : "Yeni maçı masayı kuran başlatır.", -190, -20, 15, 440, HudText, 40, FontStyle.Bold);
                 if (app.Host && again && s.Money >= s.Data.lastStake) Action(careerBar, "Bir Maç Daha", -20, () => app.NewMatch(s.Data.lastStake), x: 144, w: 180, bg: Pine, h: 42, accentHex: null, fontSize: 16);
+            }
+            // Seviyeli rakibin bahsi sabittir, günde belli sayıda oynar.
+            else if (level >= 0)
+            {
+                var who = Challengers.Of(careerRunner.Playing, level);
+                Label(careerBar, again ? $"{who.Name}: bahis {Cash(s.Data.lastStake)}, bugün {s.FacesLeft(careerRunner.Playing, level)} maç daha" : why, -170, -20, 15, 500, again ? HudText : "FFC98A", 40, FontStyle.Bold);
+                if (again) Action(careerBar, "Bir Maç Daha", -20, () => app.NewMatch(s.Data.lastStake), x: 144, w: 180, bg: Pine, h: 42, accentHex: null, fontSize: 16);
             }
             // Yeni maçın bahsi burada değişir; masadan kalkmaya gerek yok.
             else if (again)

@@ -40,7 +40,7 @@ namespace Okey.Game
                 venueCard = Surface(careerRoot, 0, 0, 262, 206, HudGlass, radius: 12, rimHex: HudRim, gradient: .04f);
                 venueCard.SetSiblingIndex(careerCard.GetSiblingIndex() + 1);
                 venueCard.anchorMin = venueCard.anchorMax = venueCard.pivot = new Vector2(0, 1);
-                venueCard.anchoredPosition = new Vector2(14, TownLife.On ? -182 : -150);
+                venueCard.anchoredPosition = new Vector2(14, TownLife.On ? -212 : -180);
                 Surface(venueCard, -127, 45, 3, 90, HudAccent, radius: 1, rimHex: null, gradient: 0f);
                 Text Line(float y, int size, string color, float h, FontStyle style = FontStyle.Normal)
                 {

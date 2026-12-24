@@ -105,6 +105,7 @@ namespace Okey.Game
             if (part == "kogus") yield return CellTour();
             if (part == "sampiyona") yield return TitleTour();
             if (part == "rakip") yield return RivalTour();
+            if (part == "yeni") yield return Fresh();
             if (part == "meydan") yield return Cafe();
             if (part == "saray") yield return Saray();
             if (part == "telefon") yield return Runner.Phone.Parade(Shot, Check, folder, false);
@@ -719,7 +720,7 @@ namespace Okey.Game
             yield return Shot("70_hile");
             foreach (string name in new[] { "+1 milyon", "+500 ün", "+500 ün", "+500 ün" })
                 foreach (var b in Object.FindObjectsByType<UnityEngine.UI.Button>())
-                    if (b.GetComponentInChildren<UnityEngine.UI.Text>() is { } t && t.text == name) b.onClick.Invoke();
+                    if (b.GetComponentInChildren<UnityEngine.UI.Text>() is { } t && t.Said() == name) b.onClick.Invoke();
             yield return new WaitForSecondsRealtime(.4f);
             yield return Shot("71_hile_sonra");
             Check(s.Money == money + 1000000 && s.Fame == fame + 1500, $"para {money}→{s.Money}, ün {fame}→{s.Fame}");

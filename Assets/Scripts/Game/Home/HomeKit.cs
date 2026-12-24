@@ -568,7 +568,7 @@ namespace Okey.Game
 
         internal static void Build(Transform p, Vector3 at, HouseLayout d)
         {
-            var g = Root(p, "Musluk", at);
+            var g = d.Tap = Root(p, "Musluk", at);
             var worn = d.Worn(CareerGoods.Plumbing, Root(g, "Paslı musluk"));
             Line(worn, new(0, .01f, -.24f), new(0, .39f, -.24f), .035f, 0x5b4a3c);
             Line(worn, new(0, .39f, -.24f), new(0, .36f, 0), .035f, 0x5b4a3c);

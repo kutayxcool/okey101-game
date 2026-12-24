@@ -136,7 +136,12 @@ namespace Okey.Game
         }
 
         float Speed => SweepSpeed[Mathf.Clamp(info.level, 0, SweepSpeed.Length - 1)];
-        float BarAt() => Mathf.PingPong((Time.time - sweepFrom) * Speed, 2 * SweepRange) - SweepRange;
+        // İçki çubuğu da titretir.
+        float BarAt()
+        {
+            float at = Mathf.PingPong((Time.time - sweepFrom) * Speed, 2 * SweepRange) - SweepRange, reel = CareerNeeds.Reel;
+            return reel < .02f ? at : Mathf.Clamp(at + (Mathf.Sin(Time.time * 7.3f) * 16 + Mathf.Sin(Time.time * 17.9f) * 9) * reel, -SweepRange, SweepRange);
+        }
 
         void TickDart(float dt)
         {

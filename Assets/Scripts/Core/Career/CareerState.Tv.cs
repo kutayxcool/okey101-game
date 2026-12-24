@@ -123,7 +123,7 @@ namespace Okey.Core.Career
             new("Bir yılda kaç hafta vardır?", "52", "48", "50", "54"),
             new("Dünya'nın uydusu hangisidir?", "Ay", "Titan", "Europa", "Phobos"),
             new("Işık saniyede yaklaşık kaç kilometre yol alır?", "300 bin", "30 bin", "3 milyon", "3 bin"),
-            new("Altının simgesi hangisidir?", "Au", "Ag", "Al", "At"),
+            new("Altının simgesi hangisidir?", "Au", "Ag", "Cu", "At"),
             new("Demirin simgesi hangisidir?", "Fe", "De", "Ir", "Dm"),
             new("Hangi gezegenin belirgin halkaları vardır?", "Satürn", "Mars", "Venüs", "Merkür"),
             new("Eyfel Kulesi hangi şehirdedir?", "Paris", "Roma", "Londra", "Viyana"),

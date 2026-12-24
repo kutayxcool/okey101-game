@@ -155,9 +155,14 @@ namespace Okey.Game
             received = Time.time;
         }
 
-        public void Tick(bool sipping, bool clinking = false)
+        /// <param name="own">Bu bilgisayarın oyuncusunun çayı: kariyerde yudum susuzluğu alır.</param>
+        public void Tick(bool sipping, bool clinking = false, bool own = false)
         {
-            if (sipping && !wasSipping) sipSource.PlayOneShot(sipClip);
+            if (sipping && !wasSipping)
+            {
+                sipSource.PlayOneShot(sipClip);
+                if (own && CareerMode.Active) CareerMode.State.SipTea();
+            }
             wasSipping = sipping;
             if (clinking)
             {

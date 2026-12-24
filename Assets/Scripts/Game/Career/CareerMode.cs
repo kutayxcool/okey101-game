@@ -153,7 +153,7 @@ namespace Okey.Game
         internal static bool AtRematch => AtTable && runner.AtRematch;
         /// <summary>Karşıya oturacak tanıdık kişi: müdavim, şampiyonadaki rakip, koğuşun ağası ya da rakip patron.</summary>
         internal static Chair GuestAtTable => !AtTable ? null : RegularAtTable >= 0 && CareerRegulars.All[RegularAtTable] is var who
-            ? new Chair { name = who.Name, avatar = who.Style, look = Cosmetics.Of(who) } : runner.BoutGuest;
+            ? new Chair { name = who.Name, avatar = who.Style, look = Cosmetics.Of(who) } : runner.BoutGuest ?? runner.ChallengerGuest;
         internal static bool Rematch(int stake) => runner.Rematch(stake);
 
         /// <summary>Bağlantı kapandı: menü yerine kıraathaneye dönülür.</summary>
@@ -189,6 +189,7 @@ namespace Okey.Game
         internal CareerDoor Door { get; private set; }
         internal CareerVenues Venues { get; private set; }
         internal Phone Phone { get; private set; }
+        internal CareerNeeds Needs { get; private set; }
         bool rematch; // masadaki maç müdavimin rövanşı
         internal Interface Ui => ui;
 
@@ -220,6 +221,8 @@ namespace Okey.Game
             Story.Init(this, layout);
             Door = gameObject.AddComponent<CareerDoor>();
             Door.Init(this, layout);
+            Needs = gameObject.AddComponent<CareerNeeds>();
+            Needs.Init(this, layout);
             Phone = gameObject.AddComponent<Phone>();
             Phone.Init(this);
             Venues = gameObject.AddComponent<CareerVenues>();
@@ -332,6 +335,7 @@ namespace Okey.Game
                 if (keys.tabKey.wasPressedThisFrame) ui.ToggleCareerBook();
                 if (keys.tKey.wasPressedThisFrame) { if (S.InCell) ui.Toast("Telefonun emanette. Sabah çıkarken geri verirler."); else Phone.Toggle(); }
                 if (keys.yKey.wasPressedThisFrame && TownLife.On) ui.ToggleTown();
+                if (keys.cKey.wasPressedThisFrame) { if (S.InCell) ui.Toast("Çantan emanette. Sabah çıkarken geri verirler."); else ui.ToggleBag(); }
                 if (keys.hKey.wasPressedThisFrame)
                 {
                     if (keys.ctrlKey.isPressed && keys.shiftKey.isPressed) ui.ToggleCareerCheat();
@@ -556,10 +560,32 @@ namespace Okey.Game
             }
             if (Story.Hamdi(keeper)) return;
             keeperLine = (keeperLine + 1) % KeeperLines.Length;
-            ui.Toast("Hamdi: " + KeeperLines[keeperLine]);
+            ui.CounterPage("Hamdi'nin Ocağı", KeeperLines[keeperLine], Dishes.TeaHouse);
         }
 
         // ---------- Masaya oturma ----------
+
+        internal int Level { get; private set; } = -1; // seviyeli rakiple oturulduysa seviyesi (Challengers)
+        internal int Playing => playing;
+
+        /// <summary>Beceri masasına seçilen rakiple oturur; bahis rakibin kendi bahsidir.</summary>
+        internal void Face(int table, int game, int level)
+        {
+            if (Busy || Table >= 0) return;
+            if (!S.CanFace(game, level, out var why, tables[table].Venue)) { ui.Toast(why); return; }
+            Level = level;
+            StartCoroutine(SitDown(table, game, Challengers.StakeOf(game, level)));
+        }
+
+        internal Chair ChallengerGuest
+        {
+            get
+            {
+                if (Level < 0) return null;
+                var c = Challengers.Of(playing, Level);
+                return new Chair { name = c.Name, avatar = c.Style, look = Cosmetics.Set(Cosmetics.Set(0, Cosmetics.Slot.Outfit, c.Outfit), Cosmetics.Slot.Hair, c.Hair) };
+            }
+        }
 
         int playing;                     // masada oynanan oyun: boş masada masanın kendi oyunundan başkası seçilebilir
 
@@ -593,7 +619,8 @@ namespace Okey.Game
 
         internal void SitBout(Bout b)
         {
-            int table = tables.FindIndex(t => t.Bout == b && t.Spot.gameObject.activeInHierarchy);
+            // Turnuva salonun kendi masasında oynanır, öbürlerinin ayrı masası vardır.
+            int table = b == Bout.Open ? tables.FindIndex(t => t.Venue == CareerVenue.Salon && t.Game == S.OpenGame && t.Variant == 0) : tables.FindIndex(t => t.Bout == b && t.Spot.gameObject.activeInHierarchy);
             if (Busy || Table >= 0 || table < 0) return;
             if (!S.CanSitBout(b, out var why)) { ui.Toast(why); return; }
             bout = b;
@@ -606,6 +633,7 @@ namespace Okey.Game
         {
             Bout.Title => $"{CareerState.TitleRounds[S.City.round]}\n{S.TitleRival} karşına oturdu…",
             Bout.Cell => "Dilaver Ağa taşları karıştırıyor…",
+            Bout.Open => $"{CareerState.OpenRounds[S.Cup.round]}\n{S.OpenRival} seni bekliyor…",
             _ => $"{CareerState.RivalName} zarları uzattı…\nOrtada {Interface.Cash(S.BoutStake(bout))} var."
         };
 
@@ -613,9 +641,11 @@ namespace Okey.Game
         string BoutLine(int net)
         {
             int round = S.City.round, stake = S.BoutStake(Bout.Duel);
-            string rival = S.TitleRival;
+            string rival = bout == Bout.Open ? S.OpenRival : S.TitleRival;
             return bout switch
             {
+                Bout.Open when net >= 0 => S.Cup.round == 2 ? "Turnuvanın birincisi sensin!" : $"Tur senin! Sırada {CareerState.OpenRounds[S.Cup.round + 1].ToLower(Turkish)} var",
+                Bout.Open => S.Cup.round == 2 ? $"Kupayı {rival} aldı" : $"{rival} seni eledi",
                 Bout.Title when net >= 0 => round == 3 ? "Şehrin şampiyonu sensin!" : $"Tur senin! Sırada {CareerState.TitleRounds[round + 1].ToLower(Turkish)} var",
                 Bout.Title => round == 3 ? $"Kupayı {rival} kaldırdı" : $"{rival} seni eledi",
                 Bout.Cell when net > 0 => S.CellHalf ? $"Dilaver Ağa sözünü tuttu: +{Interface.Cash(S.Cell.fine / 2)}" : S.Cell.wins == 1 ? "Nuri kulağına bir kaçış tüyosu fısıldadı" : "El senin, koğuş şenlendi",
@@ -634,7 +664,7 @@ namespace Okey.Game
                 {
                     Bout.Cell => (CellMates.All[0].Style, CellMates.All[0].Outfit, 0),
                     Bout.Duel => (Parlak.Style, Parlak.Outfit, 0),
-                    _ => TitleStage.LookOf(S.TitleRival)
+                    _ => TitleStage.LookOf(S.BoutRival(bout))
                 };
                 return new Chair { name = S.BoutRival(bout), avatar = style, look = Cosmetics.Set(Cosmetics.Set(0, Cosmetics.Slot.Outfit, outfit), Cosmetics.Slot.Hair, hair) };
             }
@@ -832,7 +862,8 @@ namespace Okey.Game
             else
             {
                 rematch = IsRematch(spot, stake);
-                S.Sit(game, stake, spot.Venue);
+                if (Level < 0) S.Sit(game, stake, spot.Venue);
+                else if (!S.Face(game, Level, spot.Venue)) Level = -1;
             }
             CareerMode.Save();
             Table = table;
@@ -846,6 +877,7 @@ namespace Okey.Game
             while (Table >= 0 && app.board == null) yield return null;
             if (Table >= 0) yield return new WaitForSecondsRealtime(.35f);
             if (Table >= 0) Say(r => rematch ? r.Rematch : r.Greeting);
+            if (Table >= 0 && Level >= 0) ui.Toast($"{Challengers.Of(game, Level).Name}: {Challengers.Of(game, Level).Hello}");
             yield return ui.CareerFade(0, .5f);
             busy = false;
         }
@@ -981,9 +1013,10 @@ namespace Okey.Game
             if (S.Seated || CupTable) return false;
             var spot = tables[Table];
             rematch = IsRematch(spot, stake);
-            if (!S.Sit(playing, stake, spot.Venue))
+            if (Level >= 0 ? !S.Face(playing, Level, spot.Venue) : !S.Sit(playing, stake, spot.Venue))
             {
-                S.CanPlay(playing, stake, out var why, spot.Venue);
+                string why;
+                if (Level >= 0) S.CanFace(playing, Level, out why, spot.Venue); else S.CanPlay(playing, stake, out why, spot.Venue);
                 ui.Toast(why);
                 return false;
             }
@@ -1010,7 +1043,7 @@ namespace Okey.Game
             {
                 if (started)
                 {
-                    if (cup != null || bout == Bout.Title) CupLine = "Maçı bırakıp kalktın, hükmen elendin.";
+                    if (cup != null || bout is Bout.Title or Bout.Open) CupLine = "Maçı bırakıp kalktın, hükmen elendin.";
                     else if (bout == Bout.Duel) CupLine = $"Masadan kaçtın; {Interface.Cash(stake)} Kâzım'da kaldı.";
                     else if (bout == Bout.Cell) CupLine = "Eli yarım bıraktın, ağa başını salladı.";
                     S.Forfeit();
@@ -1020,6 +1053,7 @@ namespace Okey.Game
             }
             if (Table >= 0 && away) tables[Table].Clear?.Invoke(false);
             Table = -1;
+            Level = -1;
             if (TownLife.On)
             {
                 TownLife.Current.Seated(false);
@@ -1034,6 +1068,7 @@ namespace Okey.Game
             if (!busy) StartCoroutine(Open());
             if (CupTable)
             {
+                if (bout == Bout.Open) StartCoroutine(Bracket());
                 if (bout == Bout.Title) TitleTurned?.Invoke();
                 cup = null;
                 bout = Bout.None;
@@ -1042,6 +1077,37 @@ namespace Okey.Game
             }
             else if (casino) { if (account != null) ui.Toast(account); }
             else if (stake > 0 && started) ui.Toast($"Maç bitmeden kalktın; {Interface.Cash(stake)} bahis masada kaldı, ünün {CareerState.FleePenalty} düştü.");
+        }
+
+        // Turnuva maçından dönünce tablo kendiliğinden açılır.
+        IEnumerator Bracket()
+        {
+            yield return new WaitForSecondsRealtime(1.2f);
+            if (!Busy && Table < 0 && !HouseHud.Paused && S.OpenToday) ui.OpenPage();
+        }
+
+        /// <summary>Açlıktan bayılan ya da içkiden sızan evinde kendine gelir.</summary>
+        internal IEnumerator Collapse(Trouble t)
+        {
+            busy = true;
+            Phone.Close(true);
+            ClosePc();
+            ui.CloseCareerPage();
+            HouseHud.SetPrompt("");
+            HouseInteraction.Instance?.Stand();
+            HouseVices.Current?.PutAway();
+            yield return ui.CareerFade(1, 1.4f, t == Trouble.Faint ? "Gözlerin karardı, dizlerin çözüldü…\nAcilde serum takıyorlar." : "Son yudum fazla geldi…\nGerisini hatırlamıyorsun.");
+            int cost = S.Recover(t);
+            if (Visiting) TownLife.Current.VisitOver();
+            places.Enter(CareerPlace.Home, true);
+            CareerMode.Save();
+            sky.Snap(S.Data.minute);
+            Refresh();
+            Debug.Log($"OKEY kariyer {t} para={S.Money} saat={S.Clock}");
+            yield return new WaitForSecondsRealtime(1.6f);
+            yield return ui.CareerFade(0, 1.2f);
+            busy = false;
+            ui.Toast(t == Trouble.Faint ? $"Evindesin, saat {S.Clock}. Acil servis {Interface.Cash(cost)} tuttu. Bir şeyler ye." : $"Yatağında uyandın, saat {S.Clock}. Cebinden {Interface.Cash(cost)} eksilmiş.");
         }
 
         IEnumerator Open()

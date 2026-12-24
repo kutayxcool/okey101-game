@@ -17,6 +17,8 @@ namespace Okey.Game
         public static bool Active => root != null;
         internal static Transform Root => root;
         internal static Camera Eye => camera;
+        /// <summary>Şu an çizen göz: gezinirken yürüyenin, masada oyunun kamerası.</summary>
+        internal static Camera View => camera && camera.isActiveAndEnabled ? camera : Bootstrap.Current.MainCamera;
         internal static float Far = 140; // bulunulan mekânın görüş uzaklığı
         static Color skyWas;
         public static HouseLayout Layout { get; private set; }

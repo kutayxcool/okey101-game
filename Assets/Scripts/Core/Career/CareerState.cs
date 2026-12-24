@@ -64,6 +64,9 @@ namespace Okey.Core.Career
         public TvData tv;                                  // televizyon: son kanal ve bilgi yarışması
         public int graceDay;                               // ortak mahalleye hafta ortasında gelenin atladığı ödeme sabahı
         public long escrow;                                // cevap bekleyen ortaklık teklifi için ayrılan para
+        public int[] faced, tamed;                         // seviyeli rakiplerle bugün oynanan ve kazanılan maçlar (Challengers sırası)
+        public OpenData open;                              // hafta sonu turnuvası
+        public NeedsData needs;                            // açlık, susuzluk, sarhoşluk, çanta ve siparişler
     }
 
     // Bir sabahın dökümü: ekrandaki "yeni gün" kartı bunu gösterir.
@@ -195,13 +198,14 @@ namespace Okey.Core.Career
 
         /// <summary>Satranç, dama, dart, bilardo, bilek güreşi ve Amiral Battı rakibinin gücü: boş masaya her gün başka biri oturur, müdavim rövanşa çalışıp gelir.</summary>
         public int OpponentSkill(int game, int regular, bool asRematch) =>
-            !RoomRules.HasSkill(game) ? -1 : regular >= 0 ? asRematch ? 4 : 3 : (Data.day * 5 + 1) % 3;
+            !RoomRules.HasSkill(game) ? -1 : facing >= 0 ? Challengers.Skills[facing % Challengers.Levels] : regular >= 0 ? asRematch ? 4 : 3 : (Data.day * 5 + 1) % 3;
 
         /// <summary>Bu bahisle masaya oturulabilir mi? Oturulamıyorsa sebebini söyler.</summary>
-        public bool CanPlay(int game, int stake, out string reason, CareerVenue venue = CareerVenue.Cicek)
+        /// <param name="floor">Kişinin kendi bahsi mekânın en küçüğünden düşükse o geçer (seviyeli rakipler).</param>
+        public bool CanPlay(int game, int stake, out string reason, CareerVenue venue = CareerVenue.Cicek, int floor = int.MaxValue)
         {
             reason = null;
-            int min = MinStakeAt(venue), cap = StakeCap(game);
+            int min = Math.Min(floor, MinStakeAt(venue)), cap = StakeCap(game);
             if (!Running) reason = "Kariyer bitti.";
             else if (Seated) reason = "Zaten bir masadasın.";
             else if (!Offers(venue, game)) reason = "Bu oyun burada oynanmıyor.";
@@ -218,9 +222,9 @@ namespace Okey.Core.Career
         /// Masaya oturur: bahis cepten çıkar, oyunun süresi saate eklenir. Oyun yarıda bırakılırsa
         /// (ya da uygulama kapanırsa) bahis geri gelmez.
         /// </summary>
-        public bool Sit(int game, int stake, CareerVenue venue = CareerVenue.Cicek)
+        public bool Sit(int game, int stake, CareerVenue venue = CareerVenue.Cicek, int floor = int.MaxValue)
         {
-            if (!CanPlay(game, stake, out _, venue)) return false;
+            if (!CanPlay(game, stake, out _, venue, floor)) return false;
             Data.money -= stake;
             Data.pendingStake = stake;
             Data.lastStake = stake;
@@ -258,6 +262,7 @@ namespace Okey.Core.Career
             }
             Data.money = Math.Max(0, Data.money + stake + (long)net);
             Data.pendingStake = 0;
+            int first = FaceOver(net > 0);
             if (net > 0)
             {
                 Data.wins++;
@@ -270,7 +275,7 @@ namespace Okey.Core.Career
             else Data.lost -= net;
             PayNight(stake, net);
             Note(net > 0 ? "Masa kazancı" : net < 0 ? "Masa kaybı" : "Masa");
-            return CountFame(stake, net);
+            return first + CountFame(stake, net);
         }
 
         CareerVenue seat;                  // oturulan masanın yeri (yarım kalan maç zaten kaybedilir, kayda yazılmaz)
@@ -289,6 +294,7 @@ namespace Okey.Core.Career
                 CupOver(false);
                 return;
             }
+            FaceOver(false);
             Data.lost += Data.pendingStake;
             Data.pendingStake = 0;
             Note("Yarım kalan masa");
@@ -301,6 +307,7 @@ namespace Okey.Core.Career
         {
             if (!Seated) return;
             if (Bouting != Bout.None) { UndoBout(); return; }
+            Unface();
             int took = CupSeat != null ? CupMinutes(game) : TableMinutes(game);
             CupSeat?.CupSit(false);
             CupSeat = null;
@@ -361,6 +368,9 @@ namespace Okey.Core.Career
             PlanKnock();
             TitleMorning();
             RivalMorning();
+            OpenMorning();
+            NeedsMorning();
+            Data.faced = null;
             Data.diceToday = Data.casinoToday = 0;
             AtCasino = false;
             int fame = HomeFame + (Has(Skill.Known) ? KnownFame : 0);

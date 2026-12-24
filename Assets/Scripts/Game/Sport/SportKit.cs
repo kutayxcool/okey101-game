@@ -488,8 +488,9 @@ namespace Okey.Game
             Soft(g, P(0, 0, -thick - .012f), P(2 * s, 2 * s, .024f), .006f, Finish(0x15110e, .2f));
             foreach (int k in new[] { -1, 1 })
             {
-                Soft(g, P(k * s, 0, -.012f), P(.024f, 2 * s + .024f, .08f), .005f, wood);
-                Soft(g, P(0, k * s, -.012f), P(2 * s, .024f, .08f), .005f, wood);
+                // Yan ve üst tahtalar duvardaki mantara kadar iner; sırt duvarın önünde kalır, birbirine karışmaz.
+                Soft(g, P(k * s, 0, -.022f), P(.024f, 2 * s + .024f, .10f), .005f, wood);
+                Soft(g, P(0, k * s, -.022f), P(2 * s, .024f, .10f), .005f, wood);
                 // Açık kapak: içinde kara tahta.
                 var door = HouseRoom.Group(g, "Kapak", P(k * (s + .012f), 0, .028f), k * 28);
                 Soft(door, P(k * s / 2, 0, 0), P(s, 2 * s + .024f, .022f), .005f, wood);

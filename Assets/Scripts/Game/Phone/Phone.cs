@@ -414,6 +414,7 @@ namespace Okey.Game
                 n++;
             }
             Grid("i_alis", "Alışveriş", () => ShopApp(0));
+            Grid("i_kapida", "Kapıda", FoodApp, FoodNews ? -1 : 0);
             Grid("i_taksi", "Taksi", CabApp);
             Grid("i_harita", "Harita", () => MapApp());
             Grid("i_haber", "Haberler", NewsApp, S.Phone.newsDay < S.Data.day ? -1 : 0);

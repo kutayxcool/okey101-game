@@ -66,7 +66,7 @@ namespace Okey.Game
             var tm = t.gameObject.AddComponent<TextMesh>();
             tm.font = font;
             tm.GetComponent<MeshRenderer>().sharedMaterial = TableText(font);
-            tm.text = text;
+            tm.text = Lang.T(text);
             tm.fontSize = 64;
             tm.characterSize = .5f;
             tm.anchor = TextAnchor.MiddleCenter;
@@ -290,7 +290,7 @@ namespace Okey.Game
             else if (game == RoomRules.King && info.contract >= 0)
                 text = ContractName(info.contract) + (info.contract == 6 && info.trump >= 0 ? " " + Cards.SuitSymbols[info.trump] : "");
             else if (game == RoomRules.PisYedili && info.pendingDraw > 0) text = $"+{info.pendingDraw} kart!";
-            centerText.text = text;
+            centerText.text = Lang.T(text);
             centerText.transform.localPosition = Face * new Vector3(0, 0, game is RoomRules.PisYedili or RoomRules.Konken ? -.24f : -.58f) + new Vector3(0, Felt + .003f, 0);
             centerText.transform.localRotation = Face * Quaternion.Euler(90, 0, 0);
         }
