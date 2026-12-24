@@ -104,6 +104,7 @@ namespace Okey.Game
             if (part is 0 or 3) yield return Game(host, friend);
             if (part is 0 or 4) yield return Home(host, friend);
             if (part is 0 or 5) yield return Night(host, friend);
+            if (part == 6) yield return Abroad(host, friend);
 
             yield return Meet("bitti");
             if (host)
@@ -121,6 +122,25 @@ namespace Okey.Game
             Debug.Log($"OKEY mahalle denemesi bitti hata={errors}");
             yield return new WaitForSecondsRealtime(1);
             Application.Quit();
+        }
+
+        // ---------- Başka semtte buluşma ----------
+
+        static IEnumerator Abroad(bool host, int friend)
+        {
+            Runner.Travel(CareerPlace.Meydan);
+            yield return Until(() => S.Place == CareerPlace.Meydan && !Runner.Busy, "meydana varıldı");
+            Vector3 a = Meydan.Offset + new Vector3(-2, 1.62f, 27), b = Meydan.Offset + new Vector3(1.4f, 1.62f, 27);
+            var (mine, theirs) = host ? (a, b) : (b, a);
+            Stand(mine, theirs);
+            yield return Meet("meydan");
+            yield return new WaitForSecondsRealtime(1.5f);
+            var person = Town.Person(friend);
+            Check(person?.Shown == true, "arkadaş meydanda görünüyor");
+            float off = person == null ? 99 : Vector3.Distance(HouseMode.Root.InverseTransformPoint(person.HeadTop), theirs);
+            Check(off < .6f, $"arkadaş meydanda doğru yerde ({off:F2} m)");
+            yield return Shot("60_meydan");
+            yield return Meet("meydan_bitti");
         }
 
         // ---------- Sokakta buluşma, defter, havale ----------

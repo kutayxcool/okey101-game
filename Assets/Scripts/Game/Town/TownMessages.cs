@@ -60,10 +60,10 @@ namespace Okey.Game
         }
     }
 
-    /// <summary>Bir arkadaşın o anki yeri ve duruşu, 14 bayt.</summary>
+    /// <summary>Bir arkadaşın o anki yeri ve duruşu, 16 bayt.</summary>
     internal struct TownPose
     {
-        internal const int Size = 14;
+        internal const int Size = 16;
         internal const byte Sitting = 1, Lying = 2, Talking = 4, Table = 8, Phone = 16;
         public byte Member, Place, Flat, Flags;   // Flat: evin içindeyse sahibinin sırası + 1
         public Vector3 At;                        // ayağın yeri, ev kökünün uzayında
@@ -79,20 +79,28 @@ namespace Okey.Game
         }
         static float Get(byte[] b, int i) => (short)(b[i] | b[i + 1] << 8) / 100f;
 
+        // Yatay konum üç bayttır: semtler birbirinden kilometrelerce uzakta kurulu, iki bayt 327 metrede biter.
+        static void PutFar(byte[] b, int i, float metres)
+        {
+            int v = Mathf.Clamp(Mathf.RoundToInt(metres * 100), -0x7fffff, 0x7fffff);
+            (b[i], b[i + 1], b[i + 2]) = ((byte)v, (byte)(v >> 8), (byte)(v >> 16));
+        }
+        static float GetFar(byte[] b, int i) => ((b[i] | b[i + 1] << 8 | b[i + 2] << 16) << 8 >> 8) / 100f;
+
         internal void Write(byte[] b, int i)
         {
             (b[i], b[i + 1], b[i + 2], b[i + 3]) = (Member, Place, Flat, Flags);
-            Put(b, i + 4, At.x);
-            Put(b, i + 6, At.y);
-            Put(b, i + 8, At.z);
-            Put(b, i + 10, Mathf.DeltaAngle(0, Yaw));
-            Put(b, i + 12, Mathf.DeltaAngle(0, Pitch));
+            PutFar(b, i + 4, At.x);
+            Put(b, i + 7, At.y);
+            PutFar(b, i + 9, At.z);
+            Put(b, i + 12, Mathf.DeltaAngle(0, Yaw));
+            Put(b, i + 14, Mathf.DeltaAngle(0, Pitch));
         }
 
         internal static TownPose Read(byte[] b, int i) => new()
         {
             Member = b[i], Place = b[i + 1], Flat = b[i + 2], Flags = b[i + 3],
-            At = new Vector3(Get(b, i + 4), Get(b, i + 6), Get(b, i + 8)), Yaw = Get(b, i + 10), Pitch = Get(b, i + 12)
+            At = new Vector3(GetFar(b, i + 4), Get(b, i + 7), GetFar(b, i + 9)), Yaw = Get(b, i + 12), Pitch = Get(b, i + 14)
         };
 
         /// <summary>İkisi birbirini görebilir mi: aynı semtte, evdelerse aynı evde.</summary>
