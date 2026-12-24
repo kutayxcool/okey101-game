@@ -165,6 +165,7 @@ namespace Okey.Game
             site.Shop.Life.Redress();
             site.Service = OwnService.Begin(site.Shop, runner);
             site.Shop.Life.Soiled = site.Service.Dirty;
+            OwnPost.Begin(site.Shop, runner);
             if (site.Shop.Cafe) OwnDen.Begin(site.Shop, runner);
             if (site.Shop.Door) site.Shop.Plate.Snap(v.D.open);
             EnsureTable();
@@ -202,6 +203,7 @@ namespace Okey.Game
             site.Shop.Life.Rearrange();
             site.Service.Bind();
             if (site.Shop.TryGetComponent<OwnDen>(out var den)) den.Arrange();
+            if (site.Shop.TryGetComponent<OwnPost>(out var post)) post.Build();
         }
 
         // ---------- Her kare ----------
@@ -215,15 +217,17 @@ namespace Okey.Game
             foreach (var v in S.Venues) News(v);
             Supplies();
             var site = Here;
-            if (site == null) { Ui.VenueHud(null); return; }
+            if (site == null) { Ui.VenueHud(null); Ui.PostGuide(null); return; }
             if (site.House)
             {
                 Ui.VenueHud(site.V.Present && !CareerMode.AtTable && !runner.AtWork ? site.V : null);
+                Ui.PostGuide(null);
                 return;
             }
             site.Shop.Blackout(site.V.Dark);
             if (site.Shop.Plate) site.Shop.Plate.Show(site.V.D.open);
             ShopRadio.Of(site.Shop);
+            Ui.PostGuide(!CareerMode.AtTable && !runner.AtWork && site.Shop.TryGetComponent<OwnPost>(out var parcel) ? parcel.Guide() : null);
             Ui.VenueHud(site.V.Present && !CareerMode.AtTable && !runner.AtWork ? site.V : null);
         }
 
@@ -252,6 +256,12 @@ namespace Okey.Game
                         break;
                     case VenueNews.Star: if (v.Present) { ScreenSound.Play("kazan1", .5f); Ui.Toast(text); } break;
                     case VenueNews.Den: if (v.Present || amount == 3) Ui.Toast(text); break;
+                    case VenueNews.Post:
+                        // 0: telefon çaldı, 1: paket ulaştı, 2: arayan vazgeçti.
+                        if (amount == 0 && v.Present) { ScreenSound.Play("zil", .5f); Ui.Toast(text); }
+                        else if (amount == 2 && (v.Present || v.Couriers == 0)) { ScreenSound.Play("hata", .4f); Ui.Toast(text); }
+                        else if (amount == 1 && text != null && v.Present) Ui.Toast(text);
+                        break;
                     case VenueNews.House:
                         if (sites.TryGetValue(VenueKind.Kumarhane, out var house) && house.Work) house.Work.News(amount, text);
                         if (v.Present || amount is HouseNews.Robbery or HouseNews.Audit && S.Place == CareerPlace.Fener) Ui.Toast(text);

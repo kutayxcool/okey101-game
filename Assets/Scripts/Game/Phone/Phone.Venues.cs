@@ -162,6 +162,7 @@ namespace Okey.Game
                 Row("★", "C8941A", "Ünlü müdavimler", v.StarInside ? $"{VenueStars.All[v.StarTonight].Name} içeride!" : v.StarTonight >= 0 ? $"Bu akşam {VenueStars.All[v.StarTonight].Name}" : $"{StarCount(v)} / {VenueStars.All.Length} imzalı fotoğraf", () => StarsPage(v, again), v.StarTonight >= 0 ? green : null);
                 Row("♠", "5A1420", "Gizli kat", !v.HasDen ? "Kitaplığın arkasında bir merdiven boşluğu var" : v.DenShut ? "Mühürlü" : v.DenRuns ? $"{v.DenGuests} oyuncu, {v.DenServed} masa dönüyor" : v.D.denOn ? "Akşam sekizde açılır" : "Kapalı", () => DenPage(v, again), v.DenRuns ? green : v.DenShut ? red : null);
             }
+            Row("➤", "C8501E", "Paket servis", PostNote(v), () => PostPage(v, again), LatePosts(v) > 0 ? red : null);
             Row("₺", "2F9A4A", "Menü ve fiyatlar", PriceNote(v), () => MenuPage(v, again), v.PriceLevel > 1.25f ? red : null);
             Row("✉", "D89A1E", "Yorumlar", ReviewNote(v), () => ReviewsPage(v, again), v.FreshReviews > 0 ? amber : null);
             Row("☺", "C2557A", "İşçiler", d.staff.Count == 0 ? "Tek başınasın" : $"{d.staff.Count} / {v.MaxStaff} kişi, günlük {ScreenKit.Cash(v.DailyWages)}", () => StaffPage(v, again, false));

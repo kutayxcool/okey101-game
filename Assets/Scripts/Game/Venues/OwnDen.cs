@@ -218,9 +218,8 @@ namespace Okey.Game
                 for (int k = 0; k < 12; k++) c.Folk.Tick(.1f, 0);
                 c.Chips = Root(c.Mark, "Fişler");
                 c.Chips.localPosition = P(0, .772f, .52f);
-                int[] colors = { 0x7c1018, 0x1f3f7a, 0x14603c, 0x16161a, 0xb8892f };
                 for (int s = 0; s < 3; s++)
-                    for (int k = 0, high = 2 + rng.Next(8); k < high; k++) Disc(c.Chips, P(-.06f + s * .06f, .003f + k * .006f, s % 2 * .04f), .050f, .0054f, colors[(s + i) % 5]);
+                    for (int k = 0, high = 2 + rng.Next(8); k < high; k++) HouseArt.Put(c.Chips, HouseArt.Plain, HouseArt.Tone(HouseArt.Plain, s + i), P(-.06f + s * .06f, .003f + k * .006f, s % 2 * .04f), .050f, .0058f, k * 37 % 360);
                 Weld(c.Chips, 0);
                 done++;
             }

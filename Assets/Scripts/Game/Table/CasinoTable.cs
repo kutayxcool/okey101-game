@@ -106,7 +106,13 @@ namespace Okey.Game
             new(122, 58, 160, 255), new(28, 28, 30, 255), new(34, 120, 64, 255),
             new(32, 74, 168, 255), new(178, 34, 38, 255), new(226, 222, 214, 255)
         };
-        static readonly Material[] chipMats = new Material[Denoms.Length];
+        // Çipin yüzü salonun takımından gelir: kendi kumarhanemizde bizim logomuz ve renklerimiz, başka yerde değer renkleri.
+        static Material ChipCoat(int d)
+        {
+            var s = HouseArt.Here;
+            return HouseArt.Coat(s, CareerMode.Active && ReferenceEquals(s, HouseArt.Rich) || s.badge < 0 ? Rgb(DenomColors[d]) : d == 0 ? HouseArt.BackTones[s.backTone] : HouseArt.Tone(s, Denoms.Length - 1 - d));
+        }
+        static int Rgb(Color32 c) => c.r << 16 | c.g << 8 | c.b;
         // Rulette her oyuncunun fişi kendi rengindedir (değersiz renkli fiş); halıda kimin bahsi olduğu böyle anlaşılır.
         static readonly Color32[] SeatColors =
         {
@@ -114,7 +120,6 @@ namespace Okey.Game
             new(234, 120, 30, 255), new(124, 72, 184, 255), new(38, 170, 158, 255)
         };
         static readonly string[] SeatColorNames = { "mavi", "sarı", "pembe", "turuncu", "mor", "turkuaz" };
-        static readonly Material[] seatChipMats = new Material[SeatColors.Length];
         public static string SeatColorName(int seat) => SeatColorNames[((seat % SeatColorNames.Length) + SeatColorNames.Length) % SeatColorNames.Length];
         static Font font;
 
@@ -230,42 +235,6 @@ namespace Okey.Game
         {
             if (font) return;
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            for (int i = 0; i < Denoms.Length; i++)
-            {
-                var m = new Material(Bootstrap.Current.lit) { name = "Fiş " + Denoms[i] };
-                m.SetTexture("_BaseMap", ChipTexture(DenomColors[i]));
-                m.SetColor("_BaseColor", Color.white);
-                m.SetFloat("_Smoothness", .35f);
-                chipMats[i] = m;
-            }
-            for (int i = 0; i < SeatColors.Length; i++)
-            {
-                var m = new Material(Bootstrap.Current.lit) { name = "Renkli Fiş " + SeatColorNames[i] };
-                m.SetTexture("_BaseMap", ChipTexture(SeatColors[i]));
-                m.SetColor("_BaseColor", Color.white);
-                m.SetFloat("_Smoothness", .35f);
-                seatChipMats[i] = m;
-            }
-        }
-
-        // Silindirin yanına sarılan doku: ana renk üzerinde altı beyaz kenar şeridi.
-        static Texture2D ChipTexture(Color32 baseColor)
-        {
-            const int w = 96, h = 24;
-            var tex = new Texture2D(w, h, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear };
-            var px = new Color32[w * h];
-            bool light = baseColor.r > 200 && baseColor.g > 200;
-            var stripe = light ? new Color32(40, 70, 150, 255) : new Color32(240, 236, 226, 255);
-            for (int y = 0; y < h; y++)
-                for (int x = 0; x < w; x++)
-                {
-                    bool s = (x % 16) < 5;
-                    bool ring = Mathf.Abs(y - h / 2) > h / 2 - 3;
-                    px[y * w + x] = s && !ring ? stripe : baseColor;
-                }
-            tex.SetPixels32(px);
-            tex.Apply();
-            return tex;
         }
 
         static TextMesh Label(Transform parent, string text, Vector3 pos, float lineHeight, Color color, TextAnchor anchor = TextAnchor.MiddleCenter)
@@ -304,11 +273,12 @@ namespace Okey.Game
             // Baskılar oyuncu tarafından okunur (oyuncular -Z yarısında, krupiye +Z düz kenarda).
             FlatText(felt, "BLACKJACK 3:2 ÖDER", new Vector3(0, Felt + .001f, .1f), 0, .055f, new Color(.95f, .84f, .45f));
             FlatText(felt, "Krupiye 17'de durur  ·  Sigorta 2:1", new Vector3(0, Felt + .001f, -.02f), 0, .03f, new Color(.9f, .9f, .85f, .85f));
+            HouseArt.Felt(root, HouseArt.Here, new Vector3(0, Felt + .001f, .245f), Quaternion.identity, .17f);
             shoe = Root(root, "KartKutusu", new Vector3(.6f, Felt, .4f));
             shoe.localRotation = Quaternion.Euler(0, 210, 0);
             Box(shoe, new Vector3(0, .05f, 0), new Vector3(.12f, .1f, .2f), 0x3a2416);
             Box(shoe, new Vector3(0, .085f, -.09f), new Vector3(.1f, .04f, .03f), 0x101010);
-            var slant = Box(shoe, new Vector3(0, .102f, 0), new Vector3(.11f, .004f, .19f), 0x7a1d1d);
+            var slant = Box(shoe, new Vector3(0, .102f, 0), new Vector3(.11f, .004f, .19f), HouseArt.Here is { badge: >= 0 } house ? HouseArt.BackTones[house.backTone] : 0x7a1d1d);
             slant.localRotation = Quaternion.Euler(-12, 0, 0);
             Box(root, new Vector3(-.45f, Felt + .006f, .47f), new Vector3(.3f, .012f, .14f), 0x2b1a10); // kasa çekmecesi
             for (int s = 0; s < n; s++)
@@ -327,6 +297,7 @@ namespace Okey.Game
             // Yazılar oturan oyuncunun tarafına konur: masanın öbür ucunda, yatık açıyla okunmuyordu.
             FlatText(root, "TEXAS HOLD'EM", Face * new Vector3(0, 0, -.5f) + new Vector3(0, Felt + .003f, 0), 0, .075f, new Color(.95f, .84f, .45f, .8f)).transform.localRotation = Face * Quaternion.Euler(90, 0, 0);
             FlatText(root, "♠ ♥ ♦ ♣", Face * new Vector3(0, 0, .42f) + new Vector3(0, Felt + .003f, 0), 0, .06f, new Color(.95f, .84f, .45f, .55f)).transform.localRotation = Face * Quaternion.Euler(90, 0, 0);
+            HouseArt.Felt(root, HouseArt.Here, Face * new Vector3(0, 0, .22f) + new Vector3(0, Felt + .003f, 0), Face, .19f);
             // Ortadaki beş açık kartın yerleri: ince altın çerçeveler.
             var lineMat = Paint(0xd8b866);
             for (int k = 0; k < 5; k++)
@@ -693,10 +664,9 @@ namespace Okey.Game
             {
                 if (d != last || h >= (compact ? 8 : 14)) { col++; h = 0; last = d; }
                 int cx = col % 4, cz = col / 4;
-                var c = Disc(t, new Vector3((cx - 1.5f) * (ChipD + .004f) * (compact ? .6f : 1f), ChipH * (h + .5f) + (compact ? 0 : 0), cz * (ChipD + .004f)),
-                    ChipD * (compact ? .8f : 1f), ChipH * .5f, 0xffffff);
-                c.GetComponent<Renderer>().sharedMaterial = chipMats[d];
-                c.localRotation = Quaternion.Euler(0, (h * 47) % 360, 0);
+                float wide = ChipD * (compact ? .8f : 1f);
+                HouseArt.Put(t, HouseArt.Here, 0, new Vector3((cx - 1.5f) * (ChipD + .004f) * (compact ? .6f : 1f), ChipH * (h + .5f), cz * (ChipD + .004f)), wide, ChipH * .96f, h * 47 % 360)
+                    .GetComponent<Renderer>().sharedMaterial = ChipCoat(d);
                 h++;
             }
             return t;
@@ -961,9 +931,8 @@ namespace Okey.Game
             foreach (var (seat, count) in parts)
                 for (int i = 0; i < count && h < 40; i++, h++)
                 {
-                    var c = Disc(t, new Vector3(0, ChipH * (h + .5f), 0), ChipD, ChipH * .92f, 0xffffff);
-                    c.GetComponent<Renderer>().sharedMaterial = seatChipMats[((seat % seatChipMats.Length) + seatChipMats.Length) % seatChipMats.Length];
-                    c.localRotation = Quaternion.Euler(0, (h * 47) % 360, 0);
+                    int tone = Rgb(SeatColors[(seat % SeatColors.Length + SeatColors.Length) % SeatColors.Length]);
+                    HouseArt.Put(t, HouseArt.Here, tone, new Vector3(0, ChipH * (h + .5f), 0), ChipD, ChipH * .96f, h * 47 % 360);
                 }
             return t;
         }

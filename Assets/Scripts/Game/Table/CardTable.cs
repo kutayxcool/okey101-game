@@ -318,7 +318,8 @@ namespace Okey.Game
                 g.AddComponent<MeshFilter>().sharedMesh = cardMesh;
                 var r = g.AddComponent<MeshRenderer>();
                 // Yuva sırası: 0 yüz (üst), 1 arka (alt), 2 kenar. Kapalı kart (id -1) arkası üstte durur.
-                r.sharedMaterials = new[] { faceMat ? faceMat : back, back, body };
+                var rear = HouseArt.CardBack(back);
+                r.sharedMaterials = new[] { faceMat ? faceMat : rear, rear, body };
             }
             else
             {

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Okey.Core.Career
 {
-    public enum ReviewCause { Left, Fight, Slow, Dirty, Pricey, Missing, Stale, Fine, Quick, Smile, Cheap, Tea, Cosy, HouseFair, HouseRigged, HouseService, HouseTreat, HouseShow }
+    public enum ReviewCause { Left, Fight, Slow, Dirty, Pricey, Missing, Stale, Fine, Quick, Smile, Cheap, Tea, Cosy, HouseFair, HouseRigged, HouseService, HouseTreat, HouseShow, PostLate, PostQuick }
     public enum ReviewReply { None, Thank, Sorry, Treat, Scold }
 
     [Serializable]
@@ -65,7 +65,9 @@ namespace Okey.Core.Career
             new[] { "Makineler hiç mi vermez? Bu oranlarla bir daha gelmem.", "Bütün gece bir kere bile gülmedi masa. Tadım kaçtı." },
             new[] { "İçecek için yarım saat bekledim. Salon büyük, garson az.", "Fiş bozdurmak için sıra bekledim durdum." },
             new[] { "İkramlar on numara. Kaybederken bile kendimi kral gibi hissettim.", "Bardağım boş kalmadı. Ağırlamayı biliyorlar." },
-            new[] { "Sahne muhteşemdi! Kumar oynamasam da gösteri için gelirim.", "Işıklar, orkestra, perde… Şehrin en güzel gecesi burada." }
+            new[] { "Sahne muhteşemdi! Kumar oynamasam da gösteri için gelirim.", "Işıklar, orkestra, perde… Şehrin en güzel gecesi burada." },
+            new[] { "Paket gelene kadar çay buz oldu. Arasam ben gidip alırdım.", "Kapıda bekledim, bekledim. Kurye mahalleyi turlamış herhalde." },
+            new[] { "Telefonu kapattım, kapı çaldı. Çay hâlâ dumanı üstünde!", "Paket sımsıkı, kurye güler yüzlü. Evden çıkmadan kıraathane keyfi." }
         };
 
         public string ReviewText(ReviewData r)

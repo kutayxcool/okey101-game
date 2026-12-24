@@ -129,8 +129,6 @@ namespace Okey.Game
 
         // ---------- El ----------
 
-        static readonly int[] tones = { 0x7c1018, 0x1f3f7a, 0x14603c, 0x16161a, 0xb8892f };
-
         void Deal()
         {
             foreach (Transform t in set) Destroy(t.gameObject);
@@ -155,7 +153,7 @@ namespace Okey.Game
                 var s = shift.Seats[i];
                 p.Chips = Shapes.Root(set, "Bahis", P(p.Spot.x, top, p.Spot.z));
                 int high = Mathf.Clamp(2 + s.Bet / Mathf.Max(1, Unit) , 2, 10);
-                for (int k = 0; k < high; k++) Shapes.Disc(p.Chips, P(k % 2 * .002f, .004f + k * .008f, 0), .058f, .0072f, tones[(i + (k > 5 ? 2 : 0)) % 5]);
+                for (int k = 0; k < high; k++) HouseArt.Put(p.Chips, HouseArt.Of(V), HouseArt.Tone(HouseArt.Of(V), i + (k > 5 ? 2 : 0)), P(k % 2 * .002f, .004f + k * .008f, 0), .058f, .0077f, k * 41 % 360);
                 p.Name.text = $"{s.Name}   ·   {ScreenKit.Cash(s.Bet)}";
                 p.Result.text = "";
             }
@@ -246,7 +244,7 @@ namespace Okey.Game
             if (s.Right == DealerShift.Take) { flying.Add((p.Chips, at, P(-.3f, at.y, .55f), Quaternion.identity, Time.time)); return; }
             if (!shift.Wheel && s.Right == DealerShift.Push) return;
             var pay = Shapes.Root(set, "Ödeme", P(-.3f, at.y, .55f));
-            for (int k = 0; k < 7; k++) Shapes.Disc(pay, P(0, .004f + k * .008f, 0), .058f, .0072f, tones[(seat + 1) % 5]);
+            for (int k = 0; k < 7; k++) HouseArt.Put(pay, HouseArt.Of(V), HouseArt.Tone(HouseArt.Of(V), seat + 1), P(0, .004f + k * .008f, 0), .058f, .0077f, k * 41 % 360);
             flying.Add((pay, pay.localPosition, at + P(-.075f, 0, 0), Quaternion.identity, Time.time));
         }
 

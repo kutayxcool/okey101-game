@@ -13,6 +13,7 @@ namespace Okey.Core.Career
         public long tables, slots;                         // bugün masaların ve makinelerin bıraktığı
         public long best, total;                           // en iyi gün ve açılıştan beri kazanç
         public int nights;
+        public HouseStyle look = new HouseStyle();          // kendi çipi, kartı ve logosu
         public int licence;                                // ruhsatın geçerli olduğu son gün
         public int broken;                                 // sabotajla bozulan makine
         // Hileci: masa ve koltuk oturma sırasındaki yeridir (Venue.HouseSeats).

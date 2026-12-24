@@ -159,7 +159,13 @@ namespace Okey.Game
             foreach (var v in visitors) Near(v.W);
             foreach (var h in hands) Near(h.W);
             foreach (var e in extras) Near(e.W);
+            door.Walkers.AddRange(passing);
+            passing.Clear();
         }
+
+        // Kurye kendi başına yürür; kapıdan geçerken kanatları ona da açılır.
+        readonly List<Transform> passing = new();
+        internal void Pass(FolkWalker w) { if (w.Speed > .05f && Mathf.Abs(w.At.z) < 1.4f && Mathf.Abs(w.At.x - Shop.DoorX) < 1) passing.Add(w.Folk.Frame); }
 
         // Çekirdekteki partilerle görünenleri eşler.
         void Match()

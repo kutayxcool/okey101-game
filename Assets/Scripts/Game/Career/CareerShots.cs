@@ -100,6 +100,8 @@ namespace Okey.Game
             if (part == "dukkan") yield return OwnShell();
             if (part == "isik") yield return StoveLight();
             if (part == "tv") yield return TvTour();
+            if (part == "paket") yield return PostTour();
+            if (part == "cip") yield return StyleTour();
             if (part == "kogus") yield return CellTour();
             if (part == "sampiyona") yield return TitleTour();
             if (part == "rakip") yield return RivalTour();

@@ -4,8 +4,8 @@ using System.Collections.Generic;
 namespace Okey.Core.Career
 {
     public enum GuestStep { Walking, Deciding, Waiting, Carried, Having, Done, Angry }
-    public enum StaffTask { Idle, Brew, Make, Carry, Clear, Sweep, Calm }
-    public enum VenueNews { PartyIn, Asked, Served, Angry, Paid, PartyOut, Turned, Brewed, Supplies, LevelUp, Trouble, Over, Closed, Match, Goal, Cup, Star, Den, House }
+    public enum StaffTask { Idle, Brew, Make, Carry, Clear, Sweep, Calm, Pack, Ride }
+    public enum VenueNews { PartyIn, Asked, Served, Angry, Paid, PartyOut, Turned, Brewed, Supplies, LevelUp, Trouble, Over, Closed, Match, Goal, Cup, Star, Den, House, Post }
 
     public sealed class Guest
     {
@@ -49,6 +49,7 @@ namespace Okey.Core.Career
         public int Item = -1;
         public float From, Until;
         public readonly List<Guest> For = new List<Guest>();
+        public DropData Drop;            // kuryenin paketi
         public Worker(WorkerData data) => Data = data;
         public StaffJob Job => (StaffJob)Data.job;
     }
@@ -148,7 +149,7 @@ namespace Okey.Core.Career
                 D.pot = VenueMenu.PotCups;
                 Tell(VenueNews.Brewed);
             }
-            if (!Hours) { if (parties.Count > 0) Empty(); return; }
+            if (!Hours) { if (parties.Count > 0 || D.post.drops.Count > 0) Empty(); return; }
             away = Present ? 0 : away + dt;
             if (D.open && away > AwayMinutes && !RunsAlone)
             {
@@ -164,6 +165,7 @@ namespace Okey.Core.Career
                 if (luck.NextDouble() < Traffic * dt) Arrive();
             }
             for (int i = parties.Count - 1; i >= 0; i--) Step(parties[i], dt);
+            if (HasPost || D.post.drops.Count > 0) PostStep(dt);
             foreach (var w in crew) Work(w);
             if (HasJob(StaffJob.Manager)) Manage();
         }
@@ -171,6 +173,7 @@ namespace Okey.Core.Career
         // Gün bitti ya da kepenk indi: kalanlar hesabını öder, masalar toplanır.
         void Empty()
         {
+            PostOver();
             foreach (var p in parties)
             {
                 int bill = 0;
@@ -514,6 +517,7 @@ namespace Okey.Core.Career
             foreach (var g in w.For)
                 if (g.Step == GuestStep.Carried) { g.Step = GuestStep.Waiting; Ready[g.Item]++; }
             w.For.Clear();
+            DropPost(w);
             w.Task = StaffTask.Idle;
             w.Table = null;
             w.Item = -1;
@@ -531,6 +535,7 @@ namespace Okey.Core.Career
 
         void Finish(Worker w)
         {
+            if (w.Task == StaffTask.Pack && w.Drop != null) { RideOut(w); return; }
             switch (w.Task)
             {
                 case StaffTask.Make: Ready[w.Item]++; break;
@@ -545,6 +550,7 @@ namespace Okey.Core.Career
                     break;
                 case StaffTask.Sweep: D.dirt = Math.Max(0, D.dirt - 12); break;
                 case StaffTask.Calm: EndFight(w.Data.name); break;
+                case StaffTask.Ride: w.Drop = null; break;
             }
             w.Task = StaffTask.Idle;
             w.Table = null;
@@ -576,6 +582,7 @@ namespace Okey.Core.Career
                     if (Troubled(VenueTrouble.Fight) && !crew.Exists(o => o.Task == StaffTask.Calm)) { Start(w, StaffTask.Calm, 3); return; }
                     if (CarryNext(w) || ClearNext(w)) return;
                     break;
+                case StaffJob.Courier: PackNext(w); break;
                 case StaffJob.Cleaner:
                     if (ClearNext(w)) return;
                     if (D.dirt > 12) Start(w, StaffTask.Sweep, 2.4f);

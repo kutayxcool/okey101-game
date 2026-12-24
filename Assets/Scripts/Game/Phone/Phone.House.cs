@@ -96,6 +96,7 @@ namespace Okey.Game
             Row("♛", "B8892E", "Hatırlı misafirler", !v.Grown(Venue.VipGrow) ? "Önce VIP salon gerekir" : v.VipInside ? $"{v.Vip.Name} içeride" : v.Vip != null ? $"Bu akşam {v.Vip.Name}" : $"{Bits(h.vipSeen)} / {HouseVip.All.Length} misafir mutlu ayrıldı", () => VipPage(v, again), v.Vip != null ? glow : null);
             Row("♠", "2A2A3A", "Rakip ve tanıtım", h.bought ? $"{Venue.RivalName} artık senin" : $"{Venue.RivalName} sahilin %{h.rival:0} payını tutuyor", () => RivalPage(v, again), h.bought ? green : h.rival > 60 ? red : null);
             Row("§", "3A6A4A", "Ruhsat ve denetim", v.Licensed ? $"{v.LicenceLeft} gün geçerli" + (h.stars > 0 ? $", {h.stars} altın yıldız" : "") : "Süresi dolmuş", () => LicencePage(v, again), v.Licensed ? null : red);
+            Row("◉", "7A3A8A", "Çip, kart ve logo", StyleNote(v), () => StylePage(v, again), v.Branded ? null : amber);
             Row("✉", "D89A1E", "Yorumlar", ReviewNote(v), () => ReviewsPage(v, again), v.FreshReviews > 0 ? amber : null);
             Row("☺", "C2557A", "İşçiler", d.staff.Count == 0 ? "Kimse çalışmıyor" : $"{d.staff.Count} / {v.MaxStaff} kişi, günlük {ScreenKit.Cash(v.DailyWages)}", () => StaffPage(v, again, false), !v.HasJob(StaffJob.Dealer) ? red : null);
             Row("⚙", "5A6A8A", "Donanım ve büyütme", $"{Gears(v)} / {VenueGear.CountFor(d.kind)} donanım, {v.GameTables} / {v.MaxGameTables} masa, {v.Machines} / {v.MaxMachines} makine", () => GearPage(v, again));

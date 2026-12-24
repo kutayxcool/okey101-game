@@ -100,7 +100,7 @@ namespace Okey.Core.Career
                 float pull = 1;
                 for (int i = 0; i < Spec.Pull.Length; i++) if (Grown(i)) pull += Spec.Pull[i];
                 return HouseCrowd * NightLife(Minute / 60) * pull * (S.Data.day % 7 >= 4 ? 1.18f : 1) * (.40f + .8f * D.rating / 100) * TrustDraw * RivalDraw * AdDraw * ReviewDraw
-                    * ShowDraw * compDraw[H.comps] * tierCrowd[H.tier] * (D.rating < TierRating[H.tier] ? .6f : 1) * (HasGear(VenueGear.Valet) ? 1.07f : 1) * (1 + .05f * S.Title);
+                    * ShowDraw * compDraw[H.comps] * tierCrowd[H.tier] * (D.rating < TierRating[H.tier] ? .6f : 1) * (HasGear(VenueGear.Valet) ? 1.07f : 1) * (1 + .05f * S.Title) * BrandDraw;
             }
         }
         /// <summary>Boş yer bulup oynayabilecek kişi; geri kalanlar kapıdan döner.</summary>
@@ -144,6 +144,7 @@ namespace Okey.Core.Career
             }
             slots -= H.guests * compCost[H.comps];
             TakeHouse((long)tables, (long)slots);
+            GiftStep();
             houseHour += 1;
             if (houseHour < 30) return;
             // Yarım saatte bir misafirlerin memnuniyeti puana yansır.

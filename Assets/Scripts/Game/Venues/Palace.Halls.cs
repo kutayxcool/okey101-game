@@ -330,7 +330,7 @@ namespace Okey.Game
                 for (int k = -5; k <= 5; k++) Disc(g, P(x + k * .15f, k is > -3 and < 3 ? 2.42f : 2.12f, RoomFront), .016f, k is > -3 and < 3 ? 1.32f : 1.94f, Rose).GetComponent<Renderer>().sharedMaterial = RoseGold;
                 Put(g, "Kemer", Tube(Arc(Vector3.zero, .40f, -90, 90, 14), .016f, 6), RoseGold, P(x, 1.76f, RoomFront)).localRotation = Quaternion.Euler(-90, 0, 0);
                 Soft(g, P(x, 1.152f, RoomFront - .05f), P(.46f, .012f, .34f), .005f, Finish(0x2a3a66, .3f), "Para tepsisi");
-                foreach (var (dx, c, n) in new[] { (-.55f, 0x7c1018, 9), (-.47f, 0x1f3f7a, 6), (.52f, 0xb8892f, 11) }) for (int k = 0; k < n; k++) Disc(g, P(x + dx, 1.145f + k * .0065f, RoomFront + .16f), .052f, .006f, c);
+                foreach (var (dx, c, n) in new[] { (-.55f, 0x7c1018, 9), (-.47f, 0x1f3f7a, 6), (.52f, 0xb8892f, 11) }) for (int k = 0; k < n; k++) HouseArt.Put(g, HouseArt.Of(V), V.Branded ? HouseArt.Tone(V.Look, n) : c, P(x + dx, 1.145f + k * .0065f, RoomFront + .16f), .052f, .0063f, k * 37 % 360);
             }
             // İçeride: çelik kasa kapısı, para sayma masası, fiş dolabı.
             var steel = Finish(0x9aa2ac, .82f, .5f);

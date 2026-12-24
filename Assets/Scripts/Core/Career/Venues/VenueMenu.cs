@@ -80,7 +80,8 @@ namespace Okey.Core.Career
     {
         public const int Samovar = 0, ToastPress = 1, Stove = 2, Doner = 3, Hookahs = 4, Screen = 5, Generator = 6, Washer = 7,
             Sweets = 8, Oven = 9, Grill = 10, Brewer = 11, Juicer = 12, Curtain = 13,
-            Cameras = 14, Vault = 15, Cocktails = 16, Jackpot = 17, Valet = 18;
+            Cameras = 14, Vault = 15, Cocktails = 16, Jackpot = 17, Valet = 18,
+            Courier = 19;
 
         public static readonly Gear[] All =
         {
@@ -103,6 +104,7 @@ namespace Okey.Core.Career
             new Gear("Kokteyl barı", 80000, "Misafire kokteyl ve kanepe ikram edilebilir", 2),
             new Gear("Büyük ikramiye ağı", 200000, "Bütün makineler aynı ikramiyeye bağlanır, daha çok oynanır", 2),
             new Gear("Vale ve kırmızı halı", 70000, "Kapıda karşılanan misafir daha çok gelir", 2),
+            new Gear("Paket servis takımı", 14000, "Scooter, ısı tutan çanta ve telefon. Mahalle evden sipariş verir"),
         };
 
         /// <summary>Bu mekânda alınabilen donanım mı?</summary>
@@ -110,11 +112,11 @@ namespace Okey.Core.Career
         public static int CountFor(int kind) { int n = 0; for (int i = 0; i < All.Length; i++) if (For(i, kind)) n++; return n; }
     }
 
-    public enum StaffJob { Hearth, Waiter, Cook, Cashier, Cleaner, Manager, Dealer, Lookout, Guard, Eye, Host }
+    public enum StaffJob { Hearth, Waiter, Cook, Cashier, Cleaner, Manager, Dealer, Lookout, Guard, Eye, Host, Courier }
 
     public static class VenueStaff
     {
-        public static readonly string[] JobNames = { "Ocakçı", "Garson", "Aşçı", "Kasiyer", "Temizlikçi", "Müdür", "Krupiye", "Gözcü", "Güvenlik", "Kameraman", "Ağırlayan" };
+        public static readonly string[] JobNames = { "Ocakçı", "Garson", "Aşçı", "Kasiyer", "Temizlikçi", "Müdür", "Krupiye", "Gözcü", "Güvenlik", "Kameraman", "Ağırlayan", "Kurye" };
         public static readonly string[] JobNotes =
         {
             "Çayı demler, sıcak içecekleri hazırlar",
@@ -127,7 +129,8 @@ namespace Okey.Core.Career
             "Köşede bekler, polisi gelmeden haber verir",
             "Soygunu ve kavgayı önler, hileciyi kapıda tutar",
             "Kamera odasında oturur, hilecinin masasını söyler",
-            "Hatırlı misafirin gönlünü hoş tutar"
+            "Hatırlı misafirin gönlünü hoş tutar",
+            "Siparişi paketler, scooterla kapıya götürür"
         };
         /// <summary>İşin bu mekândaki anlatımı; kumarhanede garson ikram taşır, veznedar fiş bozar.</summary>
         public static string NoteFor(StaffJob job, Venue v) => !v.IsHouse ? JobNotes[(int)job] : job switch
@@ -145,8 +148,10 @@ namespace Okey.Core.Career
         static readonly StaffJob[] house = { StaffJob.Dealer, StaffJob.Waiter, StaffJob.Cashier, StaffJob.Cleaner, StaffJob.Guard, StaffJob.Eye, StaffJob.Host, StaffJob.Manager };
         static readonly StaffJob[] cafe = { StaffJob.Hearth, StaffJob.Waiter, StaffJob.Cook, StaffJob.Cashier, StaffJob.Cleaner, StaffJob.Manager };
         static readonly StaffJob[] den = { StaffJob.Hearth, StaffJob.Waiter, StaffJob.Cook, StaffJob.Cashier, StaffJob.Cleaner, StaffJob.Manager, StaffJob.Dealer, StaffJob.Lookout };
+        static readonly StaffJob[] cafePost = With(cafe), denPost = With(den);
+        static StaffJob[] With(StaffJob[] jobs) { var all = new StaffJob[jobs.Length + 1]; jobs.CopyTo(all, 0); all[jobs.Length] = StaffJob.Courier; return all; }
         /// <summary>Bu mekânda aranan işler.</summary>
-        public static StaffJob[] JobsAt(Venue v) => v.IsHouse ? house : v.HasDen ? den : cafe;
+        public static StaffJob[] JobsAt(Venue v) => v.IsHouse ? house : v.HasDen ? v.HasPost ? denPost : den : v.HasPost ? cafePost : cafe;
 
         internal static readonly string[] Names =
         {

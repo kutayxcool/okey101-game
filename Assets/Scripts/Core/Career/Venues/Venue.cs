@@ -36,6 +36,11 @@ namespace Okey.Core.Career
             D.rights ??= new List<int>();
             D.cup ??= new CupData();
             D.house ??= new HouseData();
+            D.house.look ??= new HouseStyle();
+            D.house.look.Mend();
+            D.post ??= new PostData();
+            D.post.drops ??= new List<DropData>();
+            foreach (var d in D.post.drops) if (d.step == (int)DropStep.Packing) d.step = (int)DropStep.Asked; // paketlenirken kapanmış
             D.house.acts ??= new int[0];
             D.house.lured ??= "";
             if (D.cup.playing) { D.cup.playing = false; D.cup.mine = -1; } // maç ortasında kapanmış
@@ -194,6 +199,7 @@ namespace Okey.Core.Career
             reason = (uint)id >= VenueGear.All.Length || !VenueGear.For(id, D.kind) ? "Böyle bir donanım yok." : HasGear(id) ? "Bu zaten var." : null;
             if (reason != null || !Pay(VenueGear.All[id].Price, VenueGear.All[id].Name, out reason)) return false;
             D.gear |= 1 << id;
+            if (id == VenueGear.Courier && D.poolDay == S.Data.day) D.pool.Add(Seeker(StaffJob.Courier, PostLuck));
             return true;
         }
 
@@ -232,6 +238,7 @@ namespace Okey.Core.Career
             // Her gün en az bir ocakçı ve bir garson bulunur.
             for (int i = 0; i < VenueStaff.PoolSize; i++) D.pool.Add(Seeker(i switch { 0 => StaffJob.Hearth, 1 => StaffJob.Waiter, _ => (StaffJob)luck.Next(VenueStaff.CafeJobs) }));
             if (HasDen) foreach (var job in new[] { StaffJob.Dealer, StaffJob.Dealer, StaffJob.Lookout }) D.pool.Add(Seeker(job));
+            if (HasPost) for (int i = 0; i < 2; i++) D.pool.Add(Seeker(StaffJob.Courier, PostLuck));
             return D.pool;
         }
 
@@ -484,6 +491,7 @@ namespace Okey.Core.Career
             int worst = -1;
             for (int i = 0; i < b.missed.Length; i++) if (b.missed[i] > 2 && (worst < 0 || b.missed[i] > b.missed[worst])) worst = i;
             if (worst >= 0) text += $" {VenueMenu.All[worst].Name} bittiği için {b.missed[worst]} kişi başka şey istedi.";
+            if (b.posts > 0) text += $" Evlere {b.posts} paket gitti.";
             if (b.den != 0) text += b.den > 0 ? $" Gizli kat {b.den:N0} bıraktı." : $" Gizli kat {-b.den:N0} zarar etti.";
             if (b.wages > 0) text += $" Yevmiyeler {b.wages:N0}.";
             foreach (var n in b.notes) text += " " + n;

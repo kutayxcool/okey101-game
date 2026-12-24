@@ -35,6 +35,7 @@ namespace Okey.Core.Career
         public List<string> notes = new List<string>();
         public long den;                                   // gizli katın o geceki kazancı
         public long house, slots;                          // kumarhanede masaların ve makinelerin bıraktığı
+        public int posts;                                  // evlere giden paket
     }
 
     [Serializable]
@@ -99,6 +100,7 @@ namespace Okey.Core.Career
         public float heat;                                 // polisin ilgisi, 0–100
         public float raidAt; public int raidStep;          // bu geceki baskın
         public HouseData house = new HouseData();          // kumarhane
+        public PostData post = new PostData();             // paket servis
         public List<ReviewData> reviews = new List<ReviewData>(); // en yenisi başta
         public int reviewDay = -1;                         // yorumun mesajla haber verildiği son gün
     }

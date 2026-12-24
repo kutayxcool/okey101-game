@@ -85,9 +85,8 @@ namespace Okey.Game
         static void Stock(Transform g, Vector3 at)
         {
             Soft(g, at + P(0, .010f, 0), P(.36f, .02f, .13f), .006f, Finish(0x1c100a, .6f));
-            int[] colors = { 0xb01c28, 0x1c4a9a, 0x1f6a3c, 0x1a1a1c, 0xd8b050 };
             for (int c = 0; c < 5; c++)
-                for (int k = 0; k < 9 + c * 3 % 7; k++) Disc(g, at + P(-.13f + c * .065f, .024f + k * .0056f, 0), .052f, .0052f, colors[c]);
+                for (int k = 0; k < 9 + c * 3 % 7; k++) HouseArt.Put(g, HouseArt.Here, HouseArt.Tone(HouseArt.Here, c), at + P(-.13f + c * .065f, .024f + k * .0056f, 0), .052f, .0054f, k * 31 % 360);
         }
 
         // Barbut masası: yüksek yastıklı kenar, iki bahis alanı, ortada zarlar ve hokka.

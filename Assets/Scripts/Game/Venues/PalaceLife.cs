@@ -328,18 +328,18 @@ namespace Okey.Game
 
         static float Top(DecorBody b) => b.Item.id >= DecorShop.Slot ? b.Top + .008f : .772f;
 
-        static readonly int[] chipTones = { 0x7c1018, 0x1f3f7a, 0x14603c, 0x16161a, 0xb8892f };
         void Chips(Chair c)
         {
             if (c.Chips) Destroy(c.Chips.gameObject);
             c.Chips = Root(c.Mark, "Fişler", P(0, Top(c.Body), .52f));
             // Uzayan yığın yanına yenisini açar.
             int left = c.Stack * 3;
+            var look = HouseArt.Of(V);
             for (int s = 0; left > 0 && s < 8; s++)
             {
                 int high = Mathf.Min(left, 5 + (s * 5 + c.Seat * 3) % 8);
                 left -= high;
-                for (int k = 0; k < high; k++) Disc(c.Chips, P(-.08f + s % 4 * .055f, .003f + k * .006f, s / 4 * .055f + s % 2 * .012f), .050f, .0054f, chipTones[(s + c.Seat + c.Body.Item.id) % 5]);
+                for (int k = 0; k < high; k++) HouseArt.Put(c.Chips, look, HouseArt.Tone(look, s + c.Seat + c.Body.Item.id), P(-.08f + s % 4 * .055f, .003f + k * .006f, s / 4 * .055f + s % 2 * .012f), .050f, .0058f, (k * 37 + s * 20) % 360);
             }
             Weld(c.Chips, 0);
         }

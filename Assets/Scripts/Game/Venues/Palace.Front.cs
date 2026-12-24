@@ -278,6 +278,14 @@ namespace Okey.Game
             if (brass) for (int i = 6; i >= 1; i--) Text(i * .006f, -i * .007f, z + .028f + (6 - i) * .003f, .34f + i * .02f, OwnShop.Serif);
             if (neon) for (int i = 0; i < 12; i++) { float t = i * 30 * Mathf.Deg2Rad; Text(Mathf.Cos(t) * .05f, Mathf.Sin(t) * .05f, z + .026f + i * .0004f, 1, OwnShop.RoundFont, .10f); }
             Text(0, 0, z + .055f, neon ? 1.6f : 1.15f, neon || style == 1 ? OwnShop.RoundFont : OwnShop.Serif);
+            // Kendi takımı basıldıysa panonun tepesinde salonun çipi dikilir.
+            if (V.Branded)
+            {
+                var medal = Root(g, "Çip madalyon", P(0, y + h / 2 + .98f, z - .12f));
+                medal.localRotation = Quaternion.Euler(90, 0, 0);
+                HouseArt.Put(medal, V.Look, HouseArt.Tone(V.Look, 0), Vector3.zero, 1.55f, .22f, 180).GetComponent<Renderer>().sharedMaterial = HouseArt.Lit(V.Look, HouseArt.Tone(V.Look, 0));
+                Put(g, "Madalyon kenarı", Tube(RiskRich.Hoop(Vector3.zero, .80f, 40), .05f, 8, true), RoseGold, P(0, y + h / 2 + .98f, z - .12f)).localEulerAngles = P(90, 0, 0);
+            }
             // Kazanılan denetim yıldızları tabelanın altına dizilir.
             int stars = Mathf.Min(5, V.H.stars);
             for (int i = 0; i < stars; i++) Star(g, P((i - (stars - 1) / 2f) * .62f, CanopyLow + .37f, CanopyOut + .06f), .24f);

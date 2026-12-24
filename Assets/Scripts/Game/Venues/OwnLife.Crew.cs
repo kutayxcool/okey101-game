@@ -14,7 +14,7 @@ namespace Okey.Game
 
         void Crew(float dt)
         {
-            foreach (var w in V.Crew) if (w.Job is not (StaffJob.Dealer or StaffJob.Lookout) && !hands.Exists(h => h.Worker == w)) Hire(w); // krupiye ve gözcü OwnDen'dedir
+            foreach (var w in V.Crew) if (w.Job is not (StaffJob.Dealer or StaffJob.Lookout or StaffJob.Courier) && !hands.Exists(h => h.Worker == w)) Hire(w); // krupiye ve gözcü OwnDen'de, kurye OwnPost'tadır
             for (int i = hands.Count - 1; i >= 0; i--)
             {
                 var h = hands[i];
