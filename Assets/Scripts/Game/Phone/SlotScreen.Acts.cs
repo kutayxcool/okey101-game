@@ -42,7 +42,7 @@ namespace Okey.Game
                     ActKind.Boost => Double(a),
                     ActKind.Expand => Unwrap(a),
                     ActKind.Duel => Duel(a),
-                    ActKind.Wilds => G is PortalSlot ? Birth(a) : Throw(a),
+                    ActKind.Wilds => G is PortalSlot ? Birth(a) : G is ManorSlot ? Haunt(a) : Throw(a),
                     ActKind.Roll => Roll(a),
                     ActKind.Roam or ActKind.Merge => Roam(a),
                     ActKind.Charge => Page(a),

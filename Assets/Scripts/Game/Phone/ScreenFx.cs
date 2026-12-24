@@ -44,10 +44,11 @@ namespace Okey.Game
         static readonly Layer[] lotus = { new(14, 5, (12, 24), (-34, -8), (-58, -24), 44, .8f, 1.4f, 0, false, "FFB0D0", "FFE0EC"), new(26, 0, (8, 26), (-10, 10), (14, 50), 18, .75f, 0, 1.6f, true, "FFD45A", "9AF0C0") };
         static readonly Layer[] night = { new(30, 1, (8, 26), (-3, 3), (-2, 2), 0, .8f, .2f, 2.4f, true, "FFFFFF", "BFD8FF"), new(16, 0, (12, 30), (-22, 22), (-6, 18), 34, .8f, 0, 1.9f, true, "FFE08A", "D8FF9A"), new(7, 4, (420, 760), (-40, -14), (-3, 3), 0, .13f, .03f, .2f, false, "6A7AC8", "4A5AA0") };
         static readonly Layer[] dream = { new(30, 1, (18, 58), (-10, 10), (-46, -14), 20, .85f, .5f, 1.7f, true, "FFFFFF", "FFD8F8", "C8E8FF", "FFF0A8"), new(12, 0, (80, 220), (-10, 10), (4, 20), 24, .20f, 0, .5f, true, "FF9AE0", "A88AFF", "8AE8FF") };
+        static readonly Layer[] haunt = { new(26, 0, (10, 30), (-14, 14), (12, 46), 28, .65f, 0, 1.2f, true, "FF4A5A", "B46AFF", "FF8A6A"), new(8, 4, (420, 760), (-36, -12), (-3, 3), 0, .15f, .04f, .2f, false, "8A3A5A", "4A3A78") };
         static readonly Layer[] none = Array.Empty<Layer>();
         static readonly Layer[][] airs = { sugar, jelly, storm, sand, sea, leaves, mine, gold, west, fire, petals, fresh, none, mine, bokeh, none, fire, bokeh, bokeh, none, gold, bokeh, bokeh, bokeh,
             sea, cove, snow, west, stars, stars, lotus, bokeh, bokeh, none, leaves, snow, sand, fire, jelly, gold, fire, leaves, fire, jelly, west, bokeh,
-            night, fire, leaves, sand, dream, west };
+            night, fire, leaves, sand, dream, west, west, haunt, storm, petals, gold, sand };
 
         Layer[] layers;
         Mote[] motes;

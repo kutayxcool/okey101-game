@@ -54,3 +54,15 @@ def kadin(ten='#F2BC94', iris='#2AA86A', dudak='#E0203C', kas='#2A1420'):
         add(ball((.140, .07, .125), (s * .19, -.375, .11)), WHITE()); add(ball((.080, .05, .092), (s * .18, -.422, .11)), mat(iris, .1, coat=1)); add(ball((.046, .04, .056), (s * .177, -.458, .11)), INK()); add(ball((.026, .024, .028), (s * .177 - .035, -.485, .150)), WHITE())
         add(tube(curve([(s * .055, -.420, .16), (s * .19, -.440, .243), (s * .33, -.375, .185), (s * .41, -.325, .235)], 14), .027, .019), INK()); add(tube(curve([(s * .08, -.435, .315), (s * .21, -.425, .375), (s * .36, -.335, .315)], 10), .026, .019), mat(kas, .5)); add(ball((.095, .035, .06), (s * .30, -.325, -.07)), mat('#F58A7A', .5, sss=.3))
     lip = mat(dudak, .22, coat=1); add(U(tube(curve([(-.150, -.372, -.205), (-.06, -.420, -.225), (0, -.424, -.238), (.06, -.420, -.225), (.150, -.372, -.205)], 16), .027), tube(curve([(-.125, -.380, -.225), (0, -.432, -.292), (.125, -.380, -.225)], 16), .036), k=.008), lip); add(tube(curve([(-.13, -.398, -.216), (0, -.462, -.258), (.13, -.398, -.216)], 14), .020), mat('#6A0A1A', .5))
+def boya(ns, renkler):
+    """Ödünç alınan modelin renklerini değiştirir: {eski: yeni}."""
+    asil = ns['mat']; r = lambda v: renkler.get(v, v) if isinstance(v, str) else v
+    ns['mat'] = lambda c, *a, **k: asil(r(c), *a, **{q: r(v) for q, v in k.items()}); ns['candy'] = lambda c, bottom=None: ns['mat'](c, .16, coat=1, sss=.25, bottom=bottom); return ns
+def ek(ns, f):
+    """Ödünç modelin eğilmesinden hemen önce parça ekler."""
+    asil = ns['tilt']; ns['tilt'] = lambda *a, **k: (f(), asil(*a, **k)); return ns
+def erkek(ten='#E8B088', iris='#3A6A9A', kas='#3A2012', dudak='#A8503E', sert=False):
+    # Erkek yüzü: iri çeneli çizgi film başı; ağız çenenin önünde durur. Saç, sakal ve giysi çağırandan gelir.
+    skin = mat(ten, .45, sss=.22); add(U(ball((.44, .40, .46), (0, 0, .08)), ball((.36, .37, .25), (0, -.05, -.26)), ball((.085, .13, .09), (0, -.41, .02)), mirror(ball((.08, .07, .11), (.44, .02, .04))), cap((0, .06, -.36), (0, .08, -.68), .22), k=.06), skin)
+    add(mirror(ball((.105, .06, .085), (.175, -.365, .15))), WHITE()); add(mirror(ball((.056, .04, .060), (.165, -.410, .145))), mat(iris, .1, coat=1)); add(mirror(ball((.030, .03, .034), (.162, -.440, .145))), INK()); add(U(ball(.016, (.142, -.462, .172)), ball(.016, (-.182, -.462, .172))), WHITE())
+    q = (.05, .235) if sert else (.07, .275); add(mirror(cap((.055, -.42, q[0] + .20), (.30, -.31, q[1] + (.06 if sert else 0)), .045, .026)), mat(kas, .55)); add(tube(curve([(-.13, -.372, -.21), (0, -.420, -.235 if not sert else -.215), (.13, -.372, -.21)], 12), .026), mat(dudak, .4))

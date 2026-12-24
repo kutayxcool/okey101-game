@@ -71,6 +71,7 @@ namespace Okey.Core.Mobile
         public BuyKind Buy;
         public bool Feature, Capped;
         public int Scatters, FreeSpins, Chosen = -1;
+        public int Choice;                 // oyuncunun seçtiği bedava dönüş paketi
         public int WheelSpins, WheelFactor; // kader çarkının verdiği dönüş sayısı ve çarpan
         public long Pay;                   // bahsin yüzde biri
         internal int[] Carry;              // ana dönüşten özelliğe taşınan değerler
@@ -120,6 +121,11 @@ namespace Okey.Core.Mobile
         /// ya da oyunun kendi özel simgesinin gelme olasılığıdır.
         /// </summary>
         public double[] Knob;
+        /// <summary>Bedava dönüşü oyuncunun seçtiği oyunlarda her paketin kendi {bedava, süper} ayarı.</summary>
+        public double[][] Packs;
+        /// <summary>Bedava dönüşten önce seçilecek paket sayısı; 1 ise seçim yoktur.</summary>
+        public virtual int Choices => 1;
+        protected double Echo(bool super, int pack) => Packs == null ? Knob[super ? 2 : 1] : Packs[pack][super ? 1 : 0];
         /// <summary>Ucuz simgelerin ne kadar çok geldiği (Odds.Tilted).</summary>
         public double Tilt = 1;
         public int Cells => Reels * Rows;
@@ -147,15 +153,29 @@ namespace Okey.Core.Mobile
             BuyKind.Ante => bet * 125L, BuyKind.Free => bet * 100L * FreePrice, BuyKind.Super => bet * 100L * SuperPrice, _ => bet * 100L
         };
 
-        public SlotRound Play(Luck luck, BuyKind buy = BuyKind.None, bool quiet = false)
+        public SlotRound Play(Luck luck, BuyKind buy = BuyKind.None, bool quiet = false, int choice = 0)
+        {
+            var r = Begin(luck, buy, quiet);
+            Finish(r, luck, choice);
+            return r;
+        }
+
+        /// <summary>Turun ana dönüşü. Seçmeli oyunda özellik, oyuncu paketini seçince Finish ile kurulur.</summary>
+        public SlotRound Begin(Luck luck, BuyKind buy = BuyKind.None, bool quiet = false)
         {
             var r = new SlotRound(quiet, MaxWin * 100L) { Buy = buy };
             bool bought = buy >= BuyKind.Free;
             r.Feature = bought || luck.Chance(buy == BuyKind.Ante ? TriggerChance * 2 : TriggerChance);
             if (r.Feature) r.Scatters = FeatureScatters(luck);
             Main(r, luck, r.Scatters, bought);
-            if (r.Feature && !r.Capped) Feature(r, luck, buy == BuyKind.Super);
             return r;
+        }
+
+        public void Finish(SlotRound r, Luck luck, int choice)
+        {
+            if (!r.Feature || r.Capped) return;
+            r.Choice = Math.Max(0, Math.Min(choice, Choices - 1));
+            Feature(r, luck, r.Buy == BuyKind.Super);
         }
 
         /// <summary>Yalnız ana dönüşün kazancı, özellik gelmeden (oran ölçümü).</summary>
@@ -218,9 +238,9 @@ namespace Okey.Core.Mobile
 
         /// <summary>
         /// Yol kazancı: soldan bitişik üç ve daha çok makarada görülen simge, geçtiği yol sayısı kadar öder. Kazanan hücreler gone'a
-        /// yazılır. twice verilirse joker içeren kazanç ikiye katlanır.
+        /// yazılır. twice verilirse joker içeren kazanç ikiye katlanır; value verilirse kazanca giren jokerlerin çarpanları toplanır.
         /// </summary>
-        protected long WaysScore(int[][] pays, int[] grid, int[] heights, bool[] gone, List<SlotWin> wins, bool quiet, bool twice = false)
+        protected long WaysScore(int[][] pays, int[] grid, int[] heights, bool[] gone, List<SlotWin> wins, bool quiet, bool twice = false, int[] value = null)
         {
             long total = 0;
             int done = 0;
@@ -230,19 +250,19 @@ namespace Okey.Core.Mobile
                 if (s < 0 || s >= Regular || (done >> s & 1) != 0) continue;
                 done |= 1 << s;
                 long ways = 1;
-                int reels = 0;
+                int reels = 0, sum = 0;
                 bool wild = false;
                 for (int c = 0; c < Reels; c++)
                 {
                     int n = 0, height = heights == null ? Rows : heights[c];
-                    for (int row = 0; row < height; row++) { int g = grid[c * Rows + row]; if (g == s) n++; else if (g == Wild) { n++; wild = true; } }
+                    for (int row = 0; row < height; row++) { int g = grid[c * Rows + row]; if (g == s) n++; else if (g == Wild) { n++; wild = true; if (value != null) sum += value[c * Rows + row]; } }
                     if (n == 0) break;
                     ways *= n;
                     reels++;
                 }
                 if (reels < 3) continue;
                 long pay = pays[s][reels - 3] * ways;
-                int factor = twice && wild ? 2 : 1;
+                int factor = value != null ? Math.Max(1, sum) : twice && wild ? 2 : 1;
                 total += pay * factor;
                 List<int> cells = quiet ? null : new List<int>();
                 for (int c = 0; c < reels; c++)

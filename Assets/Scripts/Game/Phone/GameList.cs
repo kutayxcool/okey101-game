@@ -42,7 +42,8 @@ namespace Okey.Game
             new(33, "m_yaris", GameKind.Quick, "At Yarışı", "7AD85A", "678x"),
             new(34, "m_irlanda"), new(35, "m_noel"), new(36, "m_epik"), new(37, "m_meksika"), new(38, "m_gizem"), new(39, "m_epik"),
             new(40, "m_retro"), new(41, "m_tiki"), new(42, "m_uzay"), new(43, "m_gizem"), new(44, "m_bati"), new(45, "m_salon"),
-            new(46, "m_gece"), new(47, "m_retro"), new(48, "m_tiki"), new(49, "m_dogu"), new(50, "m_yildiz"), new(51, "m_bati")
+            new(46, "m_gece"), new(47, "m_retro"), new(48, "m_tiki"), new(49, "m_dogu"), new(50, "m_yildiz"), new(51, "m_bati"),
+            new(52, "m_bati"), new(53, "m_konak"), new(54, "m_epik"), new(55, "m_ejder"), new(56, "m_salon"), new(57, "m_savana")
         };
 
         internal static int Count => all.Length;

@@ -497,6 +497,80 @@ namespace Okey.Game
                     "Bir çizgide birden çok yıldız varsa çarpanları toplanır.",
                     "3 gün batımı 8 bedava dönüş verir. Gelen her yıldız sona kadar yerinde kalır; iki gün batımı daha 4 dönüş ekler."
                 }
+            },
+            // Ölü ya da Diri
+            [52] = new SlotLook
+            {
+                Accent = "FFB04A", Panel = "220A10", Super = "Seçtiğin bedava dönüşte jokerler çok daha sık gelir",
+                Tints = "D8AA4C D8905F D85953 607FD8 ED9560 D8675C 6E9BD8 AD7CD8 85D896 D89457 D9A464 EAA953",
+                Rules = new[]
+                {
+                    "9 çizgi, soldan sağa öder. 3, 4 ve 5 çapraz tüfek nerede olursa olsun 4, 25 ve 1.000 kat öder; 12 bedava dönüş de verir.",
+                    "Meyhanede jokerler yapışır, kazanç 2 katıyla ödenir. Tren soygununda her joker çarpanı 1 artırır, 1 dönüş ekler.",
+                    "Öğle düellosunda jokerler yapışır; aynı yere yine joker gelince 2, sonra 3 kat olur. Her makarada joker varsa 5 dönüş eklenir."
+                }
+            },
+            // Gece Konağı
+            [53] = new SlotLook
+            {
+                Accent = "C89AFF", Panel = "180A34", Super = "Seçtiğin ev sahibinin gücü iki ile üç katına çıkar",
+                Tints = "D8626F D8626D A48CD8 EB5F70 D865C6 D8A749 D85A66 7F7BD8 BC6ED8 71D8B3 D89963 D8505C D8A449",
+                Rules = new[]
+                {
+                    "243 yol: soldan bitişik 3 ve daha çok makarada görülen simge öder. Kızıl ay doğarsa makaralar boydan boya joker olur.",
+                    "3 aslan tokmağı konağın kapısını açar, ev sahibini sen seçersin. Leydi hep açıktır; ötekiler bonusa girdikçe açılır.",
+                    "Leydi bütün kazançları çarpar, Kont art arda kazandırır; Yarasa Bey ve Gül Hanım simgeleri jokere çevirir."
+                }
+            },
+            // Gök ile Yeraltı
+            [54] = new SlotLook
+            {
+                Accent = "7AC8FF", Panel = "141036", Super = "Seçtiğin tarafta tanrılar çok daha sık çarpışır",
+                Notes = new[] { "joker, çarpan taşıyabilir", "3 tanesi özelliği açar", "makarayı jokere çevirir" },
+                Tints = "94FBFE FC7653 D8B055 DEB255 D8A23E DF7568 639DE7 AA81E3 75D8AD EFAE61 DAA655 F7AE55 E98147",
+                Rules = new[]
+                {
+                    "Beşe beş alan, soldan sağa öder. Çarpışma simgesi düşen makarada iki tanrı dövüşür, makara kazananın çarpanıyla joker olur.",
+                    "Bir çizgide birden çok joker makarası varsa çarpanları toplanır. Gökyüzü en çok 50, yeraltı en çok 200 kat verir.",
+                    "3 tanrılar kapısında tarafını seçersin: gökyüzü 12 dönüş, sık çarpışma; yeraltı 10 dönüş, büyük çarpan."
+                }
+            },
+            // Beş Aslan
+            [55] = new SlotLook
+            {
+                Accent = "FFC23A", Panel = "3A0614", Super = "Çarpan 3 katıyla başlar, jokerler daha sık gelir",
+                Tints = "E18D46 D84D50 F7C76D 64D8AA DEBAF7 D8625D 569FD8 C07AD8 63D8A3 E0A052 F1B558 F1C066",
+                Rules = new[]
+                {
+                    "Altı makara, 2 ile 7 arası satır: en çok 117.649 yol. Kazanan simgeler patlar, yenileri düşer.",
+                    "3 kızıl fener bedava dönüşü açar. Paketini sen seçersin: 20 dönüş küçük, 6 dönüş büyük joker çarpanı demektir.",
+                    "Aynı yoldaki jokerlerin çarpanları toplanır. Gizemli paket ötekilerden birini rastgele verir."
+                }
+            },
+            // Zengin Domuzcuk
+            [56] = new SlotLook
+            {
+                Accent = "FF9AC8", Panel = "2A0A3E", Super = "Seçtiğin paketin çarpanı 5 katına çıkar",
+                Notes = new[] { "3 kat joker", "3 tanesi özelliği açar" },
+                Tints = "E98E9F D8A649 D9565C D89B3B D8B573 D85A72 538ED8 A76DD8 69D8A8 DB9C4F F4B050 F0B455",
+                Rules = new[]
+                {
+                    "15 çizgi, soldan sağa öder. Domuz Bey jokerdir, girdiği kazancı 3 katına çıkarır.",
+                    "3 para kesesi bedava dönüşü açar. Paketini sen seçersin: 24 dönüş 2 kat, 16 dönüş 3 kat, 12 dönüş 4 kat, 8 dönüş 6 kat.",
+                    "Bütün paketlerin ortalaması aynıdır: çok dönüş sakin, az dönüş heyecanlı oynar."
+                }
+            },
+            // Gergedan Ovası
+            [57] = new SlotLook
+            {
+                Accent = "FFB04A", Panel = "34140A", Super = "Çarpan 3 katıyla başlar, jokerler daha sık gelir",
+                Tints = "BFC5D8 87A0D8 79D86C BC96D8 F282AB DD765A 61B4D8 C384D8 90D874 EAAC5F ECB256 D89F56",
+                Rules = new[]
+                {
+                    "Altı makara, 2 ile 7 arası satır: en çok 117.649 yol. Kazanan simgeler patlar, yenileri düşer.",
+                    "Gergedan sürüsü bir makarayı boydan boya doldurabilir. Savana güneşi jokerdir.",
+                    "4 akasya 12 bedava dönüş verir; jokerler 2, 3 ya da 5 kat taşır, aynı yoldakilerin çarpanı toplanır."
+                }
             }
         };
     }

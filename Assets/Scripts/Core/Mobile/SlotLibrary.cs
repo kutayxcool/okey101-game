@@ -3,7 +3,7 @@ namespace Okey.Core.Mobile
     /// <summary>Slotların tanımı. Oyunların numarası kayda yazıldığı için değişmez; yeni slotlar 24'ten başlar. Ödemeler bahsin yüzde biri cinsindendir; Knob değerleri ölçülerek bulunmuştur.</summary>
     public static class SlotLibrary
     {
-        public static readonly int[] Ids = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 24, 25, 26, 27, 28, 29, 30, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51 };
+        public static readonly int[] Ids = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 24, 25, 26, 27, 28, 29, 30, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57 };
         static readonly SlotGame[] made = new SlotGame[MobileWallet.Games];
 
         public static bool Has(int id) => System.Array.IndexOf(Ids, id) >= 0;
@@ -338,7 +338,7 @@ namespace Okey.Core.Mobile
                 Values = new[] { 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 50, 100, 250, 500 },
                 ValueWeights = new[] { 34, 24, 16, 10, 6, 4, 3, 1.6, 1.2, .9, .7, .4, .16, .03, .01 }
             },
-            _ => new KennelSlot
+            51 => new KennelSlot
             {
                 Name = "Vahşi Altın Kasabası", Tagline = "Şerif yıldızları yerinde kalır", MaxWin = 10000, Volatility = 5, Rows = 4, Lines = SlotGame.Lines40, Spins = 8,
                 Factors = new[] { 2, 3, 5 }, FactorWeights = new double[] { 56, 32, 12 }, MoreChance = .035,
@@ -346,6 +346,58 @@ namespace Okey.Core.Mobile
                 Regular = 11, Wild = 11, Scatter = 12, Knob = new[] { .22011, .03661, .05457 },
                 Pays = new[] { new[] { 0, 100, 400, 1250 }, new[] { 0, 75, 250, 900 }, new[] { 0, 60, 175, 700 }, new[] { 0, 50, 125, 500 }, new[] { 0, 40, 100, 350 }, new[] { 0, 30, 75, 250 },
                     new[] { 0, 15, 40, 150 }, new[] { 0, 15, 40, 150 }, new[] { 0, 10, 25, 100 }, new[] { 0, 10, 25, 100 }, new[] { 0, 10, 25, 100 } }
+            },
+            52 => new WestSlot
+            {
+                Name = "Ölü ya da Diri", Tagline = "Üç kapı, üç ayrı düello", MaxWin = 20000, Volatility = 5, Lines = Take(SlotGame.Lines3, 9),
+                Symbols = new[] { "Şerif Yıldızı", "Altıpatlar Kemeri", "Kovboy Şapkası", "Mahmuzlu Çizme", "Viski Kadehi", "As", "Papaz", "Kız", "Vale", "On", "Aranıyor İlanı", "Çapraz Tüfekler" },
+                Regular = 10, Wild = 10, Scatter = 11, Knob = new[] { .3513, .02, .04 }, Packs = new[] { new[] { .02013, .03955 }, new[] { .02353, .04895 }, new[] { .02343, .03816 } },
+                Pays = new[] { new[] { 0, 300, 1200, 10000 }, new[] { 0, 200, 800, 5000 }, new[] { 0, 150, 500, 2500 }, new[] { 0, 100, 300, 1500 }, new[] { 0, 80, 250, 1000 },
+                    new[] { 0, 40, 120, 500 }, new[] { 0, 40, 120, 500 }, new[] { 0, 30, 100, 400 }, new[] { 0, 25, 80, 300 }, new[] { 0, 25, 80, 300 } }
+            },
+            53 => new ManorSlot
+            {
+                Name = "Gece Konağı", Tagline = "Dört ev sahibi, dört gece", MaxWin = 12000, Volatility = 4,
+                Symbols = new[] { "Leydi", "Kont", "Yarasa Bey", "Gül Hanım", "Konak", "Eski Kitap", "As", "Papaz", "Kız", "Vale", "On", "Kızıl Mühür", "Aslan Tokmak" },
+                Regular = 11, Wild = 11, Scatter = 12, Knob = new[] { .3438, .1, .1 }, Packs = new[] { new[] { .4984, .6409 }, new[] { .4966, .5643 }, new[] { .43752, .3627 }, new[] { .3573, .6464 } },
+                Pays = new[] { new[] { 20, 80, 300 }, new[] { 18, 65, 250 }, new[] { 15, 50, 200 }, new[] { 12, 40, 180 }, new[] { 10, 30, 120 }, new[] { 10, 30, 120 },
+                    new[] { 6, 18, 60 }, new[] { 6, 16, 50 }, new[] { 5, 14, 45 }, new[] { 4, 12, 40 }, new[] { 4, 12, 40 } }
+            },
+            54 => new ThroneSlot
+            {
+                Name = "Gök ile Yeraltı", Tagline = "Tarafını seç, tanrılar çarpışsın", MaxWin = 15000, Volatility = 5, Lines = SlotGame.Lines5,
+                Symbols = new[] { "Göklerin Efendisi", "Yeraltının Efendisi", "Yıldırım Mızrağı", "Kanatlı At", "Üç Başlı Köpek", "As", "Papaz", "Kız", "Vale", "On", "Kadim Sütun", "Tanrılar Kapısı", "Çarpışma" },
+                Regular = 10, Wild = 10, Scatter = 11, Special = 12, Knob = new[] { .316, .1, .3 }, Packs = new[] { new[] { .0872, .0923 }, new[] { .0688, .1623 } },
+                Pays = new[] { new[] { 0, 150, 500, 2000 }, new[] { 0, 120, 400, 1500 }, new[] { 0, 80, 250, 1000 }, new[] { 0, 60, 200, 800 }, new[] { 0, 50, 150, 600 },
+                    new[] { 0, 25, 80, 300 }, new[] { 0, 25, 80, 300 }, new[] { 0, 20, 60, 250 }, new[] { 0, 20, 60, 200 }, new[] { 0, 20, 60, 200 } },
+                Values = new[] { 2, 3, 4, 5, 8, 10, 15, 25, 50, 100, 200 },
+                Weights = new[] { new double[] { 26, 22, 17, 13, 9, 6, 4, 2, .7, 0, 0 }, new double[] { 0, 0, 8, 22, 22, 18, 13, 9, 5, 2, .5 } }
+            },
+            55 => new WaysSlot
+            {
+                Name = "Beş Aslan", Tagline = "Dönüşünü ve çarpanını sen seç", Reels = 6, Rows = 7, MaxWin = 10000, Volatility = 4, ScatterNeed = 3,
+                Symbols = new[] { "Altın Aslan", "Ejder Davulu", "Altın Balık", "Yeşim Kaplumbağa", "Nilüfer", "As", "Papaz", "Kız", "Vale", "On", "Aslan Maskesi", "Kızıl Fener" },
+                Regular = 10, Wild = 10, Scatter = 11, Knob = new[] { .0907, .1, .2 }, SuperStart = 3, SuperWild = .06,
+                Packs = new[] { new[] { .2760, .1120 }, new[] { .2919, .1058 }, new[] { .2908, .0772 }, new[] { .2759, .0250 }, new[] { .28, .08 } },
+                PackSpins = new[] { 20, 14, 10, 6, 0 }, WildSets = new[] { new[] { 2, 3, 5 }, new[] { 3, 5, 8 }, new[] { 5, 8, 12 }, new[] { 10, 15, 30 } },
+                Pays = new[] { new[] { 40, 80, 150, 400 }, new[] { 20, 40, 80, 200 }, new[] { 15, 30, 60, 150 }, new[] { 12, 25, 50, 120 }, new[] { 10, 20, 40, 100 },
+                    new[] { 4, 8, 15, 30 }, new[] { 4, 8, 15, 30 }, new[] { 3, 6, 12, 25 }, new[] { 2, 5, 10, 20 }, new[] { 2, 5, 10, 20 } }
+            },
+            56 => new PiggySlot
+            {
+                Name = "Zengin Domuzcuk", Tagline = "Az dönüş çok çarpan, çok dönüş az çarpan", MaxWin = 8000, Volatility = 3, Lines = Take(SlotGame.Lines3, 15),
+                Symbols = new[] { "Domuz Hanım", "Altın Kumbara", "Spor Araba", "Elmas Yüzük", "Şampanya", "As", "Papaz", "Kız", "Vale", "On", "Domuz Bey", "Para Kesesi" },
+                Regular = 10, Wild = 10, Scatter = 11, Knob = new[] { .25, .445, .445 }, Packs = new[] { new[] { .44485, .4448 }, new[] { .4458, .4459 }, new[] { .446, .4464 }, new[] { .4475, .4485 } }, PackSpins = new[] { 24, 16, 12, 8 }, PackFactors = new[] { 2, 3, 4, 6 },
+                Pays = new[] { new[] { 10, 200, 700, 4000 }, new[] { 0, 150, 500, 2500 }, new[] { 0, 100, 350, 1500 }, new[] { 0, 80, 250, 1000 }, new[] { 0, 60, 200, 800 },
+                    new[] { 0, 30, 100, 400 }, new[] { 0, 30, 100, 400 }, new[] { 0, 25, 80, 300 }, new[] { 0, 20, 60, 250 }, new[] { 0, 20, 60, 250 } }
+            },
+            _ => new WaysSlot
+            {
+                Name = "Gergedan Ovası", Tagline = "Üst üste gergedan, büyüyen ova", Reels = 6, Rows = 7, MaxWin = 20000, Volatility = 5, ScatterNeed = 4, StackReel = .05,
+                Symbols = new[] { "Gergedan", "Fil", "Timsah", "Suaygırı", "Flamingo", "As", "Papaz", "Kız", "Vale", "On", "Savana Güneşi", "Akasya" },
+                Regular = 10, Wild = 10, Scatter = 11, Knob = new[] { .0562, .2757, .1850 }, SuperStart = 3, SuperWild = .06, WildSets = new[] { new[] { 2, 3, 5 } }, Spins = 12,
+                Pays = new[] { new[] { 30, 60, 120, 300 }, new[] { 15, 30, 60, 150 }, new[] { 12, 25, 50, 120 }, new[] { 10, 20, 40, 100 }, new[] { 8, 16, 30, 80 },
+                    new[] { 4, 8, 15, 30 }, new[] { 4, 8, 15, 30 }, new[] { 3, 6, 12, 25 }, new[] { 2, 5, 10, 20 }, new[] { 2, 5, 10, 20 } }
             }
         };
 

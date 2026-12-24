@@ -18,7 +18,7 @@ namespace Okey.Core.Mobile
     [Serializable]
     public sealed class WinReplay
     {
-        public int game, bet, buy, day;
+        public int game, bet, buy, day, choice;            // choice: seçmeli oyunda oyuncunun istediği paket
         public long seed, pay;                             // pay: bahsin yüzde biri; oyunun ayarı değiştiyse tutmaz
         public long Prize => pay * bet;
     }
@@ -29,6 +29,8 @@ namespace Okey.Core.Mobile
         public int day = -1;
         public List<DayTask> tasks = new List<DayTask>();
         public bool chest;                                 // bugünün sandığı açıldı
+        public WinReplay open = new WinReplay();           // paket seçimi bekleyen tur; bahsi 0 ise yoktur
+        public int nights;                                 // Gece Konağı'nda girilen bonus sayısı
         public int week = -1;
         public long points;                                // bu haftanın turnuva puanı (yüzde bir)
         public int lastRank;                               // geçen haftanın sırası, 0: katılmadı
@@ -198,11 +200,11 @@ namespace Okey.Core.Mobile
         // ---------- Kazanç tekrarı ----------
 
         /// <summary>Kazancın tohumunu saklar; en büyük altı kazanç tutulur. Bahsin on katının altı saklanmaz.</summary>
-        public void Remember(int game, int bet, BuyKind buy, ulong seed, long pay)
+        public void Remember(int game, int bet, BuyKind buy, ulong seed, long pay, int choice = 0)
         {
             if (pay < 1000) return;
             var list = Data.club.replays;
-            list.Add(new WinReplay { game = game, bet = bet, buy = (int)buy, seed = unchecked((long)seed), pay = pay, day = Data.day });
+            list.Add(new WinReplay { game = game, bet = bet, buy = (int)buy, seed = unchecked((long)seed), pay = pay, day = Data.day, choice = choice });
             list.Sort((a, b) => b.Prize.CompareTo(a.Prize));
             if (list.Count > ReplayMost) list.RemoveAt(ReplayMost);
         }
@@ -211,8 +213,34 @@ namespace Okey.Core.Mobile
         public static SlotRound Rebuild(WinReplay r)
         {
             if (!SlotLibrary.Has(r.game)) return null;
-            var round = SlotLibrary.Get(r.game).Play(new Luck(unchecked((ulong)r.seed)), (BuyKind)r.buy);
+            var round = SlotLibrary.Get(r.game).Play(new Luck(unchecked((ulong)r.seed)), (BuyKind)r.buy, false, r.choice);
             return round.Pay == r.pay ? round : null;
+        }
+
+        // ---------- Seçim bekleyen tur ----------
+
+        /// <summary>Bonusu gelen seçmeli tur, oyuncu paketini seçene kadar hesapta açık durur: oyun kapansa da kaybolmaz.</summary>
+        public void Hold(int game, int bet, BuyKind buy, ulong seed) =>
+            Data.club.open = new WinReplay { game = game, bet = bet, buy = (int)buy, seed = unchecked((long)seed), day = Data.day };
+
+        /// <summary>Paket seçilebilir mi? Gece Konağı'nın ev sahipleri bonusa girdikçe açılır.</summary>
+        public bool PackOpen(int game, int pack) => pack >= 0 && pack < SlotLibrary.Get(game).Choices && (SlotLibrary.Get(game) is not ManorSlot || Data.club.nights >= ManorSlot.OpensAt[pack]);
+
+        /// <summary>Açık turu seçilen paketle bitirir ve öder; açık tur yoksa null.</summary>
+        public SlotRound Settle(int choice)
+        {
+            var o = Data.club.open;
+            if (o == null || o.bet <= 0) return null;
+            Data.club.open = new WinReplay();
+            if (!SlotLibrary.Has(o.game)) return null;
+            if (!PackOpen(o.game, choice)) choice = 0;
+            var g = SlotLibrary.Get(o.game);
+            ulong seed = unchecked((ulong)o.seed);
+            var round = g.Play(new Luck(seed), (BuyKind)o.buy, false, choice);
+            if (g is ManorSlot) Data.club.nights++;
+            Remember(o.game, o.bet, (BuyKind)o.buy, seed, round.Pay, choice);
+            Win(o.game, round.Prize(o.bet), (int)round.Pay);
+            return round;
         }
     }
 }

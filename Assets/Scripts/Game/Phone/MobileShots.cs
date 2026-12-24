@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Okey.Game
 {
-    // Geliştirici testi: -okeyMobilShots <klasör> [-okeyMobilPart lobi | slot:0,1 | bonus:0,1[:saniye] | hizli:12,13 | kulup] mobil oyunları
+    // Geliştirici testi: -okeyMobilShots <klasör> [-okeyMobilPart lobi | slot:0,1 | bonus:0,1[:saniye] | secim:520,531[:saniye] | hizli:12,13 | kulup] mobil oyunları
     // kayda dokunmadan oynatır, görüntü alır ve bakiyenin tuttuğunu denetler. saniye: bonusun sonuna kadar bu aralıkla çeker. -okeyMobilTel telefon ölçüsünü kullanır.
     internal static class MobileShots
     {
@@ -132,6 +132,7 @@ namespace Okey.Game
                     }
                     else
                     {
+                        g.Preset = 0;
                         g.Try(picks.Length > 0 && id % 2 == 0 ? BuyKind.Free : BuyKind.Super);
                         yield return Every($"b{id:00}", gap > 0 ? gap : 1.6f, gap > 0 ? 900 : 24, () => !g.Busy);
                     }
@@ -188,6 +189,20 @@ namespace Okey.Game
                 PlayerPrefs.SetInt("okey_mobil_gece", night ? 1 : 0);
                 app.SendMessage("Lobby");
             }
+            // Seçmeli bedava dönüş: sayı oyunun numarası ile paketin sırasıdır (531: Gece Konağı, Kont).
+            if (part == "secim")
+                foreach (int pick in picks)
+                {
+                    wallet.Club.nights = pick % 10 == 0 ? 1 : 99;
+                    app.Play(pick / 10);
+                    var g = (SlotScreen)app.Game;
+                    yield return new WaitForSecondsRealtime(1.5f);
+                    long before = wallet.Cents, rounds = wallet.Data.rounds;
+                    g.Preset = pick % 10;
+                    g.Try(BuyKind.Free);
+                    yield return Every($"p{pick}", gap > 0 ? gap : 1.2f, gap > 0 ? 900 : 34, () => !g.Busy);
+                    Check(wallet.Data.rounds == rounds + 1 && wallet.Club.open.bet == 0, $"{GameList.Of(pick / 10).Name} paket {pick % 10}, para hareketi {(wallet.Cents - before) / 100m}");
+                }
             // Seyrek olayları bekletmeden gösterir: dolunay turu, çarpanlı kazanç, ikiye katlama.
             if (part == "ozel")
                 foreach (int id in picks)
@@ -196,9 +211,10 @@ namespace Okey.Game
                     var g = (SlotScreen)app.Game;
                     yield return new WaitForSecondsRealtime(1.5f);
                     bool Moves(SlotRound r) { foreach (var s in r.Spins) foreach (var f in s.Frames) if (f.Move == FrameMove.Respin) return true; return false; }
+                    bool Acts(SlotRound r, ActKind kind) { foreach (var f in r.Spins[0].Frames) foreach (var a in f.Acts) if (a.Kind == kind) return true; return false; }
                     g.Wanted = id switch
                     {
-                        46 => Moves, 48 => r => r.Pay >= 300 && r.Spins[0].Factor >= 5, 50 => r => r.Spins[0].Factor > 1 && r.Pay > 200, 51 => r => r.Pay >= 500, _ => r => r.Pay is >= 100 and < 2000
+                        46 => Moves, 48 => r => r.Pay >= 300 && r.Spins[0].Factor >= 5, 50 => r => r.Spins[0].Factor > 1 && r.Pay > 200, 51 => r => r.Pay >= 500, 53 => r => Acts(r, ActKind.Wilds), 54 => r => Acts(r, ActKind.Duel), _ => r => r.Pay is >= 100 and < 2000
                     };
                     g.Try(BuyKind.None);
                     yield return Every($"o{id:00}", gap > 0 ? gap : .7f, 40, () => !g.Busy);
@@ -249,7 +265,7 @@ namespace Okey.Game
                     {
                         if (!app.Game.Busy)
                         {
-                            if (app.Game is SlotScreen s) s.Try(k == 0 ? BuyKind.Free : BuyKind.None); else ((QuickScreen)app.Game).Try(k % 2);
+                            if (app.Game is SlotScreen s) { s.Preset = 0; s.Try(k == 0 ? BuyKind.Free : BuyKind.None); } else ((QuickScreen)app.Game).Try(k % 2);
                             k++;
                         }
                         times.Add(Time.unscaledDeltaTime * 1000);
@@ -263,7 +279,7 @@ namespace Okey.Game
                 }
             }
             // Kapatırken yarım kalan tur para kaybettirmez.
-            app.Play(picks.Length > 0 ? picks[0] : 0);
+            app.Play(picks.Length == 0 ? 0 : part == "secim" ? picks[0] / 10 : picks[0]);
             yield return null;
             app.Game.Hit();
             yield return null;

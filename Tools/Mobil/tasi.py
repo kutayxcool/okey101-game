@@ -13,7 +13,7 @@ def put(src,name,maxw=None):
     bleed(four(im)).save(D+name+'.png',optimize=True)
 ONLY=[int(a) for a in sys.argv[1:] if a.isdigit()]; only=[a for a in sys.argv[1:] if not a.isdigit()] # sayı: yalnız bu oyunlar
 want=lambda k: not only or k in only
-if want('l'): [put(f'{O}L{i}.png',f'l{i}',560) for i in ONLY or range(52)]
+if want('l'): [put(f'{O}L{i}.png',f'l{i}',560) for i in ONLY or range(58)]
 if want('y'): [put(f'{O}Y{i}.png',f'y{i}',760) for i in range(9) if os.path.exists(f'{O}Y{i}.png')]
 if want('q'):
     for f in glob.glob(O+'q_*.png'):
