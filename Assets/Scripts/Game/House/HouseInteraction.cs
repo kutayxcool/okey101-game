@@ -121,8 +121,8 @@ namespace Okey.Game
                 HouseHud.Focus(reach);
                 // Kariyerde yatakta F ile sabaha kadar uyunur.
                 bool canSleep=lying && CareerMode.Active;
-                HouseHud.SetPrompt(reach ? "[E] "+reach.CurrentPrompt+"   ·   [Boşluk] Kalk"
-                    : canSleep ? "[F] Sabaha kadar uyu   ·   "+SeatedPrompt : SeatedPrompt);
+                HouseHud.SetPrompt((reach ? "[E] "+reach.CurrentPrompt+"   ·   [Boşluk] Kalk"
+                    : canSleep ? "[F] Sabaha kadar uyu   ·   "+SeatedPrompt : SeatedPrompt)+Zap("   ·   "));
                 if (canSleep && keys!=null && keys.fKey.wasPressedThisFrame)
                 {
                     CareerMode.Sleep();
@@ -148,7 +148,7 @@ namespace Okey.Game
             string stop=target && target.Blocked!=null ? target.Blocked() : null;
             float wait=target && target.Hold!=null && stop==null ? target.Hold() : 0;
             if (stop!=null) use=false;
-            HouseHud.SetPrompt(target ? stop ?? (target.Use==null ? target.CurrentPrompt : (wait>0 ? "[E] basılı tut · " : "[E] ")+target.CurrentPrompt) : "");
+            HouseHud.SetPrompt(target ? stop ?? (target.Use==null ? target.CurrentPrompt : (wait>0 ? "[E] basılı tut · " : "[E] ")+target.CurrentPrompt)+Zap("   ·   ") : Zap(""));
             if (wait<=0)
             {
                 HouseHud.Progress(0);
@@ -166,6 +166,9 @@ namespace Okey.Game
             held=0;
             target.Use?.Invoke();
         }
+
+        // Televizyona bakana kumandanın tuşları da yazılır.
+        string Zap(string gap) => screen && screen.Hint is { } keys ? gap+keys : "";
 
         HouseInteractable holding;
         float held;

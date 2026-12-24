@@ -101,7 +101,7 @@ namespace Okey.Game
                 Check(ok, $"kondu: {name} ({b.Item.x:F2}, {b.Item.z:F2}) {trouble}");
                 if (!ok) e.Cancel();
             }
-            yield return Move(HomePieces.Coffee, -.5f, -3.9f, 90);
+            yield return Move(HomePieces.Coffee, -.5f, -3.1f, 90);
             yield return Move(HomePieces.Tv, -3.6f, -.6f, 180);
             yield return Move(HomePieces.Armchair, -5.3f, -1.6f, 90);
             yield return Shot("q5_kus_yolda");

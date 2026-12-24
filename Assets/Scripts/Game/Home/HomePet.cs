@@ -370,7 +370,12 @@ namespace Okey.Game
         }
 
         internal bool Walking => mood == Mood.Walk;
-        internal void Send(int to) => Go(to);
+        internal void Send(int to)
+        {
+            // Kanepedeki hayvan önce yere iner; yoksa kanepenin içinden yürür.
+            if (onSofa) { onSofa = false; transform.localPosition = new Vector3(Nodes[node].x, 0, Nodes[node].y); }
+            Go(to);
+        }
         internal int Node => node;
     }
 

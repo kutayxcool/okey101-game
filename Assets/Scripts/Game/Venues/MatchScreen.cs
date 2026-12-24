@@ -42,6 +42,30 @@ namespace Okey.Game
             return m;
         }
 
+        /// <summary>Televizyon yayını: ekranı olmayan maç, görüntüsü Picture'dadır; Step ile ilerler.</summary>
+        internal static MatchScreen Film(Transform parent)
+        {
+            var g = new GameObject("Maç yayını");
+            g.transform.SetParent(parent, false);
+            g.transform.localPosition = new Vector3(0, -160, 0);
+            var m = g.AddComponent<MatchScreen>();
+            m.film = true;
+            m.Setup(1.6f, .9f);
+            g.SetActive(false);
+            return m;
+        }
+        bool film;
+        internal Texture Picture => tex;
+        internal void Step(float dt)
+        {
+            wait += dt;
+            if (wait < .05f) return;
+            Play(wait);
+            Draw();
+            wait = 0;
+        }
+        float wait;
+
         void Setup(float w, float h)
         {
             r = new System.Random(System.Environment.TickCount);
@@ -231,7 +255,7 @@ namespace Okey.Game
             float hop = Mathf.Abs(Mathf.Sin(Time.time * 6)) * Mathf.Min(6, speed.magnitude * 60);
             for (int j = 0; j < 3; j++) for (int k = 0; k < 3; k++) Dot((int)b.x + j, (int)(b.y + hop) + k, new Color32(255, 255, 255, 255));
             // Yayın bandı.
-            for (int y = 126; y < 140; y++) for (int x = 8; x < 118; x++) px[y * W + x] = new Color32(16, 20, 40, 255);
+            if (!film) for (int y = 126; y < 140; y++) for (int x = 8; x < 118; x++) px[y * W + x] = new Color32(16, 20, 40, 255);
             if (cheer > 0 && (int)(cheer * 6) % 2 == 0) for (int y = 0; y < H; y++) for (int x = 0; x < 5; x++) { Dot(x, y, new Color32(255, 220, 80, 255)); Dot(W - 1 - x, y, new Color32(255, 220, 80, 255)); }
             tex.SetPixels32(px);
             tex.Apply(false);

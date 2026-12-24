@@ -99,6 +99,7 @@ namespace Okey.Game
             if (part == "resim") yield return StoryPictures();
             if (part == "dukkan") yield return OwnShell();
             if (part == "isik") yield return StoveLight();
+            if (part == "tv") yield return TvTour();
             if (part == "kogus") yield return CellTour();
             if (part == "sampiyona") yield return TitleTour();
             if (part == "rakip") yield return RivalTour();

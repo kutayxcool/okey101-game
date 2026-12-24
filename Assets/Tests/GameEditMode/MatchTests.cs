@@ -472,6 +472,23 @@ namespace Okey.Tests
         }
 
         [Test]
+        public void RackChoiceTravelsWithTheLook()
+        {
+            output = new Output();
+            match = new Match(output, RuleMode.Strict, Difficulty.Normal, new Random(7), new RoomRules());
+            int look = Cosmetics.WithRack(Cosmetics.Set(0, Cosmetics.Slot.Watch, 3), 5);
+            Assert.True(match.Join(0, "A", 7, 0, look));
+            Assert.True(match.Join(1, "B", 2, 0, Cosmetics.WithRack(0, 7)));
+            match.Handle(0, new Command { kind = Intent.Start });
+            var view = WireCopy(output.views[1]);
+            Assert.AreEqual(5, Cosmetics.Rack(view.chairs[0].look), "Rakibin ıstakası masadakilere ulaşır.");
+            Assert.AreEqual(3, Cosmetics.Get(view.chairs[0].look, Cosmetics.Slot.Watch), "Istaka öbür seçimleri bozmaz.");
+            Assert.AreEqual(0, Cosmetics.Rack(view.chairs[1].look), "Olmayan ıstaka kayına döner.");
+            for (int k = 0; k < TableSet.Options[0].Length; k++)
+                Assert.AreEqual(k, Cosmetics.Rack(Cosmetics.Sanitize(Cosmetics.WithRack(-1, k))));
+        }
+
+        [Test]
         public void CosmeticsReachEveryPlayerAndAreSanitized()
         {
             output = new Output();

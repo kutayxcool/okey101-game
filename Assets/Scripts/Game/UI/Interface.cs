@@ -723,6 +723,13 @@ namespace Okey.Game
             Label(card, "◆", 0, 168, 12, 28, Gold, 20);
         }
 
+        /// <summary>Paneli yana alır; açılış kayması yeni yerinde biter.</summary>
+        void PanelAt(float x)
+        {
+            ((RectTransform)card).anchoredPosition = new Vector2(x, 0);
+            card.GetComponent<MenuPageEntrance>().Play(0.30f, 14f);
+        }
+
         string CurrentVersionTag =>
             app.Updater != null ? app.Updater.CurrentVersion.ToTagString() : "v" + Application.version;
 
@@ -1780,19 +1787,24 @@ namespace Okey.Game
         {
             if (showcase) showcase.Close();
             showcase = null;
+            CloseSetShowcase();
         }
 
         // Karakterim: karakter ve 7 aksesuar yuvası seçilir; sağda tam boy vitrin önizlemesi.
-        void CharacterPage()
+        void CharacterPage() => CharacterPage(prefs.avatar, prefs.look);
+
+        void CharacterPage(int avatar, int look)
         {
             if (cameraDrift) { cameraDrift.Active = false; cameraDrift.Focused = false; }
-            Panel("Karakterim", "K A R A K T E R   V E   A K S E S U A R");
-            ((RectTransform)card).anchoredPosition = new Vector2(-352, 0);
+            Panel("Karakterim", "K A R A K T E R");
+            PanelAt(-352);
             Action(card, "← Geri", 282, Menu, x: -176, w: 96, bg: Walnut, h: 32, accentHex: null, fontSize: 13);
+            Action(card, "Masa Takımım →", 282, () => TableSetPage(avatar, look), x: 142, w: 164, bg: Teal, h: 32, accentHex: null, fontSize: 13);
+            CloseSetShowcase();
             if (!showcase) showcase = Showcase.Open();
             Camera.transform.SetPositionAndRotation(Showcase.CameraPosition, Showcase.CameraRotation);
             Camera.fieldOfView = 50f;
-            int avatar = Avatars.Clamp(prefs.avatar), look = Cosmetics.Sanitize(prefs.look);
+            (avatar, look) = (Avatars.Clamp(avatar), Cosmetics.Sanitize(look));
 
             Text Row(float y, string label, Action<int> step)
             {
@@ -1827,7 +1839,7 @@ namespace Okey.Game
             Action(card, "Rastgele", -232, () =>
             {
                 avatar = UnityEngine.Random.Range(0, Avatars.Count);
-                look = Cosmetics.Random(new System.Random(UnityEngine.Random.Range(0, int.MaxValue)));
+                look = Cosmetics.WithRack(Cosmetics.Random(new System.Random(UnityEngine.Random.Range(0, int.MaxValue))), Cosmetics.Rack(look));
                 Refresh();
             }, x: -114, w: 200, bg: Amber, h: 46, accentHex: Gold, fontSize: 17);
             Action(card, "Kaydet ve Dön", -232, () =>

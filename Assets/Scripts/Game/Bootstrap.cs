@@ -150,6 +150,10 @@ namespace Okey.Game
             if (args.Contains("-okeyTournament")) settings.rules.PokerTournament = true;
             if (int.TryParse(Arg("-okeyVariant", ""), out int kind)) settings.rules.PoolVariant = kind;
             if (int.TryParse(Arg("-okeyDartPlayers", ""), out int darters)) settings.rules.DartPlayers = darters;
+            // Deneme: -okeySet 5,1,4,3 masa takımını kaydetmeden giydirir (ıstaka, taş, örtü, kart sırtı).
+            string[] set = Arg("-okeySet", "").Split(',');
+            for (int i = 0; i < set.Length && i < 4; i++)
+                if (int.TryParse(set[i], out int kind4)) TableSet.Set((TableSet.Part)i, kind4 % TableSet.Options[i].Length);
             string shots = Arg("-okeyShots", "");
             string menuShot = Arg("-okeyMenuShot", "");
             string looks = Arg("-okeyLookShots", "");
@@ -1015,6 +1019,16 @@ namespace Okey.Game
                 yield return new WaitForSeconds(i == 0 ? 2.5f : 1.6f);
                 yield return new WaitForEndOfFrame();
                 ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, $"karakter_{i}.png"));
+                yield return null;
+            }
+            // Masa takımları: her çeşit en az bir kez görünür.
+            for (int i = 0; i < 8; i++)
+            {
+                for (int p = 0; p < 4; p++) TableSet.Set((TableSet.Part)p, i % TableSet.Options[p].Length);
+                ui.TableSetPage();
+                yield return new WaitForSeconds(i == 0 ? 2f : 1f);
+                yield return new WaitForEndOfFrame();
+                ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, $"takim_{i}.png"));
                 yield return null;
             }
             yield return new WaitForSeconds(.5f);

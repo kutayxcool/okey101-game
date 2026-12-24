@@ -44,6 +44,13 @@ namespace Okey.Game
         /// <summary>Kariyeri en az bir kez bitirmiş oyuncunun en yüksek puanı; zor oynayış bununla açılır.</summary>
         internal static int Best => Volatile ? State?.Data.bestScore ?? 0 : PlayerPrefs.GetInt(BestKey, 0);
 
+        /// <summary>Masadan başka yerde kazanılan para (televizyondaki yarışma): cüzdan yazısı yenilenir, kayıt alınır.</summary>
+        internal static void Paid()
+        {
+            if (runner) runner.MoneyChanged();
+            Save();
+        }
+
         internal static void Save()
         {
             if (State == null || Volatile || Application.isBatchMode) return;

@@ -34,6 +34,20 @@ namespace Okey.Core.Career
         public string Title => $"{Teams[Home]} - {Teams[Away]}";
         public float Starts => Day * 1440f + Minute;
 
+        /// <summary>Başlangıçtan verilen dakikaya kadar atılan goller. Maçın numarasından hesaplanır: evdeki televizyon ile kahvehanenin ekranı aynı maçı gösterir.</summary>
+        public (int home, int away) GoalsAt(float minute)
+        {
+            var r = new Random(Id * 7919 + 13);
+            int home = 0, away = 0;
+            for (int at = 5 + r.Next(30); at < Length - 1; at += 14 + r.Next(44))
+            {
+                if (at is >= 46 and < 63) at += 17; // devre arasında gol olmaz
+                if (at > minute || at >= Length - 1) break;
+                if (r.Next(100) < 54) home++; else away++;
+            }
+            return (home, away);
+        }
+
         /// <summary>Verilen günden başlayarak maçlar, sırayla.</summary>
         public static IEnumerable<MatchDay> From(int day, int days)
         {
@@ -116,7 +130,6 @@ namespace Okey.Core.Career
         public int GoalsHome { get; private set; }
         public int GoalsAway { get; private set; }
         int airing = -1;
-        float goalAt;
 
         void MatchStep()
         {
@@ -126,14 +139,13 @@ namespace Okey.Core.Career
                 if (airing != m.Id)
                 {
                     airing = m.Id;
-                    GoalsHome = GoalsAway = 0;
-                    goalAt = D.clock + 12 + luck.Next(40);
+                    (GoalsHome, GoalsAway) = m.GoalsAt(D.clock - m.Starts); // yayın sonradan açıldıysa kaçan goller sayılıdır
                     Tell(VenueNews.Match, null, m.Id, $"{m.Title} başladı, bütün gözler ekranda.");
                 }
-                if (D.clock < goalAt) return;
-                bool home = luck.Next(100) < 54;
-                if (home) GoalsHome++; else GoalsAway++;
-                goalAt = D.clock + 18 + luck.Next(60);
+                var (scored, conceded) = m.GoalsAt(D.clock - m.Starts);
+                if (scored == GoalsHome && conceded == GoalsAway) return;
+                bool home = scored > GoalsHome;
+                (GoalsHome, GoalsAway) = (scored, conceded);
                 foreach (var p in parties) if (!p.Leaving) foreach (var g in p.Guests) g.Mood = Math.Min(100, g.Mood + 6);
                 Tell(VenueNews.Goal, null, home ? 0 : 1, $"GOL! {MatchDay.Teams[m.Home]} {GoalsHome} - {GoalsAway} {MatchDay.Teams[m.Away]}");
                 return;

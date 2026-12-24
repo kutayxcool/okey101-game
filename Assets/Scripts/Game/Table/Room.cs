@@ -183,12 +183,27 @@ namespace Okey.Game
             }
         }
 
+        /// <summary>Koltuksuz masa: takım vitrininde yalnız tabla ve kenarları durur.</summary>
+        internal static void OpenTable(Transform root)
+        {
+            var wood = Current?.walnut;
+            Block(root, new(0, .68f, 0), new(2.72f, .14f, 2.72f), wood, Walnut);
+            TableSet.Lay(Block(root, new(0, .753f, 0), new(2.56f, .014f, 2.56f), Current?.felt, 0x126049), Current?.felt);
+            for (int i = 0; i < 4; i++)
+            {
+                var side = Root(root, "Kenar");
+                side.localRotation = Quaternion.Euler(0, i * 90, 0);
+                Block(side, new(-.06f, .764f, -1.29f), new(2.58f, .032f, .12f), wood, Oak);
+                Box(side, new(0, .762f, -1.21f), new(2.42f, .003f, .009f), Brass);
+            }
+        }
+
         static void MainTable(Transform root, float[] casinoYaws, Vector3[] casinoShifts = null, int casinoShape = 0)
         {
             if (casinoYaws != null) { CasinoTable(root, casinoYaws, casinoShifts, casinoShape); return; }
             var wood = Current?.walnut;
             Block(root, new(0, .68f, 0), new(2.72f, .14f, 2.72f), wood, Walnut);
-            Block(root, new(0, .753f, 0), new(2.56f, .014f, 2.56f), Current?.felt, 0x126049);
+            TableSet.Lay(Block(root, new(0, .753f, 0), new(2.56f, .014f, 2.56f), Current?.felt, 0x126049), Current?.felt);
             for (int i = 0; i < 4; i++)
             {
                 var side = Root(root, "Kenar");
@@ -247,7 +262,7 @@ namespace Okey.Game
             var wood = Current?.walnut;
             const float half = .46f;
             Block(top, new(0, .715f, 0), new(half * 2, .07f, half * 2), wood, Walnut);
-            Block(top, new(0, .753f, 0), new(half * 2 - .05f, .014f, half * 2 - .05f), Current?.felt, 0x126049);
+            TableSet.Lay(Block(top, new(0, .753f, 0), new(half * 2 - .05f, .014f, half * 2 - .05f), Current?.felt, 0x126049), Current?.felt);
             foreach (int s in new[] { -1, 1 })
             {
                 Block(top, new(s * (half + .012f), .727f, 0), new(.028f, .074f, half * 2 + .05f), wood, Oak);

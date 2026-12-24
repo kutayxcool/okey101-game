@@ -159,7 +159,7 @@ namespace Okey.Game
             body.SetColor("_BaseColor", new Color32(226, 220, 207, 255));
             body.SetFloat("_Smoothness", .08f);
             back = Print();
-            back.SetTexture("_BaseMap", BackTexture());
+            Reback();
             back.SetColor("_BaseColor", Color.white);
             back.SetFloat("_Smoothness", .25f);
             var model = Resources.Load<GameObject>("Cards/Kart");
@@ -172,6 +172,14 @@ namespace Okey.Game
             shuffleTrimmed = TrimClip(shuffleClip, ShuffleTrimStart, ShuffleTrimEnd, "ShuffleTrim");
             dealTrimmed = TrimClip(dealClip, DealTrimStart, DealTrimEnd, "DealTrim");
         }
+
+        /// <summary>Kart sırtını seçilen desenle değiştirir.</summary>
+        internal static void Reback()
+        {
+            if (!back) return; // ilk destede kurulur
+            back.SetTexture("_BaseMap", TableSet.Back() is { } own ? own : classic ? classic : classic = BackTexture());
+        }
+        static Texture2D classic;
 
         // Kart arkası: koyu kırmızı zemin, açık baklava kafes ve krem çerçeve.
         static Texture2D BackTexture()

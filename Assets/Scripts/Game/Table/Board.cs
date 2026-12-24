@@ -155,6 +155,7 @@ namespace Okey.Game
                 else
                 {
                     BuildRack(rack);
+                    Dress(rack, Cosmetics.Rack(v.chairs[i].look));
                     for (int j = 0; j < 30; j++)
                     {
                         var slot = Slot(j);
@@ -311,7 +312,26 @@ namespace Okey.Game
             }
         }
 
-        static Vector3 Slot(int i) => new((i % 15 - 7) * .08f, .058f + (1 - i / 15) * .115f, -.006f);
+        /// <summary>Vitrin için masasız bir ıstaka kurar.</summary>
+        internal static void Raise(Transform rack)
+        {
+            EnsureRackAssets();
+            BuildRack(rack);
+        }
+
+        /// <summary>Istakaya seçilen ahşabı ve kapağı giydirir.</summary>
+        internal static void Dress(Transform rack, int kind)
+        {
+            EnsureRackAssets();
+            foreach (var r in rack.GetComponentsInChildren<Renderer>(true))
+            {
+                var now = r.sharedMaterial;
+                if (TableSet.IsRack(now, rackWood)) r.sharedMaterial = TableSet.Rack(kind, rackWood);
+                else if (TableSet.IsCap(now, rackCap)) r.sharedMaterial = TableSet.Cap(kind, rackCap);
+            }
+        }
+
+        internal static Vector3 Slot(int i) => new((i % 15 - 7) * .08f, .058f + (1 - i / 15) * .115f, -.006f);
 
         static Vector3 DiscardStackedPos(int k) =>
             Pile + new Vector3(((k * 7) % 5 - 2) * .0024f, .017f + k * .022f, ((k * 11) % 5 - 2) * .0024f);
@@ -368,6 +388,7 @@ namespace Okey.Game
                     Object.Destroy(people[i].RootObject.gameObject);
                     people[i] = new PlayerFigure(seats[i], c.avatar, i == me, c.look);
                 }
+                if (prev != null && Cosmetics.Rack(prev.look) != Cosmetics.Rack(c.look)) Dress(racks[i], Cosmetics.Rack(c.look)); // koltuğa başkası oturdu
                 people[i].SyncProp(c, prev);
                 if (prev != null && prev.occupied == c.occupied && prev.selected == c.selected &&
                     prev.flippedMask == c.flippedMask && prev.heldSlot == c.heldSlot && c.discards.SequenceEqual(prev.discards) &&

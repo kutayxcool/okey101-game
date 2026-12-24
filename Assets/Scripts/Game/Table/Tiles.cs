@@ -148,7 +148,7 @@ namespace Okey.Game
         {
             if (!tile || !tile.TryGetComponent<MeshRenderer>(out var renderer)) return;
             if (amount <= 0f) { renderer.SetPropertyBlock(clearBlock); return; }
-            glowBlock.SetColor("_BaseColor", Color.Lerp(new Color32(236, 227, 206, 255), new Color(1.5f, 1.3f, .72f), amount));
+            glowBlock.SetColor("_BaseColor", Color.Lerp(TableSet.TileColor, new Color(1.5f, 1.3f, .72f), amount));
             renderer.SetPropertyBlock(glowBlock);
         }
 
@@ -199,7 +199,7 @@ namespace Okey.Game
             if (ivory) return;
             ivory = Print("Taş");
             // Warm matte-satin melamine ivory prevents harsh overhead specular glare on flat face-up indicator/meld tiles.
-            ivory.SetColor("_BaseColor", new Color32(236, 227, 206, 255));
+            ivory.SetColor("_BaseColor", TableSet.TileColor);
             ivory.SetFloat("_Smoothness", .16f);
             selection = new MaterialPropertyBlock();
             selection.SetColor("_BaseColor", new Color32(255, 198, 96, 255));
@@ -209,6 +209,14 @@ namespace Okey.Game
             ghost.SetColor("_BaseColor", new Color(.98f, .86f, .38f, .46f));
             ghostSnapped = new Material(Bootstrap.Current.glass);
             ghostSnapped.SetColor("_BaseColor", new Color(.56f, .96f, .60f, .56f));
+        }
+
+        /// <summary>Bütün taşların rengini değiştirir; rakamların boyası aynı kalır.</summary>
+        internal static void Tint(Color color)
+        {
+            EnsureMaterials();
+            ivory.SetColor("_BaseColor", color);
+            foreach (var f in faces) if (f) f.SetColor("_BaseColor", color);
         }
 
         static Mesh Bevel()

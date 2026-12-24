@@ -61,6 +61,7 @@ namespace Okey.Core.Career
         public CellData cell;                              // nezarethane geceleri
         public TitleData city;                             // şehir şampiyonası
         public RivalData rival;                            // mahalledeki rakip patron
+        public TvData tv;                                  // televizyon: son kanal ve bilgi yarışması
     }
 
     // Bir sabahın dökümü: ekrandaki "yeni gün" kartı bunu gösterir.

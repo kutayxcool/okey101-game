@@ -40,6 +40,10 @@ namespace Okey.Game
         /// <summary>Kariyer müdaviminin görünüşü.</summary>
         internal static int Of(Okey.Core.Career.Regular who) => Set(Set(0, Slot.Outfit, who.Outfit), Slot.Hair, who.Hair);
 
+        /// <summary>Oyuncunun ıstakası (TableSet): görünüşle birlikte taşınır, masadaki herkes görür. 24–26. bitlerdedir.</summary>
+        public static int Rack(int look) => (look >> 24 & 7) is var k && k < TableSet.Options[0].Length ? k : 0;
+        public static int WithRack(int look, int rack) => look & ~(7 << 24) | (rack & 7) << 24;
+
         public static int Sanitize(int look)
         {
             int result = 0;
@@ -48,7 +52,7 @@ namespace Okey.Game
                 int v = Get(look, (Slot)s);
                 result = Set(result, (Slot)s, v < Options[s].Length ? v : 0);
             }
-            return result;
+            return WithRack(result, Rack(look));
         }
 
         public static int Random(System.Random rng)

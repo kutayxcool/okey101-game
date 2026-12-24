@@ -20,6 +20,8 @@ namespace Okey.Game
         RectTransform snow;
         /// <summary>Yeni televizyonda görüntü karlanmaz.</summary>
         internal bool Clear { set { snow.gameObject.SetActive(!value); } }
+        /// <summary>Başka kanaldayken haberler gizlenir; karlanma her kanalın üstünde kalır.</summary>
+        internal bool Shown { set { picture.gameObject.SetActive(value); snow.SetAsLastSibling(); } }
         int last=-1;
         float change;
         static readonly string[] Headlines={
