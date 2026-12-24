@@ -26,7 +26,7 @@ namespace Okey.Core.Career
     /// <summary>Beylerbeyi'nin müdavimleri. Sıra kayıt biçimidir.</summary>
     public static class CareerRegulars
     {
-        public const int Count = 8;
+        public const int Count = 8, Hoca = 0;
         // Style, Outfit ve Hair görünüştür (CharacterSetup.Styles sırası, kıyafet rengi, Cosmetics.Hair).
         public static readonly Regular[] All =
         {
@@ -89,6 +89,7 @@ namespace Okey.Core.Career
             if (Data.quest == (int)CareerQuest.Beat && Data.questTarget == regular && won) Data.questStep = 1;
             if (!won) return 0;
             Data.beaten[regular]++;
+            if (regular == CareerRegulars.Hoca) StoryHit(StoryStep.BeatHoca);
             int gain = RivalFame(asRematch);
             AddFame(gain);
             if (!asRematch)
@@ -120,10 +121,11 @@ namespace Okey.Core.Career
             _ => (0, 0)
         };
 
-        /// <summary>Bu oyuncuya ödenecek karşılık: Mahalleli yarı yarıya fazla alır.</summary>
+        /// <summary>Bu oyuncuya ödenecek karşılık: Mahalleli yarı yarıya fazla alır, hikâyeyi bitirene iki katı ödenir.</summary>
         public (int money, int fame) RewardOf(CareerQuest quest)
         {
             var (money, fame) = QuestReward(quest);
+            if (StoryDone) money *= 2;
             return (Has(Skill.Local) ? money * 3 / 2 : money, fame);
         }
 

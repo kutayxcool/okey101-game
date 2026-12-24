@@ -14,6 +14,9 @@ namespace Okey.Core.Career
         public int Item = -1, Rounds, Bill;
         public float Since, Until;       // sipariş verdiği an; sabrının ya da içişinin biteceği an
         public float Mood = 84;
+        public int Missed = -1;          // istediği ama bulamadığı kalem
+        public bool Stale;               // bayat çay içti
+        public float Wait, Smiled;       // sabrının ne kadarı beklemekle geçti; gördüğü güler yüz
         public float Patience => Until - Since;
         public bool Waits => Step is GuestStep.Waiting or GuestStep.Carried;
     }
@@ -25,7 +28,7 @@ namespace Okey.Core.Career
         public VenueTable Table;
         public readonly List<Guest> Guests = new List<Guest>();
         public float Arrives, Leaves;    // masaya vardıkları an; kapıdan çıkacakları an (0: oturuyorlar)
-        public bool Fighting;
+        public bool Fighting, Fought;
         public int Star = -1;            // ünlü müdavim (VenueStars.All sırası)
         public bool Leaving => Leaves > 0;
     }
@@ -221,7 +224,7 @@ namespace Okey.Core.Career
 
         /// <summary>Dakikada gelen grup sayısı.</summary>
         public float Traffic => Spec.Demand * Shop.Demand * RoomPull * NightPull * Crowd(Minute / 60) * (S.Data.day % 7 >= 5 ? 1.2f : 1) * (.35f + .9f * D.rating / 100)
-            * PriceDraw(PriceLevel) * Variety * (1 + .06f * S.Title) * TroubleDraw / 7.5f;
+            * PriceDraw(PriceLevel) * Variety * (1 + .06f * S.Title) * TroubleDraw * ReviewDraw / 7.5f;
 
         int FreeTables { get { int n = 0; foreach (var t in tables) if (t.Guests == null && !t.Dirty) n++; return n; } }
 
@@ -303,6 +306,7 @@ namespace Okey.Core.Career
             {
                 // Canı onu çekmişti; yok denince başka şey ister, biraz bozulur.
                 D.today.missed[pick]++;
+                g.Missed = pick;
                 g.Mood -= 14;
                 pick = Choose(true);
                 if (pick < 0) { Storm(p, g); return; }
@@ -358,6 +362,9 @@ namespace Okey.Core.Career
             g.Mood -= Math.Max(0, wait - .4f) * 70;
             if (stale) g.Mood -= 18;
             g.Mood += smile;
+            g.Stale |= stale;
+            g.Wait = Math.Max(g.Wait, wait);
+            g.Smiled = Math.Max(g.Smiled, smile);
             g.Step = GuestStep.Having;
             g.Since = D.clock;                 // bundan sonra içişinin başladığı an
             g.Rounds++;
@@ -380,6 +387,7 @@ namespace Okey.Core.Career
                 if (g.Step == GuestStep.Done) Rate(g.Mood - Math.Max(0, D.dirt - 20) * .5f, 1);
             }
             bill = S.Billed(bill);
+            PartyReview(p);
             if (p.Star >= 0) StarLeaves(p);
             p.Leaves = D.clock + WalkMinutes;
             p.Table.Dirty = true;
@@ -489,7 +497,7 @@ namespace Okey.Core.Career
             return n;
         }
 
-        float Pace(Worker w) => (.7f + .15f * w.Data.speed) * (w.Job != StaffJob.Manager && HasJob(StaffJob.Manager) ? 1.1f : 1);
+        float Pace(Worker w) => (.7f + .15f * w.Data.speed) * (w.Job != StaffJob.Manager && HasJob(StaffJob.Manager) ? 1.1f : 1) * Heart(w.Data);
 
         void Start(Worker w, StaffTask task, float minutes, VenueTable table = null, int item = -1)
         {

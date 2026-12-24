@@ -56,6 +56,8 @@ namespace Okey.Core.Career
         public long[] deeds;                               // başarımların sayaçları (Deed sırası)
         public int[] gameWins;                             // oyun başına galibiyet (RoomRules oyun numarası)
         public MarketData market;                          // borsa
+        public StoryData story;                            // Cemal Dayı'nın hikâyesi
+        public NeighbourData door;                         // komşular
     }
 
     // Bir sabahın dökümü: ekrandaki "yeni gün" kartı bunu gösterir.
@@ -216,6 +218,7 @@ namespace Okey.Core.Career
             Data.money -= stake;
             Data.pendingStake = stake;
             Data.lastStake = stake;
+            seat = venue;
             SeatNight(game);
             Data.minute = Math.Min(DayEnd, Data.minute + TableMinutes(game));
             Data.pendingGame = game;
@@ -248,6 +251,7 @@ namespace Okey.Core.Career
                 Data.wins++;
                 Data.won += net;
                 CountGame();
+                if (Data.pendingGame == RoomRules.Okey && seat == CareerVenue.Cicek) StoryHit(StoryStep.LastHand);
                 Best(Deed.BoldWin, stake);
                 Best(Deed.BigWin, net);
             }
@@ -256,6 +260,8 @@ namespace Okey.Core.Career
             Note(net > 0 ? "Masa kazancı" : net < 0 ? "Masa kaybı" : "Masa");
             return CountFame(stake, net);
         }
+
+        CareerVenue seat;                  // oturulan masanın yeri (yarım kalan maç zaten kaybedilir, kayda yazılmaz)
 
         void CountGame() { if ((uint)Data.pendingGame < Data.gameWins.Length) Data.gameWins[Data.pendingGame]++; }
 
@@ -337,6 +343,7 @@ namespace Okey.Core.Career
             while (Data.market.day < Data.day) MarketDay();
             if (!slept) Do(Deed.AllNighters);
             VenueMorning();
+            PlanKnock();
             Data.diceToday = Data.casinoToday = 0;
             AtCasino = false;
             int fame = HomeFame + (Has(Skill.Known) ? KnownFame : 0);
@@ -351,6 +358,7 @@ namespace Okey.Core.Career
             long sold = SellForDebt(Data.owed);
             if (sold > 0) Receive("Banka", $"Borcun için borsadaki kâğıtlarından {sold:N0} bozduruldu.");
             int paid = PayDebt(Data.owed);
+            if (Data.owed > 0 && NeighboursHelp() > 0) paid += PayDebt(Data.owed);
             var seized = Seize(out var taken);
             if (Data.owed > 0)
             {

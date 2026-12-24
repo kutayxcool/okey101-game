@@ -59,6 +59,7 @@ namespace Okey.Game
                 HouseInteraction.Instance.Bind(scene.Layout);
                 runner.Home.Park(place, scene.Root);
                 runner.Venues.Arrived(place);
+                runner.Story.Arrived(place, scene.Root);
             }
             if (Current != place)
             {

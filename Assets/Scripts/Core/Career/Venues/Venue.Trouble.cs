@@ -83,7 +83,7 @@ namespace Okey.Core.Career
                 case VenueTrouble.Fight:
                     var p = parties.Find(q => !q.Leaving && q.Guests.Count > 1 && q.Guests.Exists(g => g.Step is GuestStep.Having or GuestStep.Waiting));
                     if (p == null) { D.troubleStep = Planned; D.troubleAt = D.clock + 5; return; }
-                    p.Fighting = true;
+                    p.Fighting = p.Fought = true;
                     D.troubleEnd = D.clock + 8;
                     Shout("Masada kavga çıktı! Biri araya girmeli.");
                     break;

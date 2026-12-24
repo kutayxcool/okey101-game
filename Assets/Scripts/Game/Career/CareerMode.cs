@@ -133,6 +133,8 @@ namespace Okey.Game
         internal CareerPlaces Places => places;
         internal CareerErrands Errands { get; private set; }
         internal CareerHome Home { get; private set; }
+        internal CareerStory Story { get; private set; }
+        internal CareerDoor Door { get; private set; }
         internal CareerVenues Venues { get; private set; }
         internal Phone Phone { get; private set; }
         bool rematch; // masadaki maç müdavimin rövanşı
@@ -162,6 +164,10 @@ namespace Okey.Game
             Errands.Init(this, layout);
             Home = gameObject.AddComponent<CareerHome>();
             Home.Init(this, layout);
+            Story = gameObject.AddComponent<CareerStory>();
+            Story.Init(this, layout);
+            Door = gameObject.AddComponent<CareerDoor>();
+            Door.Init(this, layout);
             Phone = gameObject.AddComponent<Phone>();
             Phone.Init(this);
             Venues = gameObject.AddComponent<CareerVenues>();
@@ -269,6 +275,7 @@ namespace Okey.Game
 
             bool morning = S.Pass(Time.deltaTime * CareerMode.MinutesPerSecond);
             Venues.Tick();
+            Door.Tick(S.Place == CareerPlace.Home && InFlat);
             sky.Apply(S.Data.minute);
             if ((int)S.Data.minute != shownMinute) Refresh();
             Warn();
@@ -466,6 +473,7 @@ namespace Okey.Game
                 ui.Toast("Hamdi: Cemal Dayı'ya selam söyle, çay harmanını bekliyordum. Karşılığı onda.");
                 return;
             }
+            if (Story.Hamdi(keeper)) return;
             keeperLine = (keeperLine + 1) % KeeperLines.Length;
             ui.Toast("Hamdi: " + KeeperLines[keeperLine]);
         }

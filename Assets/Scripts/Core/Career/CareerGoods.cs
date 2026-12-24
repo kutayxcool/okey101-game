@@ -76,7 +76,7 @@ namespace Okey.Core.Career
             }
         }
 
-        public int PriceOfGoods(int id) => Haggled(CareerGoods.All[id].Price);
+        public int PriceOfGoods(int id) => Mended(id, Haggled(CareerGoods.All[id].Price));
 
         public bool Buy(int id, out string reason)
         {

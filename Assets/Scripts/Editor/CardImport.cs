@@ -11,9 +11,9 @@ namespace Okey.EditorTools
         void OnPreprocessTexture()
         {
             var t = (TextureImporter)assetImporter;
-            if (assetPath.StartsWith("Assets/Resources/Katalog/"))
+            if (assetPath.StartsWith("Assets/Resources/Katalog/") || assetPath.StartsWith("Assets/Resources/Hikaye/"))
             {
-                // Katalog resimleri arayüzde kendi oranında, bulanıklaşmadan durur.
+                // Katalog ve hikâye resimleri arayüzde kendi oranında, bulanıklaşmadan durur.
                 t.npotScale = TextureImporterNPOTScale.None;
                 t.wrapMode = TextureWrapMode.Clamp;
                 t.mipmapEnabled = true;

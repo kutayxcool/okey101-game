@@ -13,15 +13,15 @@ namespace Okey.Game
         static readonly string[] tierInk = { "8A4B1E", "5B6470", "9A6A08" };
         static readonly string[] branchInk = { "1B5C8A", "7A5A10", "6A2F7A" };
 
-        // Defterin üstündeki üç sekme.
+        // Defterin üstündeki dört sekme.
         void BookTabs(Transform p, int now, float y)
         {
             var s = CareerMode.State;
-            string[] names = { "Hesap", $"Başarımlar {s.BadgeCount}/{CareerBadges.All.Length}", s.SkillPoints > 0 ? $"Yetenekler ({s.SkillPoints} puan)" : "Yetenekler" };
+            string[] names = { "Hesap", $"Başarımlar {s.BadgeCount}/{CareerBadges.All.Length}", s.SkillPoints > 0 ? $"Yetenekler ({s.SkillPoints})" : "Yetenekler", s.StoryOffered || s.StoryReady ? "Hikâye ●" : "Hikâye" };
             for (int i = 0; i < names.Length; i++)
             {
                 int to = i;
-                Action(p, names[i], y, () => { if (to != now) CareerBook(to); }, x: (i - 1) * 206 + 16, w: 198, bg: i == now ? Pine : i == 2 && s.SkillPoints > 0 ? "8A5A18" : "6B5138", h: 36, fontSize: 16);
+                Action(p, names[i], y, () => { if (to != now) CareerBook(to); }, x: (i - 1.5f) * 156 + 16, w: 150, bg: i == now ? Pine : i == 2 && s.SkillPoints > 0 ? "8A5A18" : "6B5138", h: 36, fontSize: 16);
             }
         }
 
@@ -29,7 +29,8 @@ namespace Okey.Game
         {
             if (page == 0) CareerBook();
             else if (page == 1) BadgePage(group);
-            else SkillPage(-1);
+            else if (page == 2) SkillPage(-1);
+            else StoryPage();
         }
 
         /// <summary>Kupa vitrininden de açılır.</summary>

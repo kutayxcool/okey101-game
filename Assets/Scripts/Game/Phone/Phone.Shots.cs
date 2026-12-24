@@ -157,6 +157,50 @@ namespace Okey.Game
             yield return null;
         }
 
+        // Yorumlar, işçilerin bağlılığı ve derdi.
+        internal IEnumerator LifeParade(Func<string, IEnumerator> shot, Venue v)
+        {
+            IEnumerator Page(string name, Action open, float at = 1)
+            {
+                open();
+                yield return null;
+                yield return new WaitForSecondsRealtime(.35f);
+                if (page) foreach (var s in page.GetComponentsInChildren<UnityEngine.UI.ScrollRect>()) s.verticalNormalizedPosition = at;
+                yield return new WaitForSecondsRealtime(.15f);
+                yield return shot("t_" + name);
+            }
+            Action back = VenuesApp;
+            Toggle();
+            yield return new WaitForSecondsRealtime(.8f);
+            yield return Page("yorum_bos", () => ReviewsPage(v, back));
+            int[] worst = { 0, 2, 3, 4, 5, 6 }, best = { 8, 9, 10, 11, 12, 7 };
+            for (int i = 0; i < 14; i++)
+            {
+                int stars = i % 3 == 0 ? 1 + i % 2 : 4 + i % 2;
+                v.D.reviews.Add(new ReviewData { who = new[] { "Ayşe K.", "Mehmet T.", "Elif S.", "Burak A.", "Ali Rıza Y.", "Zeynep D." }[i % 6], stars = stars, first = stars, cause = i % 3 == 0 ? worst[i / 3 % 6] : best[i % 6], item = i % 5, line = i / 2, day = S.Data.day - i / 4, minute = 600 + i * 37 });
+            }
+            yield return Page("mekan", () => VenuePage(v, back), 0);
+            yield return Page("yorumlar", () => ReviewsPage(v, back));
+            v.AnswerReview(v.D.reviews[0], ReviewReply.Treat, out _);
+            v.AnswerReview(v.D.reviews[1], ReviewReply.Thank, out _);
+            v.AnswerReview(v.D.reviews[3], ReviewReply.Scold, out _);
+            yield return Page("yorum_cevap", () => ReviewsPage(v, back));
+            yield return Page("yorum_alt", () => ReviewsPage(v, back), .4f);
+            foreach (var (job, bond, name) in new[] { (StaffJob.Hearth, 82, "Hasan Usta"), (StaffJob.Waiter, 54, "Selim Kaya"), (StaffJob.Waiter, 22, "Aylin Demir") })
+                v.D.staff.Add(new WorkerData { name = name, job = (int)job, speed = 3, smile = 4, wage = 420, work = 90, bond = bond });
+            v.D.staff[1].backDay = S.Data.day + 2;
+            v.D.staff[2].trouble = (int)CrewTrouble.SickMother;
+            v.D.staff[2].troubleDay = S.Data.day;
+            yield return Page("mekan_dert", () => VenuePage(v, back));
+            yield return Page("isciler", () => StaffPage(v, back, false));
+            for (int k = 0; k < 8; k += 3)
+            {
+                v.D.staff[2].trouble = k;
+                yield return Page("dert_" + k, () => CrewPage(v, v.D.staff[2], back));
+            }
+            Toggle();
+        }
+
         internal IEnumerator VenueParade(Func<string, IEnumerator> shot, Action<bool, string> check, Func<Venue> buy)
         {
             var d = S.Data;

@@ -14,6 +14,56 @@ namespace Okey.Game
 
         static readonly Vector3 plane = new(-11, 0, 12);
 
+        // Gövdenin a açısında, h yüksekliğindeki (0–1) yarıçapı.
+        static float Girth(float a, float h)
+        {
+            float girth = .92f + .85f * Mathf.Pow(1 - h, 5) + .22f * Mathf.Pow(h, 4);
+            float root = Mathf.Pow(1 - h, 4) * .34f * Mathf.Max(0, Mathf.Sin(a * 6 + 1.3f));
+            float knot = .10f * Mathf.Sin(a * 3 + h * 5) + .06f * Mathf.Sin(a * 9 - h * 7) + .07f * Mathf.PerlinNoise(Mathf.Cos(a) * 2 + 7, h * 9 + Mathf.Sin(a) * 2);
+            return girth + root + knot;
+        }
+
+        /// <summary>Gövdedeki kovuk: içi karanlık, dudağı şişkin kabuk. Hikâyenin kutusu buradan çıkar.</summary>
+        internal static Transform Hollow(Transform root)
+        {
+            const float a = -90 * Mathf.Deg2Rad, high = 1.36f;
+            // Gövde yüzeyinde (x, y) kadar yana ve yukarı, out kadar dışarıdaki nokta; kovuğun kendi uzayında.
+            Vector3 Skin(float x, float y, float o)
+            {
+                float h = (high + y - .25f) / 5.6f, t = a - x / Girth(a, h), r = Girth(t, h) + o;
+                return P(-Mathf.Cos(t) * r - h * h * .25f, y, -Mathf.Sin(t) * r - Girth(a, (high - .25f) / 5.6f));
+            }
+            Vector2 Edge(float t, float k)
+            {
+                float wide = 1 + .07f * Mathf.Sin(t * 3 + .8f) + .045f * Mathf.Sin(t * 7);
+                return new Vector2(Mathf.Cos(t) * .170f, Mathf.Sin(t) * .235f + .012f * Mathf.Cos(t * 2)) * (wide * k);
+            }
+            var g = Group(root, "Kovuk", plane + P(0, high, -Girth(a, (high - .25f) / 5.6f)), 180);
+            // Karanlık iç: kenara doğru toprak rengine açılan üç halka.
+            const int N = 36;
+            foreach (var (from, to, color, o) in new[] { (0f, .74f, 0x060403, .036f), (.72f, .90f, 0x1a100a, .036f), (.88f, 1.06f, 0x33221a, .036f) })
+            {
+                var v = new List<Vector3>();
+                var u = new List<Vector2>();
+                var f = new List<int>();
+                for (int i = 0; i <= N; i++)
+                {
+                    float t = i * 2 * Mathf.PI / N;
+                    foreach (float k in new[] { from, to }) { var e = Edge(t, k); v.Add(Skin(e.x, e.y, o)); u.Add(e); }
+                    if (i > 0) { int q = i * 2; f.AddRange(new[] { q - 2, q - 1, q + 1, q - 2, q + 1, q }); }
+                }
+                Put(g, "Boşluk", Shaped("Boşluk", v, u, f), Finish(color, .02f));
+            }
+            // Dudak: gövdeye yarı gömülü iki kabuk halkası.
+            foreach (var (k, o, thick, color) in new[] { (1.12f, .010f, .044f, 0x6b5c40), (1.34f, -.022f, .052f, 0x7d6e50) })
+            {
+                var rim = new List<Vector3>();
+                for (int i = 0; i < 44; i++) { float t = i * 2 * Mathf.PI / 44; var e = Edge(t, k + .03f * Mathf.Sin(t * 5 + k * 9)); rim.Add(Skin(e.x, e.y, o)); }
+                Put(g, "Dudak", Tube(rim, thick, 9, true), Finish(color, .06f));
+            }
+            return g;
+        }
+
         static void Plane(Transform k, System.Random r)
         {
             float R(float a, float b) => a + (float)r.NextDouble() * (b - a);
@@ -36,13 +86,10 @@ namespace Okey.Game
             for (int j = 0; j <= Rings; j++)
             {
                 float h = j / (float)Rings, y = .25f + h * Tall;
-                float girth = .92f + .85f * Mathf.Pow(1 - h, 5) + .22f * Mathf.Pow(h, 4);
                 for (int i = 0; i <= Sides; i++)
                 {
                     float a = i * 2 * Mathf.PI / Sides;
-                    float root = Mathf.Pow(1 - h, 4) * .34f * Mathf.Max(0, Mathf.Sin(a * 6 + 1.3f));
-                    float knot = .10f * Mathf.Sin(a * 3 + h * 5) + .06f * Mathf.Sin(a * 9 - h * 7) + .07f * Mathf.PerlinNoise(Mathf.Cos(a) * 2 + 7, h * 9 + Mathf.Sin(a) * 2);
-                    float rr = girth + root + knot;
+                    float rr = Girth(a, h);
                     v.Add(P(Mathf.Cos(a) * rr + h * h * .25f, y, Mathf.Sin(a) * rr));
                     c.Add(new Vector2(i * 5f / Sides, h * 3.2f));
                 }

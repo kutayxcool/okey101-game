@@ -94,6 +94,8 @@ namespace Okey.Game
             if (part == "salon") yield return Salon();
             if (part == "eglence") yield return SideTables();
             if (part == "defter") yield return BookTour();
+            if (part == "hikaye") yield return LifeTour();
+            if (part == "resim") yield return StoryPictures();
             if (part == "dukkan") yield return OwnShell();
             if (part == "meydan") yield return Cafe();
             if (part == "saray") yield return Saray();

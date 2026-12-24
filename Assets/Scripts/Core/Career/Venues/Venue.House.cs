@@ -99,7 +99,7 @@ namespace Okey.Core.Career
             {
                 float pull = 1;
                 for (int i = 0; i < Spec.Pull.Length; i++) if (Grown(i)) pull += Spec.Pull[i];
-                return HouseCrowd * NightLife(Minute / 60) * pull * (S.Data.day % 7 >= 4 ? 1.18f : 1) * (.40f + .8f * D.rating / 100) * TrustDraw * RivalDraw * AdDraw
+                return HouseCrowd * NightLife(Minute / 60) * pull * (S.Data.day % 7 >= 4 ? 1.18f : 1) * (.40f + .8f * D.rating / 100) * TrustDraw * RivalDraw * AdDraw * ReviewDraw
                     * ShowDraw * compDraw[H.comps] * tierCrowd[H.tier] * (D.rating < TierRating[H.tier] ? .6f : 1) * (HasGear(VenueGear.Valet) ? 1.07f : 1) * (1 + .05f * S.Title);
             }
         }

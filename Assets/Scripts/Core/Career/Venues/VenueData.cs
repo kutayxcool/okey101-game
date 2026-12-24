@@ -11,6 +11,9 @@ namespace Okey.Core.Career
         public string name;
         public int job, speed, smile, wage, work, face;
         public int since;                                  // işe girdiği gün
+        public int bond = 50;                              // bağlılık, 0–100
+        public int trouble = -1, troubleDay, lastTrouble = -1; // anlatmak istediği dert (CrewTrouble) ve günü
+        public int backDay;                                // izindeyse döneceği gün
         public int Level => VenueStaff.LevelOf(work);
     }
 
@@ -96,6 +99,8 @@ namespace Okey.Core.Career
         public float heat;                                 // polisin ilgisi, 0–100
         public float raidAt; public int raidStep;          // bu geceki baskın
         public HouseData house = new HouseData();          // kumarhane
+        public List<ReviewData> reviews = new List<ReviewData>(); // en yenisi başta
+        public int reviewDay = -1;                         // yorumun mesajla haber verildiği son gün
     }
 
     /// <summary>Bir turnuva: sekiz kişi, üç tur. Oyuncu katılırsa sırası 0'dır.</summary>

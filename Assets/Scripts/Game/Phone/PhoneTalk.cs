@@ -39,7 +39,7 @@ namespace Okey.Game
             {
                 new("Annem", "Her gün aramanı bekler", "C2557A", Mother),
                 new("Banka", "Hesap, kredi, borç ödeme", "2A62D8", Bank),
-                new("Cemal Dayı", S.QuestReady ? "Hakkını almaya bekliyor" : S.QuestOffered ? "Bir işi var" : "Çiçek Kıraathanesi'nin çaycısı", "3E8A4A", Cemal),
+                new("Cemal Dayı", S.StoryReady || S.StoryOffered ? "Seninle konuşmak istiyor" : S.QuestReady ? "Hakkını almaya bekliyor" : S.QuestOffered ? "Bir işi var" : "Çiçek Kıraathanesi'nin çaycısı", "3E8A4A", Cemal),
                 new("Ocakçı Hamdi", "Beylerbeyi Kahvehanesi", "9A6A2A", Hamdi),
                 new("Taksi Durağı", $"Bulunduğun yerden alır, {Cash(S.CabPrice)}", "D8A21A", Taxi),
                 new("Telefoncu", "Yeni telefon, eve ya da masaya getirir", "7A4AE0", Shop),
@@ -132,6 +132,8 @@ namespace Okey.Game
         {
             int hour = (int)S.Data.minute / 60;
             if (hour >= 26) return new PhoneTalk("Evlat gece yarısını geçti. Ocağı söndürdüm, sabah konuşuruz.").End("İyi geceler");
+            if (S.StoryReady) return new PhoneTalk("Sesinden belli, bir şey bulmuşsun. Telefonda olmaz, ocağa gel, yüzüne bakarak dinleyeyim.").End("Geliyorum Dayı");
+            if (S.StoryOffered) return new PhoneTalk(S.Story.chapter == 0 ? "Ocağın arkasından bir şey çıktı evlat. Telefonda anlatılmaz, uğra da göstereyim." : "Aklımda bir şey var, uyutmuyor. Uğra da konuşalım.").End("Uğrarım");
             if (S.QuestReady) return new PhoneTalk("İşi bitirdiğini duydum. Hakkın bende duruyor, kıraathaneye uğra da vereyim.").End("Geliyorum");
             if (S.QuestOffered)
             {
@@ -147,7 +149,7 @@ namespace Okey.Game
                 // Tepsi ve paket elden alınır; birini yenmek için uğramak gerekmez.
                 return kind == CareerQuest.Beat ? t.Say("Tamam, hallederim", () => { Phone.Runner.Errands.Take(); return null; }).End("Bugün olmaz") : t.End("Uğrarım");
             }
-            return new PhoneTalk(S.Quest != CareerQuest.None ? "Verdiğim iş ne oldu? Bitince haber ver." : "Bugünlük işim yok evlat. Gel bir çay iç.").End("Tamam Dayı");
+            return new PhoneTalk(S.Quest != CareerQuest.None ? "Verdiğim iş ne oldu? Bitince haber ver." : S.Story.step == 1 && !S.StoryDone ? $"O iş aklında mı? {S.Chapter.Goal}, {S.Chapter.Place}. Haber bekliyorum." : "Bugünlük işim yok evlat. Gel bir çay iç.").End("Tamam Dayı");
         }
 
         static PhoneTalk Hamdi()

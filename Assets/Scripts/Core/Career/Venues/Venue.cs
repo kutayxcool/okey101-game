@@ -44,7 +44,8 @@ namespace Okey.Core.Career
             D.decor ??= new DecorData();
             DecorShop.Fit(D.decor);
             if (D.clock <= 0) D.clock = S.Clock24;
-            foreach (var w in D.staff) crew.Add(new Worker(w));
+            D.reviews ??= new List<ReviewData>();
+            SyncCrew();
             SyncTables();
         }
 
@@ -234,8 +235,9 @@ namespace Okey.Core.Career
             return D.pool;
         }
 
-        WorkerData Seeker(StaffJob job)
+        WorkerData Seeker(StaffJob job, Random dice = null)
         {
+            var luck = dice ?? this.luck;
             int speed = 1 + Math.Min(luck.Next(5), luck.Next(5)), smile = 1 + Math.Min(luck.Next(5), luck.Next(5));
             string name;
             bool taken;
@@ -410,6 +412,12 @@ namespace Okey.Core.Career
                 if (S.Data.money < w.wage)
                 {
                     if (IsHouse) continue; // kumarhanede yevmiye beklenir, kimse kapıyı çarpmaz
+                    if (w.bond >= LoyalBond)
+                    {
+                        Bind(w, -20);
+                        book.notes.Add($"{w.name} yevmiyesini alamadı ama seni yarı yolda bırakmadı.");
+                        continue;
+                    }
                     book.notes.Add($"{w.name} yevmiyesini alamayınca işi bıraktı.");
                     Fire(w);
                     continue;
@@ -433,6 +441,8 @@ namespace Okey.Core.Career
                 }
             }
             CollectTabs(book);
+            CrewMorning(book);
+            if (IsHouse) HouseReviews(book.guests);
             D.earned += sales + book.den + book.house + book.slots - book.wages - book.spent - book.fines;
             D.last = book;
             D.today = new DayBook { ratingWas = (int)D.rating };

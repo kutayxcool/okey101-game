@@ -26,12 +26,11 @@ namespace Okey.Game
             cemal = home.TeaMan;
             sfx = KiraathanePeople.Source(HouseMode.Eye.gameObject, 5);
             var talk = cemal.gameObject.AddComponent<HouseInteractable>();
-            talk.DynamicPrompt = () => S.QuestReady ? "Cemal Dayı'dan hakkını al" : S.QuestOffered ? "Cemal Dayı ile konuş: bir işi var" : "Cemal Dayı ile konuş";
+            talk.DynamicPrompt = () => S.StoryReady ? "Cemal Dayı'ya anlat" : S.StoryOffered ? "Cemal Dayı ile konuş: bir şey anlatacak" : S.QuestReady ? "Cemal Dayı'dan hakkını al" : S.QuestOffered ? "Cemal Dayı ile konuş: bir işi var" : "Cemal Dayı ile konuş";
             talk.Use = () =>
             {
                 if (runner.Busy) return;
-                cemal.Attend(3);
-                runner.Ui.CareerCemal();
+                runner.Story.Cemal(cemal);
             };
             foreach (var table in home.TeaTables)
                 foreach (var guest in table.GetComponentsInChildren<Patron>(true)) Offer(guest);

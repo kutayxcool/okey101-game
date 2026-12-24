@@ -64,6 +64,8 @@ namespace Okey.Game
         }
 
         static Vector3 P(float x, float y, float z) => new(x, y, z);
+        /// <summary>İç mekândaki bir nokta, mahallenin uzayında.</summary>
+        internal static Vector3 Place(Vector3 local) => Spot + Quaternion.Euler(0, Yaw, 0) * local;
 
         // ---------- Kabuk: döşeme, duvarlar, tavan, üst katlar ----------
 

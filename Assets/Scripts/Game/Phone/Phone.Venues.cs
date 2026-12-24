@@ -133,7 +133,8 @@ namespace Okey.Game
             }
             if (d.rentDue > 0) Alert(v.Sealed ? "Kepenk mühürlü" : "Kira gecikti", $"{ScreenKit.Cash(d.rentDue)} borç. {(v.Sealed ? "Ödeyince açılır." : "Haftaya da kalırsa kepenk iner.")}", "Öde", () => { if (v.PayRent()) { Spent(); again(); Snack("Kira ve faturalar ödendi."); } else Snack("Paran yetmiyor.", true); });
             if (v.Asking) Alert(v.Trouble == VenueTrouble.Tab ? $"{d.troubleWho} veresiye istiyor" : "Haraç istiyorlar", v.Trouble == VenueTrouble.Tab ? $"Hesap {ScreenKit.Cash(d.troubleSum)}, cüzdanı evdeymiş." : $"İki adam {ScreenKit.Cash(d.troubleSum)} istiyor.", "Cevapla", () => AnswerPage(v, again));
-            else if (v.Troubled(VenueTrouble.Blackout) && !v.HasGear(VenueGear.Generator)) Alert("Elektrik kesik", "Tost, döner ve ekran çalışmıyor.", null, null);
+            if (v.Worried() is { } sad) Alert($"{sad.name} konuşmak istiyor", "Bir derdi var, dinlersen sana bağlanır.", "Dinle", () => CrewPage(v, sad, again));
+            if (v.Troubled(VenueTrouble.Blackout) && !v.HasGear(VenueGear.Generator)) Alert("Elektrik kesik", "Tost, döner ve ekran çalışmıyor.", null, null);
             if (v.RaidComing) Alert("Polis geliyor!", v.D.denHidden ? "Masalar okey masası gibi duruyor." : "Masaları gizleyen kol merdivenin ağzında.", null, null);
             if (v.CupReady) Alert($"{Venue.CupRounds[v.Cup.round]} seni bekliyor", $"Rakibin {v.CupRival}. Bir masanın başına geçip otur.", "Tablo", () => CupPage(v, again));
             if (v.StarTonight >= 0 && !v.StarInside) Alert($"{VenueStars.All[v.StarTonight].Name} bu akşam gelebilir", $"En sevdiği şey {VenueMenu.All[VenueStars.All[v.StarTonight].Wish].Name.ToLower(ScreenKit.Turkish)}.", "Kim?", () => StarsPage(v, again));
@@ -162,6 +163,7 @@ namespace Okey.Game
                 Row("♠", "5A1420", "Gizli kat", !v.HasDen ? "Kitaplığın arkasında bir merdiven boşluğu var" : v.DenShut ? "Mühürlü" : v.DenRuns ? $"{v.DenGuests} oyuncu, {v.DenServed} masa dönüyor" : v.D.denOn ? "Akşam sekizde açılır" : "Kapalı", () => DenPage(v, again), v.DenRuns ? green : v.DenShut ? red : null);
             }
             Row("₺", "2F9A4A", "Menü ve fiyatlar", PriceNote(v), () => MenuPage(v, again), v.PriceLevel > 1.25f ? red : null);
+            Row("✉", "D89A1E", "Yorumlar", ReviewNote(v), () => ReviewsPage(v, again), v.FreshReviews > 0 ? amber : null);
             Row("☺", "C2557A", "İşçiler", d.staff.Count == 0 ? "Tek başınasın" : $"{d.staff.Count} / {v.MaxStaff} kişi, günlük {ScreenKit.Cash(v.DailyWages)}", () => StaffPage(v, again, false));
             Row("⚙", "5A6A8A", "Donanım ve büyütme", GearNote(v), () => GearPage(v, again));
             Row("✿", "7A4AE0", "Düzenle", v.Present ? "Eşya, renk, tabela, müzik" : "Dükkânın içindeyken açılır", () =>
@@ -331,9 +333,18 @@ namespace Okey.Game
             void Person(WorkerData w, bool hired)
             {
                 int level = VenueStaff.LevelOf(w.work);
-                var row = c.Card(146, card);
+                bool away = hired && w.backDay > S.Data.day, sad = hired && w.trouble >= 0;
+                var row = c.Card(hired ? sad ? 190 : 176 : 146, card);
+                if (hired)
+                {
+                    // Alt satır: bağlılık ve varsa derdi.
+                    Bond(row, w, sad ? -54 : -30, sad ? -70 : -72, c.Wide - (sad ? 140 : 90));
+                    if (sad) ScreenKit.Btn(row, c.Wide / 2 - 58, -70, 96, 32, "Dinle", ScreenKit.Hex("B8641A"), () => CrewPage(v, w, () => StaffPage(v, back, false)), 16, 12);
+                    row = ScreenKit.Node(row, 0, sad ? 22 : 15, c.Wide, 146, "Üst");
+                }
                 Face(row, w.name, Hue(VenueStaff.JobNames[w.job]), -c.Wide / 2 + 46, 28, 60);
                 ScreenKit.Txt(row, w.name, 38, 48, c.Wide - 130, 30, 21, Color.white, TextAnchor.MiddleLeft, true);
+                if (away || sad) ScreenKit.Txt(row, away ? w.backDay - S.Data.day == 1 ? "yarın dönüyor" : $"izinli, {w.backDay - S.Data.day} gün" : "derdi var", c.Wide / 2 - 86, 21, 140, 24, 15, amber, TextAnchor.MiddleRight);
                 ScreenKit.Txt(row, hired ? $"{VenueStaff.JobNames[w.job]}, {VenueStaff.LevelNames[level].ToLower(ScreenKit.Turkish)}" : VenueStaff.JobNames[w.job], 38, 21, c.Wide - 130, 24, 17, amber, TextAnchor.MiddleLeft, true);
                 void Skill(string name, int n, float x)
                 {
