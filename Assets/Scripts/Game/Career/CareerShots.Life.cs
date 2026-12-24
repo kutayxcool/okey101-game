@@ -265,7 +265,7 @@ namespace Okey.Game
                 for (int i = 0; i < 6; i++)
                 {
                     var q = Quaternion.Euler(0, i * 60, 0) * Vector3.forward;
-                    yield return Clean("h2_" + i, new Vector3(at.x, HouseMode.Root.position.y + 1.45f, at.z) + q * 1.9f, new Vector3(at.x, HouseMode.Root.position.y + 1.0f, at.z), 50);
+                    yield return Clean("h2_" + i, new Vector3(at.x, Apartman.StreetY + 1.45f, at.z) + q * 1.9f, new Vector3(at.x, Apartman.StreetY + 1.0f, at.z), 50);
                 }
             }
             if (Pick(4))

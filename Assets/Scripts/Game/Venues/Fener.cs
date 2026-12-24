@@ -11,11 +11,12 @@ namespace Okey.Game
     // Kendi kumarhanemiz (Palace) bu semtin çerçevesini kullanır: ön cephe z=0'da, +Z denize bakar, zemin y=0.
     internal static partial class Fener
     {
-        internal static readonly Vector3 Offset = new(1600, 0, 0);
+        // Caddesi RichCity'nin sahil yoludur.
+        internal static readonly Vector3 Offset = new(Okey.Core.Career.RichCity.FenerX, Apartman.StreetY + .12f, Okey.Core.Career.RichCity.Coast - 33.4f);
         internal static Transform Root { get; private set; }
         internal static Transform Closed { get; private set; }     // satın alınana kadar duran mühürlü saray
         internal static Transform Lamps { get; private set; }
-        internal const float Edge = 30, Curb = 30, Across = 36.8f, Quay = 42.4f, End = 58;
+        internal const float Edge = 30, Curb = 30, Across = 36.8f, Quay = 42.4f, End = 58, Behind = -38; // Behind: bahçenin arka duvarı, sarayın sahne kanadının ardında
         internal static readonly Vector3 Pond = new(0, 0, 16.6f);
 
         static Vector3 P(float x, float y, float z) => new(x, y, z);
@@ -36,13 +37,9 @@ namespace Okey.Game
             Kerbside(statik, lamps, r);
             Kordon(statik, lamps, r);
             var bay = Shapes.Root(root, "Koy", P(-9, 0, Quay - Bosphorus.Shore + .1f));
-            var bayLamps = Shapes.Root(lamps, "Koy ışıkları", bay.localPosition);
-            var sea = Shapes.Root(bay, "Deniz").gameObject.AddComponent<Sea>();
-            sea.Init();
-            Bosphorus.OtherSide(bay, bayLamps);
-            Ferry.Build(bay);
             Lighthouse(statik, live, lamps, life, r);
-            Marina(statik, live, lamps, sea, bay);
+            Marina(statik, live, lamps, CityCoast.Sea, bay);
+            Walls(statik);
             Shut(root, r);
 
             StreetBuilder.SetLayer(statik, StreetBuilder.Outside);
@@ -59,8 +56,7 @@ namespace Okey.Game
                 Sky = new SkyPlan
                 {
                     Lamps = lamps, Clear = 1.75f, Fair = 1, Room = new Color(1.85f, 1.70f, 1.60f), Buried = new Color(.30f, .28f, .34f),
-                    Zone = p => Palace.Current && Palace.Current.In(Palace.Current.Local(p)) ? SkyZone.Inside : SkyZone.Outside,
-                    Follow = (sky, light, day) => sea.Tone(sky, day)
+                    Zone = p => Palace.Current && Palace.Current.In(Palace.Current.Local(p)) ? SkyZone.Inside : SkyZone.Outside
                 }
             };
             foreach (var (euler, power) in new[] { (P(42, 205, 0), .50f), (P(38, 40, 0), .30f) })
@@ -123,7 +119,7 @@ namespace Okey.Game
         static void Ground(Transform k)
         {
             Field(k, -19.6f, 19.6f, 0, Curb, 0, Slabs, 3.2f, "Avlu");
-            foreach (int s in new[] { -1, 1 }) Field(k, Mathf.Min(s * 19.6f, s * End), Mathf.Max(s * 19.6f, s * End), -34, Curb - 3.4f, -.02f, Lawn, 3, "Çimen", 12);
+            foreach (int s in new[] { -1, 1 }) Field(k, Mathf.Min(s * 19.6f, s * End), Mathf.Max(s * 19.6f, s * End), Behind, Curb - 3.4f, -.02f, Lawn, 3, "Çimen", 12);
             foreach (int s in new[] { -1, 1 }) Field(k, Mathf.Min(s * 19.6f, s * End), Mathf.Max(s * 19.6f, s * End), Curb - 3.4f, Curb, 0, Slabs, 3.2f, "Kaldırım");
             Field(k, -End, End, Curb, Across, -.12f, Asphalt, 5, "Cadde");
             Field(k, -End, End, Across, Quay, 0, Waves, 4.2f, "Kordon");
@@ -140,8 +136,36 @@ namespace Okey.Game
             foreach (int s in new[] { -1, 1 }) Piece(k, P(s * 7.8f - 2.05f, -.1f, 18.2f), P(s * 7.8f + 2.05f, .005f, Curb), granite, 3, false, "Araba yolu");
             // Karanlıkta yolu gösteren zemin ışıkları.
             foreach (int s in new[] { -1, 1 }) for (float z = 10.8f; z < 29; z += 2.6f) Disc(k, P(s * 12.4f, .008f, z), .22f, .014f, 0xb98d45);
-            Blocker(k, P(-End + 13, 2, 33), P(.5f, 5, 14));
-            Blocker(k, P(End - 13, 2, 33), P(.5f, 5, 14));
+        }
+
+        // Saray bahçesini şehirden ayıran taş duvar: sahil yolu açık, üç yanı kapalı.
+        static void Walls(Transform k)
+        {
+            var stone = Finish(0xcfc6b4, .22f);
+            var cap = Finish(0xe9e2d6, .35f);
+            void Run(Vector3 a, Vector3 b)
+            {
+                int n = Mathf.Max(1, Mathf.RoundToInt((b - a).magnitude / 7.5f));
+                var d = (b - a) / n;
+                bool along = Mathf.Abs(d.x) > Mathf.Abs(d.z);
+                for (int i = 0; i <= n; i++)
+                {
+                    var q = a + d * i;
+                    Soft(k, q + P(0, 1.35f, 0), P(.62f, 2.7f, .62f), .03f, cap, "Duvar babası");
+                    Ball(k, q + P(0, 2.86f, 0), Vector3.one * .42f, 0xe9e2d6);
+                    if (i == n) break;
+                    var c = q + d / 2;
+                    float l = d.magnitude;
+                    Piece(k, c - (along ? P(l / 2, .3f, .17f) : P(.17f, .3f, l / 2)), c + (along ? P(l / 2, 2.2f, .17f) : P(.17f, 2.2f, l / 2)), stone, 2.4f, true, "Bahçe duvarı");
+                    Piece(k, c + (along ? P(-l / 2, 2.2f, -.24f) : P(-.24f, 2.2f, -l / 2)), c + (along ? P(l / 2, 2.34f, .24f) : P(.24f, 2.34f, l / 2)), cap, 1, false, "Harpuşta");
+                }
+            }
+            foreach (int s in new[] { -1, 1 })
+            {
+                Run(P(s * (End - .45f), 0, Behind + .4f), P(s * (End - .45f), 0, 25.9f));
+                Run(P(s * (End - .45f), 0, 25.9f), P(s * 45.3f, 0, 25.9f));
+            }
+            Run(P(-End + .45f, 0, Behind + .4f), P(End - .45f, 0, Behind + .4f));
         }
 
         static Mesh Disk(float outer, float inner, int sides = 72)
@@ -206,7 +230,7 @@ namespace Okey.Game
                 foreach (float z in new[] { 11.2f, 19.4f, 27.0f }) Globe(k, lamps, P(s * 18.2f, 0, z));
             }
             foreach (float x in new[] { -34f, -17f, 17f, 34f }) Globe(k, lamps, P(x, 0, Quay - .9f));
-            foreach (float x in new[] { -42f, -26f, 0f, 26f, 42f }) Globe(k, lamps, P(x, 0, Across + .7f), x == 0 || Mathf.Abs(x) > 40);
+            foreach (float x in new[] { -42f, -26f, 0f, 26f, 42f }) Globe(k, lamps, P(x, 0, Across + .7f), x == 0);
         }
 
         static Mesh post, ball;
@@ -223,7 +247,7 @@ namespace Okey.Game
                 Disc(g, P(x, y - d * .48f, 0), d * .5f, .05f, Palace.Rose);
                 Ball(lamps, at + P(x, y, 0), Vector3.one * (d + .012f), 0xffe8c0, true);
             }
-            if (!dim) Lamp(lamps, at + P(0, 3.7f, 0), 6.4f, new Color(1, .84f, .60f), 12.5f);
+            if (!dim) Lamp(lamps, at + P(0, 3.7f, 0), 11, new Color(1, .84f, .60f), 16);
             Blocker(g, P(0, 1, 0), P(.42f, 2, .42f));
         }
 
@@ -359,17 +383,17 @@ namespace Okey.Game
             // Denize bakan korkuluk: mermer babalar arasında zincir ve kabuk.
             var stone = Finish(0xe9e2d6, .35f);
             var iron = Finish(0x1a2238, .55f, .25f);
-            for (float x = -44; x <= 44.1f; x += 4)
+            for (float x = -56; x <= 56.1f; x += 4)
             {
                 if (x is > 20 and < 26) continue;           // yat iskelesinin kapısı
                 Soft(k, P(x, .56f, Quay - .1f), P(.36f, 1.12f, .36f), .03f, stone);
                 Ball(k, P(x, 1.24f, Quay - .1f), Vector3.one * .28f, Palace.Rose).GetComponent<Renderer>().sharedMaterial = Palace.RoseGold;
-                if (x > 40 || x is > 16 and < 20.5f) continue;
+                if (x > 53 || x is > 16 and < 20.5f) continue;
                 foreach (float y in new[] { .98f, .60f, .24f }) Put(k, "Kordon borusu", Tube(new[] { P(x + .16f, y, Quay - .1f), P(x + 3.84f, y, Quay - .1f) }, y > .9f ? .034f : .020f, 7), iron);
                 for (int i = 0; i < 3; i++) Put(k, "Kıvrım", Tube(Smooth(6, P(x + .7f + i * 1.3f - .4f, .26f, Quay - .1f), P(x + .7f + i * 1.3f - .1f, .58f, Quay - .1f), P(x + .7f + i * 1.3f + .1f, .30f, Quay - .1f), P(x + .7f + i * 1.3f + .4f, .58f, Quay - .1f)), .012f, 5), iron);
             }
-            Blocker(k, P(-12, 1, Quay - .1f), P(68, 2.4f, .3f));
-            Blocker(k, P(36, 1, Quay - .1f), P(24, 2.4f, .3f));
+            Blocker(k, P(-19, 1, Quay - .1f), P(78, 2.4f, .3f));
+            Blocker(k, P(42, 1, Quay - .1f), P(32, 2.4f, .3f));
             Blocker(k, P(23, 1, Quay - .1f), P(6, 2.4f, .3f));
             // Denize dönük banklar.
             foreach (float x in new[] { -38f, -30f, -21.5f, -12.6f, -4.4f, 4.4f, 12.6f, 30f, 38f }) Meydan.Bench(k, P(x, 0, Quay - 2.6f), 0);
@@ -609,10 +633,10 @@ namespace Okey.Game
 
         static readonly Vector3[][] routes =
         {
-            new[] { P(-42, 0, 39.4f), P(-20, 0, 38.8f), P(0, 0, 39.6f), P(18, 0, 38.9f), P(42, 0, 39.4f) },
-            new[] { P(-42, 0, 28.6f), P(-24, 0, 28.0f), P(-16.8f, 0, 26.4f), P(-12.6f, 0, 14.2f), P(-9.2f, 0, 7.4f), P(-3.4f, 0, 11.6f), P(-.9f, 0, 9.6f) },
-            new[] { P(42, 0, 28.6f), P(24, 0, 28.0f), P(13.6f, 0, 26.0f), P(12.2f, 0, 14.6f), P(8.8f, 0, 7.8f), P(3.2f, 0, 11.6f), P(.9f, 0, 9.6f) },
-            new[] { P(42, 0, 40.6f), P(16, 0, 40.2f), P(-6, 0, 40.4f), P(-26, 0, 40.0f), P(-42, 0, 40.5f) },
+            new[] { P(-57, 0, 39.4f), P(-20, 0, 38.8f), P(0, 0, 39.6f), P(18, 0, 38.9f), P(57, 0, 39.4f) },
+            new[] { P(-57, 0, 28.4f), P(-24, 0, 28.0f), P(-16.8f, 0, 26.4f), P(-12.6f, 0, 14.2f), P(-9.2f, 0, 7.4f), P(-3.4f, 0, 11.6f), P(-.9f, 0, 9.6f) },
+            new[] { P(57, 0, 28.4f), P(24, 0, 28.0f), P(13.6f, 0, 26.0f), P(12.2f, 0, 14.6f), P(8.8f, 0, 7.8f), P(3.2f, 0, 11.6f), P(.9f, 0, 9.6f) },
+            new[] { P(57, 0, 40.6f), P(16, 0, 40.2f), P(-6, 0, 40.4f), P(-26, 0, 40.0f), P(-57, 0, 40.5f) },
         };
 
         internal void Begin(Transform live)

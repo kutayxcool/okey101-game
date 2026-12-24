@@ -97,7 +97,7 @@ namespace Okey.Game
             yield return Shot("s_son");
             Runner.Phone.Open();
             yield return new WaitForSecondsRealtime(.6f);
-            Runner.Phone.MapApp(6);
+            Runner.Phone.CityApp(1);
             yield return new WaitForSecondsRealtime(.6f);
             yield return Shot("s_harita");
             Runner.Phone.Close();

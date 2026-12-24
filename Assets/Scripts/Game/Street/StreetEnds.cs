@@ -6,9 +6,9 @@ using static Okey.Game.StreetKit;
 
 namespace Okey.Game
 {
-    // Şehrin henüz açılmamış uçları: yol evler, lambalar ve arabalarla seksen metre daha gider, sonunda bir yan yola çıkar.
-    // Yalnız görüntüdür; uçlarda görünmez bir duvar vardır. Kuzey ucu mahallenin, doğu ucu RichCity'nindir (CityRoads);
-    // güney ve batı uçları kariyerde gerçek sokaklara bağlanır, "Evim" gezintisinde kapalıdır. Yerel çerçeve: köken yolun orta çizgisinin ucu,
+    // "Evim" gezintisinde sokağımızın üç ucu: yol evler, lambalar ve arabalarla seksen metre daha gider, sonunda bir yan yola çıkar.
+    // Yalnız görüntüdür; uçlarda görünmez bir duvar vardır. Kariyerde kurulmaz: orada sokak RichCity'nin gerçek yollarına
+    // bağlanır (CityRoads). Yerel çerçeve: köken yolun orta çizgisinin ucu,
     // +Z mahalleden dışarı, X yolun enine.
     internal static class StreetEnds
     {
@@ -18,15 +18,11 @@ namespace Okey.Game
         internal static void Build(Transform world, Transform lights)
         {
             // (uç, yön, yolun yarı eni, sol ve sağ cephe, solda ilk evin başladığı yer, elektrik direğinin tarafı ve son direğin yeri)
+            if (HouseMode.City) return; // kariyerde üç uç da gerçek sokaklara çıkar (CityRoads)
             End(world, lights, new(-11.5f, 0, 18), 0, 3.5f, 5.5f, 5.4f, 0, -3.8f, -4, 41);
-            if (HouseMode.City) return;
             End(world, lights, new(-11.5f, 0, -82), 180, 3.5f, 5.4f, 5.5f, 0, 3.8f, -10, 42);
             End(world, lights, new(-50, 0, -49), 270, 3, 5, 5, -5, 0, 0, 43);
         }
-
-        /// <summary>RichCity'nin henüz açılmamış bir ucu.</summary>
-        internal static void Closed(Transform world, Transform lights, Vector3 at, float yaw, float half, float left, float right, float leftFrom, float poles, int seed) =>
-            End(world, lights, at, yaw, half, left, right, leftFrom, poles, 0, seed);
 
         static void End(Transform world, Transform lights, Vector3 at, float yaw, float half, float left, float right, float leftFrom, float poles, float lastPole, int seed)
         {

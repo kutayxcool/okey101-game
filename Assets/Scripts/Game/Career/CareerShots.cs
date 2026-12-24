@@ -68,7 +68,11 @@ namespace Okey.Game
             ui.CareerPage();
             yield return new WaitForSecondsRealtime(1.5f);
             yield return Shot("01_sayfa");
+            float opened = Time.realtimeSinceStartup;
             ui.EnterCareer(true);
+            float house = Time.realtimeSinceStartup;
+            for (int i = 0; !Runner.Places.Ready; i++) yield return i == 5 ? Shot("01b_yukleme") : null;
+            Debug.Log($"OKEY kariyer açılış ev {house - opened:F1} sn, toplam {Time.realtimeSinceStartup - opened - SceneAudit.Spent / 1000:F1} sn, denetim {SceneAudit.Spent / 1000:F0} sn");
             yield return new WaitForSecondsRealtime(2.5f);
             yield return Shot("02_baslangic");
             ui.CloseCareerPage();

@@ -7239,3 +7239,29 @@ Hasar %{0}   ·   {1} km yaptı	{0}% damage   ·   {1} km driven
 Motor	Motorbike
 Motor satışı	Motorbike sale
 Motor getirtme	Motorbike delivery
+Sahil Yolu	Coast Road
+SAHİL YOLU	COAST ROAD
+Fener Yolu	Lighthouse Road
+FENER YOLU	LIGHTHOUSE ROAD
+Altın Cadde	Golden Avenue
+ALTIN CADDE	GOLDEN AVENUE
+KÖPRÜ YOLU	BRIDGE ROAD
+Karşı kıyı yakında açılıyor	The far shore opens soon
+SAHİL PARKI	COAST PARK
+RICHCITY AKARYAKIT	RICHCITY FUEL
+Benzinlik ve market yakında	Fuel station and market soon
+ŞEHİR HASTANESİ	CITY HOSPITAL
+Yakında hizmetinizde	Opening soon
+SANAYİ SİTESİ	AUTO TRADES PARK
+Oto boya, plaka, garaj: yakında	Paint, plates, garage: soon
+Boğaz kıyısında satranç, dama ve müdavimler	Chess, checkers and regulars on the Bosphorus
+Kapıda takım elbise aranır	Suit required at the door
+Kordon, fener kulesi ve burundaki saray	Promenade, lighthouse and the palace on the cape
+Şu an nezarethanedesin	You are in the holding cell
+Buradan yol tarif edilmez	No directions from here
+Sokağın kuruluyor	Setting up your street
+{0} kuruluyor	Setting up {0}
+Hazır	Ready
+Bütün semtler tek şehirde. Yürü, motora bin ya da durağa in; mekânlar arasında ekran kararmaz.	Every district is in one city. Walk, ride or take the bus; the screen never goes dark between places.
+Yol tarifi   {0} m	Directions   {0} m
+Kapısı hep açık	Always open

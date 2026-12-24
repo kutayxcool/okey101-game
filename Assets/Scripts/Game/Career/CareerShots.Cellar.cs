@@ -28,6 +28,7 @@ namespace Okey.Game
             bool Pick(int n) => picks == null || System.Array.IndexOf(picks, n) >= 0;
             yield return Arrive(CareerPlace.Beylerbeyi);
             data.minute = 20 * 60;
+            Fed();
             data.money = 60000;
             data.fame = Pick(8) && picks != null ? 120 : 340;
             data.raidDay = data.day;
@@ -359,8 +360,8 @@ namespace Okey.Game
             yield return new WaitForSecondsRealtime(1);
             yield return Shot($"{key}5_karakol");
             yield return new WaitForSecondsRealtime(6);
-            Check(data.day == 1 && Runner.Places.Current == CareerPlace.Home && data.money == 42000 + CareerState.DailyMoney, $"yakalandı, gün={data.day} para={data.money}");
-            yield return Shot($"{key}6_sabah");
+            Check(s.InCell && Runner.Places.Current == CareerPlace.Cell && data.money == 42000, $"yakalandı, nezarette, gün={data.day} para={data.money}");
+            yield return Shot($"{key}6_nezaret");
             Bootstrap.Current.UI.CloseCareerPage();
         }
     }

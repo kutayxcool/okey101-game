@@ -7,8 +7,8 @@ namespace Okey.Game
     /// <summary>RichCity'nin yukarıdan çizilmiş haritası ve seçilen hedef. Köşe haritası ile telefon aynı resmi kullanır.</summary>
     internal static class CityMap
     {
-        internal const float X0 = -172, Z0 = -242, Wide = 206, Tall = 274;     // ev kökünün yerelinde metre
-        const int Scale = 5;
+        internal const float X0 = -174, Z0 = -232, Wide = 340, Tall = 452;     // ev kökünün yerelinde metre
+        const int Scale = 4;
         static Texture2D picture;
 
         /// <summary>Noktanın resimdeki yeri, sol alttan 0–1.</summary>
@@ -53,19 +53,62 @@ namespace Okey.Game
             }
             float e = RichCity.Home - StreetBuilder.Offset.x, west = RichCity.West - StreetBuilder.Offset.x, no = RichCity.North, so = RichCity.South;
             float sx = RichCity.SquareX - StreetBuilder.Offset.x, sz = RichCity.SquareZ;
-            const int Walk = 0x7c858c, Lane = 0xb4bcc2;
+            const int Walk = 0x7c858c, Lane = 0xb4bcc2, Water = 0x24506e, Shine = 0x2c5c7c, Lawn = 0x35593c;
+            Outside();
+            // Dış halka: deniz, sahil yolu, Beylerbeyi, Fener Burnu, Fener Yolu ve Risk - Rich. x burada evinkidir.
+            void Outside()
+            {
+                const float hx = RichCity.Home, ex = RichCity.East, cz = RichCity.Coast, we = RichCity.WestEnd, kx = RichCity.KahveX, fx = RichCity.FenerX, rx = RichCity.RichX;
+                float right = X0 + Wide, top = Z0 + Tall;
+                void F(float x0, float x1, float z0, float z1, int rgb) => Fill(x0, x1, z0, z1, rgb, false);
+                F(X0, right, cz + 9, 214, Water);
+                F(X0, -22, cz + 9, cz + 18.7f, 0x26342e);
+                for (float z = cz + 24; z < 208; z += 13) for (float x = X0 + 8 + z * 7 % 23; x < right - 14; x += 31) F(x, x + 9, z, z + 1, Shine);
+                F(X0, right, 214, top, 0x2e4436);
+                // Köprü ve karadaki ayağı.
+                for (float t = 0; t <= 1; t += .004f) { float z = Mathf.Lerp(46, 214, t), x = Mathf.Lerp(-99, -135, t); F(x - 3.4f, x + 3.4f, z, z + 1, 0x9aa2a8); }
+                // Kaldırımlar ve yollar.
+                F(hx - 5.5f, hx + 5.4f, 18, cz, Walk);
+                F(we, ex + 5.5f, cz - 5.6f, cz + 5.4f, Walk);
+                F(-22, ex + 5.5f, cz + 3, cz + 9, 0x9a94a0);
+                F(ex - 5.5f, ex + 5.5f, so - 6.4f, cz + 5, Walk);
+                F(hx, ex + 5.5f, so - 6.4f, so + 5.5f, Walk);
+                F(hx - 3.5f, hx + 3.5f, 18, cz, Lane);
+                F(we, ex + 3.5f, cz - 3.4f, cz + 3.4f, Lane);
+                F(ex - 3.5f, ex + 3.5f, so - 3.8f, cz, Lane);
+                F(hx, ex + 3.5f, so - 3.8f, so + 3.8f, Lane);
+                F(we, we + 1.2f, cz - 3.4f, cz + 3.4f, 0xd0402c);
+                // Beylerbeyi: yalılar ve kahvehane.
+                foreach (var (x, w2, c) in new[] { (-18.5f, 9f, 0xa8705e), (-7.6f, 9.6f, 0xb4a684), (26.1f, 11.6f, 0x6a8290) }) F(kx + x - w2 / 2, kx + x + w2 / 2, cz + 5.7f, cz + 18.8f, c);
+                F(kx, kx + 18, cz + 5.7f, cz + 18.7f, 0xc05a44);
+                F(kx - 1, kx + 19, cz + 18.7f, cz + 21.6f, 0x9a7a54);
+                F(kx + 31.9f, -22, cz + 9, cz + 18.7f, Lawn);
+                // Fener Burnu: bahçe, avlu, saray, kule ve iskele.
+                F(fx - 58, fx + 58, cz - 71.4f, cz - 6.8f, Lawn);
+                F(fx - 19.6f, fx + 19.6f, cz - 33.4f, cz - 3.4f, 0xc8c0b0);
+                F(fx - 18, fx + 18, cz - 61.4f, cz - 33.4f, 0xd8a890);
+                Dot(fx, cz - 16.8f, 8, 0x8ec0d0, false);
+                Dot(fx, cz - 16.8f, 3, 0xe8e2d0, false);
+                F(fx + 21.6f, fx + 24.4f, cz + 9, cz + 33, 0x9a7a54);
+                Dot(fx - 35, cz + 23.6f, 6, 0x6a645c, false);
+                Dot(fx - 35, cz + 23.6f, 3, 0xe8e2d0, false);
+                // Risk - Rich: meydan, siyah salon ve altın kubbe.
+                F(rx - 9, rx + 49.5f, so + 3.8f, so + 10.2f, 0xa09a92);
+                F(rx, rx + 40, so + 10.4f, so + 42.4f, 0x1a1c22);
+                Dot(rx + 20, so + 24.6f, 7.4f, 0xd2a142, false);
+                Dot(rx + 20, so + 24.6f, 5.6f, 0x2a5a48, false);
+            }
             // Kaldırımlar, sonra yollar.
             Fill(e - 5.5f, e + 5.4f, so - 5.7f, 22, Walk);
             Fill(west - 5.5f, west + 5.5f, so - 5.7f, no + 5, Walk);
             Fill(west - 5.5f, e, no - 5, no + 5, Walk);
-            Fill(west - 5.5f, e + 24, so - 5.7f, so + 6.8f, Walk);
+            Fill(west - 5.5f, e, so - 5.7f, so + 6.8f, Walk);
             Fill(sx - 26, sx + 26, sz, so, 0xc4b08a);
             Fill(sx - 45, sx + 45, sz, sz + 12, 0xc4b08a);
             Fill(e - 3.5f, e + 3.5f, so - 3.5f, 22, Lane);
             Fill(west - 3.5f, west + 3.5f, so - 3.5f, no + 3, Lane);
             Fill(west - 3.5f, e, no - 3, no + 3, Lane);
-            Fill(west - 3.5f, e + 24, so - 3.5f, so + 3.5f, Lane);
-            Fill(e + 8, e + 8.8f, so - 3.5f, so + 3.5f, 0xd0402c); // kapalı sahil yolu
+            Fill(west - 3.5f, e, so - 3.5f, so + 3.5f, Lane);
             // Evler.
             Row(-6.1f, 4.5f, -82, 18, 9, false);
             Row(-27.5f, -17, -42, 18, 5, false);
@@ -83,6 +126,26 @@ namespace Okey.Game
             Row(sx - 36, sx - 26, sz + 12, so - 3.5f, 3, false);
             Row(sx + 26, sx + 36, sz + 12, so - 3.5f, 3, false);
             Row(sx - 26, sx + 26, sz - 12, sz, 5, true);
+            {
+                float home = e, x2 = RichCity.East - StreetBuilder.Offset.x, cz = RichCity.Coast, k = -StreetBuilder.Offset.x;
+                Row(home - 15.5f, home - 5.5f, 18, cz - 5.6f, 6, false);
+                Row(home + 5.4f, home + 15.4f, 18, cz - 5.6f, 6, false);
+                Row(20.5f, 29.5f, -85, 23, 7, false);
+                Row(RichCity.WestEnd + 1 + k, home - 15.6f, cz - 14.6f, cz - 5.6f, 5, true);
+                Row(x2 - 15.5f, x2 - 5.5f, so + 5.5f, -98, 4, false);
+                Row(x2 - 15.5f, x2 - 5.5f, -70, -20, 4, false);
+                Row(x2 - 15.5f, x2 - 5.5f, 6, cz - 71.4f, 2, false);
+                Row(x2 + 5.5f, x2 + 15.5f, so - 15, -44, 9, false);
+                Row(x2 + 5.5f, x2 + 15.5f, -8, cz + 9, 9, false);
+                Row(home + 15.4f, RichCity.RichX - 9 + k, so + 5.5f, so + 15.5f, 3, true);
+                Row(RichCity.RichX + 49.5f + k, x2 - 15.5f, so + 5.5f, so + 15.5f, 2, true);
+                Row(home + 3.5f, x2 + 15.5f, so - 15.4f, so - 6.4f, 11, true);
+                // Yeni yerlerin arsaları.
+                Fill(x2 - 15.5f, x2 - 5.5f, -98, -70, 0x8a7458);
+                Fill(x2 - 15.5f, x2 - 5.5f, -20, 6, 0x8a7458);
+                Fill(x2 + 5.5f, x2 + 15.5f, -44, -8, 0x8a7458);
+                for (float z = so + 22; z < cz - 12; z += 18.5f) { Dot(x2 - 4.4f, z, 1.6f, 0x4e7a44); Dot(x2 + 4.4f, z + 9, 1.6f, 0x4e7a44); }
+            }
             // Veysel Usta'nın arsası, meydandaki şadırvan ve çınar.
             Fill(e - 19.5f, e - 5.5f, CityYard.South, CityYard.North, 0x8a7458);
             Fill(e - 19.5f, e - 13, CityYard.South, CityYard.North, 0xa04a34);

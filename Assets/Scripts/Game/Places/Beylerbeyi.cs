@@ -13,7 +13,7 @@ namespace Okey.Game
     // Çerçeve planınkidir: iç alan x∈[0,18], z∈[0,13]; sokak güneyde (z<0), deniz kuzeyde (z>13). Zemin y=0.
     internal static partial class Beylerbeyi
     {
-        internal static readonly Vector3 Offset = new(400, 0, 0); // ev kökünün yerelinde; ev ve sokaktan uzakta
+        internal static readonly Vector3 Offset = new(RichCity.KahveX, Apartman.StreetY + .24f, RichCity.Coast + 5.65f); // ev kökünün yerelinde; önündeki yol RichCity'nin sahil yoludur
         internal const float High = 3.5f, Pavement = -.12f;
         const int Walnut = 0x5a3520, Trim = 0x2f6178, Cream = 0xe4d8b8, Facade = 0x9c4638, Ivory = 0xeae2cd;
 
@@ -56,11 +56,11 @@ namespace Okey.Game
             foreach (var t in Tables) tables.Add(GameTable(upper, t.game, t.at, r));
             Lights(upper, live);
             Reflect(live, P(9, 1.7f, 6.5f), P(18.2f, 4.2f, 13.2f), new(.46f, .38f, .27f), new(.50f, .43f, .31f), new(.13f, .07f, .05f), new(1, .86f, .6f));
-            var sea = Bosphorus.Build(root, lamps);
-            foreach (var t in new[] { live.Find("Kayık") }) if (t) sea.Float(t);
+            var boat = live.Find("Kayık");
+            boat.localPosition += Vector3.down * .12f; // ortak denizin yüzeyi bu semtin çerçevesinde biraz alçaktadır
+            CityCoast.Sea.Float(boat);
 
             StreetBuilder.SetLayer(outside, StreetBuilder.Outside);
-            StreetBuilder.SetLayer(root.Find("Boğaz"), StreetBuilder.Outside);
             if (SceneAudit.Enabled || CareerMode.Volatile) SceneAudit.Run(statik);
             StaticBatchingUtility.Combine(statik.gameObject);
 
@@ -87,7 +87,6 @@ namespace Okey.Game
             day.Add(Lamp(live, P(12.5f, 2.0f, 1.0f), 0, Color.white, 5));
             scene.Sky.Follow = (sky, tint, sun) =>
             {
-                sea.Tone(sky, sun);
                 for (int i = 0; i < day.Count; i++)
                 {
                     day[i].enabled = sun > .02f;
@@ -97,7 +96,7 @@ namespace Okey.Game
             };
 
             People(live, tables, d);
-            Cellar(root, d, runner, upper.gameObject, outside.gameObject, live.gameObject, root.Find("Boğaz").gameObject);
+            Cellar(root, d, runner, upper.gameObject, outside.gameObject, live.gameObject);
             for (int i = 0; i < Tables.Length; i++)
             {
                 int index = i;

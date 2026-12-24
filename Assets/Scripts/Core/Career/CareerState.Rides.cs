@@ -110,6 +110,7 @@ namespace Okey.Core.Career
         public bool Stroll(CareerPlace to)
         {
             if (to == Place || !RichCity.Joined(to) || !RichCity.Joined(Place)) return false;
+            if (InRisk) EndRiskNight(); // kalan fiş veznede bozulur
             Data.place = (int)to;
             return true;
         }

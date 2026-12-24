@@ -27,6 +27,7 @@ namespace Okey.Game
                     ui.LeaveHouse();
                     yield return new WaitForSecondsRealtime(1.2f);
                     ui.EnterCareer(false);
+                    while (!Runner.Places.Ready) yield return null;
                     yield return new WaitForSecondsRealtime(1.5f);
                     ui.CloseCareerPage();
                     yield return null;

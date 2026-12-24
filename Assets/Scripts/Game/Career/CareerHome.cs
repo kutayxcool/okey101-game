@@ -102,6 +102,12 @@ namespace Okey.Game
             return DecorEditor.Begin(new HomeSite(Decor), runner);
         }
 
+        /// <summary>Semt değişti: araba yalnız bulunulan semtin durağında görünür.</summary>
+        internal void Moved()
+        {
+            foreach (var (place, car) in cars) if (car) car.gameObject.SetActive(CareerMode.State.OwnsCar && place == CareerMode.State.Place);
+        }
+
         void Apply(int id, bool own)
         {
             // Oturulan koltuk ya da yatılan yatak altından alınmasın.
@@ -109,7 +115,7 @@ namespace Okey.Game
             foreach (var (which, set) in layout.Goods) if (which == id) set(own);
             if (id == CareerGoods.Car)
             {
-                foreach (var car in cars.Values) if (car) car.gameObject.SetActive(own);
+                Moved();
                 return;
             }
             if (own && !built.ContainsKey(id))
@@ -211,8 +217,8 @@ namespace Okey.Game
             var act = car.gameObject.AddComponent<HouseInteractable>();
             act.Prompt = "Arabana bin";
             act.Use = CareerMode.OpenBus;
-            spot.gameObject.SetActive(CareerMode.State.OwnsCar);
             cars[place] = spot;
+            Moved();
         }
     }
 }

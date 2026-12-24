@@ -94,7 +94,7 @@ namespace Okey.Game
             {
                 ("ozet", () => HousePage(v, back)), ("oran", () => OddsPage(v, back)), ("sahne", () => StagePage(v, back)), ("vip", () => VipPage(v, back)),
                 ("rakip", () => RivalPage(v, back)), ("ruhsat", () => LicencePage(v, back)), ("rapor", () => HouseReport(v, back)), ("kadro", () => StaffPage(v, back, false)),
-                ("donanim", () => GearPage(v, back)), ("mekanlar", VenuesApp), ("harita", () => MapApp(5))
+                ("donanim", () => GearPage(v, back)), ("mekanlar", VenuesApp), ("harita", () => CityApp(7))
             };
             Toggle();
             yield return new WaitForSecondsRealtime(.8f);
@@ -128,7 +128,7 @@ namespace Okey.Game
             Toggle();
             yield return new WaitForSecondsRealtime(.8f);
             yield return Page("satilik", VenuesApp);
-            yield return Page("harita", () => MapApp(4));
+            yield return Page("harita", () => CityApp(4));
             yield return Page("taksi", CabApp);
             Close(true);
             yield return null;
@@ -372,8 +372,8 @@ namespace Okey.Game
             check(S.Money == money - 5000 && S.Owed == owed - 5000, "borç telefondan ödendi");
             yield return Page("kredi", () => { d.fame = 400; CreditPage(); });
             yield return Page("taksi", CabApp);
-            yield return Page("harita", () => MapApp());
-            yield return Page("harita_2", () => MapApp(3));
+            yield return Page("harita", () => CityApp());
+            yield return Page("harita_2", () => CityApp(6));
             yield return Page("haberler", NewsApp);
             yield return Page("alisveris", () => ShopApp(0));
             yield return Page("alisveris_ev", () => ShopApp(2));
@@ -381,7 +381,9 @@ namespace Okey.Game
             yield return Page("kagitlar", () => StyleApp(false));
             PlaySong(1);
             yield return Page("muzik", MusicApp);
-            yield return Rest(2);
+            // Kaset arka planda hazırlanır; bilgisayar doluyken birkaç saniye sürebilir.
+            for (float until = Time.realtimeSinceStartup + 15; !music.isPlaying && Time.realtimeSinceStartup < until;) yield return null;
+            yield return Rest(1);
             check(music.isPlaying, "müzik çalıyor");
             foreach (int model in new[] { 2, 3 })
             {
@@ -450,7 +452,7 @@ namespace Okey.Game
             yield return Rest(.6f);
             Toggle();
             yield return Rest(.8f);
-            yield return Page("harita_beyler", () => MapApp());
+            yield return Page("harita_beyler", () => CityApp(5));
             // Sabah telefon açıkken gelirse kapanır.
             d.minute = CareerState.DayEnd - .1f;
             yield return Rest(3);

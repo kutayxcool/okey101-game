@@ -175,7 +175,7 @@ namespace Okey.Game
         readonly List<CareerTable> tables = new();
         internal IReadOnlyList<CareerTable> Tables => tables;
         internal int LastFame { get; private set; } // son maçın getirdiği ün
-        internal bool Busy => busy || held;
+        internal bool Busy => busy || held || places is { Ready: false };
         bool held; // baskın ya da kapıdan çevrilme: saat durur, masaya oturulmaz
         internal void Hold(bool on) => held = on;
         internal CareerSky Sky => sky;
@@ -275,6 +275,7 @@ namespace Okey.Game
         internal void Close()
         {
             StopAllCoroutines();
+            ui.CityLoadGone();
             Phone.Close(true);
             ClosePc();
             HouseHud.CloseModal();
@@ -323,6 +324,8 @@ namespace Okey.Game
 
         void Update()
         {
+            // Şehir kurulurken saat ve tuşlar bekler.
+            if (!places.Ready) { sky.Apply(S.Data.minute); return; }
             Badges();
             if (Phone.IsOpen && (Table >= 0 || Busy || !S.Running)) Phone.Close(true);
             if (pc && (Table >= 0 || Busy || !S.Running)) ClosePc();
@@ -445,7 +448,7 @@ namespace Okey.Game
                 if (TownLife.On || !places.Joined) return false;
                 if (CityRides.Riding != null) return true;
                 var p = HouseMode.Root.InverseTransformPoint(HouseMode.Walker.transform.position);
-                return p.z < -84 && p.z > RichCity.South - 4 || p.x < -54 && p.z > RichCity.South;
+                return RichCity.Between(p.x, p.z);
             }
         }
 

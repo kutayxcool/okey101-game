@@ -63,7 +63,7 @@ namespace Okey.Game
                 CareerLine(card, state, 2, 22, 580, NotebookGreen, FontStyle.Bold, x: 0);
             }
             if (playing)
-                NoteButton(card, saved.Phase == CareerPhase.Won ? "Borçsuz Devam Et" : "Devam Et", -70, () => EnterCareer(false), w: 380, h: 62, inkHex: NotebookGreen, fontSize: 30, stamped: true);
+                NoteButton(card, saved.Phase == CareerPhase.Won ? "Borçsuz Devam Et" : "Devam Et", -70, () => Soon(() => EnterCareer(false)), w: 380, h: 62, inkHex: NotebookGreen, fontSize: 30, stamped: true);
             // Yeni kariyer kayıtlı olanın üstüne yazılır: süren bir kariyer varsa ikinci tıklama istenir.
             void Fresh(string label, float x, float y, float w, int level, string ink, int size)
             {
@@ -71,7 +71,7 @@ namespace Okey.Game
                 Button b = null;
                 b = NoteButton(card, label, y, () =>
                 {
-                    if (armed) { EnterCareer(true, level); return; }
+                    if (armed) { Soon(() => EnterCareer(true, level)); return; }
                     armed = true;
                     b.GetComponentInChildren<Text>().text = "Kayıtlı silinsin mi? Tekrar tıkla";
                 }, w: w, h: 56, inkHex: ink, fontSize: size, stamped: true);

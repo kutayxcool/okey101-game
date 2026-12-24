@@ -319,7 +319,7 @@ namespace Okey.Game
             // Yandan sıkışınca hız düşer; bir binanın içine girilmez, boşluğa düşülmez.
             if (v > 1.5f && step > 0 && moved.magnitude < step * .35f) v *= Mathf.Exp(-dt * 7);
             var local = bike.Root.localPosition + StreetBuilder.Offset;
-            if (runner.Sky.Home.Zone(local + Vector3.up) != SkyZone.Outside || local.y < Apartman.StreetY - 1.2f)
+            if (runner.Sky.Home.Zone(local + Vector3.up) != SkyZone.Outside || runner.Places.Scene.Sky.Zone(local + Vector3.up) != SkyZone.Outside || local.y < Apartman.StreetY - 1.2f)
             {
                 body.enabled = false;
                 bike.Root.localPosition = safe;

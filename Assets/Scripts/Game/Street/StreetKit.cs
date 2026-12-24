@@ -17,19 +17,27 @@ namespace Okey.Game
 
         // ---------- Dokular ----------
 
+        /// <summary>Çizilen dokuların toplam süresi (ms): açılış günlüğü için.</summary>
+        internal static float TexSpent { get; private set; }
+
         internal static Texture2D Tex(int n, System.Func<int, int, Color> f)
         {
+            float began = Time.realtimeSinceStartup;
             var tex = new Texture2D(n, n, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat };
             var px = new Color[n * n];
-            for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
+            // Her satır ayrı çekirdekte çizilir: f yalnız x ve y'ye bakmalı, Unity nesnesine ya da ortak bir sayaca dokunmamalı.
+            System.Threading.Tasks.Parallel.For(0, n, y =>
             {
-                var c = f(x, y);
-                c.a = 1;
-                px[y * n + x] = c;
-            }
+                for (int x = 0; x < n; x++)
+                {
+                    var c = f(x, y);
+                    c.a = 1;
+                    px[y * n + x] = c;
+                }
+            });
             tex.SetPixels(px);
             tex.Apply(true, true);
+            TexSpent += (Time.realtimeSinceStartup - began) * 1000;
             return tex;
         }
 

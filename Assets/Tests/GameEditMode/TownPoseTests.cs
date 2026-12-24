@@ -29,12 +29,14 @@ namespace Okey.Tests
         }
 
         [Test]
-        public void Bagli_sokaklarda_gorusulur_uzak_semtte_ve_baska_evde_gorusulmez()
+        public void Butun_semtlerde_gorusulur_nezarette_ve_baska_evde_gorusulmez()
         {
             TownPose At(CareerPlace place, byte flat = 0) => new() { Place = (byte)place, Flat = flat };
             Assert.That(At(CareerPlace.Home).With(At(CareerPlace.Meydan)), Is.True);
             Assert.That(At(CareerPlace.Meydan).With(At(CareerPlace.Home)), Is.True);
-            Assert.That(At(CareerPlace.Home).With(At(CareerPlace.Fener)), Is.False);
+            Assert.That(At(CareerPlace.Home).With(At(CareerPlace.Fener)), Is.True);
+            Assert.That(At(CareerPlace.Beylerbeyi).With(At(CareerPlace.RiskRich)), Is.True);
+            Assert.That(At(CareerPlace.Home).With(At(CareerPlace.Cell)), Is.False);
             Assert.That(At(CareerPlace.Fener).With(At(CareerPlace.Fener)), Is.True);
             Assert.That(At(CareerPlace.Home, 1).With(At(CareerPlace.Home)), Is.False);
             Assert.That(At(CareerPlace.Home, 1).With(At(CareerPlace.Home, 2)), Is.False);

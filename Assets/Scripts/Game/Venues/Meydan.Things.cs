@@ -793,6 +793,9 @@ namespace Okey.Game
             rng = new System.Random(seed);
         }
 
+        // Semtin iki yanındaki uç: yol orada bitmez, komşu semte açılır.
+        static bool Open(Vector3 end) => Mathf.Abs(end.x) > 40;
+
         internal void Free()
         {
             foreach (var w in walkers) w.Folk.Free();
@@ -809,7 +812,7 @@ namespace Okey.Game
                 bool back = rng.Next(2) == 0;
                 var path = routes[route];
                 var start = back ? path[^1] : path[0];
-                if ((start - at).sqrMagnitude > 64)
+                if ((start - at).sqrMagnitude > (Open(start) ? 45 * 45 : 64))
                 {
                     var f = Folk.Create(root, i % 8, Cosmetics.Set(0, Cosmetics.Slot.Outfit, i % 6), i);
                     if (f != null)
@@ -837,7 +840,13 @@ namespace Okey.Game
                     if (d.magnitude < .1f)
                     {
                         w.Step += w.Back ? -1 : 1;
-                        if (w.Step < 0 || w.Step >= path.Length) { w.Folk.Free(); walkers.RemoveAt(i); continue; }
+                        if (w.Step < 0 || w.Step >= path.Length)
+                        {
+                            // Yolun açık ucunda oyuncu bakıyorsa geri döner; kapıya ya da uzağa varan gözden kaybolur.
+                            if (!Open(p) || (flat - p).sqrMagnitude > 45 * 45) { w.Folk.Free(); walkers.RemoveAt(i); continue; }
+                            w.Back = !w.Back;
+                            w.Step = w.Back ? path.Length - 2 : 1;
+                        }
                     }
                     else
                     {

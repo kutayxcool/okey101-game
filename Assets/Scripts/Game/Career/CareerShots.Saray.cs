@@ -365,7 +365,11 @@ namespace Okey.Game
                     ("deniz", F(0, 1.62f, 41), F(-6, 5, 120)), ("cadde", F(-28, 1.62f, 29), F(10, 3, 32)), ("bati", F(-8, 1.62f, 20), F(-34, 3, 6)), ("dogu", F(8, 1.62f, 20), F(34, 3, 6)), ("kus", F(34, 26, 58), F(-4, 0, 6))
                 }) yield return View($"f{hour:0}_{n}", from, to);
             }
+            // Hız, oyuncunun durabildiği yerden ölçülür: kuşbakışı bütün şehri gördüğü için ağırdır, oyunda oraya çıkılmaz.
+            yield return View("f22_hiz_varis", F(-9.6f, 1.62f, 27.6f), F(-2, 5, 0));
             yield return FrameTime("burun");
+            yield return View("f22_hiz_cadde", F(-28, 1.62f, 29), F(10, 3, 32));
+            yield return FrameTime("burun cadde");
         }
 
         static IEnumerator PalaceRounds(string tag, bool full)

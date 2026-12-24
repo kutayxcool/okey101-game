@@ -5,13 +5,17 @@ using static Okey.Game.PlaceKit;
 
 namespace Okey.Game
 {
-    // Halkayı saat yönünde dolaşan arabalar: köşede yavaşlar, öndeki arabada, yayada ve motorda durur, uzun beklerse korna çalar.
+    // İki halkayı dolaşan arabalar: iç halka Çiçek Sokağı'ndan Çınaraltı'na, dış halka sahil yolundan Altın Cadde'ye döner; Bizim
+    // Sokak'ta ikisi de güneye gider. Köşede yavaşlar, öndeki arabada, yayada ve motorda durur, uzun beklerse korna çalar;
+    // iki halkanın birleştiği köşede dönen araba düz gidene yol verir.
     internal sealed class CityTraffic : MonoBehaviour
     {
         const float Fast = 8.2f, Bend = 4.4f, Round = 4.5f;
 
         sealed class Car
         {
+            public Ring R;
+            public bool Turning;
             public Transform T;
             public Transform[] Wheels;
             public GameObject Lamps;
@@ -19,12 +23,56 @@ namespace Okey.Game
             public float S, V, Waited, HonkAt, Length;
         }
 
+        // Kapalı bir yol, mahallenin uzayında: köşeleri verilir, köşeler yayla yuvarlanır.
+        sealed class Ring
+        {
+            readonly List<Vector3> path = new();
+            readonly List<float> along = new();
+            readonly List<bool> bends = new();
+            internal readonly float Length;
+
+            /// <summary>keep: o noktada arabanın yolun ortasından sağına ne kadar açılacağı.</summary>
+            internal Ring(System.Func<Vector3, float> keep, params Vector3[] corners)
+            {
+                int m = corners.Length;
+                for (int i = 0; i < m; i++)
+                {
+                    Vector3 a = corners[(i + m - 1) % m], c = corners[i], b = corners[(i + 1) % m], into = (c - a).normalized, away = (b - c).normalized;
+                    for (int k = 0; k <= 8; k++)
+                    {
+                        // Köşede yay.
+                        float t = k / 8f * 90 * Mathf.Deg2Rad;
+                        path.Add(c - into * Round + away * Round + (into * Mathf.Sin(t) - away * Mathf.Cos(t)) * Round);
+                        bends.Add(true);
+                    }
+                    Vector3 from = c + away * Round, to = b - away * Round;
+                    int n = Mathf.CeilToInt((to - from).magnitude / 4);
+                    for (int k = 1; k < n; k++) { path.Add(Vector3.Lerp(from, to, (float)k / n)); bends.Add(false); }
+                }
+                var line = path.ToArray();
+                for (int i = 0; i < line.Length; i++)
+                {
+                    var ahead = (line[(i + 1) % line.Length] - line[(i + line.Length - 1) % line.Length]).normalized;
+                    path[i] += Vector3.Cross(Vector3.up, ahead) * keep(line[i]);
+                }
+                for (int i = 0; i < path.Count; i++) { along.Add(Length); Length += Vector3.Distance(path[i], path[(i + 1) % path.Count]); }
+            }
+
+            internal Vector3 Sample(float s, out Vector3 dir, out bool bend)
+            {
+                s = Mathf.Repeat(s, Length);
+                int i = along.BinarySearch(s);
+                if (i < 0) i = ~i - 1;
+                int j = (i + 1) % path.Count;
+                float len = (j == 0 ? Length : along[j]) - along[i];
+                dir = (path[j] - path[i]).normalized;
+                bend = bends[i];
+                return Vector3.Lerp(path[i], path[j], (s - along[i]) / Mathf.Max(.001f, len));
+            }
+        }
+
         readonly List<Car> cars = new();
-        readonly List<Vector3> path = new();
-        readonly List<float> along = new();
-        readonly List<bool> bends = new();
         readonly List<Vector3> stops = new();
-        float length;
 
         internal IEnumerable<Vector3> Spots { get { foreach (var c in cars) yield return c.T.localPosition; } }
         internal float Slowest { get { float s = 99; foreach (var c in cars) s = Mathf.Min(s, c.V); return s; } }
@@ -32,47 +80,30 @@ namespace Okey.Game
         internal static CityTraffic Begin(Transform root)
         {
             var t = Shapes.Root(root, "Trafik").gameObject.AddComponent<CityTraffic>();
-            t.Lay();
-            var looks = new[] { (0xb8322a, CarStyle.Hatch, false), (0xf2b81c, CarStyle.Sedan, true), (0xdcdad2, CarStyle.Sedan, false), (0x2c4a6e, CarStyle.Hatch, false), (0x3a5a44, CarStyle.Sedan, false) };
-            for (int i = 0; i < looks.Length; i++) t.Add(looks[i].Item1, looks[i].Item2, looks[i].Item3, t.length * (i + .35f) / looks.Length);
+            float X(float x) => x - StreetBuilder.Offset.x;
+            float home = X(RichCity.Home), west = X(RichCity.West) + 1.75f, east = X(RichCity.East), north = RichCity.North - 1.4f, south = RichCity.South, coast = RichCity.Coast;
+            // Sağ şerit: park etmiş arabanın olduğu yerde yolun ortasına kayılır, karşıdan gelen motora yer kalır.
+            static float Free(float v, float from, float to) => Mathf.SmoothStep(0, 1, (v - from) / 8) * Mathf.SmoothStep(0, 1, (to - v) / 8);
+            float Keep(Vector3 p)
+            {
+                float own = 1 - Mathf.SmoothStep(0, 1, (Mathf.Abs(p.x - home) - 2) / 8), side = own * Mathf.Max(Free(p.z, 6, 200), Mathf.Max(Free(p.z, -71, -26), Free(p.z, -152, -82)));
+                if (p.z > coast - 3) side = Mathf.Max(side, Mathf.Max(Free(p.x, X(-60), X(24)), Free(p.x, X(43), X(118))));
+                if (p.z < south + 3 && p.x > home) side = Mathf.Max(side, Free(p.x, X(18), X(93)));
+                return 1.3f * side;
+            }
+            t.Fill(new Ring(Keep, new(home, 0, north), new(home, 0, south), new(west, 0, south), new(west, 0, north)), .35f,
+                (0xb8322a, CarStyle.Hatch, false), (0xf2b81c, CarStyle.Sedan, true), (0xdcdad2, CarStyle.Sedan, false), (0x2c4a6e, CarStyle.Hatch, false));
+            t.Fill(new Ring(Keep, new(home, 0, coast), new(home, 0, south), new(east, 0, south), new(east, 0, coast)), .1f,
+                (0x3a5a44, CarStyle.Sedan, false), (0x14161c, CarStyle.Sedan, false), (0xf2b81c, CarStyle.Sedan, true), (0xc87a2a, CarStyle.Hatch, false), (0xe9e4d8, CarStyle.Sport, false), (0x6a3a5a, CarStyle.Hatch, false));
             return t;
         }
 
-        // Yol: dört düz ve dört yuvarlak köşe, mahallenin uzayında.
-        void Lay()
+        void Fill(Ring ring, float shift, params (int paint, CarStyle style, bool taxi)[] looks)
         {
-            float east = RichCity.Home - StreetBuilder.Offset.x, west = RichCity.West - StreetBuilder.Offset.x + 1.75f, north = RichCity.North - 1.4f, south = RichCity.South;
-            var corners = new[] { new Vector3(east, 0, north), new Vector3(east, 0, south), new Vector3(west, 0, south), new Vector3(west, 0, north) };
-            for (int i = 0; i < 4; i++)
-            {
-                Vector3 a = corners[(i + 3) % 4], c = corners[i], b = corners[(i + 1) % 4], into = (c - a).normalized, away = (b - c).normalized;
-                for (int k = 0; k <= 8; k++)
-                {
-                    // Köşede yay.
-                    float t = k / 8f * 90 * Mathf.Deg2Rad;
-                    path.Add(c - into * Round + away * Round + (into * Mathf.Sin(t) - away * Mathf.Cos(t)) * Round);
-                    bends.Add(true);
-                }
-                Vector3 from = c + away * Round, to = b - away * Round;
-                int n = Mathf.CeilToInt((to - from).magnitude / 4);
-                for (int k = 1; k < n; k++) { path.Add(Vector3.Lerp(from, to, (float)k / n)); bends.Add(false); }
-            }
-            for (int i = 0; i < path.Count; i++) { along.Add(length); length += Vector3.Distance(path[i], path[(i + 1) % path.Count]); }
+            for (int i = 0; i < looks.Length; i++) Add(ring, looks[i].paint, looks[i].style, looks[i].taxi, ring.Length * (i + shift) / looks.Length);
         }
 
-        Vector3 Sample(float s, out Vector3 dir, out bool bend)
-        {
-            s = Mathf.Repeat(s, length);
-            int i = along.BinarySearch(s);
-            if (i < 0) i = ~i - 1;
-            int j = (i + 1) % path.Count;
-            float len = (j == 0 ? length : along[j]) - along[i];
-            dir = (path[j] - path[i]).normalized;
-            bend = bends[i];
-            return Vector3.Lerp(path[i], path[j], (s - along[i]) / Mathf.Max(.001f, len));
-        }
-
-        void Add(int paint, CarStyle style, bool taxi, float at)
+        void Add(Ring ring, int paint, CarStyle style, bool taxi, float at)
         {
             var g = Automobile(transform, default, 0, paint, style, taxi);
             var wheels = new List<Transform>();
@@ -101,17 +132,35 @@ namespace Okey.Game
             lamps.gameObject.SetActive(false);
             var hum = CitySounds.Loop(g.gameObject, CitySounds.Engine(3), 34);
             hum.Play();
-            cars.Add(new Car { T = g, Wheels = wheels.ToArray(), Lamps = lamps.gameObject, Hum = hum, S = at, V = Fast, Length = hull.size.x });
+            cars.Add(new Car { R = ring, T = g, Wheels = wheels.ToArray(), Lamps = lamps.gameObject, Hum = hum, S = at, V = Fast, Length = hull.size.x });
             Place(cars[^1]);
         }
 
         void Place(Car c)
         {
-            c.T.localPosition = Sample(c.S, out _, out _);
+            c.T.localPosition = c.R.Sample(c.S, out _, out _);
             // Ön ve arka tekerin yolu ayrı izlenir: gövde köşede savrulmaz.
-            Vector3 front = Sample(c.S + 1.3f, out _, out _), back = Sample(c.S - 1.3f, out _, out _);
+            Vector3 front = c.R.Sample(c.S + 1.3f, out _, out _), back = c.R.Sample(c.S - 1.3f, out _, out _);
             var d = front - back;
             c.T.localRotation = Quaternion.Euler(0, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg - 90, 0);
+        }
+
+        // Öteki halkadan bir araba yolumuzun üstündeyse izin verilen hız: aynı yöne gidenin ardında durulur, dönen düz gidene yol verir.
+        static float Beside(Car c, Car o)
+        {
+            var off = o.T.localPosition - c.T.localPosition;
+            if (off.sqrMagnitude > 24 * 24) return Fast;
+            bool same = Vector3.Dot(c.T.localRotation * Vector3.right, o.T.localRotation * Vector3.right) > .7f;
+            if (!same && !(c.Turning && !o.Turning)) return Fast;
+            for (float d = c.Length / 2; d < 18; d += .8f)
+            {
+                var p = c.R.Sample(c.S + d, out _, out _) - o.T.localPosition;
+                p.y = 0;
+                if (p.sqrMagnitude > 2.4f * 2.4f) continue;
+                float gap = d - (c.Length + o.Length) / 2 - .6f;
+                return gap <= 0 ? 0 : Mathf.Sqrt(2 * 3.2f * gap);
+            }
+            return Fast;
         }
 
         void Update()
@@ -128,12 +177,14 @@ namespace Okey.Game
             foreach (var c in cars)
             {
                 float want = Fast;
-                for (float d = 0; d < 9; d += 3) { Sample(c.S + 2 + d, out _, out bool bend); if (bend) want = Mathf.Min(want, Bend + d * .3f); }
+                c.R.Sample(c.S + 3, out _, out c.Turning);
+                for (float d = 0; d < 9; d += 3) { c.R.Sample(c.S + 2 + d, out _, out bool bend); if (bend) want = Mathf.Min(want, Bend + d * .3f); }
                 // Öndeki araba.
                 foreach (var o in cars)
                 {
                     if (o == c) continue;
-                    float gap = Mathf.Repeat(o.S - c.S, length) - (o.Length + c.Length) / 2 - 1.6f;
+                    if (o.R != c.R) { want = Mathf.Min(want, Beside(c, o)); continue; }
+                    float gap = Mathf.Repeat(o.S - c.S, c.R.Length) - (o.Length + c.Length) / 2 - 1.6f;
                     if (gap < 40) want = Mathf.Min(want, gap <= 0 ? 0 : Mathf.Sqrt(2 * 3.2f * gap));
                 }
                 // Yolun üstünde duran biri ya da motor.
@@ -143,7 +194,7 @@ namespace Okey.Game
                     if ((stops[i] - c.T.localPosition).sqrMagnitude > 20 * 20) continue;
                     for (float d = c.Length / 2; d < 16; d += .8f)
                     {
-                        var p = Sample(c.S + d, out _, out _) - stops[i];
+                        var p = c.R.Sample(c.S + d, out _, out _) - stops[i];
                         p.y = 0;
                         if (p.sqrMagnitude > 1.45f * 1.45f) continue;
                         float gap = d - c.Length / 2 - 1.5f, limit = gap <= 0 ? 0 : Mathf.Sqrt(2 * 3.6f * gap);
@@ -162,11 +213,11 @@ namespace Okey.Game
                 {
                     int i = mine;
                     foreach (var (d, _) in CityRides.Current.Parked)
-                        if (i++ == blocker) { Sample(c.S + 3, out var dir, out _); CityRides.Current.Tow(d, Quaternion.Euler(0, 90, 0) * dir * 3.4f); break; }
+                        if (i++ == blocker) { c.R.Sample(c.S + 3, out var dir, out _); CityRides.Current.Tow(d, Quaternion.Euler(0, 90, 0) * dir * 3.4f); break; }
                     c.Waited = 0;
                 }
                 float step = c.V * dt;
-                c.S = Mathf.Repeat(c.S + step, length);
+                c.S = Mathf.Repeat(c.S + step, c.R.Length);
                 Place(c);
                 foreach (var w in c.Wheels) w.Rotate(0, (w.localPosition.z > 0 ? -1 : 1) * step / .32f * Mathf.Rad2Deg, 0, Space.Self);
                 if (c.Lamps.activeSelf != dark) c.Lamps.SetActive(dark);

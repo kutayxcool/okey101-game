@@ -8,9 +8,10 @@ using static Okey.Game.StreetKit;
 
 namespace Okey.Game
 {
-    // RichCity'nin bağlantı sokakları: Bizim Sokak'ı Çınaraltı Meydanı'nın caddesine bağlayan dört yollu halka.
+    // RichCity'nin bağlantı sokakları. Bu dosyada Bizim Sokak'ı Çınaraltı Meydanı'nın caddesine bağlayan iç halka vardır;
+    // sahile, Fener Burnu'na ve Risk - Rich'e giden dış halka CityOuter.cs'dedir.
     // Mahallenin uzayında kurulur (StreetBuilder.Offset; yol yüzeyi y=0). Yolların orta çizgisi RichCity'dedir.
-    internal static class CityRoads
+    internal static partial class CityRoads
     {
         const float Walk = .12f, Y0 = .061f;
         // Yolların orta çizgileri, mahallenin uzayında.
@@ -32,8 +33,7 @@ namespace Okey.Game
             Rows(s, r);
             Furniture(s, lamps, r);
             Plates(s);
-            StreetEnds.Closed(root, lamps, P(East + 3.5f, 0, South), 90, 3.5f, 5.5f, 5.7f, 12, 0, 77);
-            RoadWorks(s);
+            Outer(s, lamps, r);
             CityYard.Build(root, s, lamps, runner);
             foreach (var lamp in lamps.GetComponentsInChildren<Light>()) lamp.Only(lamp.cullingMask & ~(1 << Apartman.Inside));
 
@@ -219,74 +219,78 @@ namespace Okey.Game
 
         // ---------- Sokak levhaları ----------
 
-        static void Plates(Transform s)
+        // Köşe direği: üst üste iki emaye levha, her biri kendi sokağına koşut ve iki yüzünden de okunur.
+        static void Post(Transform s, float x, float z, string north, int up, string across, int side)
         {
-            // Köşe direği: üst üste iki emaye levha, her biri kendi sokağına koşut ve iki yüzünden de okunur.
-            void Post(float x, float z, string north, int up, string across, int side)
+            var g = Group(s, "Sokak levhası", W(x, Walk, z));
+            Disc(g, P(0, 1.5f, 0), .07f, 3.0f, 0x4a5058);
+            Disc(g, P(0, .06f, 0), .16f, .12f, 0x3a3e44);
+            Ball(g, P(0, 3.03f, 0), P(.10f, .10f, .10f), 0x4a5058);
+            Blocker(g, P(0, 1, 0), P(.1f, 2, .1f));
+            void Plate(float yaw, float y, string name)
             {
-                var g = Group(s, "Sokak levhası", P(x, Walk, z));
-                Disc(g, P(0, 1.5f, 0), .07f, 3.0f, 0x4a5058);
-                Disc(g, P(0, .06f, 0), .16f, .12f, 0x3a3e44);
-                Ball(g, P(0, 3.03f, 0), P(.10f, .10f, .10f), 0x4a5058);
-                Blocker(g, P(0, 1, 0), P(.1f, 2, .1f));
-                void Plate(float yaw, float y, string name)
-                {
-                    float w = .42f + name.Length * .085f;
-                    var p = Group(g, "Levha", P(0, y, 0), yaw);
-                    var mid = P(w / 2 + .05f, 0, 0);
-                    Soft(p, mid, P(w, .30f, .028f), .01f, Finish(0xf2f2ec, .5f));
-                    Soft(p, mid, P(w - .05f, .25f, .040f), .01f, Finish(0x1c4a8a, .5f));
-                    Sign(p, name, mid + P(0, 0, .022f), .15f, Color.white, 180);
-                    Sign(p, name, mid - P(0, 0, .022f), .15f, Color.white);
-                }
-                Plate(up > 0 ? -90 : 90, 2.78f, north);
-                Plate(side > 0 ? 0 : 180, 2.44f, across);
+                float w = .42f + name.Length * .085f;
+                var p = Group(g, "Levha", P(0, y, 0), yaw);
+                var mid = P(w / 2 + .05f, 0, 0);
+                Soft(p, mid, P(w, .30f, .028f), .01f, Finish(0xf2f2ec, .5f));
+                Soft(p, mid, P(w - .05f, .25f, .040f), .01f, Finish(0x1c4a8a, .5f));
+                Sign(p, name, mid + P(0, 0, .022f), .15f, Color.white, 180);
+                Sign(p, name, mid - P(0, 0, .022f), .15f, Color.white);
             }
-            float e = East, w = West;
-            Post(e - 4.6f, South + 4.8f, "BİZİM SOKAK", 1, "ÇINARALTI CADDESİ", -1);
-            Post(w + 4.6f, South + 4.8f, "BAHÇE SOKAĞI", 1, "ÇINARALTI CADDESİ", 1);
-            Post(w + 4.6f, North - 4.2f, "BAHÇE SOKAĞI", -1, "ÇİÇEK SOKAĞI", 1);
-            // Yön levhaları: direkte iki ok.
-            void Way(Vector3 at, float yaw, params (string text, int dir)[] rows)
-            {
-                var g = Group(s, "Yön levhası", at, yaw);
-                foreach (int k in new[] { -1, 1 }) Disc(g, P(k * .7f, 1.45f, 0), .06f, 2.9f, 0x8a8e92);
-                Blocker(g, P(0, 1, 0), P(1.5f, 2, .12f));
-                for (int i = 0; i < rows.Length; i++)
-                {
-                    float y = 2.72f - i * .42f;
-                    Soft(g, P(0, y, .04f), P(1.9f, .38f, .04f), .015f, Finish(0xf2f2ec, .45f));
-                    Soft(g, P(0, y, .052f), P(1.84f, .33f, .035f), .012f, Finish(0x1f6a3a, .45f));
-                    Sign(g, rows[i].dir > 0 ? rows[i].text + "  ›" : "‹  " + rows[i].text, P(0, y, .073f), .15f, Color.white, 180);
-                }
-            }
-            Way(P(e - 4.6f, Walk, -84.6f), 0, ("Çınaraltı Meydanı", 1), ("Veysel Usta", 1));
-            Way(P(e + 4.5f, Walk, South + 8.2f), 0, ("Çınaraltı Meydanı", 1), ("Sahil yolu", -1));
+            Plate(up > 0 ? -90 : 90, 2.78f, north);
+            Plate(side > 0 ? 0 : 180, 2.44f, across);
         }
 
-        // ---------- Kapalı sahil yolu ----------
-
-        // Doğuya giden yol sonraki semtlere açılacak: şimdilik kırmızı beyaz bariyerler ve levha.
-        static void RoadWorks(Transform s)
+        // Yön levhası: iki direk üstünde yeşil oklar; dir 1 sağı, -1 solu gösterir.
+        static void Way(Transform s, Vector3 at, float yaw, params (string text, int dir)[] rows)
         {
-            float x = East + 4.6f;
+            var g = Group(s, "Yön levhası", at, yaw);
+            foreach (int k in new[] { -1, 1 }) Disc(g, P(k * .7f, 1.45f, 0), .06f, 2.9f, 0x8a8e92);
+            Blocker(g, P(0, 1, 0), P(1.5f, 2, .12f));
+            for (int i = 0; i < rows.Length; i++)
+            {
+                float y = 2.72f - i * .42f;
+                Soft(g, P(0, y, .04f), P(1.9f, .38f, .04f), .015f, Finish(0xf2f2ec, .45f));
+                Soft(g, P(0, y, .052f), P(1.84f, .33f, .035f), .012f, Finish(0x1f6a3a, .45f));
+                Sign(g, rows[i].dir > 0 ? rows[i].text + "  ›" : "‹  " + rows[i].text, P(0, y, .073f), .15f, Color.white, 180);
+            }
+        }
+
+        static void Plates(Transform s)
+        {
+            const float w = RichCity.West;
+            Post(s, Hx - 4.6f, South + 4.8f, "BİZİM SOKAK", 1, "ÇINARALTI CADDESİ", -1);
+            Post(s, w + 4.6f, South + 4.8f, "BAHÇE SOKAĞI", 1, "ÇINARALTI CADDESİ", 1);
+            Post(s, w + 4.6f, North - 4.2f, "BAHÇE SOKAĞI", -1, "ÇİÇEK SOKAĞI", 1);
+            Way(s, W(Hx - 4.6f, Walk, -84.6f), 0, ("Çınaraltı Meydanı", 1), ("Veysel Usta", 1));
+            Way(s, W(Hx + 4.5f, Walk, South + 8.2f), 0, ("Çınaraltı Meydanı", 1), ("Risk - Rich", -1));
+        }
+
+        // ---------- Kapalı yol ----------
+
+        // Sonraki semtlere açılacak bir uç: kırmızı beyaz bariyerler ve levha. Levha yaw yönünden okunur.
+        static void RoadWorks(Transform s, Transform lamps, Vector3 at, float yaw, string title, string line)
+        {
+            var k = Group(s, "Kapalı yol", at, yaw);
             for (int i = 0; i < 4; i++)
             {
-                var g = Group(s, "Bariyer", P(x, 0, South - 2.7f + i * 1.8f), 90);
-                foreach (int k in new[] { -1, 1 })
+                var g = Group(k, "Bariyer", P(-2.7f + i * 1.8f, 0, 0));
+                foreach (int e in new[] { -1, 1 })
                 {
-                    Line(g, P(k * .7f, 0, -.22f), P(k * .7f, 1.0f, 0), .05f, 0x6a6e72);
-                    Line(g, P(k * .7f, 0, .22f), P(k * .7f, 1.0f, 0), .05f, 0x6a6e72);
+                    Line(g, P(e * .7f, 0, -.22f), P(e * .7f, 1.0f, 0), .05f, 0x6a6e72);
+                    Line(g, P(e * .7f, 0, .22f), P(e * .7f, 1.0f, 0), .05f, 0x6a6e72);
                 }
                 foreach (float y in new[] { .55f, .92f })
                     for (int j = 0; j < 6; j++) Block(g, P(-.71f + j * .285f, y, .03f), P(.285f, .2f, .035f), Finish(j % 2 == 0 ? 0xd03020 : 0xf2f2ec, .4f), 0);
                 Ball(g, P(.6f, 1.12f, 0), P(.13f, .15f, .13f), 0xffa020);
+                Ball(lamps, lamps.InverseTransformPoint(g.TransformPoint(P(.6f, 1.12f, 0))), P(.15f, .17f, .15f), 0xffa52c, true);
             }
-            var sign = Group(s, "Yol çalışması", P(x + .9f, 0, South), -90);
-            foreach (int k in new[] { -1, 1 }) Disc(sign, P(k * 1.1f, 1.2f, 0), .07f, 2.4f, 0x6a6e72);
+            Blocker(k, P(0, 1.5f, 0), P(11.4f, 3, .3f));
+            var sign = Group(k, "Yol çalışması", P(0, 0, -.9f));
+            foreach (int e in new[] { -1, 1 }) Disc(sign, P(e * 1.1f, 1.2f, 0), .07f, 2.4f, 0x6a6e72);
             Soft(sign, P(0, 2.0f, .03f), P(2.7f, 1.0f, .05f), .02f, Finish(0xf2b81c, .4f));
-            Sign(sign, "YOL ÇALIŞMASI", P(0, 2.2f, .062f), .26f, new Color(.08f, .07f, .05f), 180);
-            Sign(sign, "Sahil yolu yakında açılıyor", P(0, 1.8f, .062f), .13f, new Color(.08f, .07f, .05f), 180);
+            Sign(sign, title, P(0, 2.2f, .062f), .26f, new Color(.08f, .07f, .05f), 180);
+            Sign(sign, line, P(0, 1.8f, .062f), .13f, new Color(.08f, .07f, .05f), 180);
         }
     }
 }

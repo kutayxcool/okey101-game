@@ -286,10 +286,12 @@ namespace Okey.Game
             }
             foreach (float z in new[] { Curb - .04f, Far + .04f }) Box(k, P(20, -.055f, z), P(72, .12f, .18f), 0x9a968e);
             for (float x = -15; x < 56; x += 5) Box(k, P(x, -.117f, (Curb + Far) / 2), P(2.6f, .006f, .12f), 0xd9d3b8);
-            Blocker(k, P(20, 1.5f, Far + .1f), P(80, 3, .3f));
             foreach (float x in new[] { -8.6f, 48.6f })
             {
-                Blocker(k, P(x, 1.5f, -7.5f), P(.3f, 3, 15));
+                Blocker(k, P(x, 1.5f, -3.3f), P(.5f, 3, 6.6f));
+                // Kumarhanenin yanlarını arka bahçeden ayıran siyah mermer duvar.
+                Piece(k, P(x < 0 ? -9.2f : 40.3f, 0, -.05f), P(x < 0 ? -.3f : 49.4f, 3.4f, .3f), Finish(Onyx, .8f), 2, true, "Yan duvar");
+                Piece(k, P(x < 0 ? -9.2f : 40.3f, 3.4f, -.10f), P(x < 0 ? -.3f : 49.4f, 3.52f, .35f), Gold, 1, false, "Yan duvar silmesi");
                 // Meydanın iki ucunda alçak mermer duvar ve top ağaçlar.
                 Soft(k, P(x, .45f, -3.4f), P(.5f, .9f, 6.2f), .04f, Finish(Onyx, .8f), "Bahçe duvarı");
                 foreach (float z in new[] { -5.6f, -3.4f, -1.2f }) { Disc(k, P(x, 1.1f, z), .06f, .5f, 0x4a3a2a); Ball(k, P(x, 1.65f, z), Vector3.one * .95f, 0x1f5a30); }
@@ -322,10 +324,10 @@ namespace Okey.Game
             for (int i = 0; at < 54; i++)
             {
                 float w = 9 + r.Next(5);
+                if (at + w > 47) w = 56 - at;
                 Building(k, "Karşı bina", P(at + w / 2, 0, Far - 2.6f), 0, w, 9, 4 + i % 3, colors[i % colors.Length], r, i % 2 == 1 ? StreetKit.Ground.Shop : StreetKit.Ground.Door);
                 at += w + .02f;
             }
-            foreach (float x in new[] { -9f, 49f }) Building(k, "Yan bina", P(x + (x < 0 ? -6.5f : 6.5f), 0, 6), x < 0 ? 180 : 180, 12, 11, 5, colors[r.Next(5)], r, StreetKit.Ground.Door);
         }
 
         // Çift küreli altın fener.

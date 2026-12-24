@@ -28,6 +28,7 @@ namespace Okey.Game
             yield return Arrive(CareerPlace.RiskRich);
             Debug.Log($"OKEY kariyer Risk - Rich kuruldu, {Time.realtimeSinceStartup - begun:F1} sn");
             data.minute = 22 * 60;
+            Fed();
             data.money = 150000;
             data.fame = 340;
             const float E = 1.62f, V = RiskRich.Upper + 1.62f;
@@ -230,6 +231,13 @@ namespace Okey.Game
             return null;
         }
 
+        // Saat bir anda ileri alınınca açlık ve susuzluk da işler; deneme bayılmasın diye karnı tok, suya kanmış olur.
+        static void Fed()
+        {
+            var data = CareerMode.State.Data;
+            data.needs = new NeedsData { day = data.day, minute = data.minute };
+        }
+
         static void Fund(long chips)
         {
             var data = CareerMode.State.Data;
@@ -275,7 +283,7 @@ namespace Okey.Game
             yield return Take(card, 0, "m6_kazi");
             yield return PlayOnce(card, "m6_kazi", 1.0f, ((ScratchMachine)card).Scrape);
             yield return Rise(card);
-            yield return Session(Free<ReelMachine>(r => r.transform.position.y > HouseMode.Root.position.y + .05f), "m7_ikramiye", .9f, 2);
+            yield return Session(Free<ReelMachine>(r => HouseMode.Root.InverseTransformPoint(r.transform.position).y > Apartman.StreetY + .05f), "m7_ikramiye", .9f, 2);
         }
 
         static IEnumerator Session(CasinoMachine m, string key, float middle, int rounds)
@@ -347,6 +355,7 @@ namespace Okey.Game
             Look(K(20, 1.62f, 8), K(20, 2, 14));
             yield return new WaitForSecondsRealtime(.5f);
             data.minute = 29 * 60 - .5f;
+            Fed();
             yield return Until(() => Runner.Busy, 10);
             yield return new WaitForSecondsRealtime(3.0f);
             yield return Shot("z0_kapanis");
@@ -369,9 +378,10 @@ namespace Okey.Game
             Runner.MoneyChanged();
             int fame = s.Fame;
             RiskLife.Treat();
+            int now = s.Fame; // hemen ölçülür: birazdan düşen başarımlar da ün verir
             yield return new WaitForSecondsRealtime(2.4f);
             yield return Shot("y0_ikram");
-            Check(s.Fame == fame + CareerState.TreatFame, $"ikram, ün {fame}→{s.Fame}");
+            Check(now == fame + CareerState.TreatFame, $"ikram, ün {fame}→{now}");
             data.riskNight = 64000;
             RiskLife.Treat();
             yield return new WaitForSecondsRealtime(2.4f);

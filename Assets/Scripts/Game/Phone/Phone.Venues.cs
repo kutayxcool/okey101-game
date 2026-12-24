@@ -61,7 +61,7 @@ namespace Okey.Game
                 ScreenKit.Pic(big, "i_mekan", 0, 66, 76, 76);
                 ScreenKit.Txt(big, "Meydanda kahvehane", 0, 8, c.Wide - 40, 34, 24, Color.white, heavy: true);
                 ScreenKit.Txt(big, $"Çınaraltı Meydanı'nda, {plan.Shops[0].Tables} masa. Turnuva, maç yayını, mutfak, bahçe ve teras. Bedeli {ScreenKit.Cash(plan.Price)}.", 0, -34, c.Wide - 40, 52, 16, soft);
-                ScreenKit.Btn(big, 0, -82, c.Wide - 48, 44, "Haritada göster", ScreenKit.Hex("6A3AC8"), () => MapApp(4), 18, 16);
+                ScreenKit.Btn(big, 0, -82, c.Wide - 48, 44, "Haritada göster", ScreenKit.Hex("6A3AC8"), () => CityApp(4), 18, 16);
             }
             if (S.VenueOf(VenueKind.Kumarhane) == null && all.Count > 0)
             {
@@ -71,7 +71,7 @@ namespace Okey.Game
                 ScreenKit.Pic(big, "i_mekan", 0, 66, 76, 76);
                 ScreenKit.Txt(big, "Fener Burnu sarayı", 0, 8, c.Wide - 40, 34, 24, Color.white, heavy: true);
                 ScreenKit.Txt(big, $"Denize uzanan burunda terk edilmiş saray. Kumar masaları, makineler, VIP salon ve sahne. Bedeli {ScreenKit.Cash(plan.Price)}.", 0, -34, c.Wide - 40, 52, 16, soft);
-                ScreenKit.Btn(big, 0, -82, c.Wide - 48, 44, "Haritada göster", ScreenKit.Hex("B8892E"), () => MapApp(5), 18, 16);
+                ScreenKit.Btn(big, 0, -82, c.Wide - 48, 44, "Haritada göster", ScreenKit.Hex("B8892E"), () => CityApp(7), 18, 16);
             }
             if (S.VenueOf(VenueKind.Kiraathane) != null) return;
             var spec = VenueSpec.All[(int)VenueKind.Kiraathane];

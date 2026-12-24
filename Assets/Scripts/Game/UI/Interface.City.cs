@@ -19,6 +19,84 @@ namespace Okey.Game
         internal static Color CityColor(string hex) => ColorOf(hex);
         internal bool CityHidden => CareerMode.AtTable || finale || DecorEditor.Current || !CareerMode.State.Running;
 
+        // ---------- Açılış: şehir kurulurken ----------
+
+        RectTransform cityLoad, cityBar;
+        Text cityLine;
+        readonly List<(CareerPlace place, RectTransform pin, Text name)> cityPins = new();
+
+        /// <summary>Önce yükleme ekranı çizilir, uzun iş ondan sonra başlar.</summary>
+        void Soon(System.Action go)
+        {
+            CityLoading(0, "Sokağın kuruluyor", _ => false);
+            app.StartCoroutine(Wait());
+            System.Collections.IEnumerator Wait()
+            {
+                for (int i = 0; i < 3; i++) yield return null;
+                go();
+            }
+        }
+
+        /// <summary>RichCity'nin haritası üstünde yükleme: kurulan semtlerin iğnesi yanar.</summary>
+        internal void CityLoading(float part, string line, System.Predicate<CareerPlace> ready)
+        {
+            const float MapH = 640, BarW = 360;
+            float mapW = MapH * CityMap.Wide / CityMap.Tall;
+            if (!cityLoad)
+            {
+                cityPins.Clear();
+                cityLoad = Box(canvas, 0, 0, 0, 0, "0B1118FF");
+                Stretch(cityLoad);
+                cityLoad.gameObject.name = "Şehir yükleniyor";
+                cityLoad.GetComponent<Image>().raycastTarget = true;
+                cityLoad.gameObject.AddComponent<CanvasGroup>();
+                var frame = Surface(cityLoad, -230, 0, mapW + 14, MapH + 14, "05080CFF", radius: 14, rimHex: "FFFFFF22", gradient: 0);
+                var pic = Rect(frame, 0, 0, mapW, MapH).gameObject.AddComponent<RawImage>();
+                pic.texture = CityMap.Picture;
+                pic.raycastTarget = false;
+                foreach (var s in RichCity.Spots)
+                {
+                    var u = CityMap.At(s.X, s.Z);
+                    var pin = Surface(pic.transform, (u.x - .5f) * mapW, (u.y - .5f) * MapH, 15, 15, s.Color.ToString("X6"), radius: 7, rimHex: "FFFFFFFF", gradient: 0);
+                    bool left = u.x > .55f;
+                    var name = Label(pic.transform, s.Name, (u.x - .5f) * mapW + (left ? -84 : 84), (u.y - .5f) * MapH, 15, 146, "FFFFFF", 22, FontStyle.Bold);
+                    name.alignment = left ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft;
+                    var dark = name.gameObject.AddComponent<Shadow>();
+                    dark.effectColor = new Color(0, 0, 0, .8f);
+                    dark.effectDistance = new Vector2(1.2f, -1.2f);
+                    cityPins.Add((s.District, pin, name));
+                }
+                Label(cityLoad, "RichCity", 280, 92, 64, 440, "F2C14E", 80, FontStyle.Bold);
+                var note = Label(cityLoad, "Bütün semtler tek şehirde. Yürü, motora bin ya da durağa in; mekânlar arasında ekran kararmaz.", 280, 14, 20, 440, "C9D2DA", 80);
+                note.horizontalOverflow = HorizontalWrapMode.Wrap;
+                cityLine = Label(cityLoad, "", 280, -62, 20, 400, "FFFFFF", 30, FontStyle.Bold);
+                Box(cityLoad, 280, -92, BarW, 8, "FFFFFF22");
+                cityBar = Box(cityLoad, 280, -92, 8, 8, "F2C14E");
+            }
+            cityLoad.SetAsLastSibling();
+            cityLine.text = line;
+            float w = Mathf.Max(8, BarW * part);
+            cityBar.sizeDelta = new Vector2(w, 8);
+            cityBar.anchoredPosition = new Vector2(280 - (BarW - w) / 2, -92);
+            foreach (var (place, pin, name) in cityPins) { bool on = ready(place); pin.gameObject.SetActive(on); name.gameObject.SetActive(on); }
+        }
+
+        /// <summary>Şehir hazır: yükleme ekranı yumuşakça kalkar.</summary>
+        internal System.Collections.IEnumerator CityLoaded()
+        {
+            if (!cityLoad) yield break;
+            var group = cityLoad.GetComponent<CanvasGroup>();
+            group.blocksRaycasts = false;
+            for (float t = 1; t > 0; t -= Mathf.Min(Time.unscaledDeltaTime, .05f) / .7f)
+            {
+                if (!group) yield break;
+                group.alpha = t;
+                yield return null;
+            }
+            CityLoadGone();
+        }
+        internal void CityLoadGone() { if (cityLoad) UnityEngine.Object.Destroy(cityLoad.gameObject); cityLoad = null; }
+
         // ---------- Veysel Usta ----------
 
         /// <summary>Veysel Usta'nın defteri: üç motorun fiyatı, alınmışlarsa tamiri ve geri satışı. pick: önce gösterilecek motor.</summary>
@@ -242,7 +320,7 @@ namespace Okey.Game
             if (Time.unscaledTime > nameAt)
             {
                 nameAt = Time.unscaledTime + .25f;
-                street.text = RichCity.NameAt(p.x, p.z) ?? (runner.Places.Current == CareerPlace.Meydan ? "Çınaraltı Meydanı" : "Bizim Sokak");
+                street.text = RichCity.NameAt(p.x, p.z) ?? runner.Places.Current switch { CareerPlace.Meydan => "Çınaraltı Meydanı", CareerPlace.Beylerbeyi => "Beylerbeyi", CareerPlace.RiskRich => "Risk - Rich", CareerPlace.Fener => "Fener Burnu", _ => "Bizim Sokak" };
                 way.text = CityMap.GoalName == null ? "" : CityMap.Left >= 1000 ? $"{CityMap.Left / 1000:N1} km" : $"{Mathf.RoundToInt(CityMap.Left / 10) * 10} m";
             }
             if (!riding) return;
@@ -289,7 +367,7 @@ namespace Okey.Game
             }
         }
 
-        static readonly string[] letters = { "E", "B", "Ç", "V", "M" };
+        static readonly string[] letters = { "E", "B", "Ç", "V", "M", "K", "R", "F" };
 
         void Pins(Vector2 here, float heading)
         {

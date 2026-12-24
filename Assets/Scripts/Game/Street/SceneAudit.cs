@@ -85,6 +85,21 @@ namespace Okey.Game
             var found = new List<(float area, string text)>();
             var kinds = new Dictionary<string, (int n, float area)>();
             var near = new List<Part>();
+            // Izgara: önünü kapatabilecek komşular bütün parçalara bakılmadan bulunur. Büyük parçalar ayrı listededir.
+            const float Cell = 4, Large = 10;
+            var grid = new Dictionary<Vector3Int, List<Part>>();
+            var large = new List<Part>();
+            void Cells(Vector3 c, float reach, System.Action<Vector3Int> each)
+            {
+                var from = Vector3Int.FloorToInt((c - Vector3.one * reach) / Cell);
+                var to = Vector3Int.FloorToInt((c + Vector3.one * reach) / Cell);
+                for (int x = from.x; x <= to.x; x++) for (int y = from.y; y <= to.y; y++) for (int z = from.z; z <= to.z; z++) each(new Vector3Int(x, y, z));
+            }
+            foreach (var p in parts)
+            {
+                if (p.R > Large) large.Add(p);
+                else Cells(p.C, p.R + .04f, c => { if (!grid.TryGetValue(c, out var l)) grid[c] = l = new(); l.Add(p); });
+            }
             foreach (var list in buckets.Values)
             {
                 list.Sort((a, b) => a.D.CompareTo(b.D));
@@ -98,7 +113,14 @@ namespace Okey.Game
                     if ((a.C - b.C).magnitude > a.Hu + a.Hv + b.Hu + b.Hv) continue;
                     // Yalnız yakındaki parçalar önünü kapatabilir.
                     near.Clear();
-                    foreach (var o in parts) if (o != a.P && o != b.P && (o.C - a.C).sqrMagnitude < (o.R + a.P.R + .04f) * (o.R + a.P.R + .04f)) near.Add(o);
+                    void Try(Part o) { if (o != a.P && o != b.P && (o.C - a.C).sqrMagnitude < (o.R + a.P.R + .04f) * (o.R + a.P.R + .04f)) near.Add(o); }
+                    float reach = Mathf.Sqrt(a.Hu * a.Hu + a.Hv * a.Hv) + .04f;
+                    if (reach > Large) foreach (var o in parts) Try(o);
+                    else
+                    {
+                        foreach (var o in large) Try(o);
+                        Cells(a.C, reach, c => { if (grid.TryGetValue(c, out var l)) foreach (var o in l) Try(o); });
+                    }
                     int seen = 0;
                     const int G = 6;
                     for (int u = 0; u < G; u++)

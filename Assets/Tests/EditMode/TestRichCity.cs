@@ -49,13 +49,49 @@ namespace Okey.Tests
         [Test]
         public void DistrictChangesAtTheBorderWithoutFlicker()
         {
-            Assert.AreEqual(CareerPlace.Home, RichCity.District(CareerPlace.Home, RichCity.Border - 2));
-            Assert.AreEqual(CareerPlace.Meydan, RichCity.District(CareerPlace.Home, RichCity.Border - 5));
-            Assert.AreEqual(CareerPlace.Meydan, RichCity.District(CareerPlace.Meydan, RichCity.Border + 2));
-            Assert.AreEqual(CareerPlace.Home, RichCity.District(CareerPlace.Meydan, RichCity.Border + 5));
+            const float x = RichCity.Home;
+            Assert.AreEqual(CareerPlace.Home, RichCity.District(CareerPlace.Home, x, RichCity.Border - 2));
+            Assert.AreEqual(CareerPlace.Meydan, RichCity.District(CareerPlace.Home, x, RichCity.Border - 5));
+            Assert.AreEqual(CareerPlace.Meydan, RichCity.District(CareerPlace.Meydan, x, RichCity.Border + 2));
+            Assert.AreEqual(CareerPlace.Home, RichCity.District(CareerPlace.Meydan, x, RichCity.Border + 5));
             Assert.AreEqual("Bizim Sokak", RichCity.NameAt(RichCity.Home, -100));
             Assert.AreEqual("Bahçe Sokağı", RichCity.NameAt(RichCity.West + 2, -100));
             Assert.AreEqual("Çınaraltı Caddesi", RichCity.NameAt(-60, RichCity.South));
+            Assert.AreEqual("Sahil Yolu", RichCity.NameAt(-60, RichCity.Coast + 1));
+            Assert.AreEqual("Altın Cadde", RichCity.NameAt(60, RichCity.South));
+        }
+
+        [Test]
+        public void EverySpotLiesInItsOwnDistrict()
+        {
+            foreach (var s in RichCity.Spots)
+                foreach (var from in new[] { CareerPlace.Home, CareerPlace.Beylerbeyi, CareerPlace.Meydan, CareerPlace.RiskRich, CareerPlace.Fener })
+                    if (RichCity.Away(from, s.X, s.Z) > 4 || from == s.District) Assert.AreEqual(s.District, RichCity.District(from, s.X, s.Z), s.Name);
+        }
+
+        [Test]
+        public void SkySharesAddUpAndMoveSmoothlyAlongEveryRoad()
+        {
+            foreach (var r in RichCity.Roads)
+            {
+                var (ax, az) = RichCity.Nodes[r.A];
+                var (bx, bz) = RichCity.Nodes[r.B];
+                float len = (float)System.Math.Sqrt((ax - bx) * (ax - bx) + (az - bz) * (az - bz));
+                var last = new float[(int)CareerPlace.Cell];
+                for (int i = 0; i <= (int)len; i++)
+                {
+                    float x = ax + (bx - ax) * i / len, z = az + (bz - az) * i / len, sum = 0;
+                    for (var p = CareerPlace.Home; p < CareerPlace.Cell; p++)
+                    {
+                        float k = RichCity.Share(p, x, z);
+                        sum += k;
+                        if (i > 0) Assert.Less(System.Math.Abs(k - last[(int)p]), .06f, $"{r.Name} {x:F0},{z:F0} {p}");
+                        last[(int)p] = k;
+                    }
+                    Assert.AreEqual(1, sum, .001f);
+                }
+            }
+            Assert.AreEqual(1, RichCity.Share(CareerPlace.Home, 0, 0), .001f, "evin içinde yalnız mahallenin göğü");
         }
 
         [Test]
@@ -68,9 +104,10 @@ namespace Okey.Tests
             Assert.AreEqual(500, c.Money);
             Assert.AreEqual(minute, c.Data.minute);
             Assert.IsFalse(c.Stroll(CareerPlace.Meydan));
-            Assert.IsFalse(c.Stroll(CareerPlace.Fener));
+            Assert.IsTrue(c.Stroll(CareerPlace.Fener));
             Assert.IsTrue(c.Stroll(CareerPlace.Home));
-            c.Data.place = (int)CareerPlace.Fener;
+            Assert.IsFalse(c.Stroll(CareerPlace.Cell));
+            c.Data.place = (int)CareerPlace.Cell;
             Assert.IsFalse(c.Stroll(CareerPlace.Home));
         }
 

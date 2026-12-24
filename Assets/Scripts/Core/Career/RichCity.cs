@@ -27,23 +27,29 @@ namespace Okey.Core.Career
             public Spot(string name, float x, float z, int color, CareerPlace district) => (Name, X, Z, Color, District) = (name, x, z, color, district);
         }
 
-        public const float West = -135.9f, Home = -13.9f, North = -49, South = -165.5f; // halkanın dört yolunun orta çizgisi
+        public const float West = -135.9f, Home = -13.9f, East = 128;                   // kuzey güney yolları
+        public const float South = -165.5f, North = -49, Coast = 100;                   // doğu batı yolları; Coast sahil yoludur
         public const float SquareX = -74.9f, SquareZ = -202.5f;                         // meydanın kökü
+        public const float KahveX = -70, RichX = 40, FenerX = 64;                       // Beylerbeyi, Risk - Rich ve Fener Burnu'nun kökleri
         public const float Border = -148;                                               // bunun güneyi Çınaraltı
+        public const float WestEnd = KahveX - 22;                                       // sahil yolunun batı ucu
 
         public static readonly (float x, float z)[] Nodes =
         {
-            (Home, 18), (Home, North), (Home, South), (West, South), (West, North),
-            (SquareX + 4.55f, South), (SquareX + 4.55f, SquareZ + 20), (SquareX + 4.55f, SquareZ + 6)
+            (Home, Coast), (Home, North), (Home, South), (West, South), (West, North),
+            (SquareX + 4.55f, South), (SquareX + 4.55f, SquareZ + 20), (SquareX + 4.55f, SquareZ + 6),
+            (WestEnd, Coast), (East, Coast), (East, South), (FenerX, Coast), (FenerX, Coast - 21)
         };
 
         public static readonly Road[] Roads =
         {
             new(0, 1, 3.5f, "Bizim Sokak"), new(1, 2, 3.5f, "Bizim Sokak"), new(2, 5, 3.5f, "Çınaraltı Caddesi"), new(5, 3, 3.5f, "Çınaraltı Caddesi"),
-            new(3, 4, 3.5f, "Bahçe Sokağı"), new(4, 1, 3, "Çiçek Sokağı"), new(5, 6, 0, "Çınaraltı Meydanı"), new(6, 7, 0, "Çınaraltı Meydanı")
+            new(3, 4, 3.5f, "Bahçe Sokağı"), new(4, 1, 3, "Çiçek Sokağı"), new(5, 6, 0, "Çınaraltı Meydanı"), new(6, 7, 0, "Çınaraltı Meydanı"),
+            new(0, 8, 3.4f, "Sahil Yolu"), new(0, 11, 3.4f, "Sahil Yolu"), new(11, 9, 3.4f, "Sahil Yolu"), new(9, 10, 3.5f, "Fener Yolu"), new(10, 2, 3.7f, "Altın Cadde"),
+            new(11, 12, 0, "Fener Burnu")
         };
 
-        public enum Place { Home, Salon, Cicek, Dealer, Square }
+        public enum Place { Home, Salon, Cicek, Dealer, Square, Beylerbeyi, Rich, Fener }
 
         /// <summary>Yol tarifi istenebilen yerler: kapılarının önündeki nokta.</summary>
         public static readonly Spot[] Spots =
@@ -53,14 +59,65 @@ namespace Okey.Core.Career
             new("Çiçek Kıraathanesi", -18.4f, -56.5f, 0x3EBA6A, CareerPlace.Home),
             new("Veysel Usta", Home - 4.5f, -120, 0xE0602A, CareerPlace.Home),
             new("Çınaraltı Meydanı", SquareX + 4.55f, SquareZ + 27, 0x9A5AF0, CareerPlace.Meydan),
+            new("Beylerbeyi", KahveX + 9, Coast + 4.4f, 0xE08A2A, CareerPlace.Beylerbeyi),
+            new("Risk - Rich", RichX + 20, South + 5.6f, 0xD8B43A, CareerPlace.RiskRich),
+            new("Fener Burnu", FenerX, Coast - 5.4f, 0xE0507A, CareerPlace.Fener),
         };
 
-        /// <summary>Evin ve meydanın sokakları birbirine bağlıdır: aralarında yürünür, ekran kararmaz.</summary>
-        public static bool Joined(CareerPlace place) => place is CareerPlace.Home or CareerPlace.Meydan;
+        /// <summary>Bütün semtler aynı şehirdedir: aralarında yürünür, ekran kararmaz. Yalnız nezarethane ayrı durur.</summary>
+        public static bool Joined(CareerPlace place) => place != CareerPlace.Cell;
 
-        /// <summary>Bulunulan noktanın semti. Sınırda gidip gelince titremesin diye iki yanda dörder metre pay vardır.</summary>
-        public static CareerPlace District(CareerPlace now, float z) =>
-            now == CareerPlace.Meydan ? z > Border + 4 ? CareerPlace.Home : CareerPlace.Meydan : z < Border - 4 ? CareerPlace.Meydan : CareerPlace.Home;
+        // ---------- Semtlerin sınırları ----------
+
+        const float Far = 9999;
+        static readonly (CareerPlace place, float x0, float x1, float z0, float z1)[] Lands =
+        {
+            (CareerPlace.Meydan, -Far, 6, -Far, Border),
+            (CareerPlace.RiskRich, 6, Far, -Far, -115), (CareerPlace.RiskRich, 90, Far, -115, -60),
+            (CareerPlace.Fener, 6, Far, 80, Far), (CareerPlace.Fener, 20, Far, 46, 80), (CareerPlace.Fener, 90, Far, -60, 46),
+            (CareerPlace.Beylerbeyi, -Far, -24, 62, Far),
+            (CareerPlace.Home, -Far, 6, Border, 62), (CareerPlace.Home, 6, 20, -115, 80), (CareerPlace.Home, 20, 90, -115, 46), (CareerPlace.Home, -24, 6, 62, Far)
+        };
+
+        /// <summary>Noktanın bir semte uzaklığı; içindeyse 0.</summary>
+        public static float Away(CareerPlace place, float x, float z)
+        {
+            float least = float.MaxValue;
+            foreach (var l in Lands)
+            {
+                if (l.place != place) continue;
+                float dx = Math.Max(0, Math.Max(l.x0 - x, x - l.x1)), dz = Math.Max(0, Math.Max(l.z0 - z, z - l.z1));
+                least = Math.Min(least, (float)Math.Sqrt(dx * dx + dz * dz));
+            }
+            return least;
+        }
+
+        /// <summary>Bulunulan noktanın semti. Sınırda gidip gelince titremesin diye dört metre pay vardır.</summary>
+        public static CareerPlace District(CareerPlace now, float x, float z)
+        {
+            if (Joined(now) && Away(now, x, z) < 4) return now;
+            foreach (var l in Lands) if (x >= l.x0 && x <= l.x1 && z >= l.z0 && z <= l.z1) return l.place;
+            return now;
+        }
+
+        /// <summary>Semtin göğünün bu noktadaki payı; toplamı 1'dir, sınırda iki semt yarı yarıyadır.</summary>
+        public static float Share(CareerPlace place, float x, float z)
+        {
+            float sum = 0, mine = 0;
+            for (var p = CareerPlace.Home; p < CareerPlace.Cell; p++)
+            {
+                float k = Math.Max(0, 1 - Away(p, x, z) / 45);
+                k *= k;
+                sum += k;
+                if (p == place) mine = k;
+            }
+            return sum > 0 ? mine / sum : 0;
+        }
+
+        /// <summary>Mekânların önünden uzakta, iki semt arasındaki yollarda mı? Saat orada yavaş akar.</summary>
+        public static bool Between(float x, float z) =>
+            x < 6 ? z < -84 && z > South - 4 || x < -54 && z > South && z < 60 || z > 24 && z < 86
+            : x > 104 || z < -115 && x < 20;
 
         static float Dist(float ax, float az, float bx, float bz) => (float)Math.Sqrt((ax - bx) * (ax - bx) + (az - bz) * (az - bz));
 

@@ -60,7 +60,9 @@ namespace Okey.Game
         }
 
         internal static Vector3 Eye => HouseMode.Root.InverseTransformPoint(HouseMode.Eye.transform.position) - RiskRich.Offset;
-        internal static bool Indoors { get { var p = Eye; return p.z > .15f; } }
+        internal static bool Indoors => Within(Eye, -.15f);
+        // Salonun iç hacmi; pay duvarın kaç metre dışına kadar sayılacağıdır.
+        static bool Within(Vector3 p, float pad) => p.x > -.3f - pad && p.x < 40.3f + pad && p.z > -pad && p.z < 32.4f + pad;
 
         void Start()
         {
@@ -212,8 +214,8 @@ namespace Okey.Game
         {
             var p = Eye;
             bool ajar = open > .001f || opening;
-            Show(inside, p.z > -.1f || ajar);
-            Show(outside, p.z < .1f || ajar);
+            Show(inside, Within(p, .1f) || ajar);
+            Show(outside, !Within(p, -.1f) || ajar);
             if (!band) return;
             bool play = Indoors && !KiraathanePeople.Quiet;
             if (play && !band.isPlaying) band.Play();

@@ -88,7 +88,7 @@ namespace Okey.Game
             yield return Shot("01_sayfa");
             if (!host) yield return Meet("kuruldu");
             if (host) TownLife.Found(app, false, true, port); else TownLife.Join(app, null, join, port);
-            yield return Until(() => TownLife.On && CareerMode.Active, "mahalleye girildi");
+            yield return Until(() => TownLife.On && CareerMode.Active && Runner.Places.Ready, "mahalleye girildi");
             if (!TownLife.On) { yield return Quit(); yield break; }
             yield return new WaitForSecondsRealtime(2);
             yield return Shot("02_baslangic");

@@ -78,11 +78,14 @@ namespace Okey.Game
             if (!wired && Porthole.GetComponent<HouseInteractable>()) Wire();
             var p = Eye;
             bool strip = p.x > -.1f && p.x < 1.62f && p.z > 5.45f && p.z < 13.1f;
-            Show(below, p.y < 1.0f || strip);
-            Show(above, p.y > -1.2f);
+            // Kahvehanenin dışındaysa (sahil yolu, başka semt) alt kat kapalı, üst kat açıktır.
+            bool here = p.x > -.3f && p.x < 18.3f && p.z > -.3f && p.z < 13.3f;
+            Show(below, here && (p.y < 1.0f || strip));
+            Show(above, !here || p.y > -1.2f);
+            if (!here) { if (band && band.isPlaying) band.Pause(); deep = greeted = warned = false; return; }
             // Geçit loş, salon aydınlıktır.
             glow = Mathf.MoveTowards(glow, p.y < -1.1f && p.x > 2.9f && !Raiding ? 1 : 0, Time.deltaTime * 1.5f);
-            runner.Places.Scene.Sky.Buried = Color.Lerp(new Color(.21f, .15f, .12f), new Color(.40f, .27f, .21f), glow);
+            runner.Places.SkyOf(CareerPlace.Beylerbeyi).Buried = Color.Lerp(new Color(.21f, .15f, .12f), new Color(.40f, .27f, .21f), glow);
             if (p.y > 1.2f) { greeted = warned = false; }
             deep = p.y < -1.2f && p.x > 3.1f;
             if (band)

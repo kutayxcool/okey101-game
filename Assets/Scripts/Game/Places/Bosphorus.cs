@@ -5,26 +5,15 @@ using static Okey.Game.HouseRoom;
 
 namespace Okey.Game
 {
-    // Beylerbeyi'nin önündeki Boğaz: dalgalı deniz, karşı kıyı, asma köprü, geçen şehir hatları vapuru.
-    // Çerçeve mekânınkiyle aynıdır: kıyı z = Shore, deniz +Z yönünde.
+    // Boğaz'ın parçaları: dalgalı deniz, karşı kıyı, asma köprü, geçen şehir hatları vapuru. Hepsini CityCoast yerleştirir.
+    // Çerçeve: kıyı z = Shore, deniz +Z yönünde.
     internal static class Bosphorus
     {
         internal const float Shore = 13.3f, Level = -1.15f, Far = 118;
 
-        internal static Sea Build(Transform p, Transform lamps)
-        {
-            var g = Root(p, "Boğaz");
-            var sea = Root(g, "Deniz").gameObject.AddComponent<Sea>();
-            sea.Init();
-            OtherSide(g, lamps);
-            Bridge(g, lamps);
-            Ferry.Build(g);
-            return sea;
-        }
-
         // ---------- Karşı kıyı: tepeler, sıra sıra evler, geceleri yanan pencereler ----------
 
-        internal static void OtherSide(Transform g, Transform lamps)
+        internal static void OtherSide(Transform g, Transform lamps, float from, float to)
         {
             var r = new System.Random(1973);
             float R(float a, float b) => a + (float)r.NextDouble() * (b - a);
@@ -33,9 +22,9 @@ namespace Okey.Game
             {
                 var v = new List<Vector3>();
                 var t = new List<int>();
-                for (int i = 0; i <= 60; i++)
+                for (int i = 0; i <= (to - from) / 6.8f + 1; i++)
                 {
-                    float x = -190 + i * 6.8f;
+                    float x = from + i * 6.8f;
                     float y = Level + h * (.35f + .65f * Mathf.PerlinNoise(i * .13f + seed, seed));
                     v.Add(new(x, Level - 1, z));
                     v.Add(new(x, y, z + 3));
@@ -70,7 +59,7 @@ namespace Okey.Game
                 }
             }
             for (int row = 0; row < 4; row++)
-                for (float x = -165; x < 185; x += R(6.5f, 12))
+                for (float x = from + 25; x < to - 33; x += R(6.5f, 12))
                 {
                     if (row > 0 && r.NextDouble() < .22) continue; // aralarda koru
                     float w = R(5, 9.5f), h = row == 0 ? R(4.5f, 8) : R(7, 13), z = 116 + row * 5.2f + R(0, 1.6f), y = Level + row * R(2.6f, 3.6f);
@@ -89,7 +78,7 @@ namespace Okey.Game
             // Sahil yolu lambaları ve sudaki yansımaları.
             var shore = (v: new List<Vector3>(), t: new List<int>());
             var trail = (v: new List<Vector3>(), t: new List<int>());
-            for (float x = -160; x < 180; x += 7.5f)
+            for (float x = from + 30; x < to - 38; x += 7.5f)
             {
                 Quad(shore, new(x, Level + 2.6f, 114.6f), new(x + .45f, Level + 3.05f, 114.6f), true);
                 int k = trail.v.Count;
@@ -130,15 +119,21 @@ namespace Okey.Game
 
         // ---------- Köprü: bizim kıyıdan karşıya, soldan ----------
 
-        static void Bridge(Transform g, Transform lamps)
+        internal static void Bridge(Transform g, Transform lamps, Vector3 near, Vector3 far)
         {
-            Vector3 near = new(-47, 0, 22), far = new(-66, 0, 112), way = (far - near).normalized, side = Vector3.Cross(Vector3.up, way);
+            Vector3 way = (far - near).normalized, side = Vector3.Cross(Vector3.up, way);
             const float Deck = 15.5f, Top = 38;
             const int Steel = 0x8b9298;
             Vector3 Road(float t) => Vector3.LerpUnclamped(near, far, t) + Vector3.up * (Deck + 1.4f * (1 - Mathf.Pow(2 * t - 1, 2)));
             var b = Root(g, "Boğaz Köprüsü");
+            // Karadaki yaklaşım yolu: tabliye sırtlara doğru alçalır, ikişer kolon taşır.
+            for (int i = -17; i < -4; i += 3)
+            {
+                var q = Road(i / 20f);
+                foreach (int s in new[] { -1, 1 }) Line(b, new Vector3(q.x, Level, q.z) + side * s * 2.4f, q + side * s * 2.4f - Vector3.up * .5f, .9f, 0x9b978c);
+            }
             // Tabliye: altı incelen kutu, korkuluk.
-            for (int i = -6; i < 26; i++)
+            for (int i = -20; i < 26; i++)
             {
                 Vector3 a = Road(i / 20f), c = Road((i + 1) / 20f);
                 var slab = Block(b, (a + c) / 2 - Vector3.up * .45f, new(7.2f, .9f, Vector3.Distance(a, c) + .1f), PlaceKit.Finish(Steel, .3f), Steel);
@@ -183,7 +178,9 @@ namespace Okey.Game
     // Kıyıya yakın yerde kıpırdayan, uzağa doğru düzleşen deniz. Rengi göğü yansıtır.
     internal sealed class Sea : MonoBehaviour
     {
-        const int Nx = 64, Nz = 46;
+        const int Nx = 128, Nz = 45, Inner = 7;     // Inner: Beylerbeyi kıyısına kadar olan sıralar
+        const float Half = 230;
+        float middle;                                // ağın ortası oyuncuyu izler: kıpırtı hep onun önünde sıktır
         Mesh mesh;
         Vector3[] v, n, rest;
         Material water;
@@ -194,11 +191,12 @@ namespace Okey.Game
             rest = new Vector3[(Nx + 1) * (Nz + 1)];
             for (int j = 0; j <= Nz; j++)
             {
-                float f = (float)j / Nz, z = Bosphorus.Shore - .3f + (Bosphorus.Far - Bosphorus.Shore) * Mathf.Pow(f, 2.3f);
+                float z = j <= Inner ? Mathf.Lerp(Bosphorus.Shore - .3f, CityCoast.Upper, (float)j / Inner)
+                    : CityCoast.Upper + (Bosphorus.Far - CityCoast.Upper) * Mathf.Pow((float)(j - Inner) / (Nz - Inner), 2);
                 for (int i = 0; i <= Nx; i++)
                 {
-                    float u = 2f * i / Nx - 1, half = Mathf.Lerp(46, 210, f);
-                    rest[j * (Nx + 1) + i] = new(9 + half * Mathf.Sign(u) * Mathf.Pow(Mathf.Abs(u), 1.35f), 0, z);
+                    float u = 2f * i / Nx - 1;
+                    rest[j * (Nx + 1) + i] = new(Half * u * Mathf.Abs(u), 0, z);
                 }
             }
             v = (Vector3[])rest.Clone();
@@ -214,15 +212,15 @@ namespace Okey.Game
             mesh.MarkDynamic();
             Wave(0);
             mesh.triangles = t;
-            mesh.bounds = new Bounds(new(9, 0, 60), new(430, 4, 130));
+            mesh.bounds = new Bounds(new(0, 0, 60), new(1200, 4, 130));
             water = new Material(Bootstrap.Current.lit);
             water.SetFloat("_Smoothness", .86f);
             Vessel(transform, "Su", mesh, water).transform.localPosition = new(0, Bosphorus.Level, 0);
             // Varsayılan gök küpü gece de aydınlıktır; su yalnızca o anki göğü yansıtsın.
             sky = new Cubemap(16, TextureFormat.RGBA32, true) { name = "Deniz göğü", wrapMode = TextureWrapMode.Clamp };
-            probe = Root(transform, "Gök yansıması", new(9, 10, 86)).gameObject.AddComponent<ReflectionProbe>();
+            probe = Root(transform, "Gök yansıması", new(0, 10, 86)).gameObject.AddComponent<ReflectionProbe>();
             probe.mode = UnityEngine.Rendering.ReflectionProbeMode.Custom;
-            probe.size = new(460, 80, 144);
+            probe.size = new(900, 80, 170);
             probe.importance = 10;
             probe.customBakedTexture = sky;
             Tone(new(.05f, .06f, .08f), 0);
@@ -276,7 +274,10 @@ namespace Okey.Game
             {
                 var p = rest[i];
                 // Uzakta ağ dalgadan seyrektir; dalga orada söner ki yüzey çizgi çizgi görünmesin.
-                float near = Mathf.Exp(-(p.z - Bosphorus.Shore) / 42);
+                float near = Mathf.Exp(-(p.z - Bosphorus.Shore) / 42 - Mathf.Max(0, Mathf.Abs(p.x) - 30) / 45);
+                p.x += middle;
+                // Beylerbeyi kahvehanesinin bodrumu kıyının bu yanındadır: su oraya girmez.
+                if (i < Inner * (Nx + 1) && p.x is > -76 and < -46) { p.y = -14; v[i] = p; n[i] = Vector3.up; continue; }
                 p.y = Height(p.x, p.z, time, out float dx, out float dz) * near;
                 dx *= near;
                 dz *= near;
@@ -289,6 +290,7 @@ namespace Okey.Game
 
         void Update()
         {
+            if (HouseMode.Eye && !CareerMode.AtTable) middle = Mathf.Round(transform.InverseTransformPoint(HouseMode.Eye.transform.position).x / 4) * 4;
             Wave(Time.time);
             foreach (var (t, at) in afloat)
             {

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -47,12 +48,95 @@ namespace Okey.Game
             return paletteMats[kind] = m;
         }
 
+        // Bir örgünün bir kez okunan verisi: aynı küp yüzlerce parçada kullanılır.
+        sealed class Source
+        {
+            public Vector3[] V, N;
+            public Vector2[] U;
+            public int[][] T;
+            public (int from, int to)[] Span; // alt örgünün kullandığı köşe aralığı
+        }
+
+        // Malzemenin birleşince alacağı hal: düz renkse paletteki noktası, dokuluysa doku ölçüsü.
+        sealed class Look
+        {
+            public Material To;
+            public bool Plain;
+            public Vector2 Dot, Scale, Shift;
+        }
+
+        struct Part
+        {
+            public Source S;
+            public Look L;
+            public Matrix4x4 To, Side;
+            public bool Flip;
+            public int Sub, V0, T0;
+        }
+
         sealed class Batch
         {
-            public readonly List<Vector3> V = new();
-            public readonly List<Vector3> N = new();
-            public readonly List<Vector2> U = new();
-            public readonly List<int> T = new();
+            readonly List<Part> parts = new();
+            int points, corners;
+            public Vector3[] V, N;
+            public Vector2[] U;
+            public int[] T;
+
+            public void Add(Part p)
+            {
+                (p.V0, p.T0) = (points, corners);
+                var (from, to) = p.S.Span[p.Sub];
+                points += Mathf.Max(0, to - from + 1);
+                corners += p.S.T[p.Sub].Length;
+                parts.Add(p);
+            }
+
+            // Unity nesnesine dokunmaz, kümeler aynı anda doldurulur.
+            public void Fill()
+            {
+                (V, N, U, T) = (new Vector3[points], new Vector3[points], new Vector2[points], new int[corners]);
+                foreach (var p in parts)
+                {
+                    var (s, look) = (p.S, p.L);
+                    var (from, to) = s.Span[p.Sub];
+                    for (int i = from, j = p.V0; i <= to; i++, j++)
+                    {
+                        V[j] = p.To.MultiplyPoint3x4(s.V[i]);
+                        N[j] = s.N.Length > i ? p.Side.MultiplyVector(s.N[i]).normalized : Vector3.up;
+                        U[j] = look.Plain ? look.Dot : s.U.Length > i ? Vector2.Scale(s.U[i], look.Scale) + look.Shift : default;
+                    }
+                    var t = s.T[p.Sub];
+                    int shift = p.V0 - from;
+                    for (int i = 0, j = p.T0; i + 2 < t.Length; i += 3)
+                    {
+                        T[j++] = t[i] + shift;
+                        T[j++] = t[p.Flip ? i + 2 : i + 1] + shift;
+                        T[j++] = t[p.Flip ? i + 1 : i + 2] + shift;
+                    }
+                }
+            }
+        }
+
+        static Source Read(Mesh mesh)
+        {
+            var s = new Source { V = mesh.vertices, N = mesh.normals, U = mesh.uv, T = new int[mesh.subMeshCount][], Span = new (int, int)[mesh.subMeshCount] };
+            for (int k = 0; k < s.T.Length; k++)
+            {
+                var t = s.T[k] = mesh.GetTriangles(k);
+                int from = int.MaxValue, to = -1;
+                foreach (int i in t) { if (i < from) from = i; if (i > to) to = i; }
+                s.Span[k] = to < 0 ? (0, -1) : (from, to);
+            }
+            return s;
+        }
+
+        static Look Dress(Material m)
+        {
+            var app = Bootstrap.Current;
+            bool lit = m.shader == app.lit, plain = (lit || m.shader == app.unlit) && !m.GetTexture("_BaseMap") && m.renderQueue < 2450;
+            if (!plain) return new Look { To = m, Scale = m.mainTextureScale, Shift = m.mainTextureOffset };
+            var dot = Swatch(m.GetColor("_BaseColor"));
+            return new Look { Plain = true, Dot = dot, To = PaletteMaterial(lit ? Mathf.RoundToInt(m.GetFloat("_Smoothness") * 10) * 10 + Mathf.Min(9, Mathf.RoundToInt(m.GetFloat("_Metallic") * 10)) : -1) };
         }
 
         /// <summary>
@@ -61,13 +145,19 @@ namespace Okey.Game
         /// </summary>
         internal static void Weld(Transform root, float cell, params Transform[] moving)
         {
-            var app = Bootstrap.Current;
+            float began = Time.realtimeSinceStartup;
+            Join(root, cell, moving);
+            WeldSpent += (Time.realtimeSinceStartup - began) * 1000;
+        }
+        /// <summary>Birleştirmelerin toplam süresi (ms): açılış günlüğü için.</summary>
+        internal static float WeldSpent { get; private set; }
+
+        static void Join(Transform root, float cell, Transform[] moving)
+        {
             var batches = new Dictionary<(Material, int, Vector3Int, ShadowCastingMode), Batch>();
+            var sources = new Dictionary<Mesh, Source>();
+            var looks = new Dictionary<Material, Look>();
             var gone = new List<MeshRenderer>();
-            var v = new List<Vector3>();
-            var n = new List<Vector3>();
-            var u = new List<Vector2>();
-            var tris = new List<int>();
             var mats = new List<Material>();
             foreach (var r in root.GetComponentsInChildren<MeshRenderer>(true))
             {
@@ -85,42 +175,20 @@ namespace Okey.Game
                     continue;
                 }
                 var key = cell > 0 ? new Vector3Int(Mathf.FloorToInt(at.x / cell), Mathf.FloorToInt(at.y / 6), Mathf.FloorToInt(at.z / cell)) : default;
-                mesh.GetVertices(v);
-                mesh.GetNormals(n);
-                mesh.GetUVs(0, u);
+                if (!sources.TryGetValue(mesh, out var source)) sources[mesh] = source = Read(mesh);
                 r.GetSharedMaterials(mats);
-                for (int s = 0; s < mesh.subMeshCount && s < mats.Count; s++)
+                for (int s = 0; s < source.T.Length && s < mats.Count; s++)
                 {
-                    var m = mats[s];
-                    if (!m) continue;
-                    bool lit = m.shader == app.lit, plain = (lit || m.shader == app.unlit) && !m.GetTexture("_BaseMap") && m.renderQueue < 2450;
-                    Vector2 dot = default;
-                    if (plain)
-                    {
-                        dot = Swatch(m.GetColor("_BaseColor"));
-                        m = PaletteMaterial(lit ? Mathf.RoundToInt(m.GetFloat("_Smoothness") * 10) * 10 + Mathf.Min(9, Mathf.RoundToInt(m.GetFloat("_Metallic") * 10)) : -1);
-                    }
-                    var kind = (m, r.gameObject.layer, key, r.shadowCastingMode);
+                    if (!mats[s]) continue;
+                    if (!looks.TryGetValue(mats[s], out var look)) looks[mats[s]] = look = Dress(mats[s]);
+                    var kind = (look.To, r.gameObject.layer, key, r.shadowCastingMode);
                     if (!batches.TryGetValue(kind, out var b)) batches[kind] = b = new Batch();
-                    mesh.GetTriangles(tris, s);
-                    int lowest = int.MaxValue, highest = -1, start = b.V.Count;
-                    foreach (int i in tris) { lowest = Mathf.Min(lowest, i); highest = Mathf.Max(highest, i); }
-                    for (int i = lowest; i <= highest; i++)
-                    {
-                        b.V.Add(to.MultiplyPoint3x4(v[i]));
-                        b.N.Add(n.Count > i ? side.MultiplyVector(n[i]).normalized : Vector3.up);
-                        b.U.Add(plain ? dot : u.Count > i ? Vector2.Scale(u[i], m.mainTextureScale) + m.mainTextureOffset : default);
-                    }
-                    for (int i = 0; i < tris.Count; i += 3)
-                    {
-                        b.T.Add(tris[i] - lowest + start);
-                        b.T.Add(tris[flip ? i + 2 : i + 1] - lowest + start);
-                        b.T.Add(tris[flip ? i + 1 : i + 2] - lowest + start);
-                    }
+                    b.Add(new Part { S = source, L = look, To = to, Side = side, Flip = flip, Sub = s });
                 }
                 gone.Add(r);
             }
             if (paletteDirty) { palette.Apply(false); paletteDirty = false; }
+            Parallel.ForEach(batches.Values, b => b.Fill());
             foreach (var r in gone)
             {
                 var g = r.gameObject;
@@ -131,7 +199,7 @@ namespace Okey.Game
             }
             foreach (var ((m, layer, _, shade), b) in batches)
             {
-                var mesh = new Mesh { name = "Kaynak", indexFormat = b.V.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
+                var mesh = new Mesh { name = "Kaynak", indexFormat = b.V.Length > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
                 mesh.SetVertices(b.V);
                 mesh.SetNormals(b.N);
                 mesh.SetUVs(0, b.U);

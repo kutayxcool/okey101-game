@@ -391,23 +391,9 @@ namespace Okey.Game
             Strip(-11.2f, -8.9f, Pavement, Pavers, 1.2f, "Karşı kaldırım");
             foreach (float z in new[] { -2.44f, -8.86f }) Box(k, P(9, Pavement - .055f, z), P(62, .12f, .16f), 0x9a968e);
             for (float x = -21; x < 39; x += 5) Box(k, P(x, Pavement - .117f, -5.65f), P(2.6f, .006f, .12f), 0xd9d3b8);
-            // Gidilebilen yer iki uçta yol çalışmasıyla biter.
-            foreach (int s in new[] { -1, 1 })
-            {
-                float x = s < 0 ? -14.5f : 32.5f;
-                for (int i = 0; i < 4; i++)
-                {
-                    var b = Group(k, "Bariyer", P(x, Pavement - .12f, -10.2f + i * 2.7f), 90);
-                    foreach (float y in new[] { .55f, .95f })
-                        for (int j = 0; j < 6; j++) Box(b, P(-1.0f + j * .4f, y, 0), P(.4f, .2f, .04f), j % 2 == 0 ? 0xd23a2a : 0xf2efe6);
-                    foreach (int e in new[] { -1, 1 }) Box(b, P(e * .95f, .52f, 0), P(.07f, 1.1f, .07f), 0x5a5e60);
-                    Ball(lamps, b.localPosition + P(0, 1.15f, 0), Vector3.one * .16f, 0xffa52c, true);
-                }
-                Blocker(k, P(x, 1.2f, -5.8f), P(.3f, 3, 13));
-            }
             // Bitişikteki yalılar ve aralarındaki bahçe duvarları.
             Yali(k, lamps, P(-7.6f, 0, 0), 9.6f, 0xd9c7a0, 0x6e7f52, r);
-            Yali(k, lamps, P(26.1f, 0, 0), 11.6f, 0x7f9aa8, 0xe8e2d2, r);
+            Yali(k, lamps, P(26.1f, 0, 0), 11.6f, 0x7f9aa8, 0xe8e2d2, r, true);
             Yali(k, lamps, P(-18.5f, 0, 0), 9.0f, 0xc98a76, 0xe8e2d2, r);
             foreach (var (a, b) in new[] { (-2.8f, -.3f), (18.3f, 20.3f) })
             {
@@ -421,9 +407,11 @@ namespace Okey.Game
             // Karşı sıra ve arkada yükselen Beylerbeyi sırtları.
             int[] colors = { 0xd9c2a7, 0xc9b8a3, 0xbfc4c9, 0xd7b46f, 0xd9b1a3 };
             float at = -21;
-            for (int i = 0; at < 38; i++)
+            for (int i = 0; at < 40; i++)
             {
+                // Sıra, Bizim Sokak'ın köşe binasına kadar gider.
                 float w = 9 + r.Next(5);
+                if (at + w > 32) w = 40.55f - at;
                 Building(k, "Karşı bina", P(at + w / 2, Pavement, -11.2f), 0, w, 9, 3 + i % 3, colors[i % colors.Length], r, i % 3 == 1 ? Ground.Shop : Ground.Door);
                 at += w + .02f;
             }
@@ -435,9 +423,13 @@ namespace Okey.Game
                 l.intensity *= 5;
             }
             foreach (float x in new[] { -4.4f, 14.7f, 23.5f }) Tree(k, P(x, Pavement, -1.95f), r);
-            Car(k, P(20.5f, Pavement - .12f, -3.5f), 0, 0x2d4a6b, 0, r);
-            Car(k, P(-9.5f, Pavement - .12f, -3.5f), 0, 0xc9c4b4, 1, r);
-            Car(k, P(12, Pavement - .12f, -7.9f), 180, 0x7a2f2a, 0, r);
+            foreach (var (x, z, yaw, paint, style) in new[] { (20.5f, -3.25f, 0f, 0x2d4a6b, CarStyle.Sedan), (-9.5f, -3.25f, 0f, 0xc9c4b4, CarStyle.Hatch), (12f, -8.05f, 180f, 0x7a2f2a, CarStyle.Hatch) })
+            {
+                var car = Automobile(k, P(x, Pavement - .12f, z), yaw, paint, style);
+                var hit = car.gameObject.AddComponent<BoxCollider>();
+                hit.center = P(0, .7f, 0);
+                hit.size = P(4.3f, 1.4f, 1.8f);
+            }
             BusStop.Build(k, lamps, P(.2f, Pavement, -1.35f), 180, "BEYLERBEYİ", CareerMode.OpenBus);
         }
 
@@ -465,13 +457,42 @@ namespace Okey.Game
             Block(k, P((x0 + x1) / 2, y - .04f, (z0 + z1) / 2), P(x1 - x0, .08f, z1 - z0), Finish(Ivory, .2f), Ivory);
         }
 
-        static void Yali(Transform k, Transform lamps, Vector3 at, float w, int color, int shutter, System.Random r)
+        static void Yali(Transform k, Transform lamps, Vector3 at, float w, int color, int shutter, System.Random r, bool park = false)
         {
             var skin = Tint(Siding, color);
             float x0 = at.x - w / 2, x1 = at.x + w / 2;
             Piece(k, P(x0, Pavement, -.2f), P(x1, 6.3f, 13.2f), skin, 1.2f, true, "Yalı");
             Roof(k, x0 - .5f, x1 + .5f, -.8f, 13.8f, 6.42f, 2.1f, 0x8e4634);
             int n = Mathf.FloorToInt(w / 2.3f);
+            void Window(Vector3 c, float yaw, bool lit)
+            {
+                var g = Group(k, "Pencere", c, yaw);
+                Box(g, P(0, 0, .012f), P(.9f, 1.5f, .02f), 0x1f2a33);
+                foreach (int s in new[] { -1, 1 })
+                {
+                    Box(g, P(s * .48f, 0, .03f), P(.08f, 1.64f, .06f), Ivory);
+                    Box(g, P(s * .72f, 0, .026f), P(.38f, 1.54f, .04f), shutter);
+                }
+                foreach (float y in new[] { -.79f, .79f }) Box(g, P(0, y, .032f), P(1.04f, .08f, .064f), Ivory);
+                Box(g, P(0, 0, .027f), P(.04f, 1.5f, .03f), Ivory);
+                if (lit) Box(lamps, g.localPosition + g.localRotation * P(0, 0, .024f), P(.88f, 1.48f, .004f), 0xffcf8c, true);
+            }
+            if (park)
+            {
+                // Parka bakan yan yüz: iki sıra pencere, kat silmesi, köşe tahtaları ve pencere önü çiçekleri.
+                for (int f = 0; f < 2; f++)
+                    for (int i = 0; i < 5; i++)
+                    {
+                        float z = 1.4f + i * 2.6f;
+                        Window(P(x1, 1.6f + f * 3, z), 90, (i + f) % 3 == 1);
+                        if ((i + f) % 2 != 0) continue;
+                        Box(k, P(x1 + .13f, .72f + f * 3, z), P(.2f, .16f, 1.0f), 0x7a4a2a);
+                        for (int j = 0; j < 5; j++) Ball(k, P(x1 + .14f, .86f + f * 3, z - .4f + j * .2f), P(.19f, .17f, .2f), j % 2 == 0 ? 0xc8455a : 0x4d7a3a);
+                    }
+                Box(k, P(x1 + .02f, 3.1f, 6.5f), P(.07f, .16f, 13.4f), Ivory);
+                Box(k, P(x1 + .02f, 6.2f, 6.5f), P(.07f, .2f, 13.4f), Ivory);
+                foreach (float z in new[] { -.12f, 13.12f }) Box(k, P(x1 + .02f, 3.2f, z), P(.07f, 6.2f, .2f), Ivory);
+            }
             for (int f = 0; f < 2; f++)
                 for (int i = 0; i < n; i++)
                     foreach (bool back in new[] { false, true })
@@ -483,16 +504,7 @@ namespace Okey.Game
                             Box(k, P(x, 1.0f, -.25f), P(1.0f, 2.2f, .04f), shutter);
                             continue;
                         }
-                        var g = Group(k, "Pencere", P(x, 1.55f + f * 3, back ? 13.2f : -.2f), back ? 0 : 180);
-                        Box(g, P(0, 0, .012f), P(.9f, 1.5f, .02f), 0x1f2a33);
-                        foreach (int s in new[] { -1, 1 })
-                        {
-                            Box(g, P(s * .48f, 0, .03f), P(.08f, 1.64f, .06f), Ivory);
-                            Box(g, P(s * .72f, 0, .026f), P(.38f, 1.54f, .04f), shutter);
-                        }
-                        foreach (float y in new[] { -.79f, .79f }) Box(g, P(0, y, .032f), P(1.04f, .08f, .064f), Ivory);
-                        Box(g, P(0, 0, .027f), P(.04f, 1.5f, .03f), Ivory);
-                        if (r.NextDouble() < .4) Box(lamps, g.localPosition + g.localRotation * P(0, 0, .024f), P(.88f, 1.48f, .004f), 0xffcf8c, true);
+                        Window(P(x, 1.55f + f * 3, back ? 13.2f : -.2f), back ? 0 : 180, r.NextDouble() < .4);
                     }
         }
 

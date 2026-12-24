@@ -35,8 +35,8 @@ namespace Okey.Game
             new(24, NightSky, NightRoom, NightRoom, .42f, Moon, 95),
         };
 
-        SkyPlan home, plan, next;   // next: birbirine bağlı semtlerde öteki yan
-        float share;                // onun payı, 0–1
+        SkyPlan home, plan;
+        readonly List<SkyPlan> plans = new();   // kurulmuş bütün semtler; pay SkyPlan.Share'dedir
         Camera eye;
         float inside = 1, deep;
 
@@ -50,6 +50,7 @@ namespace Okey.Game
             eye = camera;
             home = new SkyPlan { Suns = house.SkyLights, Lamps = house.StreetLamps, Window = house.WindowLight, Zone = HomeZone };
             Strengthen(home.Lamps);
+            Add(home);
             dome = SkyDome.Create(null, camera);
             Use(home);
         }
@@ -75,11 +76,16 @@ namespace Okey.Game
         internal void Use(SkyPlan next)
         {
             plan = next;
-            this.next = null;
-            share = 0;
-            plan.Remember();
+            foreach (var p in plans) p.Share = p.Want = p == next ? 1 : 0;
             Clear = plan.Clear;
             Settle();
+        }
+
+        /// <summary>Kurulan her semtin göğü bir kez eklenir: lambaları, oraya gidilmeden de saatinde yanar.</summary>
+        internal void Add(SkyPlan p)
+        {
+            p.Remember();
+            if (!plans.Contains(p)) plans.Add(p);
         }
 
         float clear;
@@ -97,15 +103,22 @@ namespace Okey.Game
         }
 
         /// <summary>
-        /// İki bağlı semtin arasında: bulunulan semtin göğü ile ötekininki paya göre karışır. İkisinin güneşi de açıktır,
-        /// güçleri paylarıyla çarpılır; ışık sokakta yürürken fark edilmeden döner.
+        /// Birbirine bağlı semtlerin arasında: gökler paylarına (SkyPlan.Want) göre karışır. Payı olan her semtin güneşi açıktır,
+        /// gücü payıyla çarpılır; ışık sokakta yürürken fark edilmeden döner. Kapalı bir yerdeyken pay yalnız bulunulan semtindir.
         /// </summary>
-        internal void Between(SkyPlan here, SkyPlan there, float part)
+        internal void Mix(SkyPlan here, bool at)
         {
-            (plan, next, share) = (here, there, part);
-            here.Remember();
-            there.Remember();
-            Clear = Mathf.Lerp(here.Clear, there.Clear, part);
+            plan = here;
+            bool alone = Zone() != SkyZone.Outside;
+            float sum = 0, far = 0;
+            foreach (var p in plans)
+            {
+                float want = alone ? p == here ? 1 : 0 : p.Want;
+                p.Share = at ? want : Mathf.MoveTowards(p.Share, want, Time.deltaTime * .8f);
+                sum += p.Share;
+            }
+            foreach (var p in plans) { p.Share /= Mathf.Max(.001f, sum); far += p.Share * p.Clear; }
+            Clear = far;
         }
 
         // Evin ve kıraathanenin iç hacmi, ev kökünün yerel uzayında.
@@ -141,7 +154,8 @@ namespace Okey.Game
 
             float sun = Mathf.Lerp(a.Sun, b.Sun, t);
             bool dark = hour < 7.1f || hour > 17.3f;
-            float day = dark ? 0 : Mathf.InverseLerp(.42f, 1, sun), fair = (next == null ? plan.Fair : Mathf.Lerp(plan.Fair, next.Fair, share)) * day;
+            float day = dark ? 0 : Mathf.InverseLerp(.42f, 1, sun), fair = 0;
+            foreach (var p in plans) fair += p.Share * p.Fair * day;
             var sky = Color.Lerp(a.Sky, b.Sky, t) * (1 + .12f * fair);
             eye.backgroundColor = Color.Lerp(sky, plan.Buried * .5f, deep);
             RenderSettings.fogColor = eye.backgroundColor;
@@ -151,8 +165,8 @@ namespace Okey.Game
 
             var tint = Color.Lerp(a.Light, b.Light, t);
             if (dome) dome.Paint(sky, tint, day, deep > .5f);
-            Shine(plan, 1 - share);
-            if (next != null) Shine(next, share);
+            foreach (var p in plans) Shine(p, p.Share);
+            if (CityCoast.Sea) CityCoast.Sea.Tone(sky, day);
             void Shine(SkyPlan p, float part)
             {
                 for (int l = 0; l < p.Suns.Count; l++)
@@ -162,12 +176,12 @@ namespace Okey.Game
                     if (p.Suns[l].enabled != part > .001f) p.Suns[l].enabled = part > .001f;
                 }
                 foreach (var lamps in p.AllLamps) if (lamps && lamps.gameObject.activeSelf != dark) lamps.gameObject.SetActive(dark);
+                p.Follow?.Invoke(sky, tint, day);
                 if (!p.Window) return;
                 // Salon penceresinden giren ışık: gece sokak lambasının turuncusu, gündüz gök ışığı.
                 p.Window.intensity = dark ? 1.5f : 4;
                 p.Window.color = dark ? p.WindowNight : Color.Lerp(tint, Color.white, .5f);
             }
-            plan.Follow?.Invoke(sky, tint, day);
         }
 
         /// <summary>Ekran görüntüsü çekimi: yumuşak geçişi beklemeden iç/dış ışığı yerleştirir.</summary>
@@ -195,6 +209,7 @@ namespace Okey.Game
         public Color Buried = new(.12f, .075f, .06f); // penceresiz bodrumun ortam ışığı
         public Action<Color, Color, float> Follow;    // gök rengi, ışık rengi, gündüz oranı (0 gece)
 
+        internal float Share, Want;          // şu anki ve istenen pay, 0–1
         internal float[] Power { get; private set; }
         internal Color WindowNight { get; private set; }
 

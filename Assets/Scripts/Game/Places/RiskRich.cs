@@ -13,7 +13,7 @@ namespace Okey.Game
     // İç alan x∈[0,40], z∈[0,32]; giriş ve meydan güneyde (z<0). Zemin y=0, VIP kat y=4.5, tavan y=9.
     internal static partial class RiskRich
     {
-        internal static readonly Vector3 Offset = new(800, 0, 0); // ev kökünün yerelinde
+        internal static readonly Vector3 Offset = new(Okey.Core.Career.RichCity.RichX, Apartman.StreetY + .12f, Okey.Core.Career.RichCity.South + 10.4f); // ev kökünün yerelinde; önündeki cadde Altın Cadde'dir
         internal const float High = 9f, Upper = 4.5f, Drum = 9.2f, DomeTop = 14.6f;
         internal static readonly Vector3 Heart = new(20, 0, 14.2f); // rotundanın ortası
         const int Onyx = 0x14161b, Ivory = 0xf0e8d6, Emerald = 0x0e5a41;
