@@ -13,7 +13,7 @@ def put(src,name,maxw=None):
     bleed(four(im)).save(D+name+'.png',optimize=True)
 ONLY=[int(a) for a in sys.argv[1:] if a.isdigit()]; only=[a for a in sys.argv[1:] if not a.isdigit()] # sayı: yalnız bu oyunlar
 want=lambda k: not only or k in only
-if want('l'): [put(f'{O}L{i}.png',f'l{i}',560) for i in ONLY or range(64)]
+if want('l'): [put(f'{O}L{i}.png',f'l{i}',560) for i in ONLY or range(71)]
 if want('y'): [put(f'{O}Y{i}.png',f'y{i}',760) for i in range(9) if os.path.exists(f'{O}Y{i}.png')]
 if want('q'):
     for f in glob.glob(O+'q_*.png'):
@@ -30,7 +30,7 @@ if want('b'):
 if want('k'):
     for f in [f'{N}k{i}.jpg' for i in ONLY] or glob.glob(N+'k*.jpg'): shutil.copy(f,D)
 if want('s'):
-    for i in ONLY or (*range(12),*range(24,31),*range(34,64)): bleed(Image.open(f'{N}s{i}.png')).save(D+f's{i}.png',optimize=True)
+    for i in ONLY or (*range(12),*range(24,31),*range(34,71)): bleed(Image.open(f'{N}s{i}.png')).save(D+f's{i}.png',optimize=True)
 if want('p'):
     for n in ('rakam0','rakam1','parca','isin','vinyet'): bleed(Image.open(N+n+'.png')).save(D+n+'.png',optimize=True) if n[:3]=='rak' else shutil.copy(N+n+'.png',D)
 if want('ses'):

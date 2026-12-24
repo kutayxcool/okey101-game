@@ -3,7 +3,7 @@ namespace Okey.Core.Mobile
     /// <summary>Slotların tanımı. Oyunların numarası kayda yazıldığı için değişmez; yeni slotlar 24'ten başlar. Ödemeler bahsin yüzde biri cinsindendir; Knob değerleri ölçülerek bulunmuştur.</summary>
     public static class SlotLibrary
     {
-        public static readonly int[] Ids = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 24, 25, 26, 27, 28, 29, 30, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63 };
+        public static readonly int[] Ids = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 24, 25, 26, 27, 28, 29, 30, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70 };
         static readonly SlotGame[] made = new SlotGame[MobileWallet.Games];
 
         public static bool Has(int id) => System.Array.IndexOf(Ids, id) >= 0;
@@ -434,12 +434,67 @@ namespace Okey.Core.Mobile
                 Regular = 8, Wild = 8, Scatter = 9, Knob = new[] { .3135, .3115, .4393 },
                 Pays = new[] { new[] { 0, 135, 540, 2025 }, new[] { 0, 80, 270, 1080 }, new[] { 0, 80, 270, 1080 }, new[] { 0, 55, 160, 675 }, new[] { 0, 40, 110, 405 }, new[] { 0, 40, 110, 405 }, new[] { 0, 25, 80, 270 }, new[] { 0, 25, 80, 270 } }
             },
-            _ => new StickSlot
+            63 => new StickSlot
             {
                 Name = "Yapışkan İkili", Tagline = "Eşleşen kalır, ötekiler döner", MaxWin = 10000, Volatility = 4, Lines = Take(SlotGame.Lines4, 10),
                 Symbols = new[] { "Sakız Makinesi", "Kırmızı Kasetçalar", "Paten", "Oyun Kolu", "Diskotek Topu", "Gazoz", "Hamburger", "Patates", "Dondurma", "Yapışkan El", "Balon Sakız" },
                 Regular = 9, Wild = 9, Scatter = 10, Knob = new[] { .2212, .5298, .8356 },
                 Pays = new[] { new[] { 0, 25, 100, 600 }, new[] { 0, 20, 80, 400 }, new[] { 0, 15, 60, 300 }, new[] { 0, 10, 50, 200 }, new[] { 0, 10, 30, 120 }, new[] { 0, 5, 20, 80 }, new[] { 0, 5, 20, 80 }, new[] { 0, 5, 15, 60 }, new[] { 0, 5, 15, 60 } }
+            },
+            64 => new TrainSlot
+            {
+                Name = "Para Treni", Tagline = "Vagonlar dolar, yük katlanır", Rows = 4, MaxWin = 20000, Volatility = 5, Lines = SlotGame.Lines4,
+                Symbols = new[] { "Soyguncu Hanım", "Kasa Ustası", "Dinamitçi", "Tek Göz", "As", "Papaz", "Kız", "Vale", "On", "Makinist", "Altın Bilet", "Para Çuvalı", "Toplayan", "Katlayan", "Nişancı", "Kondüktör" },
+                Regular = 9, Wild = 9, Scatter = 10, Special = 11, Knob = new[] { .3031, .09727, .08447 },
+                Values = new[] { 1, 2, 3, 5, 8, 10, 25, 50, 100 }, ValueWeights = new[] { 40, 26, 16, 9, 4.5, 3, 1, .4, .1 },
+                Pays = new[] { new[] { 0, 150, 600, 2250 }, new[] { 0, 120, 450, 1500 }, new[] { 0, 90, 300, 1200 }, new[] { 0, 75, 225, 900 },
+                    new[] { 0, 40, 120, 450 }, new[] { 0, 40, 120, 450 }, new[] { 0, 30, 90, 375 }, new[] { 0, 30, 90, 300 }, new[] { 0, 30, 90, 300 } }
+            },
+            65 => new SharkSlot
+            {
+                Name = "Köpekbalığı Dalışı", Tagline = "Yosunun altında ne var?", MaxWin = 20000, Volatility = 5, Lines = SlotGame.Lines4,
+                Symbols = new[] { "Mavi Köpekbalığı", "Çekiçbaş", "Benekli Köpekbalığı", "Testere Balığı", "Dalgıç Kaskı", "Oksijen Tüpü", "Palet", "Sualtı Kamerası", "Büyük Beyaz", "Su Mayını", "Altın Köpekbalığı", "Yosun" },
+                Regular = 8, Wild = 8, Scatter = 9, Special = 10, Lock = 11, Knob = new[] { .12534, .03659, .06549 },
+                Values = new[] { 1, 2, 3, 5, 10, 15, 25, 50, 100, 250, 500 }, ValueWeights = new[] { 50, 24, 12, 7, 3.6, 1.6, 1, .5, .2, .06, .02 },
+                Pays = new[] { new[] { 0, 100, 400, 2000 }, new[] { 0, 80, 300, 1200 }, new[] { 0, 60, 250, 1000 }, new[] { 0, 50, 200, 800 }, new[] { 0, 25, 80, 300 }, new[] { 0, 20, 70, 250 }, new[] { 0, 20, 60, 200 }, new[] { 0, 15, 50, 150 } }
+            },
+            66 => new CakeSlot
+            {
+                Name = "Beyaz Tavşan", Tagline = "Pasta yiyen makara uzar", MaxWin = 13000, Volatility = 5,
+                Symbols = new[] { "Kupa Kraliçesi", "Şapkacı", "Sırıtan Kedi", "Uykucu Fare", "Çaydanlık", "As", "Papaz", "Kız", "Vale", "On", "Beyaz Tavşan", "Cep Saati", "Pasta" },
+                Regular = 10, Wild = 10, Scatter = 11, Special = 12, Knob = new[] { .21293, .18597, .13061 },
+                Pays = new[] { new[] { 40, 100, 300 }, new[] { 25, 60, 160 }, new[] { 20, 50, 130 }, new[] { 15, 40, 100 }, new[] { 12, 30, 80 }, new[] { 6, 14, 35 }, new[] { 6, 14, 35 }, new[] { 5, 12, 30 }, new[] { 4, 10, 25 }, new[] { 4, 10, 25 } }
+            },
+            67 => new RaccoonSlot
+            {
+                Name = "Rakun Soyguncu", Tagline = "Gökkuşağı altını paraya çevirir", MaxWin = 10000, Volatility = 5, Tilt = .8,
+                Symbols = new[] { "Mücevher Kutusu", "Fötr Şapka", "El Feneri", "Maymuncuk", "As", "Papaz", "Kız", "Vale", "Rakun", "Gökkuşağı", "Para", "Yonca", "Altın Çömlek" },
+                Regular = 8, Scatter = 8, Special = 9, Knob = new[] { .20177, .16486, .42298 }, Scale = new[] { .8, .5, .35, .28, .16, .16, .12, .12 },
+                Values = new[] { 1, 2, 3, 4, 5, 10, 15, 20, 25, 50, 100, 250, 500 }, ValueWeights = new[] { 40, 24, 14, 8, 6, 3.4, 1.6, 1, .8, .5, .16, .04, .01 }
+            },
+            68 => new SnakeSlot
+            {
+                Name = "Yılan Meydanı", Tagline = "Yedikçe uzar, uzadıkça kazandırır", MaxWin = 10000, Volatility = 4, Lines = SlotGame.Lines5,
+                Symbols = new[] { "Şövalye", "Altın Miğfer", "Kalkan", "Çapraz Kılıç", "Meşale", "As", "Papaz", "Kız", "Vale", "On", "Yılan", "Meydan Kapısı", "Fare" },
+                Regular = 10, Wild = 10, Scatter = 11, Special = 12, Knob = new[] { .33015, .1534, .27997 },
+                Pays = new[] { new[] { 0, 200, 800, 3000 }, new[] { 0, 160, 600, 2000 }, new[] { 0, 120, 400, 1600 }, new[] { 0, 100, 300, 1200 }, new[] { 0, 80, 240, 1000 },
+                    new[] { 0, 50, 160, 600 }, new[] { 0, 50, 160, 600 }, new[] { 0, 40, 120, 500 }, new[] { 0, 40, 120, 400 }, new[] { 0, 40, 120, 400 } }
+            },
+            69 => new BankSlot
+            {
+                Name = "Banka Soygunu", Tagline = "Kasa açılır, hepsi aynı çıkar", MaxWin = 20000, Volatility = 5,
+                Symbols = new[] { "Soyguncu Reis", "Çilingir", "Şoför", "Pırlanta", "Altın Saat", "As", "Papaz", "Kız", "Vale", "On", "Para Destesi", "Banka", "Altın Külçe", "Kasa Kapısı" },
+                Regular = 10, Wild = 10, Scatter = 11, Special = 12, Lock = 13, Knob = new[] { .30468, .11494, .12987 },
+                Pays = new[] { new[] { 30, 60, 120, 300 }, new[] { 15, 30, 60, 150 }, new[] { 12, 25, 50, 120 }, new[] { 10, 20, 40, 100 }, new[] { 8, 16, 30, 80 },
+                    new[] { 4, 8, 15, 30 }, new[] { 4, 8, 15, 30 }, new[] { 3, 6, 12, 25 }, new[] { 2, 5, 10, 20 }, new[] { 2, 5, 10, 20 } }
+            },
+            _ => new HiveSlot
+            {
+                Name = "Arı Kovanı", Tagline = "Kovan doldukça arılar yapışır", MaxWin = 7500, Volatility = 4, Lines = SlotGame.Lines4,
+                Symbols = new[] { "Kraliçe Arı", "Ayı", "Bal Kavanozu", "Ayçiçeği", "Uğur Böceği", "As", "Papaz", "Kız", "Vale", "On", "Arı", "Kovan" },
+                Regular = 10, Wild = 10, Scatter = 11, Knob = new[] { .28742, .04092, .07234 },
+                Pays = new[] { new[] { 0, 150, 600, 2250 }, new[] { 0, 120, 450, 1500 }, new[] { 0, 90, 300, 1200 }, new[] { 0, 75, 225, 900 }, new[] { 0, 60, 180, 750 },
+                    new[] { 0, 40, 120, 450 }, new[] { 0, 40, 120, 450 }, new[] { 0, 30, 90, 375 }, new[] { 0, 30, 90, 300 }, new[] { 0, 30, 90, 300 } }
             }
         };
 

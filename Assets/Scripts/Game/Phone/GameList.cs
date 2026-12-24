@@ -44,7 +44,8 @@ namespace Okey.Game
             new(40, "m_retro"), new(41, "m_tiki"), new(42, "m_uzay"), new(43, "m_gizem"), new(44, "m_bati"), new(45, "m_salon"),
             new(46, "m_gece"), new(47, "m_retro"), new(48, "m_tiki"), new(49, "m_dogu"), new(50, "m_yildiz"), new(51, "m_bati"),
             new(52, "m_bati"), new(53, "m_konak"), new(54, "m_epik"), new(55, "m_ejder"), new(56, "m_salon"), new(57, "m_savana"),
-            new(58, "m_tiki"), new(59, "m_yildiz"), new(60, "m_ciftlik"), new(61, "m_dogu"), new(62, "m_seker"), new(63, "m_neon")
+            new(58, "m_tiki"), new(59, "m_yildiz"), new(60, "m_ciftlik"), new(61, "m_dogu"), new(62, "m_seker"), new(63, "m_neon"),
+            new(64, "m_tren"), new(65, "m_deniz"), new(66, "m_masal"), new(67, "m_soygun"), new(68, "m_epik"), new(69, "m_soygun"), new(70, "m_ciftlik")
         };
 
         internal static int Count => all.Length;

@@ -59,7 +59,7 @@ namespace Okey.Game
             G = SlotLibrary.Get(Id);
             look = SlotLook.Of(Id);
             accent = look.Accent;
-            tumbles = G is AnywhereSlot or ClusterSlot or WaysSlot or WildCluster or TikiSlot or LadderSlot or JewelSlot;
+            tumbles = G is AnywhereSlot or ClusterSlot or WaysSlot or WildCluster or TikiSlot or LadderSlot or JewelSlot or CakeSlot or RaccoonSlot;
             gold = G is GoldSlot or PotSlot;
             if (G is TomeSlot) blocks = new bool[G.Cells];
             if (G is GemsSlot gems) (side, gap) = (gems.Side, 30);
@@ -67,7 +67,7 @@ namespace Okey.Game
             const float left = 310, right = 236, foot = 76;
             float under = G is GiftSlot || Gauged(G) ? 66 : 0; // makaraların altındaki çarpan kutularının ya da basamakların yeri
             float roomW = W - left - right - 40 - gap, roomH = H - foot - 40 - under;
-            if (G is WaysSlot) { cw = Mathf.Min(156, roomW / G.Reels); bh = roomH; ch = bh / G.Rows; }
+            if (G is WaysSlot or CakeSlot) { cw = Mathf.Min(156, roomW / G.Reels); bh = roomH; ch = bh / G.Rows; }
             else { cw = ch = Mathf.Min(G.Rows == 3 ? 196 : G.Rows == 4 ? 186 : 150, roomW / G.Reels, roomH / G.Rows); bh = ch * G.Rows; }
             bw = cw * G.Reels + gap;
 
@@ -140,6 +140,7 @@ namespace Okey.Game
             var tone = ScreenKit.Hex(accent);
             float now = Time.unscaledTime;
             if (blocks != null) Array.Clear(blocks, 0, blocks.Length);
+            if (vaults > 0) Vaults();
             if (spots != null)
                 for (int i = 0; i < spots.Length; i++)
                 {
@@ -148,6 +149,7 @@ namespace Okey.Game
                     float heat = Mathf.Clamp01(Mathf.Log(spots[i] + 1, 2) / 7);
                     var c = Color.Lerp(tone, new Color(1, .82f, .2f), heat);
                     c.a = spots[i] == 1 ? .28f : .56f + .10f * Mathf.Sin(now * 3 + i);
+                    if (G is RaccoonSlot) c = new Color(1, .80f, .22f, .50f + .10f * Mathf.Sin(now * 3 + i)); // altın kare
                     tiles.Add(at.x, at.y, cw - 4, ch - 4, new Vector4(0, 0, 1, 1), c);
                     if (spots[i] < 2) continue;
                     c.a = .10f + .22f * heat;
@@ -175,6 +177,7 @@ namespace Okey.Game
             if (giant >= 0 && (tapes == null || tapes[GiantFrom].Done)) Giant();
             if (tapes != null) for (int c = 0; c < tapes.Length; c++) if (!tapes[c].Done) Draw(tapes[c], c);
             Bosses();
+            if (trail.Count > 0) Snake();
             // Kapaklar en üstte durur: yeni simgeler arkalarından iner.
             if (G.Lock >= 0) foreach (var p in grid) if (p != null && p.Symbol == G.Lock) Draw(p);
             if (G is GiftSlot or RivalSlot or ThroneSlot) Towers();
@@ -194,6 +197,7 @@ namespace Okey.Game
         void Draw(Piece p)
         {
             if (Tall(p.Symbol)) { Slab(p.Symbol, p.Value, p.At, p.Dim * (1 - .5f * hot), p.Alpha, new Vector4(0, p.Shine > 0 ? p.Shine : Sweep(p.Cell), p.Flash, p.Grey), p.Glow); return; }
+            if (Lid(p.Symbol)) { Symbol(p.Symbol, p.At.x, p.At.y, cw * p.Scale, (ch + .8f) * p.Scale, p.Dim * (1 - .5f * hot), p.Alpha, p.Turn, new Vector4(0, Sweep(p.Cell), p.Flash, p.Grey)); return; }
             var (sx, sy) = Squash(p);
             float s = p.Side * p.Scale, w = s * sx, h = s * sy, y = p.At.y - s * (1 - sy) * .5f, now = Time.unscaledTime;
             bool key = p.Symbol >= 0 && (p.Symbol == G.Scatter || p.Symbol == G.Wild || p.Symbol == G.Special);
@@ -269,11 +273,11 @@ namespace Okey.Game
         Color Tint(Piece p) => look.Tint(p.Symbol, p.Value);
         bool Tall(int symbol) => look.Tall && symbol == look.Stepped;
         /// <summary>Değeri paraya çevrilen parça: sikke, bütün değerleri toplayan ejder, yonca küpleri, altıpatların vurduğu paralar.</summary>
-        bool Coin(int symbol) => symbol >= 0 && (G is OutlawSlot o ? symbol >= o.FirstCoin : symbol == G.Special || G is GoldSlot g && symbol == g.Boss || G is PotSlot p && p.Pot(symbol));
+        bool Coin(int symbol) => symbol >= 0 && (G is OutlawSlot o ? symbol >= o.FirstCoin : G is TrainSlot ? symbol >= G.Special : G is RaccoonSlot ? symbol is RaccoonSlot.Coin or RaccoonSlot.Pot : symbol == G.Special || G is GoldSlot g && symbol == g.Boss || G is PotSlot p && p.Pot(symbol));
         /// <summary>Yeniden dönerken yerinde kalan simge.</summary>
         bool Sticks(int symbol) => gold ? Coin(symbol) : G.Stays(symbol);
-        bool Held(Piece p, SlotFrame f) => p != null && !p.Spent && Sticks(p.Symbol) && f.Grid[p.Cell] == p.Symbol && f.Value[p.Cell] > 0;
-        int Grand => G is GoldSlot g ? g.Grand : ((PotSlot)G).Grand;
+        bool Held(Piece p, SlotFrame f) => p != null && !p.Spent && Sticks(p.Symbol) && f.Grid[p.Cell] == p.Symbol && (f.Value == null || f.Value[p.Cell] > 0);
+        int Grand => G is GoldSlot g ? g.Grand : G is PotSlot p ? p.Grand : 0;
 
         // Dev simgenin bir dilimi: hücreyi boşluksuz doldurur, komşu dilimlerle tek resim olur.
         void Slab(int symbol, int value, Vector2 at, float dim, float alpha, Vector4 fx, float lit)
@@ -302,7 +306,7 @@ namespace Okey.Game
 
         void Mark(int symbol, int value, Vector2 at, float s, float alpha)
         {
-            string text = G is OutlawSlot && symbol == G.Special ? value.ToString() : value + "x"; // altıpatların kurşunu
+            string text = G is OutlawSlot && symbol == G.Special ? value.ToString() : G is RaccoonSlot && symbol == RaccoonSlot.Clover ? "x" + value : value + "x"; // altıpatların kurşunu, yoncanın katı
             float size = s * (text.Length > 4 ? .20f : .25f);
             // Ortası boş bırakılan simgelerde (ay, çarpan taşı, dilek küresi) sayı tam ortada durur.
             float down = look.Centred ? 0 : Coin(symbol) ? .22f : .30f;
@@ -326,6 +330,7 @@ namespace Okey.Game
                 if (y < -bh / 2 - ch || y > bh / 2 + ch) continue;
                 var fx = new Vector4(blur, 0, t.Hot ? .10f * blur : 0, 0);
                 if (Tall(symbol)) { Slab(symbol, value, new Vector2(x, y), 1, 1, fx, 0); continue; }
+                if (Lid(symbol)) { Symbol(symbol, x, y, cw, ch + .8f, 1, 1, 0, fx); continue; }
                 Symbol(look.Face(symbol, value), x, y, wide, wide, 1, 1, 0, fx);
                 if (blur < .15f && Written(symbol, value)) Mark(symbol, value, new Vector2(x, y), wide, 1);
             }
@@ -479,6 +484,7 @@ namespace Okey.Game
             long before = roundPay;
             FreeCount(spin);
             if (gauge) Ready(spin);
+            Hunt(spin);
             if (free && G is ManorSlot && round.Choice != ManorSlot.Lady) PackFace(true); // bu ev sahiplerinin çarpanı her dönüşte baştan başlar
             if (spin.Cards != null) { yield return Cards(spin); yield break; }
             for (int i = 0; i < spin.Frames.Count; i++)
@@ -490,6 +496,7 @@ namespace Okey.Game
                     if (G is RollingSlot) veiled = Array.ConvertAll(f.Value, v => v > 0);
                     yield return tumbles ? Drop(f) : Reel(f);
                     if (f.Size > 0) yield return Descend(f);
+                    if (free && G is HiveSlot) yield return Honey(f.Meter);
                     if (f.Acts.Count > 0) yield return Perform(f); // düşen maskeler
                 }
                 else if (f.Move == FrameMove.Refill)
@@ -497,21 +504,23 @@ namespace Okey.Game
                     yield return Refill(f, spin.Frames[i - 1]);
                     foreach (var a in f.Acts) if (a.Kind == ActKind.Multiply) { yield return Perform(f); break; }
                 }
+                else if (G is TrainSlot) { yield return Ride(f, spin); continue; }
                 else if (f.Move == FrameMove.Respin && G is WolfSlot) { if (i == 1) yield return Howl(); yield return Chance(f, spin.Frames[i - 1]); }
                 else if (f.Move == FrameMove.Respin) { yield return Wait(.25f); yield return Reel(f, true); }
                 else if (G is WolfSlot) { yield return Moonrise(spin, f); continue; }
-                else if (f.Move == FrameMove.Nudge) yield return Push(f);
+                else if (f.Move == FrameMove.Nudge) yield return G is SharkSlot ? Reel(f, true) : Push(f);
                 else if (f.Acts.Count > 0)
                 {
                     yield return Perform(f);
-                    if (tumbles && Array.Exists(grid, p => p == null)) yield return Fall(f); else Sync(f);
+                    if (tumbles && G is not CakeSlot && Array.Exists(grid, p => p == null)) yield return Fall(f); else Sync(f);
                 }
                 else if (tumbles) yield return Fall(f);
                 else yield return Morph(f);
                 if (gauge) Advance(f, i);
+                if (free && G is RaccoonSlot) Tally(Golden());
                 if (f.Move == FrameMove.Blast) yield return Blast(f);
                 if (f.Factor > 1 && G is WolfSlot) yield return WolfFactor(f.Factor);
-                else if (f.Factor > 1 && G is not TomeSlot) Badge(f.Factor, f.Move == FrameMove.Nudge || free && G is WaysSlot { WheelSpins: null } or StarSlot or ClusterSlot or StickSlot or TouchSlot);
+                else if (f.Factor > 1 && G is not TomeSlot) Badge(f.Factor, f.Move == FrameMove.Nudge || free && G is WaysSlot { WheelSpins: null } or StarSlot or ClusterSlot or StickSlot or TouchSlot or CakeSlot);
                 if (G is PortalSlot) Largest();
                 if (dragons.Count > 0) yield return Gather();
                 if (f.Wins.Count > 0) yield return f.Pay == 0 && G is StickSlot ? Glue(f) : Wins(f, i);
@@ -775,6 +784,8 @@ namespace Okey.Game
         // Çizgili oyunlar: makaralar döner, soldan sağa durur.
         IEnumerator Reel(SlotFrame f, bool again = false)
         {
+            if (G is SharkSlot) yield return Creep(f);
+            if (G is SnakeSlot) yield return Nest(f);
             ScreenSound.Play("cevir", .6f);
             scatterHeard = 0;
             foreach (var p in grid) if (p != null) p.Glow = 0;
@@ -784,6 +795,7 @@ namespace Okey.Game
             // Dev simgenin üç makarası tek makara gibi kalkar ve durur.
             int Lane(int c) => giant < 0 || c == 0 ? c : c > GiantTo ? c - 2 : GiantFrom;
             held.Clear();
+            held.AddRange(drift);
             var kept = new HashSet<int>();
             tapes = new Tape[G.Reels];
             int left = G.Reels;
@@ -799,7 +811,7 @@ namespace Okey.Game
                     // Bütün makara yerindeyse hiç dönmez.
                     t.Done = true;
                     left--;
-                    for (int r = 0; r < G.Rows; r++) { kept.Add(c * G.Rows + r); if (G is not WestSlot) grid[c * G.Rows + r].Value = f.Value[c * G.Rows + r]; }
+                    for (int r = 0; r < G.Rows; r++) { kept.Add(c * G.Rows + r); if (G is not WestSlot) grid[c * G.Rows + r].Value = ValueOf(f, c * G.Rows + r); }
                     continue;
                 }
                 for (int i = 0; i < G.Rows; i++)
@@ -807,7 +819,7 @@ namespace Okey.Game
                     int cell = c * G.Rows + G.Rows - 1 - i;
                     var p = cell < grid.Length ? grid[cell] : null;
                     bool sticks = stay && Held(p, f);
-                    if (sticks) { p.Dim = 1; if (G is not WestSlot) p.Value = f.Value[cell]; held.Add(p); }
+                    if (sticks) { p.Dim = 1; if (G is not WestSlot) p.Value = ValueOf(f, cell); held.Add(p); }
                     t.Old.Add(p == null || sticks || Veiled(cell) ? (-1, 0) : (p.Symbol, p.Value));
                 }
             }
@@ -877,6 +889,7 @@ namespace Okey.Game
             hotColumn = -1;
             whirl = false;
             held.Clear();
+            drift.Clear();
             Loaded(raised);
             for (int i = 0; i < grid.Length; i++)
                 if (stay && !kept.Contains(i) && grid[i] != null && Sticks(grid[i].Symbol) && grid[i].Value > 0)
@@ -972,8 +985,8 @@ namespace Okey.Game
             });
             cheer = false;
             shown = null;
-            // Tiki'de kazananlar yerinde bekler; geçitler patlamaz, yerlerinden atlar.
-            if (!tumbles || G is TikiSlot) { Settle(); yield break; }
+            // Tiki'de ve Beyaz Tavşan'da kazananlar yerinde bekler; geçitler patlamaz, yerlerinden atlar.
+            if (!tumbles || G is TikiSlot or CakeSlot) { Settle(); yield break; }
             if (G is PortalSlot) hotCells.RemoveWhere(i => grid[i]?.Symbol == G.Wild);
             var dying = new List<Piece>();
             foreach (int i in hotCells) if (grid[i] != null) dying.Add(grid[i]);

@@ -36,8 +36,8 @@ namespace Okey.Game
                 Gloss.On(b.transform, 268, 88, 5);
                 return b;
             }
-            freeButton = Buy(top - 212, gold ? "KİLİTLE KAZAN AL" : "BEDAVA DÖNÜŞ AL", "C8286AF2", () => BuyPanel(BuyKind.Free), out freePrice);
-            superButton = Buy(top - 312, gold ? "SÜPER KİLİTLE KAZAN" : "SÜPER BEDAVA DÖNÜŞ", "7A2AD8F2", () => BuyPanel(BuyKind.Super), out superPrice);
+            freeButton = Buy(top - 212, Locks ? "KİLİTLE KAZAN AL" : "BEDAVA DÖNÜŞ AL", "C8286AF2", () => BuyPanel(BuyKind.Free), out freePrice);
+            superButton = Buy(top - 312, Locks ? "SÜPER KİLİTLE KAZAN" : "SÜPER BEDAVA DÖNÜŞ", "7A2AD8F2", () => BuyPanel(BuyKind.Super), out superPrice);
             anteButton = ScreenKit.Btn(normal, 0, top - 398, 268, 62, "", ScreenKit.Hex("14122EE0"), () => { ante = !ante; Refresh(); }, 18, 18);
             anteText = ScreenKit.Txt(anteButton.transform, "", 0, 0, 244, 54, 17, Color.white, heavy: true);
 
@@ -54,7 +54,7 @@ namespace Okey.Game
 
             // Bedava dönüş sayacı
             bonus = ScreenKit.Node(Root, x, 0, left, H, "Bedava");
-            Shiny.On(bonus, gold ? "y7" : "y3", 34, top - 84, 212, 124, 2.5f);
+            Shiny.On(bonus, Locks ? "y7" : "y3", 34, top - 84, 212, 124, 2.5f);
             var box = ScreenKit.Plate(bonus, 0, top - 292, 268, 270, ScreenKit.Hex(look.Panel, .88f), 22);
             ScreenKit.Rim(box.transform, ScreenKit.Hex(accent), 22, 3);
             leftTitle = ScreenKit.Txt(box.transform, "KALAN DÖNÜŞ", 0, 106, 240, 30, 19, ScreenKit.Hex("E6E0FF"), heavy: true);
@@ -165,7 +165,7 @@ namespace Okey.Game
             badgeTitle.text = G is AnywhereSlot a && a.Extra == AnywhereExtra.Orbs && free ? "TOPLAM ÇARPAN" : G is FruitSlot ? "HER KAZANÇ" : "ÇARPAN";
             if (G is PortalSlot) badgeTitle.text = "EN BÜYÜK GEÇİT";
             if (G is GemsSlot) badgeTitle.text = "TOPLAM ÇARPAN";
-            badgeNote.text = G is StickSlot ? "her yapışma +1" : G is TouchSlot ? "altın jokerlerin toplamı" : G is JewelSlot j ? $"her {j.FeverStep} taş +{j.FeverPlus}" : G is WolfSlot ? "her dev kurt +1" : G is GemsSlot ? "yandaki makara ekler" : G is FruitSlot ? "bu katla ödenir" : G is WaysSlot { WheelSpins: not null } ? "çarktan gelen çarpan" : G is WaysSlot { WildSets: not null } ? "bütün kazançlar" : G is WaysSlot ? "her patlama +1" : G is TikiSlot ? "her maske +1" : G is PortalSlot ? "her atlayış +1" : G is NudgeSlot ? "her itiş +1" : G is StarSlot ? "her yıldız +1" : G is ClusterSlot ? "her lazer +1" : "";
+            badgeNote.text = G is SharkSlot ? "yosun kaydıkça +1" : G is CakeSlot ? "en uzun makara +1" : G is StickSlot ? "her yapışma +1" : G is TouchSlot ? "altın jokerlerin toplamı" : G is JewelSlot j ? $"her {j.FeverStep} taş +{j.FeverPlus}" : G is WolfSlot ? "her dev kurt +1" : G is GemsSlot ? "yandaki makara ekler" : G is FruitSlot ? "bu katla ödenir" : G is WaysSlot { WheelSpins: not null } ? "çarktan gelen çarpan" : G is WaysSlot { WildSets: not null } ? "bütün kazançlar" : G is WaysSlot ? "her patlama +1" : G is TikiSlot ? "her maske +1" : G is PortalSlot ? "her atlayış +1" : G is NudgeSlot ? "her itiş +1" : G is StarSlot ? "her yıldız +1" : G is ClusterSlot ? "her lazer +1" : "";
             if (free && G.Choices > 1) PackFace(false);
             badgeNumber.Value = "x" + factor;
             StartCoroutine(Go());
@@ -199,7 +199,7 @@ namespace Okey.Game
         void FreeCount(SlotSpin spin)
         {
             if (!free) return;
-            leftNumber.Value = gold ? spin.Index.ToString() : (spin.Of - spin.Index).ToString();
+            leftNumber.Value = gold || G is SharkSlot ? spin.Index.ToString() : (spin.Of - spin.Index).ToString();
         }
 
         IEnumerator More(int added)
@@ -285,6 +285,7 @@ namespace Okey.Game
             cheer = false;
             yield return Tunnel();
             if (asking) yield return Pick();
+            if (G is TrainSlot) gold = true;               // ana oyunu çizgili, özelliği kilitle ve kazan
 
             bool super = round.Buy == BuyKind.Super;
             var layer = Curtain(out var dark, out var rays);
@@ -292,9 +293,10 @@ namespace Okey.Game
             word.Flash = 1;
             int count = gold ? GoldSlot.Respins : round.Spins[1].Of;
             bool wheel = round.WheelSpins > 0;             // dönüş sayısını çark söyleyecek
+            bool dive = G is SharkSlot;                    // dönüş sayısı baştan belli değil
             var number = BigNumber.On(layer, 0, -90, 130);
-            number.Value = wheel ? "" : count.ToString();
-            ScreenKit.Shade(ScreenKit.Txt(layer, wheel ? "KADER ÇARKI SENİ BEKLİYOR" : gold ? "HAK  ·  " + look.Refill : "BEDAVA DÖNÜŞ KAZANDIN", 0, -196, 900, 50, 34, Color.white, heavy: true), -3, .7f);
+            number.Value = wheel || dive ? "" : count.ToString();
+            ScreenKit.Shade(ScreenKit.Txt(layer, wheel ? "KADER ÇARKI SENİ BEKLİYOR" : dive ? "YOSUN BİTENE KADAR DALIŞ" : gold ? "HAK  ·  " + look.Refill : "BEDAVA DÖNÜŞ KAZANDIN", 0, -196, 900, 50, 34, Color.white, heavy: true), -3, .7f);
             ScreenKit.Txt(layer, "Başlamak için dokun", 0, -270, 600, 40, 22, new Color(1, 1, 1, .7f));
             Sparks.Confetti(W, H / 2, 110);
             Sparks.Coins(new Vector2(-W * .34f, -H / 2), 26, H * 1.6f);
@@ -308,7 +310,7 @@ namespace Okey.Game
             normal.gameObject.SetActive(false);
             bonus.gameObject.SetActive(true);
             badge.gameObject.SetActive(false);
-            leftTitle.text = gold ? "KALAN HAK" : "KALAN DÖNÜŞ";
+            leftTitle.text = gold ? "KALAN HAK" : dive ? "DALIŞ" : "KALAN DÖNÜŞ";
             leftNumber.Value = count.ToString();
             totalNumber.Value = ScreenKit.Coins(winShown);
             mood.color = ScreenKit.Hex(accent, .30f);
@@ -319,7 +321,7 @@ namespace Okey.Game
             ShowChips(true, super && G is GiftSlot gift ? gift.SuperStart : 0);
             if (G is TomeSlot) Book(0);
             if (G is FruitSlot) Badge(super ? 10 : 3);
-            int start = !super ? 1 : G is WolfSlot v ? v.SuperStart : G is GemsSlot e ? e.SuperStart : G is WaysSlot w ? w.SuperStart : G is NudgeSlot n ? n.SuperStart : G is StarSlot s ? s.SuperStart : G is ClusterSlot { Lasers: true } c ? c.SuperStart : G is TikiSlot k ? k.SuperStart : 1;
+            int start = !super ? 1 : G is WolfSlot v ? v.SuperStart : G is GemsSlot e ? e.SuperStart : G is WaysSlot w ? w.SuperStart : G is NudgeSlot n ? n.SuperStart : G is StarSlot s ? s.SuperStart : G is ClusterSlot { Lasers: true } c ? c.SuperStart : G is TikiSlot k ? k.SuperStart : dive ? 5 : 1;
             if (G.Choices > 1) PackFace(true);
             if (start > 1) Badge(start);
             Meter(new SlotSpin { Meter = super && G is FishingSlot ? FishingSlot.LevelUp : 0 });
@@ -413,6 +415,8 @@ namespace Okey.Game
             yield return Pause(layer, dark, rays, auto > 0 ? 2 : 6);
             free = false;
             if (G is ManorSlot) tumbles = false;
+            Uncoil();
+            vaults = 0;
             held.Clear();
             spots = null;
             mood.color = Color.clear;
@@ -426,6 +430,7 @@ namespace Okey.Game
                 // Boş kalan hücreler ana oyuna dönerken simgeyle dolar.
                 for (int i = 0; i < grid.Length; i++) if (grid[i] == null) { var at = Spot(i); grid[i] = new Piece { Symbol = strip[i], Cell = i, At = at, To = at, Side = cw * .95f }; }
             }
+            if (G is TrainSlot) gold = false;
             Destroy(layer.gameObject);
         }
 
@@ -452,9 +457,9 @@ namespace Okey.Game
             if (running) return;
             bool super = kind == BuyKind.Super;
             var p = App.Pop(760, 560, null);
-            ScreenKit.Pic(p, gold ? "y7" : super ? "y5" : "y3", 0, 160, 420, 190);
+            ScreenKit.Pic(p, Locks ? "y7" : super ? "y5" : "y3", 0, 160, 420, 190);
             var line = ScreenKit.Txt(p, "", 0, 36, 660, 60, 22, ScreenKit.Hex("D8D2F4"));
-            line.text = super ? look.Super + "." : gold ? look.Lock : "Özellik hemen başlar; kaç saçılım geldiği şansına kalmış.";
+            line.text = super ? look.Super + "." : Locks ? look.Lock : "Özellik hemen başlar; kaç saçılım geldiği şansına kalmış.";
             var price = BigNumber.On(p, 0, -48, 64, room: 640);
             var bet = ScreenKit.Txt(p, "", 0, -116, 300, 40, 24, ScreenKit.Hex("FFD873"), heavy: true);
             Tap go = null;

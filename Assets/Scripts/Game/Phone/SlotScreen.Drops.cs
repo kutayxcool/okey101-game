@@ -18,7 +18,7 @@ namespace Okey.Game
 
         bool Veiled(int cell)
         {
-            if (veilSize == 0) return false;
+            if (veilSize == 0) return Coiled(cell);        // yılanın altında kalan hücre
             int c = cell / G.Rows - veilAt / G.Rows, r = cell % G.Rows - veilAt % G.Rows;
             return c >= 0 && c < veilSize && r >= 0 && r < veilSize;
         }

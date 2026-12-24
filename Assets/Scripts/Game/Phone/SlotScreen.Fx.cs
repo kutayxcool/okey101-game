@@ -40,7 +40,7 @@ namespace Okey.Game
             var frame = ScreenKit.Plate(board, 0, 0, bw + 26, bh + 26, ScreenKit.Hex(look.Panel, .985f), 26, .30f); // arkadaki ay, güneş leke gibi görünmesin
             ScreenKit.Rim(frame.transform, ScreenKit.Hex(accent, .95f), 26, 5);
             ScreenKit.Rim(frame.transform, new Color(1, 1, 1, .5f), 26, 1.4f);
-            if (!tumbles)
+            if (!tumbles || G is CakeSlot)
                 for (int c = 0; c < G.Reels; c++)
                 {
                     // Makaranın kendi zemini ve aralarındaki ince ışık.

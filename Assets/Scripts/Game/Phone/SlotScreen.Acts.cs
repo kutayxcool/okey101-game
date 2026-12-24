@@ -38,22 +38,22 @@ namespace Okey.Game
                 int left = f.Acts.Count - ++n;
                 yield return a.Kind switch
                 {
-                    ActKind.Open => Uncover(a),
-                    ActKind.Boost => Double(a),
+                    ActKind.Open => G is RaccoonSlot ? Treasure(a, f) : Uncover(a),
+                    ActKind.Boost => G is TrainSlot ? Share(a) : Double(a),
                     ActKind.Expand => Unwrap(a),
                     ActKind.Duel => Duel(a),
-                    ActKind.Wilds => G is PortalSlot ? Birth(a) : G is ManorSlot ? Haunt(a) : Throw(a),
+                    ActKind.Wilds => G is PortalSlot ? Birth(a) : G is ManorSlot ? Haunt(a) : G is CakeSlot ? Puffs(a) : G is HiveSlot ? Swarm(a) : Throw(a),
                     ActKind.Roll => Roll(a),
-                    ActKind.Roam or ActKind.Merge => Roam(a),
+                    ActKind.Roam or ActKind.Merge => G is SnakeSlot ? Slither(a, f) : Roam(a),
                     ActKind.Charge => Page(a),
-                    ActKind.Shoot => Shoot(a),
-                    ActKind.Clover => Luckier(a),
+                    ActKind.Shoot => G is TrainSlot ? Aim(a) : Shoot(a),
+                    ActKind.Clover => G is RaccoonSlot ? Leaves(a) : Luckier(a),
                     ActKind.Turn => Change(a, f),
-                    ActKind.Munch => Munch(a, f),
+                    ActKind.Munch => G is CakeSlot ? Cakes(a, f) : Munch(a, f),
                     ActKind.Touch => Gild(a, f),
                     ActKind.Surprise => Surprise(a, f),
-                    ActKind.Reveal => Reveal(a),
-                    ActKind.Gather => G is OutlawSlot ? Pocket(a) : Collect(a),
+                    ActKind.Reveal => G is SharkSlot or BankSlot ? Unveil(a, f) : Reveal(a),
+                    ActKind.Gather => G is OutlawSlot ? Pocket(a) : G is RaccoonSlot ? Cauldron(a) : G is BankSlot ? Loot(a) : Collect(a),
                     ActKind.Multiply => G is TikiSlot t ? Mask(a, Mathf.Min(t.TopFactor, a.Value) - left) : Times(a),
                     _ => null
                 };

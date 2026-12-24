@@ -646,6 +646,98 @@ namespace Okey.Game
                     "Yeni eşleşme geldikçe dönüş sürer ve çarpan bir artar; kazanç zincir bitince ödenir.",
                     "3 balon sakız 10 bedava dönüş verir; çarpan dönüşler boyunca sıfırlanmaz, 50 kata kadar çıkar."
                 }
+            },
+            // Para Treni
+            [64] = new SlotLook
+            {
+                Accent = "FFB03A", Panel = "2A1420", Super = "Kondüktör trende başlar, her yeni yükte hepsini toplar",
+                Lock = "En az üç dolu vagonla başlar, yükler yerinde kalır.", Refill = "her yeni yük hakları tazeler",
+                Notes = new[] { "joker, 2. makaradan başlar", "3 tanesi seferi başlatır", "bahsin katını taşır", "bütün yükleri kendine ekler", "yükünü ötekilere dağıtır", "3 - 6 yükü ikiye katlar", "süper seferde her yeni yükte toplar" },
+                Tints = "D8945F D89E7E DD875B D8A17E D86C5D 629BD8 B885D8 81D8A0 D8A153 F1B15B D8A653 D8BB8C D89D49 D8A57F D89A77 D8A957",
+                Rules = new[]
+                {
+                    "Çizgiler soldan sağa öder. 3 ya da daha çok Altın Bilet treni kaldırır: her saçılım dolu bir vagonla başlar.",
+                    "Seferde 3 hakkın var. Gelen her yük yerinde kalır ve hakları yeniden üçe tamamlar; boş çevirme bir hak götürür.",
+                    "Toplayan bütün yükleri kendine ekler, Katlayan kendi yükünü dağıtır, Nişancı birkaç yükü ikiye katlar. Dolan tren 500 kat ekler."
+                }
+            },
+            // Köpekbalığı Dalışı
+            [65] = new SlotLook
+            {
+                Accent = "3AD0E8", Panel = "041E3A", Super = "Çarpan 5 kattan başlar",
+                Notes = new[] { "joker, 2. makaradan başlar", "3 tanesi dalışı başlatır", "her karesi ayrı değer taşır", "hepsinin altından aynı şey çıkar" },
+                Tints = "6198DF 7CD8D5 DEA15E A480DE D88441 ECAC45 50D8C9 DF7549 8ADBF8 F9975C D8A74C 6AD8A1",
+                Rules = new[]
+                {
+                    "Çizgiler soldan sağa öder. Yosun bir makarayı kapatır; açılınca hepsinin altından aynı simge ya da altın köpekbalığı çıkar.",
+                    "Yosun her çevirmede bir sıra aşağı kayar ve ekrandan çıkana kadar yeni çevirme verir.",
+                    "3 su mayını dalışı başlatır: 2. ve 4. makara yosunla dolar. Yosun kaydıkça çarpan 1 artar, yosun bitmeden dalış bitmez."
+                }
+            },
+            // Beyaz Tavşan
+            [66] = new SlotLook
+            {
+                Accent = "FF9AD8", Panel = "2A1048", Super = "Bütün makaralar 6 sırayla başlar",
+                Notes = new[] { "joker, 2. makaradan başlar", "3 tanesi özelliği açar", "makarasını bir sıra uzatır" },
+                Tints = "D85F63 D88457 C16FDE D8A982 5EA4D8 E4647D 6A9AEF B383E9 70D8A7 F7B361 FBD663 EAC56C EFC17F",
+                Rules = new[]
+                {
+                    "Soldan başlayıp yan yana 3 makarada aynı simge öder; sıranın önemi yok. Makaralar 2 ile 6 sıra arasında değişir.",
+                    "Ana oyunda renkli duman tahtaya joker üfleyebilir. 3 cep saati 10 bedava dönüş verir.",
+                    "Bedava dönüşte her pasta makarasını bir sıra uzatır ve o boy kalır. 8 sıraya çıkan makara 3 dönüş verir, çarpanı 1 artırır."
+                }
+            },
+            // Rakun Soyguncu
+            [67] = new SlotLook
+            {
+                Accent = "7AE06A", Panel = "141E3A", Super = "6 altın kareyle başlar, altın kareler hiç silinmez", Stepped = 10, Steps = new[] { 5, 25 },
+                Notes = new[] { "3 tanesi özelliği açar", "altın kareleri açar", "bahsin katını öder", "yanındaki paraları katlar", "paraları toplar, kareleri yeniden açar" },
+                Tints = "D8A34B D84D57 FEF671 659DE7 DB6A67 719BD8 B18CD8 7ED8A6 F9B251 FED557 D8814C 8CABD8 D9A746 5DD875 E0AE4A",
+                Rules = new[]
+                {
+                    "Yan yana ya da alt alta değen en az 5 aynı simge patlar, üsttekiler düşer. Patladıkları kareler altın olur.",
+                    "Gökkuşağı gelirse altın kareler açılır: para, komşu paraları katlayan yonca ya da hepsini toplayan çömlek çıkar.",
+                    "3 rakun 8 bedava dönüş verir. Bedava dönüşte altın kareler gökkuşağı gelene kadar silinmez, birikir."
+                }
+            },
+            // Yılan Meydanı
+            [68] = new SlotLook
+            {
+                Accent = "8AE04A", Panel = "2E1A0A", Super = "Yılan 6 kare boyuyla başlar",
+                Notes = new[] { "joker, 2. makaradan başlar", "3 tanesi özelliği açar", "yılan yutunca uzar" },
+                Tints = "8494D8 D8A044 D8A648 D8A346 E78650 D87364 6FA1D8 AD81D8 86D880 E6AD60 F6BB59 DDAB65 F4B84A 65D867",
+                Rules = new[]
+                {
+                    "Çizgiler soldan sağa öder. Ana oyunda bir yılan tahtaya süzülebilir; gövdesinin her karesi jokerdir.",
+                    "3 meydan kapısı 8 bedava dönüş verir. Yılan tahtada kalır, her dönüşte 3 kare ilerler ve gövdesi jokerdir.",
+                    "Yolundaki fareyi yutan yılan bir kare uzar, en çok 18 kare olur. Her üçüncü fare bir dönüş ekler."
+                }
+            },
+            // Banka Soygunu
+            [69] = new SlotLook
+            {
+                Accent = "FFC84A", Panel = "101A34", Super = "İki makara kasa olarak başlar",
+                Notes = new[] { "joker, 2. makaradan başlar", "3 tanesi özelliği açar", "3 tanesi bir makarayı kasa yapar", "hepsi aynı simgeyle açılır" },
+                Tints = "D8A988 D89F67 D8826B 60A0E3 D8A94B D86468 6395D8 A17CD8 78D8AF D8A357 F5C36D E6B76A D8A64E D8A647",
+                Rules = new[]
+                {
+                    "4.096 yol: soldan başlayıp yan yana 3 makarada aynı simge öder, sıranın önemi yok.",
+                    "Kasa kapıları birlikte açılır ve hepsinin içinden aynı simge çıkar.",
+                    "3 banka 10 bedava dönüş verir. Toplanan her 3 külçe bir makarayı sona kadar kasaya çevirir ve 2 dönüş ekler."
+                }
+            },
+            // Arı Kovanı
+            [70] = new SlotLook
+            {
+                Accent = "FFC02A", Panel = "3A1E06", Super = "Üç arı yapışmış olarak başlar",
+                Notes = new[] { "joker, 2. makaradan başlar", "3 tanesi özelliği açar" },
+                Tints = "E1B34D D88C62 D89852 E8B14B D9545A EA7B5A 69A7EF C484EC 82D873 F3BC5D EBC45E E7B15B",
+                Rules = new[]
+                {
+                    "Çizgiler soldan sağa öder. Ana oyunda kovan patlayıp tahtaya 3 ile 7 arı saçabilir; arılar jokerdir.",
+                    "3 kovan 7 bedava dönüş verir. Bedava dönüşte konan her arı özellik bitene kadar yerinde kalır.",
+                    "Gelen her arı kovanı doldurur. Beşinci arıda kovandan 3 arı daha çıkar ve bir dönüş eklenir."
+                }
             }
         };
     }
