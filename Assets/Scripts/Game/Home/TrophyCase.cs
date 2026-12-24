@@ -15,7 +15,7 @@ namespace Okey.Game
         static Mesh cup, coin, stem, stand;
         Transform prizes;
         int shown = -1;
-        static CareerState S => CareerMode.State;
+        static CareerState S => CareerMode.HomeState;
 
         internal static TrophyCase Build(Transform p, CareerRunner runner)
         {

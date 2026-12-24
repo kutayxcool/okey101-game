@@ -315,7 +315,7 @@ namespace Okey.Core.Career
             }
             Please(who, a.Favour);
             if (a.Fame != 0) AddFame(a.Fame);
-            if (a.Minutes > 0) Data.minute = Math.Min(DayEnd, Data.minute + a.Minutes);
+            if (a.Minutes > 0) Spent(a.Minutes);
             d.ringing = false;
             d.knockAt = 0;
             d.answered++;

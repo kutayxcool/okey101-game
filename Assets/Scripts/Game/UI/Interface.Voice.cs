@@ -25,15 +25,18 @@ namespace Okey.Game
         {
             var v = app.View;
             int shown = 0;
+            if (voice.Company && voice.Sending) Pill(shown++, "Sen", voice.Level, "7CE6B8");
+            if (TownLife.On) foreach (int m in TownLife.Current.Friends) if (voice.TownLevel(m) is var loud and > .012f) Pill(shown++, TownLife.Current.NameOf(m), loud, "FFD27A");
             if (v?.chairs != null && voice.Company)
             {
-                if (voice.Sending) Pill(shown++, "Sen", voice.Level, "7CE6B8");
                 for (int s = 0; s < v.chairs.Length; s++)
                 {
                     float level = voice.LevelOf(s);
                     if (s != v.me && level > .012f) Pill(shown++, v.chairs[s].name, level, "FFD27A");
                 }
             }
+            // Kariyerde sol üst köşe gün ve para kartınındır.
+            if (voiceRoot) voiceRoot.anchoredPosition = new Vector2(16, CareerMode.Active && !CareerMode.AtTable ? -154 : -128);
             for (int i = shown; i < voicePills.Count; i++)
                 if (voicePills[i].Root && voicePills[i].Root.gameObject.activeSelf && Time.unscaledTime > voicePills[i].Until) voicePills[i].Root.gameObject.SetActive(false);
         }
@@ -76,9 +79,10 @@ namespace Okey.Game
             CloseVoiceCard();
             if (pauseCard) pauseCard.SetActive(false);
             var v = app.View;
-            int people = 0;
-            for (int s = 0; s < (v?.chairs?.Length ?? 0); s++) if (s != v.me && !v.chairs[s].bot && !string.IsNullOrEmpty(v.chairs[s].name)) people++;
-            float h = 420 + Mathf.Max(1, people) * 48, top = h / 2;
+            var people = new System.Collections.Generic.List<string>();
+            for (int s = 0; s < (v?.chairs?.Length ?? 0); s++) if (s != v.me && !v.chairs[s].bot && !string.IsNullOrEmpty(v.chairs[s].name)) people.Add(v.chairs[s].name);
+            if (TownLife.On) foreach (int m in TownLife.Current.Friends) if (!people.Contains(TownLife.Current.NameOf(m))) people.Add(TownLife.Current.NameOf(m));
+            float h = 420 + Mathf.Max(1, people.Count) * 48, top = h / 2;
             var c = Surface(overlay, 0, 0, 560, h, "0C100EF4", radius: 14, rimHex: HudRim, shadow: true, gradient: .04f);
             c.GetComponent<Image>().raycastTarget = true;
             voiceCard = c.gameObject;
@@ -111,17 +115,21 @@ namespace Okey.Game
             CreateSlider(c, "Konuşma Seviyesi", 0, top - 252, 480, 46, min: 0f, max: 1.5f, initial: prefs.voiceVolume, wholeNumbers: false,
                 formatValue: x => $"%{Mathf.RoundToInt(x * 100f)}", onChanged: x => prefs.voiceVolume = x, fillHex: Amber, bgHex: Walnut);
             float y = top - 306;
-            if (people == 0) Label(c, "Masada başka insan yok.", 0, y, 14, 500, HudText, 26);
-            for (int s = 0; s < (v?.chairs?.Length ?? 0); s++)
+            if (people.Count == 0) Label(c, TownLife.On ? "Mahallede başka kimse yok." : "Masada başka insan yok.", 0, y, 14, 500, HudText, 26);
+            foreach (string name in people)
             {
-                if (s == v.me || v.chairs[s].bot || string.IsNullOrEmpty(v.chairs[s].name)) continue;
-                string name = v.chairs[s].name;
                 bool quiet = app.Voice.Muted(name);
                 Action(c, quiet ? $"{name}: susturuldu" : $"{name}: duyuluyor", y, () => { app.Voice.Mute(name, !quiet); OpenVoiceCard(overlay); }, 0, 490,
                     quiet ? "5A2A26" : "1E4B42EE", 40, accentHex: quiet ? "FF9E94" : "7CE6B8", fontSize: 14);
                 y -= 48;
             }
-            Action(c, "← Geri", -top + 38, () => { prefs.Apply(true); CloseVoiceCard(); if (pauseCard) pauseCard.SetActive(true); }, 0, 240, Pine, 40, accentHex: Gold, fontSize: 15);
+            Action(c, "← Geri", -top + 38, () =>
+            {
+                prefs.Apply(true);
+                if (CareerMode.Active && !CareerMode.AtTable) { CloseTownVoice(); return; }
+                CloseVoiceCard();
+                if (pauseCard) pauseCard.SetActive(true);
+            }, 0, 240, Pine, 40, accentHex: Gold, fontSize: 15);
         }
 
         // Deneme çekimi: duraklatma menüsünü ses sayfasıyla açar.

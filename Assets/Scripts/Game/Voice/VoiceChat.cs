@@ -52,7 +52,12 @@ namespace Okey.Game
         }
 
         /// <summary>Masada benden başka bir insan var mı?</summary>
-        internal bool Company
+        internal bool Company => TableCompany || TownCompany;
+
+        /// <summary>Ortak mahallede, masa dışında ya da botlarla otururken yakında bir arkadaş var mı?</summary>
+        static bool TownCompany => TownLife.On && TownLife.Current.Near;
+
+        bool TableCompany
         {
             get
             {
@@ -96,6 +101,19 @@ namespace Okey.Game
                 sp.Place(here ? app.board.HeadWorld(s) : app.ui != null && app.ui.Camera ? app.ui.Camera.transform.position : Vector3.zero, here, Prefs.voiceVolume);
                 if (!app.link) { Destroy(sp.gameObject); speakers[s] = null; }
             }
+            if (town.Count == 0) return;
+            if (!TownLife.On)
+            {
+                foreach (var sp in town.Values) Destroy(sp.gameObject);
+                town.Clear();
+                return;
+            }
+            foreach (var (m, sp) in town)
+            {
+                var who = TownLife.Current.Person(m);
+                bool seen = who is { Shown: true };
+                sp.Place(seen ? who.Mouth : TownLife.Current.Spot(m), true, Prefs.voiceVolume);
+            }
         }
 
         void OnDisable() => Close();
@@ -135,7 +153,7 @@ namespace Okey.Game
             Level = Mathf.Lerp(Level, Mathf.Clamp01(gate.Level * 5), .5f);
             if (mode == Open) talk &= speech;
             if (talk) tail = 5; else if (tail > 0) tail--;            // tuş bırakılınca son hece yutulmaz
-            if (tail > 0 && !Testing) { Sending = true; app.link.VoiceRpc(seq++, VoiceCodec.Encode(frame, ref index)); }
+            if (tail > 0 && !Testing) { Sending = true; Out(seq++, VoiceCodec.Encode(frame, ref index)); }
             else Hush();
         }
 
@@ -143,7 +161,14 @@ namespace Okey.Game
         {
             if (!Sending) return;
             Sending = false;
-            if (app.link) for (int i = 0; i < 2; i++) app.link.VoiceRpc(seq, Array.Empty<byte>()); // söz bitti
+            for (int i = 0; i < 2; i++) Out(seq, Array.Empty<byte>()); // söz bitti
+        }
+
+        // Masada arkadaş varsa masanın, yoksa mahallenin hattı kullanılır.
+        void Out(byte number, byte[] data)
+        {
+            if (TableCompany || !TownLife.On) { if (app.link) app.link.VoiceRpc(number, data); }
+            else TownLife.Current.Speak(number, data);
         }
 
         bool OpenMic()
@@ -188,11 +213,25 @@ namespace Okey.Game
                 }
                 testAt += VoiceCodec.Frame / (double)VoiceCodec.Rate;
                 Sending = true;
-                app.link.VoiceRpc(seq++, VoiceCodec.Encode(frame, ref index));
+                Out(seq++, VoiceCodec.Encode(frame, ref index));
             }
         }
 
         // ---------- Gelen ses ----------
+
+        readonly Dictionary<int, VoiceSpeaker> town = new();       // mahalledeki arkadaşların sesi, üye sırasıyla
+
+        internal float TownLevel(int member) => town.TryGetValue(member, out var sp) ? sp.Level : 0;
+
+        internal void HearTown(int member, int number, byte[] data)
+        {
+            if (Prefs.voiceMode == Off && !test || Muted(TownLife.Current.NameOf(member))) return;
+            if (data.Length == 0) { if (town.TryGetValue(member, out var done)) done.Buffer.Finish(); return; }
+            if (data.Length != VoiceCodec.Packed || !VoiceCodec.Decode(data, heard)) return;
+            if (test && ++framesIn % 50 == 0) Debug.Log($"OKEY mahalle ses üye={member} kare={framesIn}");
+            if (!town.TryGetValue(member, out var sp)) town[member] = sp = VoiceSpeaker.Create(transform, 100 + member);
+            sp.Buffer.Push(number, heard);
+        }
 
         internal void Hear(int seat, int number, byte[] data)
         {

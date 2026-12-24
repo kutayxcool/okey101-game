@@ -1342,18 +1342,7 @@ namespace Okey.Game
             NoteLabel(card, "Oyuncu adı:", -186, 178, 22, 180, NotebookInk, 34, FontStyle.Bold, TextAnchor.MiddleLeft);
             var name = NoteField(prefs.name, 178, 360, 96, height: 48);
 
-            bool SaveName()
-            {
-                string n = name.text.Trim();
-                if (n.Length == 0 || n.Any(c => c == '<' || c == '>' || char.IsControl(c)) ||
-                    n.StartsWith("Bot · ", StringComparison.OrdinalIgnoreCase))
-                { Toast("Geçerli bir ad yazın."); return false; }
-                prefs.name = n;
-                prefs.Apply(true);
-                return true;
-            }
-
-            NoteButton(card, "◆   Masa Kur (Oyunu Seç)", 96, () => { if (SaveName()) GameChoice(true); },
+            NoteButton(card, "◆   Masa Kur (Oyunu Seç)", 96, () => { if (SaveName(name.text)) GameChoice(true); },
                 x: 0, w: 500, h: 58, inkHex: NotebookGreen, fontSize: 26, stamped: true, rimHex: "175C3699");
 
             NoteRule(card, 32, 540, "A8231B44");
@@ -1367,7 +1356,7 @@ namespace Okey.Game
                 string n = RelayConnector.NormalizeCode(t);
                 if (n != t) code.SetTextWithoutNotify(n);
             });
-            NoteButton(card, "❂   Masaya Katıl", -174, () => { if (SaveName()) app.ConnectOnline(false, code.text); },
+            NoteButton(card, "❂   Masaya Katıl", -174, () => { if (SaveName(name.text)) app.ConnectOnline(false, code.text); },
                 x: 0, w: 500, h: 58, inkHex: NotebookDeep, fontSize: 26, stamped: true, rimHex: "1B335C99");
         }
 
@@ -2081,16 +2070,7 @@ namespace Okey.Game
             if (invitingFriendsInLobby) return;
             NotebookPanel("Bekleme Odası", null, () => { invitingFriendsInLobby = false; app.Leave(); });
             string addresses = prefs.address;
-            if (app.Host)
-            {
-                try
-                {
-                    addresses = string.Join("    ", Dns.GetHostAddresses(Dns.GetHostName())
-                        .Where(a => a.AddressFamily == AddressFamily.InterNetwork).Select(a => a.ToString())
-                        .DefaultIfEmpty("127.0.0.1"));
-                }
-                catch (SocketException) { addresses = "127.0.0.1"; }
-            }
+            if (app.Host) addresses = LocalAddresses();
             if (app.Online && !string.IsNullOrEmpty(app.TableCode))
             {
                 NoteLabel(card, "ODA KODU:", -210, 260, 18, 126, NotebookMuted, 34, FontStyle.Bold, TextAnchor.MiddleLeft);
@@ -2278,9 +2258,10 @@ namespace Okey.Game
             resumeButton.onClick.AddListener(Lock);
             resume = overlay.gameObject;
 
-            var menuCard = Surface(overlay, 0, 0, 356, CareerMode.AtTable ? 454 : 482, "120C09F5", radius: 16, rimHex: "E9C47E55", shadow: true, gradient: .08f);
+            bool talk = !CareerMode.AtTable || CareerMode.Shared; // tek başına kariyer masasında konuşacak kimse yok
+            float mh = CareerMode.AtTable ? talk ? 252f : 227f : 241f;
+            var menuCard = Surface(overlay, 0, 0, 356, mh * 2, "120C09F5", radius: 16, rimHex: "E9C47E55", shadow: true, gradient: .08f);
             menuCard.GetComponent<Image>().raycastTarget = true;
-            float mh = CareerMode.AtTable ? 227f : 241f;
             Surface(menuCard, 0, mh - 12f, 96, 3, Gold, radius: 2, rimHex: null, gradient: 0f);
             Label(menuCard, "OYUN MENÜSÜ", 0, mh - 42f, 22, 320, Cream, 32, FontStyle.Bold);
             pauseModeLabel = Label(menuCard, "", 0, mh - 70f, 12, 320, HudAccent, 22);
@@ -2301,8 +2282,8 @@ namespace Okey.Game
             }, 0, 276, Walnut, 40, accentHex: SoftGold, fontSize: 15);
             Action(menuCard, "Nasıl Oynanır?", mh - 270f, () => OpenBooklet(app.View?.game ?? 0, true), 0, 276, "1E4B42EE", 40, accentHex: SoftGold, fontSize: 15);
             Action(menuCard, "Radyo (Y)", mh - 318f, OpenRadioFromPause, 0, 276, Amber, 40, accentHex: SoftGold, fontSize: 15);
-            if (!CareerMode.AtTable) Action(menuCard, "Sesli Konuşma", mh - 366f, () => OpenVoiceCard(overlay), 0, 276, "2C3F5AEE", 40, accentHex: SoftGold, fontSize: 15);
-            Action(menuCard, CareerMode.AtTable ? "Masadan Kalk" : "Ana Menü / Ayrıl", mh - (CareerMode.AtTable ? 372f : 420f), () => app.Leave(), 0, 276, Crimson, 40, accentHex: "FF9E94", fontSize: 15);
+            if (talk) Action(menuCard, "Sesli Konuşma", mh - 366f, () => OpenVoiceCard(overlay), 0, 276, "2C3F5AEE", 40, accentHex: SoftGold, fontSize: 15);
+            Action(menuCard, CareerMode.AtTable ? "Masadan Kalk" : "Ana Menü / Ayrıl", mh - (talk ? 420f : 372f), () => app.Leave(), 0, 276, Crimson, 40, accentHex: "FF9E94", fontSize: 15);
             if (CareerMode.AtTable)
                 Label(menuCard, CareerMode.InSalon ? "El bitmeden kalkarsan koyduğun bahis masada kalır." : "Maç bitmeden kalkarsan bahsin masada kalır.", 0, -mh + 22f, 11, 320, "FF9E94", 20);
             pauseCard = menuCard.gameObject;

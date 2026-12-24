@@ -88,6 +88,7 @@ namespace Okey.Game
                 CareerLine(card, $"En iyi puanın {CareerMode.Best:N0}", row - 48, 22, 560, NotebookDeep, FontStyle.Bold, x: 0);
                 CareerLine(card, "Zor oynayışta haftalık borç 25, 40, 60 ve 100 bin", row - 78, 20, 560, NotebookMuted, x: 0);
             }
+            NoteButton(card, "Arkadaşlarla: Ortak Mahalle", -276, TownPage, w: 440, h: 50, inkHex: NotebookDeep, fontSize: 23, stamped: true, rimHex: "1B335C99");
         }
 
         internal void EnterCareer(bool fresh, int level = 0)
@@ -99,6 +100,17 @@ namespace Okey.Game
 
         void RestartCareer(int level)
         {
+            if (TownLife.On)
+            {
+                // Mahalle sürer, içinde sıfırdan başlanır.
+                TownLife.Current.StartOver();
+                CareerMode.End();
+                HouseMode.Exit();
+                EnterHouse();
+                CareerMode.BeginTown(this, TownLife.Current, true);
+                TownLife.Current.ShopsAgain();
+                return;
+            }
             CareerMode.End();
             HouseMode.Exit();
             EnterCareer(true, level);
@@ -134,6 +146,8 @@ namespace Okey.Game
             careerFade = shade.gameObject.AddComponent<CanvasGroup>();
             careerFadeText = NoteLabel(shade, "", 0, 0, 30, 900, Cream, 130, FontStyle.Bold);
             SetFade(0);
+            BuildTown();
+            shade.SetAsLastSibling();
             CareerOrder();
         }
 
@@ -239,7 +253,7 @@ namespace Okey.Game
 
         internal void CloseCareerPage()
         {
-            careerBook = careerCheat = false;
+            careerBook = careerCheat = townOpen = false;
             if (!careerPage) return;
             careerPage.gameObject.SetActive(false);
             UnityEngine.Object.Destroy(careerPage.gameObject);
@@ -267,7 +281,7 @@ namespace Okey.Game
                 "Bir masaya bakıp E'ye bas. Gece yatağında F ile uyu.",
                 "T ile telefonunu aç: bankadan borcunu öde, taksi çağır, ara.",
                 "H ile bulunduğun yerden doğruca eve dön; uzaktaysan yol parası kesilir.",
-                "Paran olunca salondaki katalogdan evini onar, döşe."
+                TownLife.On ? "Y ile arkadaşlarını gör: para gönder, masasına katıl, evine git." : "Paran olunca salondaki katalogdan evini onar, döşe."
             };
             for (int i = 0; i < lines.Length; i++)
                 CareerLine(p, lines[i], 150 - i * 34, 23, 520, style: i < 3 ? FontStyle.Bold : FontStyle.Normal);
@@ -304,6 +318,8 @@ namespace Okey.Game
         {
             var s = CareerMode.State;
             var spot = careerRunner.Tables[table];
+            if (TownLife.On && TownLife.Current.At(s.Place, spot.At) is { } theirs) { TownJoin(theirs); return; }
+            bool friends = TownLife.On && !TownLife.Current.Lost && spot.Regular < 0 && TownLife.Current.Friends.Any();
             int game = choice >= 0 ? choice : spot.Game, min = s.MinStakeAt(spot.Venue), asked = 0;
             if (RoomRules.IsCasinoGame(game)) { CareerCasinoPanel(table); return; }
             // Müdavim kendi oyununu ister; boş masada eğlence oyunlarından biri de açılabilir.
@@ -339,7 +355,7 @@ namespace Okey.Game
             int skill = s.OpponentSkill(game, spot.Regular, rematch);
             CareerLine(p, skill < 0 ? stakes[0] : $"{stakes[0]}  ·  rakip: {CareerState.SkillNames[skill].ToLower(Turkish)}", y, 23, 540, NotebookDeep, FontStyle.Bold);
             CareerLine(p, stakes[1], y - 32, 22, 540);
-            CareerLine(p, $"Saat {s.Clock}, yaklaşık {CareerTime(s.TableMinutes(game))} sürer", y - 64, 22, 520, NotebookGreen);
+            CareerLine(p, s.InTown ? $"Saat {s.Clock}, sen oynarken de işler" : $"Saat {s.Clock}, yaklaşık {CareerTime(s.TableMinutes(game))} sürer", y - 64, 22, 520, NotebookGreen);
             if (!ok)
             {
                 CareerLine(p, why, y - 128, 23, 520, NotebookRed, FontStyle.Bold);
@@ -352,13 +368,21 @@ namespace Okey.Game
                 : game == RoomRules.Tombala && s.TombalaNight ? $"Tombala gecesi: kazanana bahsi kadar ek ödül, en çok {Cash(CareerState.NightMost)}."
                 : $"Maç bitmeden kalkarsan bahsin masada kalır, ünün {CareerState.FleePenalty} düşer.", y - 176, 19, 520, NotebookMuted);
             float foot = (regular ? -194 : -142) - grow;
-            Action(p, RoomRules.IsSportGame(game) ? "Oyna" : "Masaya Otur", foot, () =>
+            // Mutfak masasında yalnız oturulmaz.
+            if (spot.Venue != CareerVenue.Ev) Action(p, RoomRules.IsSportGame(game) ? "Oyna" : "Masaya Otur", foot, () =>
             {
                 int stake = app.casinoChip;
                 CloseCareerPage();
                 careerRunner.Sit(table, stake, game);
-            }, x: 130, w: 210, bg: Pine, h: 44, fontSize: 18);
-            Action(p, "Vazgeç", foot, CloseCareerPage, x: -96, w: 170, bg: Crimson, h: 44, fontSize: 17);
+            }, x: friends ? 14 : 130, w: friends ? 170 : 210, bg: Pine, h: 44, fontSize: friends ? 17 : 18);
+            if (friends)
+                Action(p, "Arkadaşlarla", foot, () =>
+                {
+                    int stake = app.casinoChip;
+                    CloseCareerPage();
+                    careerRunner.HostTable(table, stake, game);
+                }, x: 198, w: 186, bg: "B8893E", h: 44, fontSize: 17);
+            Action(p, "Vazgeç", foot, CloseCareerPage, x: friends ? -156 : -96, w: friends ? 150 : 170, bg: Crimson, h: 44, fontSize: 17);
         }
 
         static readonly System.Globalization.CultureInfo Turkish = new("tr-TR");
@@ -596,8 +620,14 @@ namespace Okey.Game
                 Action(careerBar, careerRunner.BoutExit, 0, () => app.Leave(), x: 300, w: 180, bg: Pine, h: 36, accentHex: null, fontSize: 15);
                 yield break;
             }
+            // Arkadaşlarla kurulan masada bahis aynı kalır, yeni maçı masayı kuran başlatır.
+            if (careerRunner.Shared)
+            {
+                Label(careerBar, app.Host ? $"Bahis aynı: {Cash(s.Data.lastStake)}" : "Yeni maçı masayı kuran başlatır.", -190, -20, 15, 440, HudText, 40, FontStyle.Bold);
+                if (app.Host && again && s.Money >= s.Data.lastStake) Action(careerBar, "Bir Maç Daha", -20, () => app.NewMatch(s.Data.lastStake), x: 144, w: 180, bg: Pine, h: 42, accentHex: null, fontSize: 16);
+            }
             // Yeni maçın bahsi burada değişir; masadan kalkmaya gerek yok.
-            if (again)
+            else if (again)
             {
                 app.casinoChip = Mathf.Clamp(s.Data.lastStake, min, max);
                 AmountPicker(careerBar, -186, -20, 460, min, max, "Bahis", max < s.Money ? "masa sınırı" : "cebin", Cash);

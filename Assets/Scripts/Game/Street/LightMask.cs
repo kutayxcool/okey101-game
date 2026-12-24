@@ -32,6 +32,14 @@ namespace Okey.Game
             light.GetUniversalAdditionalLightData().renderingLayers = bits;
         }
 
+        /// <summary>Birden çok yerin lambasından ışık alan nesnenin (gezen arkadaş) çizim katmanları.</summary>
+        internal static uint Both(params int[] many)
+        {
+            uint bits = 0;
+            foreach (int layer in many) bits |= Bit(layer);
+            return bits;
+        }
+
         internal static void Layer(this GameObject g, int layer)
         {
             g.layer = layer;

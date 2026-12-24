@@ -34,7 +34,7 @@ namespace Okey.Core.Career
         public bool Order(int id, out string reason)
         {
             if (!CanOrder(id, out reason) || !Buy(id, out reason)) return false;
-            Data.minute += DeliveryMinutes(id);
+            Spent(DeliveryMinutes(id));
             return true;
         }
 

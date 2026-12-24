@@ -68,6 +68,10 @@ namespace Okey.Game
         {
             get
             {
+                // Deneme: aynı bilgisayardaki iki oyun ayrı kişi sayılsın.
+                var args = Environment.GetCommandLineArgs();
+                int at = Array.IndexOf(args, "-okeyKey");
+                if (at >= 0 && at + 1 < args.Length) return args[at + 1];
                 string key = PlayerPrefs.GetString("koltukAnahtari", "");
                 if (key.Length == 32) return key;
                 PlayerPrefs.SetString("koltukAnahtari", key = Guid.NewGuid().ToString("N"));

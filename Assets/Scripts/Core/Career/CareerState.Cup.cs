@@ -45,7 +45,7 @@ namespace Okey.Core.Career
             Data.pendingStake = CupToken;
             Data.pendingGame = v.Cup.game;
             Data.lastStake = CupToken;
-            Data.minute = Math.Min(DayEnd, Data.minute + CupMinutes(v.Cup.game));
+            Spent(CupMinutes(v.Cup.game));
             Data.games++;
             return true;
         }

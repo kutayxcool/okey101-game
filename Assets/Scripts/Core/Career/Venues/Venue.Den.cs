@@ -141,6 +141,7 @@ namespace Okey.Core.Career
             long rest = win + D.till;
             D.till = 0;
             S.Note("Nakit");
+            Book(-Math.Min(S.Data.money, -rest));
             S.Data.money = Math.Max(0, S.Data.money + rest);
             S.Note("Gizli kat");
         }

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using Okey.Core;
 using Okey.Core.Career;
@@ -39,7 +40,7 @@ namespace Okey.Game
                 venueCard = Surface(careerRoot, 0, 0, 262, 206, HudGlass, radius: 12, rimHex: HudRim, gradient: .04f);
                 venueCard.SetSiblingIndex(careerCard.GetSiblingIndex() + 1);
                 venueCard.anchorMin = venueCard.anchorMax = venueCard.pivot = new Vector2(0, 1);
-                venueCard.anchoredPosition = new Vector2(14, -150);
+                venueCard.anchoredPosition = new Vector2(14, TownLife.On ? -182 : -150);
                 Surface(venueCard, -127, 45, 3, 90, HudAccent, radius: 1, rimHex: null, gradient: 0f);
                 Text Line(float y, int size, string color, float h, FontStyle style = FontStyle.Normal)
                 {
@@ -112,17 +113,24 @@ namespace Okey.Game
 
         // ---------- Satın alma ----------
 
-        internal void VenueBuyPanel(VenueKind kind, int shop, int title = -1)
+        internal void VenueBuyPanel(VenueKind kind, int shop, int title = -1, int[] partners = null)
         {
             var s = CareerMode.State;
             var spec = VenueSpec.All[(int)kind];
             var place = spec.Shops[shop];
-            bool ok = s.CanBuyVenue(kind, out var why);
-            var p = CareerPaper(720, 640, "Satılık: " + place.Name, CloseCareerPage);
-            CareerLine(p, place.Note, 200, 22, 600, NotebookInk, FontStyle.Italic);
-            float y = 156;
+            // Ortak mahallede dükkân bir, iki ya da üç arkadaşla birlikte alınabilir; bedel eşit bölünür.
+            partners ??= new int[0];
+            var friends = TownLife.On ? TownLife.Current.Friends.ToArray() : new int[0];
+            partners = partners.Where(friends.Contains).ToArray();
+            long cut = spec.Price / (partners.Length + 1), part = spec.Price - cut * partners.Length;
+            bool ok = partners.Length == 0 ? s.CanBuyVenue(kind, out var why) : s.CanShareVenue(kind, part, out why);
+            bool town = TownLife.On;
+            float more = town ? 10 : 0;
+            var p = CareerPaper(720, 640 + more, "Satılık: " + place.Name, CloseCareerPage);
+            CareerLine(p, place.Note, 200 + more / 2, 22, 600, NotebookInk, FontStyle.Italic);
+            float y = 156 + more / 2;
             void Row(string label, string value, string ink = NotebookDeep) { CareerRow(p, y, label, value, ink, 540); y -= 35; }
-            Row("Devir bedeli", Cash(spec.Price), s.Money >= spec.Price ? NotebookGreen : NotebookRed);
+            Row(partners.Length == 0 ? "Devir bedeli" : $"Devir bedeli {Cash(spec.Price)}, senin payın", Cash(part), s.Money >= part ? NotebookGreen : NotebookRed);
             bool house = kind == VenueKind.Kumarhane;
             Row(house ? "Haftalık faturalar (kira yok)" : "Haftalık kira ve faturalar", Cash(place.Rent + spec.Bills));
             Row(house ? "Oyun masası" : "Sığan masa", $"{place.Tables}, {kind switch { VenueKind.Kahvehane => "bahçe ve terasla", VenueKind.Kumarhane => "VIP salon ve asma katla", _ => "yan dükkân ve üst katla" }} {place.Tables + spec.Grow[0].tables + spec.Grow[1].tables}");
@@ -132,13 +140,33 @@ namespace Okey.Game
             for (int i = 0; i < spec.Titles.Length; i++)
             {
                 int pick = i;
-                Action(p, spec.Titles[i], y, () => VenueBuyPanel(kind, shop, pick), x: 20, w: 480, bg: title == i ? "B8893E" : Walnut, h: 40, fontSize: 18);
-                y -= 47;
+                // Ortak mahallede altta arkadaşlara yer kalsın diye adlar yan yana durur.
+                if (town) Action(p, spec.Titles[i], y, () => VenueBuyPanel(kind, shop, pick, partners), x: 20 + (i - 1) * 204, w: 198, bg: title == i ? "B8893E" : Walnut, h: 40, fontSize: 14);
+                else Action(p, spec.Titles[i], y - i * 47, () => VenueBuyPanel(kind, shop, pick, partners), x: 20, w: 480, bg: title == i ? "B8893E" : Walnut, h: 40, fontSize: 18);
             }
-            CareerLine(p, !ok ? why : title < 0 ? "Tabelaya yazılacak adı seç." : house ? "Mühür sökülür, ilk ruhsat hazır. Altı masa ve on dört makine içeride." : "Kepenk kapalı devredilir. Birkaç masa ve biraz mal içeride.", y - 4, 19, 580, ok ? NotebookMuted : NotebookRed, ok ? FontStyle.Normal : FontStyle.Bold);
+            y -= town ? 47 : 47 * spec.Titles.Length;
+            if (town)
+            {
+                CareerLine(p, friends.Length == 0 ? "Mahallede arkadaşın varken ortak da olabilirsiniz." : "Ortağın kim olsun? Seçmezsen yalnız alırsın.", y - 2, 19, 600, NotebookDeep, FontStyle.Bold);
+                y -= 40;
+                for (int i = 0; i < friends.Length; i++)
+                {
+                    int who = friends[i];
+                    bool on = partners.Contains(who);
+                    Action(p, (on ? "✓  " : "") + TownLife.Current.NameOf(who), y, () => VenueBuyPanel(kind, shop, title, on ? partners.Where(x => x != who).ToArray() : partners.Append(who).ToArray()),
+                        x: 20 + (i - (friends.Length - 1) * .5f) * 196, w: 186, bg: on ? Pine : "6B5138", h: 38, fontSize: 17);
+                }
+                y -= 42;
+            }
+            CareerLine(p, !ok ? why : title < 0 ? "Tabelaya yazılacak adı seç." : partners.Length > 0 ? $"Ortakların {Cash(cut)} yatırınca mekân sizin, kazanç eşit bölünür." : house ? "Mühür sökülür, ilk ruhsat hazır. Altı masa ve on dört makine içeride." : "Kepenk kapalı devredilir. Birkaç masa ve biraz mal içeride.", y - 4, 19, 580, ok ? NotebookMuted : NotebookRed, ok ? FontStyle.Normal : FontStyle.Bold);
             if (ok && title >= 0)
-                Action(p, "Satın Al", -238, () => { CloseCareerPage(); careerRunner.Venues.Buy(kind, shop, title); }, x: 130, w: 210, bg: Pine, h: 44, fontSize: 18);
-            Action(p, ok && title >= 0 ? "Vazgeç" : "Kapat", -238, CloseCareerPage, x: ok && title >= 0 ? -96 : 20, w: 170, bg: Crimson, h: 44, fontSize: 17);
+                Action(p, partners.Length > 0 ? "Teklif Et" : "Satın Al", -238 - more / 2, () =>
+                {
+                    CloseCareerPage();
+                    if (partners.Length == 0) careerRunner.Venues.Buy(kind, shop, title);
+                    else Toast(TownLife.Current.Propose(kind, shop, title, partners, out var no) ? "Teklifin gitti. Payın kenara ayrıldı, cevaplar gelince mekân alınır." : no);
+                }, x: 130, w: 210, bg: Pine, h: 44, fontSize: 18);
+            Action(p, ok && title >= 0 ? "Vazgeç" : "Kapat", -238 - more / 2, CloseCareerPage, x: ok && title >= 0 ? -96 : 20, w: 170, bg: Crimson, h: 44, fontSize: 17);
         }
 
         // ---------- Kendi masanda oyun ----------

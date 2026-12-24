@@ -253,6 +253,7 @@ namespace Okey.Core.Career
                 {
                     S.Note("Nakit");
                     S.Data.money += t.amount;
+                    Book(t.amount);
                     S.Note("Veresiye");
                     book.notes.Add($"{t.who} veresiyesini ödedi: {t.amount:N0}.");
                 }

@@ -18,7 +18,8 @@ namespace Okey.Game
         readonly Dictionary<int, Transform> built = new();
         readonly Dictionary<CareerPlace, Transform> cars = new();
         readonly HashSet<int> shown = new();
-        CareerState S => CareerMode.State;
+        // Misafirlikte evin eşyası, döşemesi ve kupaları ev sahibinindir.
+        static CareerState S => CareerMode.HomeState;
 
         /// <summary>Kedinin uyuduğu yerin yüksekliği: eski kanepede çamaşır yığınının üstü.</summary>
         internal float SofaTop => S.Owns(CareerGoods.Sofa) ? .50f : .61f;
@@ -37,7 +38,41 @@ namespace Okey.Game
             Phone(Decor.Anchor(HomePieces.Phone));
             cups = TrophyCase.Build(Decor.Anchor(HomePieces.Trophies), owner);
             Park(CareerPlace.Home, HouseMode.Root.Find("Mahalle"));
+            if (CareerMode.InTown) GameTable();
             Refresh();
+        }
+
+        // ---------- Evde oyun masası ----------
+
+        static readonly Vector3 Play = new(2.78f, 0, -1.5f); // mutfağın ortası
+        readonly List<GameObject> pushed = new();
+
+        // Ortak mahallede mutfak masasında arkadaşlarla oynanır: oyun masası mutfağın ortasına kurulur, eşya kenara çekilir.
+        void GameTable()
+        {
+            var hit = Root(Decor.Anchor(HomePieces.Dining), "Oyun kur", new(0, .84f, 0)).gameObject.AddComponent<BoxCollider>();
+            hit.isTrigger = true;
+            hit.size = new(1.0f, .34f, .8f);
+            int index = runner.Place(new CareerTable
+            {
+                Game = Okey.Core.RoomRules.Okey, Venue = CareerVenue.Ev, Spot = hit.transform, At = Play, Yaw = 0, Clear = seated =>
+                {
+                    foreach (var g in pushed) if (g) g.SetActive(true);
+                    pushed.Clear();
+                    if (!seated) return;
+                    foreach (var body in Decor.Bodies)
+                    {
+                        var at = HouseMode.Root.InverseTransformPoint(body.transform.position) - Play;
+                        if (!body.gameObject.activeSelf || Mathf.Abs(at.y) > 1.2f || new Vector2(at.x, at.z).magnitude > 1.95f) continue;
+                        pushed.Add(body.gameObject);
+                        body.gameObject.SetActive(false);
+                    }
+                }
+            });
+            var act = hit.gameObject.AddComponent<HouseInteractable>();
+            act.DynamicPrompt = () => TownLife.On && TownLife.Current.At(CareerPlace.Home, Play) is { } open
+                ? $"{TownLife.Current.NameOf(open.owner)} seni {Okey.Core.RoomRules.GameNames[open.game]} masasına bekliyor" : "Arkadaşlarla oyun kur";
+            act.Use = () => { if (!runner.Busy) runner.Ui.HomeGames(index); };
         }
 
         // ---------- Eşyalar ----------
@@ -47,7 +82,7 @@ namespace Okey.Game
         {
             for (int id = 0; id < CareerGoods.All.Length; id++)
             {
-                bool own = S.Owns(id);
+                bool own = id == CareerGoods.Car ? CareerMode.State.OwnsCar : S.Owns(id);
                 if (own == shown.Contains(id) && !again) continue;
                 Apply(id, own);
                 if (own) shown.Add(id); else shown.Remove(id);
@@ -57,7 +92,7 @@ namespace Okey.Game
             if (tv) tv.Fit(set ? Decor.Carry(HomePieces.Tv, HomeKit.TvScreenAt) : (Vector3?)null, set ? HomeKit.TvSize : layout.TvScreenSize);
         }
 
-        internal bool Inside => S.Place == CareerPlace.Home && HomeDecor.Inside(HouseMode.Root.InverseTransformPoint(HouseMode.Eye.transform.position));
+        internal bool Inside => !CareerMode.Guest && CareerMode.State.Place == CareerPlace.Home && HomeDecor.Inside(HouseMode.Root.InverseTransformPoint(HouseMode.Eye.transform.position));
 
         /// <summary>Evin içindeyken düzenleme ekranını açar.</summary>
         internal DecorEditor Decorate()
@@ -108,6 +143,7 @@ namespace Okey.Game
 
         internal void Stroked(bool dog)
         {
+            if (CareerMode.Guest) { runner.Ui.Toast(dog ? "Köpek kuyruğunu salladı." : "Kedi mırıldandı."); return; }
             if (S.StrokePet() == 0) return;
             runner.MoneyChanged();
             runner.Ui.Toast((dog ? "Köpek" : "Kedi") + " bugün ilk kez sevildi: +1 ün.");
@@ -153,7 +189,8 @@ namespace Okey.Game
             hit.isTrigger = true;
             var act = hit.gameObject.AddComponent<HouseInteractable>();
             act.Prompt = "Katalogdan sipariş ver";
-            act.Use = () => { if (!runner.Busy) runner.Ui.CareerCatalog(0); };
+            act.DynamicPrompt = () => CareerMode.Guest ? "Arkadaşının kataloğu" : act.Prompt;
+            act.Use = () => { if (!runner.Busy && !CareerMode.Guest) runner.Ui.CareerCatalog(0); };
         }
 
         // ---------- Araba ----------
@@ -174,7 +211,7 @@ namespace Okey.Game
             var act = car.gameObject.AddComponent<HouseInteractable>();
             act.Prompt = "Arabana bin";
             act.Use = CareerMode.OpenBus;
-            spot.gameObject.SetActive(S.OwnsCar);
+            spot.gameObject.SetActive(CareerMode.State.OwnsCar);
             cars[place] = spot;
         }
     }

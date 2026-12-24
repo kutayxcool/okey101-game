@@ -9,6 +9,9 @@ namespace Okey.Game
     {
         public static HouseInteraction Instance { get; private set; }
         public bool Busy { get; private set; }
+        internal bool Lying => Busy && lying;
+        /// <summary>Oturmadan önce durulan zemin (dünya uzayında).</summary>
+        internal Vector3 Floor => standingPosition-Vector3.up*1.62f;
         /// <summary>Düzenleme sürerken bakılan yerlere dokunulmaz.</summary>
         internal static bool Idle;
         HouseWalker walker;
@@ -122,7 +125,7 @@ namespace Okey.Game
                 // Kariyerde yatakta F ile sabaha kadar uyunur.
                 bool canSleep=lying && CareerMode.Active;
                 HouseHud.SetPrompt((reach ? "[E] "+reach.CurrentPrompt+"   ·   [Boşluk] Kalk"
-                    : canSleep ? "[F] Sabaha kadar uyu   ·   "+SeatedPrompt : SeatedPrompt)+Zap("   ·   "));
+                    : canSleep ? (TownLife.On && TownLife.Current.InBed ? "[F] Uyanık kal" : "[F] Sabaha kadar uyu")+"   ·   "+SeatedPrompt : SeatedPrompt)+Zap("   ·   "));
                 if (canSleep && keys!=null && keys.fKey.wasPressedThisFrame)
                 {
                     CareerMode.Sleep();

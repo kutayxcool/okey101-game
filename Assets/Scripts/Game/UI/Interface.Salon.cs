@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Okey.Core;
 using Okey.Core.Career;
 using UnityEngine;
@@ -22,6 +23,7 @@ namespace Okey.Game
         {
             var s = CareerMode.State;
             var spot = careerRunner.Tables[table];
+            bool friends = TownLife.On && !TownLife.Current.Lost && spot.Regular < 0 && TownLife.Current.Friends.Any();
             int game = spot.Game, asked = 0, min = s.CasinoMinimum(game, spot.Venue);
             bool regular = spot.Regular >= 0, rematch = regular && s.WantsRematch(spot.Regular, out asked);
             bool ok = s.CanJoin(game, spot.Venue, out var why);
@@ -47,8 +49,9 @@ namespace Okey.Game
             }
             CareerLine(p, $"El bitmeden kalkarsan koyduğun bahis masada kalır, ünün {CareerState.FleePenalty} düşer.", y - 106, 19, 520, NotebookMuted);
             float foot = regular ? -170 : -132;
-            Action(p, "Masaya Otur", foot, () => { CloseCareerPage(); careerRunner.Sit(table, 0); }, x: 130, w: 210, bg: Pine, h: 44, fontSize: 18);
-            Action(p, "Vazgeç", foot, CloseCareerPage, x: -96, w: 170, bg: Crimson, h: 44, fontSize: 17);
+            Action(p, "Masaya Otur", foot, () => { CloseCareerPage(); careerRunner.Sit(table, 0); }, x: friends ? 14 : 130, w: friends ? 170 : 210, bg: Pine, h: 44, fontSize: friends ? 17 : 18);
+            if (friends) Action(p, "Arkadaşlarla", foot, () => { CloseCareerPage(); careerRunner.HostTable(table, 0, game); }, x: 198, w: 186, bg: "B8893E", h: 44, fontSize: 17);
+            Action(p, "Vazgeç", foot, CloseCareerPage, x: friends ? -156 : -96, w: friends ? 150 : 170, bg: Crimson, h: 44, fontSize: 17);
         }
 
         // ---------- Tefeci ----------

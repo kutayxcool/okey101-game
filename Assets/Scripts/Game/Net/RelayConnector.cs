@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Unity.Netcode.Transports.UTP;
+using Unity.Networking.Transport.Relay;
 using Unity.Services.Authentication;
 using Unity.Services.Core;
 using Unity.Services.Relay;
@@ -52,6 +53,24 @@ namespace Okey.Game
             var ep = Endpoint(alloc.ServerEndpoints);
             transport.SetRelayServerData(ep.Host, (ushort)ep.Port, alloc.AllocationIdBytes, alloc.Key,
                 alloc.ConnectionData, alloc.HostConnectionData, true);
+        }
+
+        // Ortak mahalle masalardan ayrı bir hat kullanır (TownWire); kendi relay odası vardır.
+        internal static async Task<(RelayServerData data, string code)> TownHostAsync()
+        {
+            await EnsureSignedInAsync();
+            var alloc = await RelayService.Instance.CreateAllocationAsync(MaxRemotePlayers);
+            string code = await RelayService.Instance.GetJoinCodeAsync(alloc.AllocationId);
+            var ep = Endpoint(alloc.ServerEndpoints);
+            return (new RelayServerData(ep.Host, (ushort)ep.Port, alloc.AllocationIdBytes, alloc.ConnectionData, alloc.ConnectionData, alloc.Key, true), NormalizeCode(code));
+        }
+
+        internal static async Task<RelayServerData> TownJoinAsync(string code)
+        {
+            await EnsureSignedInAsync();
+            var alloc = await RelayService.Instance.JoinAllocationAsync(code);
+            var ep = Endpoint(alloc.ServerEndpoints);
+            return new RelayServerData(ep.Host, (ushort)ep.Port, alloc.AllocationIdBytes, alloc.ConnectionData, alloc.HostConnectionData, alloc.Key, true);
         }
 
         static RelayServerEndpoint Endpoint(System.Collections.Generic.List<RelayServerEndpoint> endpoints) =>

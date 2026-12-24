@@ -256,7 +256,7 @@ namespace Okey.Core.Career
             Data.money -= CabPrice;
             Note("Taksi");
             Do(Deed.Rides);
-            Data.minute = Math.Min(DayEnd, Data.minute + minutes);
+            Spent(minutes);
             Data.place = (int)to;
             return true;
         }

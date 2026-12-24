@@ -158,8 +158,8 @@ namespace Okey.Core.Career
                 Tell(VenueNews.Closed, null, 0, "Başında kimse kalmayınca kepenk indi.");
             }
             if (IsHouse) { HouseStep(dt); return; }
-            TroubleStep(dt);
-            if (D.kind == (int)VenueKind.Kahvehane) { MatchStep(); CupStep(); StarStep(); DenStep(dt); }
+            if (!Ghost) TroubleStep(dt);
+            if (D.kind == (int)VenueKind.Kahvehane && !Ghost) { MatchStep(); CupStep(); StarStep(); DenStep(dt); }
             if (D.open)
             {
                 if (luck.NextDouble() < Traffic * dt) Arrive();

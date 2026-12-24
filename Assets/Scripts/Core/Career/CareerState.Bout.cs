@@ -50,7 +50,7 @@ namespace Okey.Core.Career
             Data.pendingStake = stake;
             Data.pendingGame = BoutGame(b);
             if (b == Bout.Duel) Data.lastStake = stake;
-            Data.minute = Math.Min(DayEnd, Data.minute + BoutMinutes(b));
+            Spent(BoutMinutes(b));
             Data.games++;
             return true;
         }
@@ -86,7 +86,7 @@ namespace Okey.Core.Career
         {
             Data.money += Data.pendingStake;
             Data.pendingStake = 0;
-            Data.minute = Math.Max(RestedMinute, Data.minute - BoutMinutes(Bouting));
+            Unspent(BoutMinutes(Bouting));
             Data.games = Math.Max(0, Data.games - 1);
             Bouting = Bout.None;
         }

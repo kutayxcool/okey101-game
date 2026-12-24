@@ -103,6 +103,10 @@ namespace Okey.Core.Career
         public PostData post = new PostData();             // paket servis
         public List<ReviewData> reviews = new List<ReviewData>(); // en yenisi başta
         public int reviewDay = -1;                         // yorumun mesajla haber verildiği son gün
+        // Ortak mahalle: ortakların üye sırası ve adları, bölüşülmemiş ortak hesap, ortaklara dağıtılan toplam.
+        public List<int> partners = new List<int>();
+        public List<string> partnerNames = new List<string>();
+        public long common, sharedOut;
     }
 
     /// <summary>Bir turnuva: sekiz kişi, üç tur. Oyuncu katılırsa sırası 0'dır.</summary>

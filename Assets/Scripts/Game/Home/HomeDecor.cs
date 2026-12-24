@@ -43,7 +43,7 @@ namespace Okey.Game
         readonly List<(Transform part, int goods, bool when)> shown = new();
         readonly List<Transform> drapes = new(), rags = new();
         internal readonly List<DecorBody> Bodies = new();
-        static CareerState S => CareerMode.State;
+        static CareerState S => CareerMode.HomeState;
 
         internal static HomeDecor Create(Transform goods, HouseLayout layout)
         {
@@ -398,7 +398,7 @@ namespace Okey.Game
         internal static readonly DecorFace[] Skins = { DecorFace.Floor, DecorFace.Wall, DecorFace.Ceiling, DecorFace.Curtain };
         readonly HomeDecor home;
         internal HomeSite(HomeDecor home) => this.home = home;
-        static CareerState S => CareerMode.State;
+        static CareerState S => CareerMode.HomeState;
         internal override string Title => "Evin";
         internal override Transform Root => home.transform;
         internal override DecorPlan Plan => HomePieces.Plan;

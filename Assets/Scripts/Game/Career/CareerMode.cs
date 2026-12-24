@@ -26,12 +26,18 @@ namespace Okey.Game
         internal static bool Volatile; // görsel doğrulama çalıştırması oyuncunun kaydına dokunmaz
         internal static string Kept = ""; // denemenin kendi kaydı: çıkıp yeniden girmek bununla sınanır
         static CareerRunner runner;
+        static string slot;                // ortak mahallenin kaydı; tek kişilik kariyerde null
+        internal static bool InTown => slot != null;
+        /// <summary>Evin gösterdiği eşyanın sahibi: misafirlikte arkadaşın görünüşü, yoksa kendi kariyerimiz.</summary>
+        internal static CareerState HomeState { get => visited ?? State; set => visited = value; }
+        internal static bool Guest => visited != null;
+        static CareerState visited;
 
         // ---------- Kayıt ----------
 
-        internal static CareerState Peek()
+        internal static CareerState Peek(string from = SaveKey)
         {
-            string json = Volatile ? Kept : PlayerPrefs.GetString(SaveKey, "");
+            string json = Volatile ? Kept : PlayerPrefs.GetString(from, "");
             if (string.IsNullOrEmpty(json)) return null;
             try
             {
@@ -54,8 +60,9 @@ namespace Okey.Game
         internal static void Save()
         {
             if (State == null || Volatile || Application.isBatchMode) return;
-            if (State.Data.bestScore > PlayerPrefs.GetInt(BestKey, 0)) PlayerPrefs.SetInt(BestKey, State.Data.bestScore);
-            PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(State.Data));
+            // Mahalledeki kariyerin kaydı ayrıdır; en yüksek puan tek başına oynanandan sayılır.
+            if (slot == null && State.Data.bestScore > PlayerPrefs.GetInt(BestKey, 0)) PlayerPrefs.SetInt(BestKey, State.Data.bestScore);
+            PlayerPrefs.SetString(slot ?? SaveKey, JsonUtility.ToJson(State.Data));
             PlayerPrefs.Save();
         }
 
@@ -65,8 +72,24 @@ namespace Okey.Game
         internal static void Begin(Interface ui, bool fresh, int level = 0)
         {
             State = (fresh ? null : Peek()) ?? CareerState.New(level);
+            Run(ui, null);
+        }
+
+        /// <summary>Ortak mahallede kendi kariyerimiz: kayıt mahalleye özeldir, gün ve saat kurucudan gelir.</summary>
+        internal static void BeginTown(Interface ui, TownLife town, bool again)
+        {
+            slot = "okey_ortak_" + town.Id;
+            var saved = again ? null : Peek(slot);
+            bool fresh = saved == null || saved.Phase == CareerPhase.Lost;
+            State = fresh ? CareerState.New(0) : saved;
+            int missed = State.EnterTown(town.Day, town.Minute, fresh);
+            Run(ui, missed > 0 ? $"Sen yokken {missed} gün geçti; {Interface.Cash((long)State.DailyIncome * missed)} harçlığın birikti." : null);
+        }
+
+        static void Run(Interface ui, string note)
+        {
+            visited = null;
             runner = HouseMode.Root.gameObject.AddComponent<CareerRunner>();
-            string note = null;
             if (State.Seated)
             {
                 // Oyun masadayken kapanmış: bahis masada kaldı.
@@ -83,11 +106,19 @@ namespace Okey.Game
             Save();
             runner.Close();
             runner = null;
+            slot = null;
+            visited = null;
         }
 
         // ---------- Dışarıdan çağrılanlar ----------
 
-        internal static void Sleep() => runner?.Night(true);
+        internal static void Sleep()
+        {
+            if (!runner) return;
+            // Ortak mahallede yatağa girilir; herkes yatınca sabah olur.
+            if (TownLife.On) { if (!runner.Busy) TownLife.Current.Bed(!TownLife.Current.InBed); }
+            else runner.Night(true);
+        }
 
         internal static void OpenBus()
         {
@@ -105,6 +136,16 @@ namespace Okey.Game
             // Dama ve zar/tahta masaları oyuncunun getirdiği parayla açılır; onlara dokunulmaz.
             if (!v.IsParlor && !v.IsCasino && v.game != RoomRules.Dama && (uint)v.me < v.chairs.Length) v.chairs[v.me].wallet += runner.WalletShift;
         }
+
+        /// <summary>Arkadaşlarla kurulan masada başlama bekleniyor: henüz sokakta, evde ya da mekândayız.</summary>
+        internal static bool Waiting => AtTable && runner.Waiting;
+        /// <summary>Masada arkadaşlar da var (ya da bekleniyor).</summary>
+        internal static bool Shared => AtTable && runner.Shared;
+        internal static void Gathered(Snapshot v) => runner.Gathered(v);
+        /// <summary>İlk el dağıtılıyor: bekleme kâğıdı kapanır, dünya masanın çevresine alınır.</summary>
+        internal static void Opening() { if (AtTable) runner.Opening(); }
+        /// <summary>Masayı kuran kalktı ya da hat koptu: yatırılan bahis geri gelir.</summary>
+        internal static void Dropped() => runner.Dropped = true;
 
         internal static int PocketAtTable => runner.Pocket;
         /// <summary>Oturulan masadaki müdavim (CareerRegulars.All sırası), yoksa -1.</summary>
@@ -188,7 +229,7 @@ namespace Okey.Game
             sky.Snap(S.Data.minute);
             Refresh();
             if (!S.Running) ui.CareerEndPanel();
-            else if (!S.Data.introSeen)
+            else if (note == null && !S.Data.introSeen)
             {
                 S.Data.introSeen = true;
                 CareerMode.Save();
@@ -198,10 +239,16 @@ namespace Okey.Game
             else ui.Toast(S.Free ? $"{S.DayName}, saat {S.Clock}. Borcun yok." : $"{S.DayName}, saat {S.Clock}. Borca {S.DaysLeft} gün var.");
         }
 
+        /// <summary>Masayı yazısız ve tuşsuz kaydeder; oturma kâğıdını yeri kendi açar.</summary>
+        internal int Place(CareerTable table)
+        {
+            tables.Add(table);
+            return tables.Count - 1;
+        }
+
         internal void Add(CareerTable table)
         {
-            int index = tables.Count;
-            tables.Add(table);
+            int index = Place(table);
             var spot = table.Spot.gameObject.AddComponent<HouseInteractable>();
             if (table.Bout != Bout.None)
             {
@@ -212,7 +259,8 @@ namespace Okey.Game
             string game = RoomRules.GameNames[table.Game];
             bool casino = RoomRules.IsCasinoGame(table.Game);
             string sit = RoomRules.IsSportGame(table.Game) ? Interface.CareerSportName(table) + " oyna" : table.Regular < 0 ? game + " masasına otur" : $"{CareerRegulars.All[table.Regular].Name} ile {game} oyna";
-            spot.DynamicPrompt = () => !S.IsOpen(table.Venue) ? S.ClosedReason(table.Venue)
+            spot.DynamicPrompt = () => TownLife.On && TownLife.Current.At(S.Place, table.At) is { } open ? $"{TownLife.Current.NameOf(open.owner)} seni {RoomRules.GameNames[open.game]} masasına bekliyor"
+                : !S.IsOpen(table.Venue) ? S.ClosedReason(table.Venue)
                 : CareerState.IsDice(table.Game) && S.DiceLeft == 0 ? game + ": bugünlük zar hakkın bitti"
                 : table.Venue == CareerVenue.RiskVip && !S.CanEnterVip ? "VIP masa: yalnızca davetliler"
                 : casino && S.Purse < S.CasinoMinimum(table.Game, table.Venue) ? $"{game}: en az {Interface.Cash(S.CasinoMinimum(table.Game, table.Venue))}{(S.InRisk ? " fiş" : "")} ister"
@@ -274,12 +322,16 @@ namespace Okey.Game
             Badges();
             if (Phone.IsOpen && (Table >= 0 || Busy || !S.Running)) Phone.Close(true);
             if (pc && (Table >= 0 || Busy || !S.Running)) ClosePc();
+            bool dawn = TownLife.On && TownLife.Current.Day > S.Data.day;
+            if (dawn && Table < 0 && DecorEditor.Current) DecorEditor.Current.Finish();
             if (Table >= 0 || Busy || !S.Running) return;
+            if (dawn) { Dawn(); return; }
             var keys = Keyboard.current;
             if (keys != null && !ui.Typing && !pc && !AtWork)
             {
                 if (keys.tabKey.wasPressedThisFrame) ui.ToggleCareerBook();
                 if (keys.tKey.wasPressedThisFrame) { if (S.InCell) ui.Toast("Telefonun emanette. Sabah çıkarken geri verirler."); else Phone.Toggle(); }
+                if (keys.yKey.wasPressedThisFrame && TownLife.On) ui.ToggleTown();
                 if (keys.hKey.wasPressedThisFrame)
                 {
                     if (keys.ctrlKey.isPressed && keys.shiftKey.isPressed) ui.ToggleCareerCheat();
@@ -287,7 +339,8 @@ namespace Okey.Game
                 }
             }
             // Telefona ya da bilgisayara bakarken saat akmaya devam eder.
-            if (HouseHud.Paused && !Phone.IsOpen && !pc && !AtWork) return;
+            // Ortak mahallede saat kimseyi beklemez: defter açıkken de yürür.
+            if (HouseHud.Paused && !Phone.IsOpen && !pc && !AtWork && !TownLife.On) return;
             Courier();
 
             bool morning = S.Pass(Time.deltaTime * CareerMode.MinutesPerSecond);
@@ -297,7 +350,8 @@ namespace Okey.Game
                 MoneyChanged();
                 TitleTurned?.Invoke();
             }
-            Door.Tick(S.Place == CareerPlace.Home && InFlat);
+            Door.Tick(S.Place == CareerPlace.Home && InFlat && !Visiting);
+            if (Visiting && !InFlat) TownLife.Current.VisitOver();
             sky.Apply(S.Data.minute);
             if ((int)S.Data.minute != shownMinute) Refresh();
             Warn();
@@ -376,7 +430,8 @@ namespace Okey.Game
             if (!Busy && Table < 0 && S.Running && to != S.Place) StartCoroutine(Ride(to, cab));
         }
 
-        static bool InFlat
+        static bool Visiting => TownLife.On && TownLife.Current.Visiting >= 0;
+        internal static bool InFlat
         {
             get
             {
@@ -389,7 +444,7 @@ namespace Okey.Game
         internal void GoHome()
         {
             if (Busy || Table >= 0 || !S.Running || AtWork || HouseHud.Paused && !Phone.IsOpen || DecorEditor.Current) return;
-            if (S.Place == CareerPlace.Home && InFlat) { ui.Toast("Zaten evdesin."); return; }
+            if (S.Place == CareerPlace.Home && InFlat && !Visiting) { ui.Toast("Zaten evdesin."); return; }
             if (S.InCell) { ui.Toast("Kapı kilitli. Nöbetçiye seslen ya da sabahı bekle."); return; }
             Phone.Close(true);
             StartCoroutine(S.Place == CareerPlace.Home ? Walk() : Ride(CareerPlace.Home, false, true));
@@ -400,6 +455,7 @@ namespace Okey.Game
                 HouseHud.SetPrompt("");
                 HouseInteraction.Instance?.Stand();
                 yield return ui.CareerFade(1, .6f, "Eve yürüyorsun…");
+                if (Visiting) TownLife.Current.VisitOver();
                 places.Enter(CareerPlace.Home, true);
                 for (int i = 0; i < 4; i++) yield return null;
                 yield return ui.CareerFade(0, .6f);
@@ -584,9 +640,167 @@ namespace Okey.Game
             }
         }
 
+        // ---------- Arkadaşlarla aynı masa ----------
+
+        bool shared, waiting, away;      // arkadaşlarla kurulan masa; başlaması bekleniyor; dünya masanın çevresine alındı
+        internal bool Shared => shared;
+        internal bool Waiting => waiting;
+        internal bool Dropped;           // masayı kuran kalktı ya da hat koptu: bahis yanmaz
+        CareerTable floating;            // yerinde bizde masa olmayan arkadaş masası
+        int floatingIndex = -1;
+
+        /// <summary>Bu noktada masa kurup arkadaşları çağırır; boş koltuklar başlarken dolar.</summary>
+        internal void HostTable(int table, int stake, int game)
+        {
+            if (Busy || Table >= 0 || !TownLife.On) return;
+            if (!MaySit(game, stake, tables[table].Venue)) return;
+            StartCoroutine(Gather(table, game, stake, null));
+        }
+
+        /// <summary>Arkadaşın kurduğu masaya oturur.</summary>
+        internal void JoinTable(TownTable t)
+        {
+            if (Busy || Table >= 0 || !TownLife.On || !TownLife.Current.AtTable(t)) return;
+            if (!MaySit(t.game, t.stake, (CareerVenue)t.venue)) return;
+            StartCoroutine(Gather(Find(t), t.game, t.stake, t));
+        }
+
+        bool MaySit(int game, int stake, CareerVenue venue)
+        {
+            if (RoomRules.IsCasinoGame(game) ? S.CanJoin(game, venue, out var why) : S.CanPlay(game, stake, out why, venue)) return true;
+            ui.Toast(why);
+            return false;
+        }
+
+        int Find(TownTable t)
+        {
+            var venue = (CareerVenue)t.venue;
+            if (venue == CareerVenue.Own) return Venues.Guest(t);
+            for (int i = 0; i < tables.Count; i++)
+                if (i != floatingIndex && tables[i].Venue == venue && tables[i].Bout == Bout.None && (tables[i].At - t.at).sqrMagnitude < .3f) return i;
+            if (floatingIndex < 0)
+            {
+                floatingIndex = tables.Count;
+                tables.Add(floating = new CareerTable { Spot = transform });
+            }
+            (floating.Game, floating.Variant, floating.Venue, floating.At, floating.Yaw) = (t.game, t.variant, venue, t.at, t.yaw);
+            return floatingIndex;
+        }
+
+        // Bahis konur, bağlantı kurulur; başlatılana kadar kâğıt açık kalır ve dünya yerinde durur.
+        IEnumerator Gather(int table, int game, int stake, TownTable to)
+        {
+            busy = true;
+            var app = Bootstrap.Current;
+            var town = TownLife.Current;
+            for (float until = Time.unscaledTime + 8; !app.TableReady && Time.unscaledTime < until;) yield return null;
+            var spot = tables[table];
+            bool casino = RoomRules.IsCasinoGame(game);
+            playing = game;
+            shared = waiting = true;
+            waitNewMatch = rematch = Dropped = false;
+            Pocket = (int)Math.Min(int.MaxValue, casino ? S.Purse : S.Money);
+            WalletShift = casino ? 0 : Pocket - StakeLedger.DefaultStartingWallet;
+            var rules = casino ? S.CasinoRules(game, spot.Venue) : CareerState.RulesFor(game, stake, S.OpponentSkill(game, -1, false), to?.variant ?? spot.Variant);
+            if (casino)
+            {
+                betting = leavingTable = false;
+                S.Join(game, spot.Venue);
+            }
+            else S.Sit(game, stake, spot.Venue);
+            leavingTable = false;
+            CareerMode.Save();
+            HouseInteraction.Instance?.Stand();
+            Table = table;
+            town.Seated(true);
+            ui.CareerHud();
+            ui.TownTableWait(null, game, stake);
+            Debug.Log($"OKEY kariyer ortak masa oyun={game} bahis={stake} {(to == null ? "kuran" : "katılan")}");
+            if (to != null) app.JoinTownTable(to, town.AddressFor(to));
+            else app.HostTownTable(rules, town.Online, (port, code) => town.Announce(new TownTable
+            {
+                open = true, place = (int)S.Place, venue = (int)spot.Venue, game = game, stake = stake, variant = spot.Variant, seats = rules.SeatCount,
+                port = port, code = code ?? "", at = spot.At, yaw = spot.Yaw, flat = town.FlatNow, seated = 1
+            }));
+            while (Table >= 0 && waiting) yield return null;
+            if (Table >= 0) yield return new WaitForSecondsRealtime(.35f);
+            yield return ui.CareerFade(0, .5f);
+            busy = false;
+        }
+
+        internal void Gathered(Snapshot v)
+        {
+            if (!waiting) return;
+            ui.TownTableWait(v, playing, S.Data.lastStake);
+            int n = 0;
+            foreach (var c in v.chairs) if (c is { bot: false } && !string.IsNullOrEmpty(c.name)) n++;
+            if (Bootstrap.Current.Host && TownLife.On) TownLife.Current.TableNow(n, false, true);
+        }
+
+        internal void Opening()
+        {
+            if (!waiting) return;
+            waiting = false;
+            away = true;
+            ui.CloseCareerPage();
+            StartCoroutine(ui.CareerFade(1, 0));
+            var spot = tables[Table];
+            HouseMode.Suspend(spot.At, spot.Yaw);
+            spot.Clear?.Invoke(true);
+            sky.Apply(S.Data.minute);
+            if (Bootstrap.Current.Host && TownLife.On) TownLife.Current.TableNow(0, true, true);
+        }
+
+        // Masayı kuran yeni maçı başlattı: bizim bahsimiz de aynı tutarla yeniden konur.
+        bool Again(Snapshot v)
+        {
+            if (!shared || S.Seated || leavingTable) return false;
+            if (S.Sit(playing, S.Data.lastStake, tables[Table].Venue))
+            {
+                CareerMode.Save();
+                ui.HideCareerResult();
+                return true;
+            }
+            S.CanPlay(playing, S.Data.lastStake, out var why, tables[Table].Venue);
+            leavingTable = true;
+            StartCoroutine(Rise(why, .3f));
+            return false;
+        }
+
+        /// <summary>Arkadaşın evine gidilir: ekran karanlıkken ev onun eşyasıyla kurulur.</summary>
+        internal void Visit(string name, Action arrived)
+        {
+            if (Busy || Table >= 0 || !S.Running) return;
+            if (S.InCell) { ui.Toast("Kapı kilitli. Sabahı bekle."); return; }
+            Phone.Close(true);
+            ui.CloseCareerPage();
+            StartCoroutine(Go());
+
+            IEnumerator Go()
+            {
+                busy = true;
+                HouseHud.SetPrompt("");
+                HouseInteraction.Instance?.Stand();
+                int fare = S.Place == CareerPlace.Home ? 0 : S.RideFare;
+                yield return ui.CareerFade(1, .7f, $"{name} kapıyı açıyor…");
+                if (S.Place != CareerPlace.Home) S.Ride(CareerPlace.Home);
+                places.Enter(CareerPlace.Home, true);
+                arrived();
+                CareerMode.Save();
+                sky.Snap(S.Data.minute);
+                Refresh();
+                for (int i = 0; i < 4; i++) yield return null;
+                yield return ui.CareerFade(0, .7f);
+                busy = false;
+                ui.Toast($"{name} evindesin. H ile kendi evine dönersin." + (fare > 0 ? $" Yol parası {Interface.Cash(fare)}." : ""));
+            }
+        }
+
         IEnumerator SitDown(int table, int game, int stake)
         {
             busy = true;
+            shared = waiting = Dropped = false;
+            away = true;
             playing = game;
             int skill = cup != null ? CareerState.CupSkill(cup) : -1;
             yield return ui.CareerFade(1, .45f, bout != Bout.None ? BoutOpening : cup != null ? $"{Venue.CupRounds[cup.Cup.round]}\n{cup.CupRival} karşına oturdu…" : RoomRules.IsSportGame(game) ? game == RoomRules.Dart ? "Oklarını alıyorsun…" : "Istakanı seçiyorsun…" : RoomRules.GameNames[game] + " masasına oturuyorsun…");
@@ -622,6 +836,7 @@ namespace Okey.Game
             }
             CareerMode.Save();
             Table = table;
+            if (TownLife.On) TownLife.Current.Seated(true);
             HouseMode.Suspend(spot.At, spot.Yaw);
             spot.Clear?.Invoke(true);
             sky.Apply(S.Data.minute);
@@ -716,7 +931,7 @@ namespace Okey.Game
         internal void Watch(Snapshot v)
         {
             if (v.IsCasino) { if (v.playing) WatchCasino(v); return; }
-            if (!v.playing || !S.Seated) return;
+            if (!v.playing) return;
             bool over;
             int net;
             if (v.IsParlor)
@@ -730,8 +945,13 @@ namespace Okey.Game
                 over = v.matchOver;
                 net = v.chairs[v.me].matchNet;
             }
-            if (!over) { waitNewMatch = false; return; }
-            if (waitNewMatch) return; // yeni maç istendi, bu hâlâ eski maçın görüntüsü
+            if (!over)
+            {
+                waitNewMatch = false;
+                if (!S.Seated) Again(v);
+                return;
+            }
+            if (waitNewMatch || !S.Seated) return; // yeni maç istendi, bu hâlâ eski maçın görüntüsü
             Settle(net);
             Debug.Log($"OKEY kariyer sonuç oyun={v.game} net={net} para={S.Money}");
         }
@@ -779,6 +999,12 @@ namespace Okey.Game
             int stake = S.Data.pendingStake;
             string account = null;
             bool casino = S.AtCasino && Table >= 0;
+            if (Dropped)
+            {
+                // Masa bizim yüzümüzden dağılmadı: eldeki bahis geri alınır.
+                started = false;
+                if (casino) S.Track(S.Purse + stake, 0);
+            }
             if (casino) account = LeaveCasino();
             else if (S.Seated)
             {
@@ -792,10 +1018,17 @@ namespace Okey.Game
                 }
                 else S.Refund(playing);
             }
-            if (Table >= 0) tables[Table].Clear?.Invoke(false);
+            if (Table >= 0 && away) tables[Table].Clear?.Invoke(false);
             Table = -1;
+            if (TownLife.On)
+            {
+                TownLife.Current.Seated(false);
+                if (shared) TownLife.Current.TableNow(0, false, false);
+            }
+            if (waiting) ui.CloseCareerPage();
             ui.LeaveCareerTable();
-            HouseMode.Resume();
+            if (away) HouseMode.Resume();
+            shared = waiting = away = Dropped = false;
             sky.Apply(S.Data.minute);
             MoneyChanged();
             if (!busy) StartCoroutine(Open());
@@ -820,6 +1053,17 @@ namespace Okey.Game
         }
 
         // ---------- Gece ve sabah ----------
+
+        // Mahallede sabah oldu: açık ne varsa kapanır, gün döner.
+        void Dawn()
+        {
+            Phone.Close(true);
+            ClosePc();
+            ui.CloseCareerPage();
+            bool slept = TownLife.Current.WakeUp();
+            if (Visiting) TownLife.Current.VisitOver();
+            Night(slept);
+        }
 
         internal void Night(bool slept)
         {
@@ -869,6 +1113,7 @@ namespace Okey.Game
             yield return ui.CareerFade(1, slept ? 1.1f : .7f, dark);
             if (dark != null) yield return new WaitForSecondsRealtime(2);
             var report = S.Morning(slept);
+            if (TownLife.On) TownLife.Current.SendShares();
             CareerMode.Save();
             sky.Apply(S.Data.minute);
             Refresh();

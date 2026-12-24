@@ -6,7 +6,7 @@ namespace Okey.Core.Career
     public enum CareerPlace { Home, Beylerbeyi, RiskRich, Meydan, Fener, Cell }
 
     /// <summary>Oyun oynanan yerler. Alt kat Beylerbeyi'nin altındadır; Own oyuncunun kendi mekânıdır.</summary>
-    public enum CareerVenue { Cicek, Beylerbeyi, Cellar, RiskRich, RiskVip, Own, Salon }
+    public enum CareerVenue { Cicek, Beylerbeyi, Cellar, RiskRich, RiskVip, Own, Salon, Ev }
 
     // Semtler, çalışma saatleri ve yolculuk.
     public sealed partial class CareerState
@@ -17,12 +17,12 @@ namespace Okey.Core.Career
 
         public static readonly string[] PlaceNames = { "Bizim Sokak", "Beylerbeyi Kahvehanesi", "Risk - Rich", "Çınaraltı Meydanı", "Fener Burnu", "Nezarethane" };
         public static readonly string[] VenueNames =
-            { "Çiçek Kıraathanesi", "Beylerbeyi Kahvehanesi", "Beylerbeyi'nin alt katı", "Risk - Rich", "Risk - Rich VIP", "Senin mekânın", "Bilardo Salonu" };
+            { "Çiçek Kıraathanesi", "Beylerbeyi Kahvehanesi", "Beylerbeyi'nin alt katı", "Risk - Rich", "Risk - Rich VIP", "Senin mekânın", "Bilardo Salonu", "Mutfak masası" };
 
         // Açılış ve kapanış, günün 08:00'inden sayılan dakikayla (24:00'ten sonra artmaya devam eder).
         static readonly (int open, int close)[] Hours =
-            { (0, CloseMinute), (0, CloseMinute), (18 * 60, 28 * 60), (20 * 60, 29 * 60), (20 * 60, 29 * 60), (0, CloseMinute), (10 * 60, 26 * 60) };
-        static readonly int[] MinStakes = { MinStake, MinStake, 250, 500, 5000, MinStake, MinStake };
+            { (0, CloseMinute), (0, CloseMinute), (18 * 60, 28 * 60), (20 * 60, 29 * 60), (20 * 60, 29 * 60), (0, CloseMinute), (10 * 60, 26 * 60), (0, DayEnd + 1) };
+        static readonly int[] MinStakes = { MinStake, MinStake, 250, 500, 5000, MinStake, MinStake, MinStake };
 
         static readonly int[][] Offered =
         {
@@ -35,7 +35,10 @@ namespace Okey.Core.Career
             new[] { RoomRules.Blackjack, RoomRules.Poker, RoomRules.Roulette },
             new[] { RoomRules.Okey, RoomRules.Pisti, RoomRules.Batak, RoomRules.Tavla, RoomRules.Satranc, RoomRules.Dama, RoomRules.BuyukZar, RoomRules.Barbut, RoomRules.Poker,
                 RoomRules.Tombala, RoomRules.KizmaBirader, RoomRules.Blof, RoomRules.BilekGuresi, RoomRules.AmiralBatti },
-            new[] { RoomRules.Bilardo, RoomRules.Dart }
+            new[] { RoomRules.Bilardo, RoomRules.Dart },
+            // Evde yalnızca misafirle oynanır (ortak mahalle).
+            new[] { RoomRules.Okey, RoomRules.Pisti, RoomRules.Batak, RoomRules.Tavla, RoomRules.Satranc, RoomRules.Dama, RoomRules.BuyukZar, RoomRules.Barbut, RoomRules.Tombala,
+                RoomRules.KizmaBirader, RoomRules.Blof, RoomRules.BilekGuresi, RoomRules.AmiralBatti }
         };
 
         /// <summary>Oyuncunun kendi masasında kurabildiği oyunlar. Poker yalnız gizli kattadır.</summary>
@@ -118,7 +121,7 @@ namespace Okey.Core.Career
             Data.money -= RideFare;
             Note("Yol parası");
             Do(Deed.Rides);
-            Data.minute = Math.Min(DayEnd, Data.minute + minutes);
+            Spent(minutes);
             Data.place = (int)to;
             return true;
         }

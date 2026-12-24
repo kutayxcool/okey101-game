@@ -21,7 +21,7 @@ namespace Okey.Game
         internal Palace House => sites.TryGetValue(KindAt(S.Place), out var s) ? s.House : null;
         internal PalaceWork Work => sites.TryGetValue(KindAt(S.Place), out var s) ? s.Work : null;
         internal OwnService Service => sites.TryGetValue(KindAt(S.Place), out var s) ? s.Service : null;
-        readonly List<(Transform board, VenueKind kind)> boards = new();
+        readonly List<(Transform board, VenueKind kind, int shop)> boards = new();
         CareerTable table;                 // oyun kurulan masa: yeri ve oyunu her seferinde değişir
         int tableIndex = -1;
         DecorBody seat;
@@ -45,12 +45,14 @@ namespace Okey.Game
                 Gate();
                 Boards();
                 Open(VenueKind.Kumarhane);
+                if (TownLife.On) Mirror(TownLife.Current.Shops);
             }
             if (place != CareerPlace.Meydan) return;
             TitleStage.Begin(runner);
             Board(VenueKind.Kahvehane, 0, HouseRoom.Group(Meydan.Root, "Satılık", Vector3.zero), "devren kahvehane");
             Boards();
             Open(VenueKind.Kahvehane);
+            if (TownLife.On) Mirror(TownLife.Current.Shops);
         }
 
         // ---------- Satılık levhaları ----------
@@ -66,7 +68,7 @@ namespace Okey.Game
         // Kepenge asılı branda: kırmızı zemin, beyaz yazı.
         void Board(VenueKind kind, int shop, Transform g, string what)
         {
-            boards.Add((g, kind));
+            boards.Add((g, kind, shop));
             var spec = VenueSpec.All[(int)kind].Shops[shop];
             float x = kind == VenueKind.Kahvehane ? -1.2f : (spec.Split + spec.Right) / 2;
             PlaceKit.Soft(g, new(x, 1.72f, .10f), new(2.7f, 1.06f, .02f), .008f, PlaceKit.Finish(0xf4ecd8, .2f));
@@ -88,7 +90,7 @@ namespace Okey.Game
         void Gate()
         {
             var g = HouseRoom.Group(Fener.Root, "Satış ilanı", new(0, 0, .12f));
-            boards.Add((g, VenueKind.Kumarhane));
+            boards.Add((g, VenueKind.Kumarhane, 0));
             PlaceKit.Soft(g, new(0, 2.42f, 0), new(1.7f, .92f, .03f), .01f, PlaceKit.Finish(0xf4ecd8, .2f));
             StreetKit.Sign(g, "SAHİBİNDEN", new(0, 2.66f, .02f), .17f, new Color(.55f, .08f, .1f), 180);
             StreetKit.Sign(g, "deniz sarayı", new(0, 2.46f, .02f), .12f, new Color(.18f, .16f, .14f), 180);
@@ -105,10 +107,26 @@ namespace Okey.Game
 
         void Boards()
         {
-            foreach (var (b, kind) in boards) if (b) b.gameObject.SetActive(S.VenueOf(kind) == null);
+            foreach (var (b, kind, shop) in boards) if (b) b.gameObject.SetActive(S.VenueOf(kind) == null && !(TownLife.On && TownLife.Current.Taken(kind, shop) != null));
         }
 
-        internal void Buy(VenueKind kind, int shop, int title)
+        internal void Buy(VenueKind kind, int shop, int title) => Notary(kind, shop, title, (out string why) => Grant(kind, shop, title, out why), null);
+
+        /// <summary>Ortakların payı yattı: fiyatın tamamı ödenir, mekân kurucunun üstüne geçer.</summary>
+        internal void BuyShared(VenueKind kind, int shop, int title, int[] partners, string[] names, long paid, System.Action failed) =>
+            Notary(kind, shop, title, (out string why) =>
+            {
+                var v = S.BuyShared(kind, shop, title, partners, names, paid, out why);
+                if (v == null) { failed(); return null; }
+                Boards();
+                Open(kind);
+                TownLife.Current.PublishShops(true);
+                return v;
+            }, string.Join(", ", names));
+
+        delegate Venue Signing(out string why);
+
+        void Notary(VenueKind kind, int shop, int title, Signing sign, string with)
         {
             if (runner.Busy) return;
             StartCoroutine(Deal());
@@ -116,8 +134,14 @@ namespace Okey.Game
             System.Collections.IEnumerator Deal()
             {
                 runner.Hold(true);
+                if (TownLife.On && TownLife.Current.Taken(kind, shop) is { } quick)
+                {
+                    runner.Hold(false);
+                    Ui.Toast($"Geç kaldın, burayı {TownLife.Current.NameOf(quick.owner)} aldı.");
+                    yield break;
+                }
                 yield return Ui.CareerFade(1, .8f, $"Noterde imzalar atılıyor…\n{VenueSpec.All[(int)kind].Titles[title]}");
-                var v = Grant(kind, shop, title, out var why);
+                var v = sign(out var why);
                 if (v != null)
                 {
                     CareerMode.Save();
@@ -129,7 +153,7 @@ namespace Okey.Game
                 yield return new WaitForSecondsRealtime(.5f);
                 yield return Ui.CareerFade(0, .8f);
                 runner.Hold(false);
-                Ui.Toast(v == null ? why : $"{v.Name} artık senin! Kapıdaki levhayı çevirince açılır. Telefonda “Mekânlarım” seni bekliyor.");
+                Ui.Toast(v == null ? why : $"{v.Name} artık {(with == null ? "senin" : $"{with} ile senin")}! Kapıdaki levhayı çevirince açılır. Telefonda “Mekânlarım” seni bekliyor.");
                 if (!S.FinaleReady) yield break;
                 yield return new WaitForSecondsRealtime(3.2f);
                 runner.Finale();
@@ -197,11 +221,11 @@ namespace Okey.Game
             if (site.House)
             {
                 site.House.Life.Rearrange();
-                site.Work.Bind();
+                if (site.Work) site.Work.Bind();
                 return;
             }
             site.Shop.Life.Rearrange();
-            site.Service.Bind();
+            if (site.Service) site.Service.Bind();
             if (site.Shop.TryGetComponent<OwnDen>(out var den)) den.Arrange();
             if (site.Shop.TryGetComponent<OwnPost>(out var post)) post.Build();
         }
@@ -216,6 +240,7 @@ namespace Okey.Game
             S.RunVenues();
             foreach (var v in S.Venues) News(v);
             Supplies();
+            Drift();
             var site = Here;
             if (site == null) { Ui.VenueHud(null); Ui.PostGuide(null); return; }
             if (site.House)
@@ -317,6 +342,83 @@ namespace Okey.Game
             if (!S.CanSitCup(site.V, out var why)) { Ui.Toast(why); return; }
             Put(body, site.V.Cup.game);
             runner.SitCup(tableIndex, site.V);
+        }
+
+        /// <summary>Arkadaşın dükkânındaki masa: bizdeki görüntüsünde aynı yerdeki masa kullanılır.</summary>
+        internal int Guest(TownTable t)
+        {
+            EnsureTable();
+            seat = null;
+            float best = .5f;
+            foreach (var body in HouseMode.Root.GetComponentsInChildren<DecorBody>())
+                if ((HouseMode.Root.InverseTransformPoint(body.transform.position) - t.at).sqrMagnitude is var d && d < best) { best = d; seat = body; }
+            (table.Game, table.Variant, table.At, table.Yaw) = (t.game, t.variant, t.at, t.yaw);
+            return tableIndex;
+        }
+
+        // ---------- Arkadaşların mekânları ----------
+
+        /// <summary>Mahalledeki mekânlar değişti: satılık levhaları ve arkadaşların dükkânları yenilenir.</summary>
+        internal void Mirror(TownShop[] all)
+        {
+            Boards();
+            var gone = new List<(int, int)>(ghosts.Keys);
+            foreach (var s in all)
+            {
+                var kind = (VenueKind)s.kind;
+                if (s.owner == TownLife.Current.Me || !Stands(kind) || S.VenueOf(kind) is { } mine && (kind != VenueKind.Kiraathane || mine.D.shop == s.shop)) continue;
+                gone.Remove((s.kind, s.shop));
+                VenueData data;
+                try { data = JsonUtility.FromJson<VenueData>(s.data); }
+                catch (System.ArgumentException) { continue; }
+                (data.kind, data.shop) = (s.kind, s.shop);
+                string look = JsonUtility.ToJson(data.decor);
+                if (ghosts.TryGetValue((s.kind, s.shop), out var g))
+                {
+                    if (g.look == look && !g.site.V.Follow(data)) continue;
+                    Raze(g.site);
+                }
+                var v = Venue.Shadow(data, S.Data.day, S.Data.minute);
+                var site = new Site { V = v };
+                if (v.IsHouse)
+                {
+                    site.House = Palace.Open(v);
+                    site.House.Life = PalaceLife.Begin(site.House);
+                }
+                else
+                {
+                    site.Shop = OwnShop.Open(v);
+                    site.Shop.Life = OwnLife.Begin(site.Shop);
+                    site.Shop.Life.Redress();
+                    if (site.Shop.Door) site.Shop.Plate.Snap(v.D.open);
+                }
+                ghosts[(s.kind, s.shop)] = (site, look);
+                Debug.Log($"OKEY mahalle mekân görüntüsü {v.Name} sahibi={s.owner} eşya={data.decor.items.Count} kadro={data.staff.Count}");
+            }
+            foreach (var key in gone)
+            {
+                var site = ghosts[key].site;
+                ghosts.Remove(key);
+                if (site.Shop) site.Shop.Shutters(true);
+                else if (Fener.Closed) Fener.Closed.gameObject.SetActive(true);
+                Raze(site);
+            }
+        }
+        readonly Dictionary<(int kind, int shop), (Site site, string look)> ghosts = new();
+
+        static void Raze(Site site) => DestroyImmediate(site.House ? site.House.gameObject : site.Shop.gameObject);
+
+        void Drift()
+        {
+            foreach (var (site, _) in ghosts.Values)
+            {
+                if (KindAt(S.Place) != site.V.Kind) continue;
+                site.V.Drift(S.Data.day, S.Data.minute);
+                if (!site.Shop) continue;
+                site.Shop.Blackout(site.V.Dark);
+                if (site.Shop.Plate) site.Shop.Plate.Show(site.V.D.open);
+                ShopRadio.Of(site.Shop);
+            }
         }
 
         void Put(DecorBody body, int game)

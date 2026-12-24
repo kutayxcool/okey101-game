@@ -58,7 +58,7 @@ namespace Okey.Core.Career
             c.fine = fine;
             c.wins = c.games = 0;
             Data.place = (int)CareerPlace.Cell;
-            Data.minute = Math.Min(DayEnd - 180, Math.Max(Data.minute, 22 * 60) + 30);
+            if (!InTown) Data.minute = Math.Min(DayEnd - 180, Math.Max(Data.minute, 22 * 60) + 30);
         }
 
         public bool CanBail(out string reason)
@@ -76,7 +76,7 @@ namespace Okey.Core.Career
             Data.lost += BailPrice;
             Note("Kefalet");
             Data.place = (int)CareerPlace.Home;
-            Data.minute = Math.Min(DayEnd - 5, Data.minute + 40);
+            if (!InTown) Data.minute = Math.Min(DayEnd - 5, Data.minute + 40);
             return true;
         }
 

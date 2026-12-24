@@ -52,7 +52,12 @@ namespace Okey.Game
         internal static OwnShop Current => CareerMode.State == null ? null : all[(int)CareerVenues.KindAt(CareerMode.State.Place)];
 
         /// <summary>Ev kökünün yerelindeki nokta bulunulan semtteki mekânımızın içinde mi?</summary>
-        internal static bool Holds(Vector3 p) => Current && Current.In(Current.Local(p));
+        internal static bool Holds(Vector3 p)
+        {
+            foreach (var s in standing) if (s && s.In(s.Local(p)) && s.Cafe == (CareerMode.State.Place == CareerPlace.Meydan)) return true;
+            return false;
+        }
+        static readonly List<OwnShop> standing = new();   // bizimki ve ortak mahallede arkadaşlarınki
         internal Vector3 Local(Vector3 p) => transform.InverseTransformPoint(HouseMode.Root.TransformPoint(p));
 
         bool In(Vector3 k)
@@ -80,7 +85,8 @@ namespace Okey.Game
             shop.V = v;
             shop.lot = lot;
             shop.Live = Root(g, "Canlı");
-            all[v.D.kind] = shop;
+            if (!v.Ghost || !all[v.D.kind]) all[v.D.kind] = shop;
+            standing.Add(shop);
             shop.Rebuild();
             return shop;
         }
@@ -89,8 +95,7 @@ namespace Okey.Game
         internal void Rebuild()
         {
             Cafe = D.kind == (int)VenueKind.Kahvehane;
-            var closed = Cafe ? Meydan.Closed : StreetBuilder.Shops[D.shop];
-            if (closed) closed.gameObject.SetActive(false);
+            Shutters(false);
             Side = !Cafe && V.Grown(0);
             Upstairs = !Cafe && V.Grown(1);
             Garden = Cafe && V.Grown(0);
@@ -109,6 +114,13 @@ namespace Okey.Game
             for (int f = 0; f < DecorShop.FaceCount; f++) Build((DecorFace)f);
             Mirror();
             Furnish();
+        }
+
+        /// <summary>Kepenkli eski dükkân: mekân kurulunca gizlenir, arkadaşınki kapanınca geri gelir.</summary>
+        internal void Shutters(bool shown)
+        {
+            var closed = Cafe ? Meydan.Closed : StreetBuilder.Shops[D.shop];
+            if (closed) closed.gameObject.SetActive(shown);
         }
 
         // ---------- Eşya ----------
@@ -357,6 +369,7 @@ namespace Okey.Game
         void OnDestroy()
         {
             if (all[D.kind] == this) all[D.kind] = null;
+            standing.Remove(this);
             foreach (var d in yard) d.Free();
             foreach (var f in faces) if (f != null) foreach (var (dye, _) in f.Paints) dye.Free();
         }

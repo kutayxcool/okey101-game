@@ -128,7 +128,7 @@ namespace Okey.Game
 
         // ---------- Banka ----------
 
-        void BankApp()
+        internal void BankApp()
         {
             var c = App("Kıraathane Bank", "2456C8", Home);
             var top = c.Card(148, ScreenKit.Hex("2A5FE0"));
@@ -160,6 +160,23 @@ namespace Okey.Game
                 ScreenKit.Txt(row, "Kredi", -30, 13, c.Wide - 96, 28, 19, Color.white, TextAnchor.MiddleLeft, true);
                 ScreenKit.Txt(row, S.CreditCap > 0 ? $"{ScreenKit.Cash(S.CreditCap)} hazır, %{S.CreditRate} faiz" : "Ünün artınca kredi verilir", -30, -14, c.Wide - 96, 24, 15, S.CreditCap > 0 ? green : soft, TextAnchor.MiddleLeft);
                 ScreenKit.Txt(row, "›", c.Wide / 2 - 16, 1, 20, 34, 26, soft);
+            }
+            if (TownLife.On)
+            {
+                c.Title("Arkadaşına para gönder");
+                bool any = false;
+                foreach (int m in TownLife.Current.Friends)
+                {
+                    int to = m;
+                    any = true;
+                    var row = c.Card(66, card, () => SendPage(to));
+                    var chip = ScreenKit.Plate(row, -c.Wide / 2 + 36, 0, 42, 42, ScreenKit.Hex("2A5FE0"), 21, .25f);
+                    string who = TownLife.Current.NameOf(m);
+                    ScreenKit.Txt(chip.transform, who.Substring(0, 1).ToUpper(ScreenKit.Turkish), 0, 0, 40, 40, 22, Color.white, heavy: true);
+                    ScreenKit.Txt(row, who, 10, 0, c.Wide - 130, 30, 20, Color.white, TextAnchor.MiddleLeft, true);
+                    ScreenKit.Txt(row, "›", c.Wide / 2 - 16, 1, 20, 34, 26, soft);
+                }
+                if (!any) c.Line("Mahallede başka kimse yok.", 40, 17, soft, TextAnchor.MiddleCenter);
             }
             c.Title("Hesap hareketleri");
             S.Note("Diğer");
@@ -196,6 +213,18 @@ namespace Okey.Game
             c.Empty(14);
             go = ScreenKit.Btn(c.Empty(72), 0, 0, c.Wide, 68, verb, ScreenKit.Hex("2FA84A"), () => { done(amount); ScreenSound.Play("para"); }, 26, 22);
             Paint();
+        }
+
+        void SendPage(int to)
+        {
+            if (S.Money <= 0) { BankApp(); Snack("Hesabında para yok.", true); return; }
+            string who = TownLife.On ? TownLife.Current.NameOf(to) : "";
+            AmountPage("Para Gönder", $"{who} hesabına geçer, geri alınmaz. Hesabında {ScreenKit.Cash(S.Money)} var.", 1, S.Money, Math.Min(1000, S.Money), "Gönder", BankApp, a =>
+            {
+                bool ok = TownLife.On && TownLife.Current.Pay(to, a);
+                BankApp();
+                Snack(ok ? $"{who} hesabına {ScreenKit.Cash(a)} gönderildi." : "Havale yapılamadı.", !ok);
+            });
         }
 
         void DebtPage()

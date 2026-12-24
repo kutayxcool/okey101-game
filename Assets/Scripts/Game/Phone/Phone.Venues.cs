@@ -30,10 +30,20 @@ namespace Okey.Game
             pic.Show(art);
         }
 
-        void VenuesApp()
+        internal void VenuesApp()
         {
             var all = S.Venues;
             var c = App("Mekânlarım", VenueHue, Home, note: all.Count == 0 ? "Henüz bir yerin yok" : $"{all.Count} mekân, toplam değeri {ScreenKit.Cash(S.VenueWorth)}");
+            // Arkadaşın üstüne kayıtlı ortak mekânlar: işini sahibi yürütür, pay sabah yatar.
+            if (TownLife.On)
+                foreach (var shop in TownLife.Current.Shops)
+                {
+                    if (!TownLife.Current.Partner(shop)) continue;
+                    var row = c.Card(86, card);
+                    ScreenKit.Pic(row, "i_mekan", -c.Wide / 2 + 46, 0, 54, 54);
+                    ScreenKit.Txt(row, Interface.ShopTitle(shop), 40, 16, c.Wide - 120, 30, 21, Color.white, TextAnchor.MiddleLeft, true);
+                    ScreenKit.Txt(row, $"{TownLife.Current.NameOf(shop.owner)} işletiyor, payın 1/{shop.partners.Count + 1}", 40, -16, c.Wide - 120, 24, 16, green, TextAnchor.MiddleLeft);
+                }
             foreach (var v in all)
             {
                 var it = v;
@@ -173,7 +183,44 @@ namespace Okey.Game
                 Close(true);
                 Runner.Venues.Decorate();
             });
+            if (CareerMode.InTown || v.Partners > 0) Row("⚭", "3A7AC8", "Ortaklar", ShareNote(v), () => SharesPage(v, again), v.Partners > 0 ? green : null);
             Row("✎", "B8641A", "Rapor ve veresiye", d.tabs.Count > 0 ? $"Defterde {d.tabs.Count} kişi var" : d.earned == 0 ? "Hesabı ilk sabah çıkar" : $"Bugüne dek {ScreenKit.Cash(d.earned)} kazandırdı", () => ReportPage(v, again));
+        }
+
+        // ---------- Ortaklar ----------
+
+        static string ShareNote(Venue v) => v.Partners == 0 ? "Tek sahibi sensin" : "Ortağın " + string.Join(", ", v.D.partnerNames);
+
+        void SharesPage(Venue v, Action back)
+        {
+            Action again = () => SharesPage(v, back);
+            var c = App("Ortaklar", "3A7AC8", back, note: v.Name);
+            var top = c.Card(150, brown);
+            ScreenKit.Rim(top, new Color(1, 1, 1, .16f), 18);
+            ScreenKit.Txt(top, $"Kazanç {v.Partners + 1} eşit pay", 0, 42, c.Wide - 40, 34, 24, Color.white, TextAnchor.MiddleLeft, true);
+            ScreenKit.Txt(top, v.Partners == 0 ? "Hisse satınca bedeli hemen hesabına geçer, sonraki kazanç eşit bölünür." : "Paylar her sabah hesaplara yatar. Mekân ekside kaldıysa önce açık kapanır.", 0, 2, c.Wide - 40, 44, 16, soft, TextAnchor.MiddleLeft);
+            ScreenKit.Txt(top, $"Bugüne dek ortaklara {ScreenKit.Cash(v.D.sharedOut)}  ·  ortak hesap {ScreenKit.Cash(v.D.common)}", 0, -44, c.Wide - 40, 26, 17, amber, TextAnchor.MiddleLeft, true);
+            foreach (string who in v.D.partnerNames)
+            {
+                var row = c.Card(62, card);
+                ScreenKit.Txt(row, who, 0, 0, c.Wide - 40, 30, 20, Color.white, TextAnchor.MiddleLeft, true);
+                ScreenKit.Txt(row, $"%{100 / (v.Partners + 1)}", 0, 0, c.Wide - 40, 30, 20, green, TextAnchor.MiddleRight, true);
+            }
+            if (!TownLife.On) return;
+            var t = TownLife.Current;
+            c.Title("Hisse sat");
+            bool any = false;
+            foreach (int m in t.Friends)
+            {
+                if (v.D.partners.Contains(m)) continue;
+                any = true;
+                int to = m;
+                var row = c.Card(76, card);
+                ScreenKit.Txt(row, t.NameOf(m), -60, 13, c.Wide - 170, 28, 20, Color.white, TextAnchor.MiddleLeft, true);
+                ScreenKit.Txt(row, $"Hisse bedeli {ScreenKit.Cash(v.SharePrice)}", -60, -14, c.Wide - 170, 24, 16, soft, TextAnchor.MiddleLeft);
+                ScreenKit.Btn(row, c.Wide / 2 - 68, 0, 116, 48, "Teklif et", leaf, () => { bool ok = t.Sell(v, to, out var why); again(); Snack(ok ? "Teklifin gitti, cevabını bekle." : why, !ok); }, 18, 15);
+            }
+            if (!any) c.Line(v.Partners >= Town.Crew - 1 ? "Mekânın dört ortağı var, hisse kalmadı." : "Hisse alabilecek bir arkadaşın şu an mahallede değil.", 50, 17, soft, TextAnchor.MiddleCenter);
         }
 
         static string PriceNote(Venue v)

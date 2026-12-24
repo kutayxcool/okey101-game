@@ -517,6 +517,7 @@ namespace Okey.Core.Career
 
         void HouseNight(float dt)
         {
+            if (Ghost) { ShowStep(); return; }
             if (D.open) CheatStep(dt);
             VipStep(dt);
             RobStep();

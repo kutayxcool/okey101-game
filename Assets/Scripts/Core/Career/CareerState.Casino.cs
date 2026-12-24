@@ -72,7 +72,7 @@ namespace Okey.Core.Career
         {
             if (!AtCasino) return;
             SessionRounds++;
-            Data.minute = Math.Min(DayEnd, Data.minute + RoundMinutes(game));
+            Spent(RoundMinutes(game));
         }
 
         /// <summary>
@@ -124,7 +124,7 @@ namespace Okey.Core.Career
             if (!Running || Seated || AtCasino || bet <= 0 || bet > Purse) return false;
             Purse -= bet;
             standPeak = Math.Max(standPeak, bet);
-            Data.minute = Math.Min(DayEnd, Data.minute + minutes);
+            Spent(minutes);
             return true;
         }
 

@@ -110,7 +110,7 @@ namespace Okey.Core.Career
         }
 
         /// <summary>Kıraathane, kahvehane ve kumarhane: üçü de oyuncunun.</summary>
-        public bool OwnsAll { get { foreach (VenueKind k in Enum.GetValues(typeof(VenueKind))) if (VenueOf(k) == null) return false; return true; } }
+        public bool OwnsAll { get { foreach (VenueKind k in Enum.GetValues(typeof(VenueKind))) if (VenueOf(k) == null && (PartnerIn >> (int)k & 1) == 0) return false; return true; } }
         /// <summary>Büyük final bir kez kutlanır: üç mekân da alınınca.</summary>
         public bool FinaleReady => OwnsAll && Data.finaleDay == 0;
         public bool TakeFinale()

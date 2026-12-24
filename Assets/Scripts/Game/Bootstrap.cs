@@ -301,6 +301,71 @@ namespace Okey.Game
             Instantiate(sessionPrefab).GetComponent<NetworkObject>().Spawn();
         }
 
+        /// <summary>Ortak mahallede arkadaşlara açık masa: aynı ağda boş bir bağlantı noktasında, internette kendi relay odasında.</summary>
+        internal async void HostTownTable(RoomRules rules, bool online, Action<int, string> ready)
+        {
+            if (!TableReady) { CareerMode.TableClosed(false); Toast("Masa açılamadı, yeniden dene."); return; }
+            CareerRules = rules;
+            Online = online;
+            TableCode = null;
+            waiting = true;
+            deadline = Time.time + 40;
+            int attempt = ++connectAttempt;
+            var transport = GetComponent<UnityTransport>();
+            ushort free = 0;
+            if (online)
+            {
+                try { TableCode = await RelayConnector.HostAsync(transport); }
+                catch (Exception e)
+                {
+                    if (attempt != connectAttempt) return;
+                    Debug.LogWarning("OKEY relay " + e);
+                    Leave(RelayConnector.Describe(e));
+                    return;
+                }
+                if (attempt != connectAttempt || !waiting) return;
+            }
+            else
+            {
+                using (var probe = new UdpClient(new IPEndPoint(IPAddress.Any, 0)))
+                    free = (ushort)((IPEndPoint)probe.Client.LocalEndPoint).Port;
+                transport.SetConnectionData("127.0.0.1", free, "0.0.0.0");
+            }
+            deadline = Time.time + 18;
+            string code = TableCode;
+            if (!manager.StartHost()) { Failed(); return; }
+            Instantiate(sessionPrefab).GetComponent<NetworkObject>().Spawn();
+            ready(free, code);
+        }
+
+        /// <summary>Arkadaşın masasına onun bilgisayarı üzerinden oturur.</summary>
+        internal async void JoinTownTable(TownTable t, string address)
+        {
+            if (!TableReady) { CareerMode.TableClosed(false); Toast("Masaya oturulamadı, yeniden dene."); return; }
+            CareerRules = null;
+            Online = t.code.Length > 0;
+            TableCode = Online ? t.code : null;
+            waiting = true;
+            deadline = Time.time + 40;
+            int attempt = ++connectAttempt;
+            var transport = GetComponent<UnityTransport>();
+            if (Online)
+            {
+                try { await RelayConnector.JoinAsync(transport, t.code); }
+                catch (Exception e)
+                {
+                    if (attempt != connectAttempt) return;
+                    Debug.LogWarning("OKEY relay " + e);
+                    Leave(RelayConnector.Describe(e));
+                    return;
+                }
+                if (attempt != connectAttempt || !waiting) return;
+            }
+            else transport.SetConnectionData(address, (ushort)t.port);
+            deadline = Time.time + 18;
+            if (!manager.StartClient()) Failed();
+        }
+
         /// <summary>Kurucunun "Yeni Maç" düğmeleri: kariyerde önce yeni bahis cepten çıkar. Bahis 0 ise öncekiyle oynanır.</summary>
         internal void NewMatch(int stake = 0)
         {
@@ -357,6 +422,12 @@ namespace Okey.Game
             // Kapı bilerek kapandıysa (kurucu kalktı, masa dolu) geri dönülmez; hat kendiliğinden koptuysa dönülür.
             string closed = said.Contains("shutting down") ? "Kurucu (Host) masadan ayrıldı"
                 : said.Contains(Session.Refusal) ? Session.Refusal : said.Contains(Session.Elsewhere) ? Session.Elsewhere : null;
+            if (CareerMode.Shared)
+            {
+                CareerMode.Dropped();
+                Leave(closed == Session.Refusal ? "Masa doldu ya da oyun başladı." : "Masayı kuran kalktı; eldeki bahsin geri geldi.");
+                return;
+            }
             if (Back.On) { Back.Dropped(closed); return; }
             if (closed == null && !manager.IsServer && View?.playing == true) { Back.Begin(Online, TableCode); return; }
             Leave(closed ?? (View != null ? "Bağlantı koptu" : Online ? "Masa dolu veya bağlantı kurulamadı." : "Bağlantı kurulamadı."));
@@ -777,6 +848,7 @@ namespace Okey.Game
                 recordedMatchOver = false;
                 // Kariyerde bekleme odası yoktur: boş koltuklara botlar oturur, oyun hemen başlar.
                 if (!CareerMode.AtTable) ui?.Lobby(v);
+                else if (CareerMode.Waiting) CareerMode.Gathered(v);
                 else if (previous == null && link) link.Send(Intent.Start);
                 return;
             }
@@ -784,6 +856,7 @@ namespace Okey.Game
             {
                 recordedHandNo = -1;
                 recordedMatchOver = false;
+                CareerMode.Opening();
                 Debug.Log($"OKEY game started humans={v.chairs.Count(c => !c.bot)} bots={v.chairs.Count(c => c.bot)}");
                 if (ui != null)
                 {

@@ -108,6 +108,7 @@ namespace Okey.Core.Career
         {
             S.Note("Nakit");
             S.Data.money -= amount;
+            Book(-amount);
             S.Note(what);
         }
 
@@ -119,6 +120,7 @@ namespace Okey.Core.Career
             if (got == 0) return 0;
             S.Note("Nakit");
             S.Data.money += got;
+            Book(got);
             S.Note(Name);
             return got;
         }
@@ -338,6 +340,7 @@ namespace Okey.Core.Career
             if (reason != null || !D.decor.items.Remove(item)) return false;
             S.Note("Nakit");
             S.Data.money += DecorShop.Resale(item.id);
+            Book(DecorShop.Resale(item.id));
             S.Note("Satılan eşya");
             SyncTables();
             return true;
@@ -449,6 +452,7 @@ namespace Okey.Core.Career
             }
             CollectTabs(book);
             CrewMorning(book);
+            ShareOut();
             if (IsHouse) HouseReviews(book.guests);
             D.earned += sales + book.den + book.house + book.slots - book.wages - book.spent - book.fines;
             D.last = book;

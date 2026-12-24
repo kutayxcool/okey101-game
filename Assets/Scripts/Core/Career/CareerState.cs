@@ -62,6 +62,8 @@ namespace Okey.Core.Career
         public TitleData city;                             // şehir şampiyonası
         public RivalData rival;                            // mahalledeki rakip patron
         public TvData tv;                                  // televizyon: son kanal ve bilgi yarışması
+        public int graceDay;                               // ortak mahalleye hafta ortasında gelenin atladığı ödeme sabahı
+        public long escrow;                                // cevap bekleyen ortaklık teklifi için ayrılan para
     }
 
     // Bir sabahın dökümü: ekrandaki "yeni gün" kartı bunu gösterir.
@@ -148,7 +150,7 @@ namespace Okey.Core.Career
         public int Week => Math.Min(Weeks, Data.day / 7 + 1);
         public string DayName => DayNames[Data.day % 7];
         /// <summary>Ödeme sabahına kalan gün: pazartesi 7, pazar 1.</summary>
-        public int DaysLeft => 7 - Data.day % 7;
+        public int DaysLeft => 7 - Data.day % 7 + (Graced ? 7 : 0);
         public bool Seated => Data.pendingStake > 0;
 
         public string Clock
@@ -224,7 +226,7 @@ namespace Okey.Core.Career
             Data.lastStake = stake;
             seat = venue;
             SeatNight(game);
-            Data.minute = Math.Min(DayEnd, Data.minute + TableMinutes(game));
+            Spent(TableMinutes(game));
             Data.pendingGame = game;
             Data.games++;
             if (IsDice(game)) Data.diceToday++;
@@ -304,7 +306,7 @@ namespace Okey.Core.Career
             CupSeat = null;
             Data.money += Data.pendingStake;
             Data.pendingStake = 0;
-            Data.minute = Math.Max(RestedMinute, Data.minute - took);
+            Unspent(took);
             Data.games = Math.Max(0, Data.games - 1);
             if (IsDice(game)) Data.diceToday = Math.Max(0, Data.diceToday - 1);
         }
@@ -331,7 +333,7 @@ namespace Okey.Core.Career
         /// <summary>Dolaşırken geçen süre. Sabah olduysa true döner; çağıran Morning() ile günü döndürür.</summary>
         public bool Pass(float minutes)
         {
-            if (!Running || Seated) return false;
+            if (!Running || Seated || InTown) return false;
             Data.minute = Math.Min(DayEnd, Data.minute + Math.Max(0, minutes) * WalkPace);
             return Data.minute >= DayEnd;
         }
@@ -363,7 +365,7 @@ namespace Okey.Core.Career
             AtCasino = false;
             int fame = HomeFame + (Has(Skill.Known) ? KnownFame : 0);
             AddFame(fame);
-            if (Free || Data.day % 7 != 0)
+            if (Free || Data.day % 7 != 0 || Data.day == Data.graceDay)
             {
                 int lender = CollectLoan();
                 PhoneMorning();
