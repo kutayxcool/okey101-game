@@ -11,7 +11,7 @@ namespace Okey.Core.Career
     {
         public const int First = 1000;
         public const int Tv = 0, Sofa = 1, Armchair = 2, Coffee = 3, FloorLamp = 4, Palm = 5, Carpet = 6, Books = 7, Phone = 8, Stereo = 9, Dining = 10,
-            Bed = 11, LeftStand = 12, RightStand = 13, Dresser = 14, BigWardrobe = 15, SmallWardrobe = 16, IronBed = 17, Desk = 18, Chair = 19;
+            Bed = 11, LeftStand = 12, RightStand = 13, Dresser = 14, BigWardrobe = 15, SmallWardrobe = 16, IronBed = 17, Desk = 18, Chair = 19, Trophies = 20;
 
         public readonly struct Piece
         {
@@ -47,6 +47,7 @@ namespace Okey.Core.Career
             new Piece("Karyola", 2.06f, .98f, 4.76f, 3.82f, 0),
             new Piece("Çalışma masası", 1.54f, .76f, 2.59f, 4.0f, 180),
             new Piece("Sandalye", .48f, .48f, 2.84f, 3.13f, 345),
+            new Piece("Kupa vitrini", 1.0f, .38f, -.42f, -4.24f, 0),
         };
 
         public static bool Is(int id) => id >= First && id < First + All.Length;
@@ -189,13 +190,13 @@ namespace Okey.Core.Career
         public bool CanBuyHome(int id, out string reason)
         {
             reason = HomePieces.Is(id) ? "Bu zaten evin eşyası." : HomeBought >= MaxHomeDecor ? "Ev tıklım tıklım. Önce bir şeyler kaldır."
-                : Data.money < DecorShop.Items[id].Price ? "Paran yetmiyor." : null;
+                : Data.money < Haggled(DecorShop.Items[id].Price) ? "Paran yetmiyor." : null;
             return reason == null;
         }
 
         public bool BuyHome(DecorItem item, out string reason)
         {
-            if (!CanBuyHome(item.id, out reason) || !PayHome(DecorShop.Items[item.id].Price, DecorShop.Items[item.id].Name, out reason)) return false;
+            if (!CanBuyHome(item.id, out reason) || !PayHome(Haggled(DecorShop.Items[item.id].Price), DecorShop.Items[item.id].Name, out reason)) return false;
             Home.items.Add(item);
             return true;
         }
@@ -220,7 +221,7 @@ namespace Okey.Core.Career
             if ((d.owned[f] >> style & 1) == 0)
             {
                 var it = DecorShop.Faces[f][style];
-                if (!PayHome(it.Price, $"Ev, {DecorShop.FaceNames[f].ToLowerInvariant()}: {it.Name}", out reason)) return false;
+                if (!PayHome(Haggled(it.Price), $"Ev, {DecorShop.FaceNames[f].ToLowerInvariant()}: {it.Name}", out reason)) return false;
                 d.owned[f] |= 1 << style;
             }
             if (d.style[f] != style) d.hue[f] = d.hue2[f] = -1;

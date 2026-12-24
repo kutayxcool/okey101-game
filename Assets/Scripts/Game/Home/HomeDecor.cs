@@ -415,6 +415,7 @@ namespace Okey.Game
         }
         internal override string Bars(DecorFace face, int style) =>
             face == DecorFace.Wall && style > 0 && !S.Owns(CareerGoods.Walls) ? "Önce katalogdan duvarları sıvat, rutubet geçsin." : null;
+        internal override int Cost(int price) => S.Haggled(price);
         internal override bool CanBuy(int id, out string reason) => S.CanBuyHome(id, out reason);
         internal override bool Buy(DecorItem item, out string reason) => S.BuyHome(item, out reason);
         internal override bool Sell(DecorItem item, out string reason) => S.SellHome(item, out reason);

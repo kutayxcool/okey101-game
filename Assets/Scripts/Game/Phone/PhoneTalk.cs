@@ -41,7 +41,7 @@ namespace Okey.Game
                 new("Banka", "Hesap, kredi, borç ödeme", "2A62D8", Bank),
                 new("Cemal Dayı", S.QuestReady ? "Hakkını almaya bekliyor" : S.QuestOffered ? "Bir işi var" : "Çiçek Kıraathanesi'nin çaycısı", "3E8A4A", Cemal),
                 new("Ocakçı Hamdi", "Beylerbeyi Kahvehanesi", "9A6A2A", Hamdi),
-                new("Taksi Durağı", $"Bulunduğun yerden alır, {Cash(CareerState.CabFare)}", "D8A21A", Taxi),
+                new("Taksi Durağı", $"Bulunduğun yerden alır, {Cash(S.CabPrice)}", "D8A21A", Taxi),
                 new("Telefoncu", "Yeni telefon, eve ya da masaya getirir", "7A4AE0", Shop),
             };
             if (S.Loan > 0 || S.Data.cellarSeen) list.Add(new("Bilinmeyen numara", S.Loan > 0 ? "Paranı istiyor" : "Alt kattaki adam", "5A1E24", Lender));
@@ -112,7 +112,7 @@ namespace Okey.Game
 
         static PhoneTalk Credit()
         {
-            var t = new PhoneTalk($"En çok {Cash(S.CreditCap)} verebiliriz. {CareerState.CreditDays} gün sonra %{CareerState.CreditInterest} faiziyle hesabından çekilir.");
+            var t = new PhoneTalk($"En çok {Cash(S.CreditCap)} verebiliriz. {CareerState.CreditDays} gün sonra %{S.CreditRate} faiziyle hesabından çekilir.");
             foreach (int part in new[] { 1, 2, 4 })
             {
                 int amount = S.CreditCap / part;
@@ -136,7 +136,7 @@ namespace Okey.Game
             if (S.QuestOffered)
             {
                 var kind = S.TodaysQuest(out int target);
-                var (money, fame) = CareerState.QuestReward(kind);
+                var (money, fame) = S.RewardOf(kind);
                 string job = kind switch
                 {
                     CareerQuest.Tea => $"Belim tutuldu. Masalara {CareerState.TeaCups} çay dağıtılacak.",
@@ -164,8 +164,8 @@ namespace Okey.Game
 
         internal static PhoneTalk Taxi()
         {
-            var t = new PhoneTalk(S.Money < CareerState.CabFare ? $"Abi yol {Cash(CareerState.CabFare)} tutar, paran çıkışmıyor." : $"Buyur abi, hemen geliyoruz. Nereye olursa olsun {Cash(CareerState.CabFare)}.");
-            if (S.Money >= CareerState.CabFare)
+            var t = new PhoneTalk(S.Money < S.CabPrice ? $"Abi yol {Cash(S.CabPrice)} tutar, paran çıkışmıyor." : $"Buyur abi, hemen geliyoruz. Nereye olursa olsun {Cash(S.CabPrice)}.");
+            if (S.Money >= S.CabPrice)
                 foreach (var place in CareerPlaces.Served)
                 {
                     if (place == S.Place) continue;
@@ -185,9 +185,9 @@ namespace Okey.Game
             {
                 int which = m;
                 var model = PhoneShop.Models[m];
-                t.Say($"{model.Name}, {Cash(model.Price)}", () =>
+                t.Say($"{model.Name}, {Cash(S.Haggled(model.Price))}", () =>
                 {
-                    var ask = new PhoneTalk($"{model.Name}: {model.Note}. Fiyatı {Cash(model.Price)}.");
+                    var ask = new PhoneTalk($"{model.Name}: {model.Note}. Fiyatı {Cash(S.Haggled(model.Price))}.");
                     if (S.CanOrderPhone(which, out string why))
                         ask.Say("Alıyorum", () => { S.OrderPhone(which); Phone.Spent(); return new PhoneTalk($"Parayı aldım, kurye yola çıktı. {CareerState.CourierMinutes} dakikaya sende.").End("Tamamdır"); });
                     else ask.Text += " " + why;

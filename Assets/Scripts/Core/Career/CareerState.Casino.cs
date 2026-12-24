@@ -43,7 +43,7 @@ namespace Okey.Core.Career
         }
 
         /// <summary>Masanın kuralları: yirmibir ve rulette en az bahis, pokerde büyük körün beş katı masa sınırıdır.</summary>
-        public RoomRules CasinoRules(int game, CareerVenue venue) => new RoomRules { Game = game, CasinoLimit = MinStakeAt(venue), PokerTournament = false, Assisted = true };
+        public RoomRules CasinoRules(int game, CareerVenue venue) => new RoomRules { Game = game, CasinoLimit = MinStakeAt(venue), PokerTournament = false, Assisted = true, Tells = Has(Skill.BluffReader) };
 
         public bool Join(int game, CareerVenue venue)
         {
@@ -97,13 +97,21 @@ namespace Okey.Core.Career
             if (net == 0 && SessionRounds == 0) return 0;
             Data.games++;
             Data.lastStake = Math.Max(SessionPeak, Data.lastStake);
-            if (net > 0) { Data.wins++; Data.won += net; }
+            if (net > 0) { Data.wins++; Data.won += net; BigTable(net, SessionPeak); }
             else Data.lost -= net;
-            if (fled || net < 0) Data.streak = 0;
+            if (fled) Data.streak = 0;
+            else if (net < 0) BreakStreak();
             if (fled || net <= 0 || Data.casinoToday >= PaidSessions) return 0;
             Data.casinoToday++;
             // Tek elde ne kadar koyduysa o kadar konuşulur; kazancından fazlası sayılmaz.
             return CountFame((int)Math.Min(SessionPeak, net), 1);
+        }
+
+        // Yüksek bahisle kazanmak: tek elde konan para, kazancından fazlası sayılmaz.
+        void BigTable(long net, int peak)
+        {
+            Best(Deed.BigWin, net);
+            Best(Deed.BoldWin, Math.Min(peak, net));
         }
 
         // ---------- Makineler ----------
@@ -131,6 +139,7 @@ namespace Okey.Core.Career
             Purse += prize;
             if (!InRisk) Note("Kumar makinesi");
             CountNight(prize - bet);
+            Best(Deed.MachineWin, prize);
             if (prize > bet) Data.won += prize - bet;
             else Data.lost += bet - prize;
         }
@@ -144,7 +153,7 @@ namespace Okey.Core.Career
         public int Loan => Data.loan;
         /// <summary>Adamların kapıya gelmesine kalan gün.</summary>
         public int LoanDaysLeft => Data.loan == 0 ? 0 : Math.Max(0, Data.loanDay - Data.day);
-        public static int WithInterest(int amount) => (int)Math.Ceiling(amount * (100 + LoanInterest) / 100.0);
+        public static int WithInterest(int amount, int rate = LoanInterest) => (int)Math.Ceiling(amount * (100 + rate) / 100.0);
 
         public bool Borrow(int amount)
         {
@@ -152,8 +161,8 @@ namespace Okey.Core.Career
             Note("Nakit");
             Data.money += amount;
             Note("Tefeci");
-            Data.loan = WithInterest(amount);
-            Data.loanDay = Data.day + LoanDays;
+            Data.loan = WithInterest(amount, LoanRate);
+            Data.loanDay = Data.day + LoanTerm;
             return true;
         }
 
@@ -164,6 +173,7 @@ namespace Okey.Core.Career
             Data.money -= paid;
             Data.loan -= paid;
             Note("Tefeciye ödeme");
+            if (paid > 0 && Data.loan == 0) Do(Deed.DebtsCleared);
             return paid;
         }
 
@@ -174,7 +184,7 @@ namespace Okey.Core.Career
             int paid = RepayLoan(Data.loan);
             if (Data.loan > 0)
             {
-                Data.loan = WithInterest(Data.loan);
+                Data.loan = WithInterest(Data.loan, LoanRate);
                 Data.loanDay = Data.day + 1;
             }
             return paid;
@@ -206,8 +216,9 @@ namespace Okey.Core.Career
         {
             Data.raidDay = Data.day;
             Data.raidMinute = Sealed;
+            Do(caught ? Deed.RaidsCaught : Deed.RaidsEscaped);
             if (!caught) return 0;
-            int fine = (int)Math.Min(RaidFineCap, Data.money * RaidFine / 100);
+            int fine = (int)Math.Min(RaidFineCap, Data.money * FinePercent / 100);
             Data.money -= fine;
             Data.lost += fine;
             Note("Baskın cezası");

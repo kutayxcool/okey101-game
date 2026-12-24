@@ -43,6 +43,7 @@ namespace Okey.Core.Career
             v.CupSit(true);
             Data.money -= CupToken;
             Data.pendingStake = CupToken;
+            Data.pendingGame = v.Cup.game;
             Data.lastStake = CupToken;
             Data.minute = Math.Min(DayEnd, Data.minute + CupMinutes(v.Cup.game));
             Data.games++;
@@ -51,7 +52,7 @@ namespace Okey.Core.Career
 
         void CupOver(bool won)
         {
-            if (won) Data.wins++;
+            if (won) { Data.wins++; CountGame(); }
             var v = CupSeat;
             CupSeat = null;
             v.CupResult(won);

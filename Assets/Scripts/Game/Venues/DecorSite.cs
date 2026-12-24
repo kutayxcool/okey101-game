@@ -20,6 +20,8 @@ namespace Okey.Game
         /// <summary>Verilen göz yüksekliğindeki kat.</summary>
         internal virtual int Standing(float y) => Mathf.Clamp(Mathf.FloorToInt((y - .6f) / Storey), 0, Levels.Count - 1);
         internal virtual bool Offers(int id) => true;
+        /// <summary>Etiket fiyatının bu yerde ödenen hâli (evde Pazarlık yeteneği işler).</summary>
+        internal virtual int Cost(int price) => price;
         /// <summary>Kuş bakışında tavanın kesildiği yükseklik (katın zemininden).</summary>
         internal virtual float Cut => 2.35f;
         /// <summary>Katın odaları: kuş bakışında yalnız bunların içi görünür.</summary>

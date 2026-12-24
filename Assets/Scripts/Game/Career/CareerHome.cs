@@ -23,6 +23,8 @@ namespace Okey.Game
         /// <summary>Kedinin uyuduğu yerin yüksekliği: eski kanepede çamaşır yığınının üstü.</summary>
         internal float SofaTop => S.Owns(CareerGoods.Sofa) ? .50f : .61f;
         internal HomeDecor Decor { get; private set; }
+        TrophyCase cups;
+        internal void Trophies() { if (cups) cups.Refresh(); }
         internal HomePet Pet(int id) => built.TryGetValue(id, out var t) && t ? t.GetComponent<HomePet>() : null;
 
         internal void Init(CareerRunner owner, HouseLayout home)
@@ -33,6 +35,7 @@ namespace Okey.Game
             goods = Root(HouseMode.Root, "Ev eşyaları");
             Decor = HomeDecor.Create(goods, home);
             Phone(Decor.Anchor(HomePieces.Phone));
+            cups = TrophyCase.Build(Decor.Anchor(HomePieces.Trophies), owner);
             Park(CareerPlace.Home, HouseMode.Root.Find("Mahalle"));
             Refresh();
         }

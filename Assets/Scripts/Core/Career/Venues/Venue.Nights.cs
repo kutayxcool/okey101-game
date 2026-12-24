@@ -261,6 +261,7 @@ namespace Okey.Core.Career
             }
             D.rating = Math.Min(100, D.rating + 2);
             S.AddFame(champion == 0 && c.joined ? 25 : 6);
+            if (champion == 0 && c.joined) S.Do(Deed.CupsWon);
             string text = champion == 0 && c.joined ? $"Turnuvayı kazandın! Ödülün {first:N0}." : $"Turnuvayı {c.names[champion]} kazandı, {first:N0} aldı." + (mine > 0 ? $" İkincilik ödülün {second:N0}." : "");
             D.today.notes.Add($"{RoomRules.GameNames[c.game]} turnuvası: birinci {c.names[champion]}.");
             Tell(VenueNews.Cup, null, 3, text);

@@ -280,6 +280,8 @@ namespace Okey.Game
                 if (c != null && link)
                 {
                     int me = app.View.me;
+                    tellWatch?.Invoke(c);
+                    if (tellWatch != null && c.tells != null && System.Array.Exists(c.tells, t => t != 0) && !tellShot) { tellShot = true; yield return Shot($"{key}{game}_yuz"); }
                     if (game == RoomRules.Blackjack)
                     {
                         if (c.stage == 0 && !c.ready[me]) { if (c.pending[me] == 0) link.Send(Intent.CasinoBet, unit * 2); else link.Send(Intent.CasinoReady); }

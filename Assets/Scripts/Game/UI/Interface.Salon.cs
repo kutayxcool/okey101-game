@@ -67,7 +67,7 @@ namespace Okey.Game
                 int max = (int)Math.Min(s.Money, s.Loan);
                 if (max < 100)
                 {
-                    CareerLine(p, "Cebin boş. Yetmeyen kısma her sabah %25 daha biner.", -60, 20, 520, NotebookRed);
+                    CareerLine(p, $"Cebin boş. Yetmeyen kısma her sabah %{s.LoanRate} daha biner.", -60, 20, 520, NotebookRed);
                     Action(p, "Kapat", -150, CloseCareerPage, x: 20, w: 200, bg: Crimson, h: 42, fontSize: 17);
                     return;
                 }
@@ -84,19 +84,19 @@ namespace Okey.Game
                 return;
             }
             CareerLine(p, "“Para mı lazım? Bende çok. Zamanında getirirsen dostuz.”", 122, 22, 540, style: FontStyle.Italic);
-            CareerRow(p, 72, "Faiz", $"%{CareerState.LoanInterest}", NotebookRed, 460);
-            CareerRow(p, 36, "Süre", $"{CareerState.LoanDays} gün", NotebookDeep, 460);
+            CareerRow(p, 72, "Faiz", $"%{s.LoanRate}", NotebookRed, 460);
+            CareerRow(p, 36, "Süre", $"{s.LoanTerm} gün", NotebookDeep, 460);
             CareerRow(p, 0, "Sana verebileceği en çok", $"{Cash(s.LoanCap)}  ({s.TitleName})", NotebookDeep, 460);
             app.casinoChip = s.LoanCap / 2;
             AmountPicker(p, 20, -58, 500, 1000, s.LoanCap, "Miktar", "ününe göre", Cash);
-            CareerLine(p, "Günü gelince adamlar sabah kapıda alır. Eksik kalana her gün %25 daha biner.", -106, 18, 540, NotebookMuted);
+            CareerLine(p, $"Günü gelince adamlar sabah kapıda alır. Eksik kalana her gün %{s.LoanRate} daha biner.", -106, 18, 540, NotebookMuted);
             Action(p, "Parayı Al", -154, () =>
             {
                 int amount = app.casinoChip;
                 if (!s.Borrow(amount)) return;
                 CloseCareerPage();
                 careerRunner.MoneyChanged();
-                Toast($"{Cash(amount)} aldın. {CareerState.LoanDays} gün içinde {Cash(s.Loan)} getireceksin.");
+                Toast($"{Cash(amount)} aldın. {s.LoanTerm} gün içinde {Cash(s.Loan)} getireceksin.");
             }, x: 126, w: 200, bg: Pine, h: 44, fontSize: 18);
             Action(p, "Vazgeç", -154, CloseCareerPage, x: -94, w: 170, bg: Crimson, h: 44, fontSize: 17);
         }

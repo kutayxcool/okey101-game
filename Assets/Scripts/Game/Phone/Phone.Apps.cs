@@ -158,7 +158,7 @@ namespace Okey.Game
             {
                 var row = c.Card(74, card, CreditPage);
                 ScreenKit.Txt(row, "Kredi", -30, 13, c.Wide - 96, 28, 19, Color.white, TextAnchor.MiddleLeft, true);
-                ScreenKit.Txt(row, S.CreditCap > 0 ? $"{ScreenKit.Cash(S.CreditCap)} hazır, %{CareerState.CreditInterest} faiz" : "Ünün artınca kredi verilir", -30, -14, c.Wide - 96, 24, 15, S.CreditCap > 0 ? green : soft, TextAnchor.MiddleLeft);
+                ScreenKit.Txt(row, S.CreditCap > 0 ? $"{ScreenKit.Cash(S.CreditCap)} hazır, %{S.CreditRate} faiz" : "Ünün artınca kredi verilir", -30, -14, c.Wide - 96, 24, 15, S.CreditCap > 0 ? green : soft, TextAnchor.MiddleLeft);
                 ScreenKit.Txt(row, "›", c.Wide / 2 - 16, 1, 20, 34, 26, soft);
             }
             c.Title("Hesap hareketleri");
@@ -240,7 +240,7 @@ namespace Okey.Game
                 return;
             }
             if (S.CreditCap == 0) { BankApp(); Snack("Banka seni henüz tanımıyor. Ünün artınca kredi açılır.", true); return; }
-            AmountPage("Kredi", $"En çok {ScreenKit.Cash(S.CreditCap)}. {CareerState.CreditDays} gün sonra %{CareerState.CreditInterest} faiziyle hesabından çekilir.", 1000, S.CreditCap, S.CreditCap / 2, "Krediyi Al", BankApp, a =>
+            AmountPage("Kredi", $"En çok {ScreenKit.Cash(S.CreditCap)}. {CareerState.CreditDays} gün sonra %{S.CreditRate} faiziyle hesabından çekilir.", 1000, S.CreditCap, S.CreditCap / 2, "Krediyi Al", BankApp, a =>
             {
                 bool ok = S.TakeCredit((int)a);
                 Spent();
@@ -259,11 +259,11 @@ namespace Okey.Game
 
         void CabApp()
         {
-            var c = App("Taksi", "E0A010", Home, note: $"Bulunduğun yerden alır, her yere {ScreenKit.Cash(CareerState.CabFare)}");
+            var c = App("Taksi", "E0A010", Home, note: $"Bulunduğun yerden alır, her yere {ScreenKit.Cash(S.CabPrice)}");
             foreach (var place in CareerPlaces.Served)
             {
                 var to = place;
-                bool here = place == S.Place, can = !here && S.Money >= CareerState.CabFare;
+                bool here = place == S.Place, can = !here && S.Money >= S.CabPrice;
                 var row = c.Card(108, card);
                 ScreenKit.Pic(row, "i_taksi", -c.Wide / 2 + 46, 0, 62, 62);
                 ScreenKit.Txt(row, CareerState.PlaceNames[(int)place], 38, 26, c.Wide - 120, 32, 21, Color.white, TextAnchor.MiddleLeft, true);
@@ -277,7 +277,7 @@ namespace Okey.Game
                 }, 20, 16);
                 b.Enabled = can;
             }
-            c.Line(S.OwnsCar ? "Araban durakta bekliyor; onunla gidersen yol bedava." : S.BusRuns ? $"Otobüs {ScreenKit.Cash(CareerState.BusFare)}, ama durağa yürümen gerekir." : "Bu saatte otobüs yok.", 50, 16, soft, TextAnchor.MiddleCenter);
+            c.Line(S.OwnsCar ? "Araban durakta bekliyor; onunla gidersen yol bedava." : S.BusRuns ? $"Otobüs {(S.BusPrice == 0 ? "sana bedava" : ScreenKit.Cash(S.BusPrice))}, ama durağa yürümen gerekir." : "Bu saatte otobüs yok.", 50, 16, soft, TextAnchor.MiddleCenter);
         }
 
         // ---------- Harita ----------
@@ -330,8 +330,8 @@ namespace Okey.Game
             if (at.at == S.Place) ScreenKit.Txt(info.transform, pick == 1 ? "Sokağın sonunda, sağda. Yürüyerek gidilir" : pick == 6 ? "Karşı sırada, boş arsanın yanında. Yürüyerek gidilir" : "Buradasın", 0, cy - 122, W - 48, 30, 18, Color.white, heavy: true);
             else
             {
-                bool can = S.Money >= CareerState.CabFare;
-                ScreenKit.Btn(info.transform, 0, cy - 124, W - 48, 58, $"Taksi çağır   {CareerState.RideMinutes(S.Place, at.at, true)} dk, {ScreenKit.Cash(CareerState.CabFare)}", ScreenKit.Hex("D89A10"), () => { if (can) Ride(at.at); else Snack("Taksi parası çıkışmıyor.", true); }, 20, 18).Enabled = can;
+                bool can = S.Money >= S.CabPrice;
+                ScreenKit.Btn(info.transform, 0, cy - 124, W - 48, 58, $"Taksi çağır   {CareerState.RideMinutes(S.Place, at.at, true)} dk, {ScreenKit.Cash(S.CabPrice)}", ScreenKit.Hex("D89A10"), () => { if (can) Ride(at.at); else Snack("Taksi parası çıkışmıyor.", true); }, 20, 18).Enabled = can;
             }
         }
 

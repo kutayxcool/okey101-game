@@ -103,7 +103,7 @@ namespace Okey.Core.Career
         }
 
         /// <summary>Ödenecek ücret. Araba bedava. Parası yetmeyen yolda kalmaz: şoför cepte ne varsa onu alır.</summary>
-        public int RideFare => OwnsCar ? 0 : (int)Math.Min(Data.money, BusRuns ? BusFare : TaxiFare);
+        public int RideFare => OwnsCar ? 0 : (int)Math.Min(Data.money, BusRuns ? BusPrice : NightTaxi);
 
         public bool Ride(CareerPlace to)
         {
@@ -113,6 +113,7 @@ namespace Okey.Core.Career
             Note("Nakit");
             Data.money -= RideFare;
             Note("Yol parası");
+            Do(Deed.Rides);
             Data.minute = Math.Min(DayEnd, Data.minute + minutes);
             Data.place = (int)to;
             return true;

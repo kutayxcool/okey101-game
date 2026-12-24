@@ -87,7 +87,7 @@ namespace Okey.Game
                 Doubling = rules.Doubling, Penalties = rules.Penalties, Map = rules.Map,
                 TableSpot = rules.TableSpot, TurnSeconds = rules.TurnSeconds, HouseRules = rules.HouseRules,
                 Game = rules.Game, PistiTarget = rules.PistiTarget, PistiFour = rules.PistiFour,
-                CasinoLimit = rules.CasinoLimit, PokerTournament = rules.PokerTournament,
+                CasinoLimit = rules.CasinoLimit, PokerTournament = rules.PokerTournament, Tells = rules.Tells,
                 BatakVariant = rules.BatakVariant, BatakHands = rules.BatakHands, Skill = rules.Skill,
                 DamaMaxCapture = rules.DamaMaxCapture, DamaOneVsOneDraw = rules.DamaOneVsOneDraw,
                 DartPlayers = rules.DartPlayers, DartStart = rules.DartStart, DartLegs = rules.DartLegs, PoolVariant = rules.PoolVariant,

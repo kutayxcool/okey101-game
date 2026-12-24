@@ -207,12 +207,12 @@ namespace Okey.Game
                 (21, new(10.0f, -6, 5.75f), 0), (21, new(11.2f, -6, 5.9f), -8)
             };
             int next = 0;
-            float started = Time.time;
+            float started = Time.time, slack = S.EscapeFactor, limit = RaidSeconds * slack; // Çevik olana daha çok süre
             while (!escaped)
             {
                 float t = Time.time - started;
-                if (t > RaidSeconds) break;
-                while (next < posts.Length && t >= posts[next].at)
+                if (t > limit) break;
+                while (next < posts.Length && t >= posts[next].at * slack)
                 {
                     var cop = PlaceKit.Stand(night, "Polis", posts[next].foot, posts[next].yaw, next % 2 == 0 ? 3 : 1, 1, 1);
                     if (cop) Cap(cop);
@@ -229,7 +229,7 @@ namespace Okey.Game
                 torch.transform.localPosition = from;
                 var aim = me + new Vector3(Mathf.Sin(t * .9f) * 2.6f, -.6f, Mathf.Cos(t * .7f) * 1.6f) - from;
                 torch.transform.localRotation = Quaternion.LookRotation(aim);
-                runner.Ui.CareerAlarm($"POLİS BASKINI   ·   Çelik kapıdan kaç   ·   {Mathf.CeilToInt(RaidSeconds - t)}");
+                runner.Ui.CareerAlarm($"POLİS BASKINI   ·   Çelik kapıdan kaç   ·   {Mathf.CeilToInt(limit - t)}");
                 bool grabbed = me.y < -1 && me.x < 3.05f;
                 foreach (var cop in police) if (cop && (cop.transform.localPosition + Vector3.up * 1.6f - me).sqrMagnitude < 1.15f) grabbed = true;
                 if (grabbed) break;

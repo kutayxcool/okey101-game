@@ -39,7 +39,7 @@ namespace Okey.Game
                 CareerLine(p, item.Note, y - 1, 19, 440, NotebookMuted, align: TextAnchor.MiddleLeft, x: -22);
                 CareerLine(p, (item.Fame > 0 ? $"Her sabah +{item.Fame} ün   ·   " : "") + $"{CareerTime(CareerState.DeliveryMinutes(id))} sürer", y - 29, 18, 440, NotebookGreen, align: TextAnchor.MiddleLeft, x: -22);
                 bool own = s.Owns(id), can = s.CanOrder(id, out var why);
-                NoteLabel(p, own ? "Sende var" : Cash(item.Price), 306, y + 24, 25, 200, own ? NotebookGreen : s.Money >= item.Price ? NotebookDeep : NotebookRed, 34, FontStyle.Bold);
+                NoteLabel(p, own ? "Sende var" : Cash(s.PriceOfGoods(id)), 306, y + 24, 25, 200, own ? NotebookGreen : s.Money >= s.PriceOfGoods(id) ? NotebookDeep : NotebookRed, 34, FontStyle.Bold);
                 if (!own)
                 {
                     int which = id;

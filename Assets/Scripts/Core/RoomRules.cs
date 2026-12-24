@@ -13,6 +13,8 @@ namespace Okey.Core
         public int Rounds { get => rounds; set => rounds = Math.Max(1, Math.Min(MaxRounds, value)); }
         public int Stake { get => stake; set => stake = Math.Max(0, Math.Min(100000, value)); }
         public bool Teams { get; set; }
+        // Yalnız kariyerde: oyuncu pokerde rakibin yüzünü okuyabiliyor (sunucuda kalır, odaya yazılmaz).
+        public bool Tells { get; set; }
         public bool Assisted { get; set; }
         public bool Doubling { get; set; }
         public bool PartnerDoubling { get; set; }

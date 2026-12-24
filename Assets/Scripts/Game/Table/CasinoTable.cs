@@ -803,6 +803,7 @@ namespace Okey.Game
             labels[s].color = info.turnSeat == s ? new Color(1f, .85f, .35f) : Color.white;
         }
 
+        internal Vector3 NameWorld(int seat) => labels[seat].transform.position;
         // Yirmibir puan rozetleri için ellerin dünyadaki ortası.
         internal Vector3 BjDealerWorld => root.TransformPoint(new Vector3(0, Felt + .01f, .42f));
         internal Vector3 BjHandWorld(int seat, int hand, int hands, int cards)

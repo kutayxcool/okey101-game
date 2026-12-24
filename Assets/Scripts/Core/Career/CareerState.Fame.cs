@@ -32,8 +32,8 @@ namespace Okey.Core.Career
 
         /// <summary>Yalnızca şansa dayanan zar oyunları. Tavla beceri ister, sınıra girmez.</summary>
         public static bool IsDice(int game) => game is RoomRules.BuyukZar or RoomRules.Barbut;
-        public int DiceLeft => Math.Max(0, DicePerDay - Data.diceToday);
-        public int StakeCap(int game) => IsDice(game) ? DiceCaps[Title] : MaxStake;
+        public int DiceLeft => Math.Max(0, DiceLimit - Data.diceToday);
+        public int StakeCap(int game) => IsDice(game) ? DiceCaps[Title] * (Has(Skill.DiceFriend) ? 2 : 1) : MaxStake;
 
         /// <summary>Bu bahsi kazanmanın getireceği ün (seri hariç).</summary>
         public static int FameFor(int stake)
@@ -42,16 +42,27 @@ namespace Okey.Core.Career
             return WinFame;
         }
 
-        public void AddFame(int amount) => Data.fame = Math.Max(0, Data.fame + amount);
+        public void AddFame(int amount)
+        {
+            Data.fame = Math.Max(0, Data.fame + amount);
+            Data.topTitle = Math.Max(Data.topTitle, Title);
+        }
+
+        // Soğukkanlı günde bir yenilgiyi yok sayar.
+        void BreakStreak()
+        {
+            if (Data.streak > 0 && Has(Skill.CoolHead) && Data.coolDay != Data.day + 1) Data.coolDay = Data.day + 1;
+            else Data.streak = 0;
+        }
 
         // Kaybetmek ünü düşürmez, yalnızca seriyi bozar. Berabere (net 0) seriyi korur.
         int CountFame(int stake, int net)
         {
-            if (net < 0) Data.streak = 0;
+            if (net < 0) BreakStreak();
             if (net <= 0) return 0;
             Data.streak++;
             Data.bestStreak = Math.Max(Data.bestStreak, Data.streak);
-            int gain = FameFor(stake) + Math.Min(MaxStreakFame, Math.Max(0, Data.streak - 2) * StreakFame);
+            int gain = TableFame(FameFor(stake) + Math.Min(MaxStreakFame, Math.Max(0, Data.streak - 2) * StreakFame));
             AddFame(gain);
             return gain;
         }

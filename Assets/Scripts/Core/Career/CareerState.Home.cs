@@ -18,7 +18,7 @@ namespace Okey.Core.Career
             reason = (uint)id >= CareerGoods.All.Length ? "Böyle bir eşya yok."
                 : !Running ? "Kariyer bitti."
                 : Owns(id) ? "Bu zaten sende var."
-                : Data.money < CareerGoods.All[id].Price ? "Cebinde o kadar para yok." : null;
+                : Data.money < PriceOfGoods(id) ? "Cebinde o kadar para yok." : null;
             return reason == null;
         }
 
@@ -43,6 +43,7 @@ namespace Okey.Core.Career
         {
             if (!Running || !Owns(CareerGoods.Cat) && !Owns(CareerGoods.Dog) || Data.petDay == Data.day + 1) return 0;
             Data.petDay = Data.day + 1;
+            Do(Deed.PetLove);
             AddFame(1);
             return 1;
         }

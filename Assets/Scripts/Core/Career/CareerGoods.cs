@@ -76,11 +76,13 @@ namespace Okey.Core.Career
             }
         }
 
+        public int PriceOfGoods(int id) => Haggled(CareerGoods.All[id].Price);
+
         public bool Buy(int id, out string reason)
         {
             if (!CanBuy(id, out reason)) return false;
             Note("Nakit");
-            Data.money -= CareerGoods.All[id].Price;
+            Data.money -= PriceOfGoods(id);
             Note(CareerGoods.All[id].Name);
             Data.goods.Add(id);
             return true;

@@ -230,8 +230,25 @@ namespace Okey.Game
         /// <summary>Mobil oyunda para döndü: her tur yerine en çok üç saniyede bir yazılır.</summary>
         internal void Touched() => saveAt = Mathf.Min(saveAt, Time.unscaledTime + 3);
 
+        float badgeAt;
+
+        // Başarımlar saniyede bir sayılır; masadayken de verilir.
+        void Badges()
+        {
+            if (Time.unscaledTime < badgeAt) return;
+            badgeAt = Time.unscaledTime + 1;
+            var won = S.NewBadges();
+            if (won.Count == 0) return;
+            foreach (int i in won) Debug.Log($"OKEY kariyer başarım {CareerBadges.All[i].Name}, {S.BadgeCount}/{CareerBadges.All.Length}");
+            CareerMode.Save();
+            Home.Trophies();
+            ui.CareerHud();
+            ui.BadgesWon(won);
+        }
+
         void Update()
         {
+            Badges();
             if (Phone.IsOpen && (Table >= 0 || Busy || !S.Running)) Phone.Close(true);
             if (pc && (Table >= 0 || Busy || !S.Running)) ClosePc();
             if (Table >= 0 || Busy || !S.Running) return;
@@ -301,13 +318,13 @@ namespace Okey.Game
         void Warn()
         {
             int stage = S.Data.minute >= CareerState.CloseMinute ? 3 : S.Data.minute >= CareerState.CloseMinute - 60 ? 2
-                : S.Data.minute >= 20 * 60 && !S.Free && S.DaysLeft == 1 && S.Money + CareerState.DailyMoney < S.Owed ? 1 : 0;
+                : S.Data.minute >= 20 * 60 && !S.Free && S.DaysLeft == 1 && S.Money + S.DailyIncome < S.Owed ? 1 : 0;
             int key = S.Data.day * 4 + stage;
             if (stage == 0 || key <= warned) return;
             warned = key;
             ui.Toast(stage switch
             {
-                1 => $"Yarın sabah ödeme var: daha {Interface.Cash(S.Owed - S.Money - CareerState.DailyMoney)} lazım.",
+                1 => $"Yarın sabah ödeme var: daha {Interface.Cash(S.Owed - S.Money - S.DailyIncome)} lazım.",
                 2 => "Kıraathane bir saate kadar kapanıyor.",
                 _ => "Kıraathane kapandı. Eve gidip yatakta uyuyabilirsin."
             });
@@ -368,7 +385,7 @@ namespace Okey.Game
             if (to == CareerPlace.RiskRich) SalonBand.Compose();
             yield return ui.CareerFade(1, .8f, $"{how} gidiyorsun…\n{CareerState.PlaceNames[(int)to]}");
             yield return new WaitForSecondsRealtime(.5f);
-            int fare = cab ? CareerState.CabFare : S.RideFare;
+            int fare = cab ? S.CabPrice : S.RideFare;
             if (cab ? S.Cab(to) : S.Ride(to))
             {
                 places.Enter(to, indoors);

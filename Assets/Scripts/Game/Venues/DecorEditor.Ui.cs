@@ -102,7 +102,7 @@ namespace Okey.Game
             Anchor(hints, .5f, 0, Bird ? -250 : 0, 58);
             Anchor((RectTransform)say.transform.parent, .5f, 0, Bird || page ? -250 : 0, 128);
             hintText.text = held
-                ? string.Join(gap, K("Sol tık", fresh ? $"Koy ve öde ({ScreenKit.Cash(DecorShop.Of(held.Item.id).Price)})" : "Koy"), K(Bird ? "R" : "R / Tekerlek", "Döndür"), fresh ? K("Shift + Sol tık", "Bir tane daha") : HomePieces.Is(held.Item.id) ? "" : K("X", "Geri ver"), K("Sağ tık", "Vazgeç"))
+                ? string.Join(gap, K("Sol tık", fresh ? $"Koy ve öde ({ScreenKit.Cash(site.Cost(DecorShop.Of(held.Item.id).Price))})" : "Koy"), K(Bird ? "R" : "R / Tekerlek", "Döndür"), fresh ? K("Shift + Sol tık", "Bir tane daha") : HomePieces.Is(held.Item.id) ? "" : K("X", "Geri ver"), K("Sağ tık", "Vazgeç"))
                 : Bird ? string.Join(gap, K("Tut, sürükle", "Taşı"), K("R", "Döndür"), K("C", "Renk"), K("X", "Geri ver"), K("W A S D", "Gez"), K("Tekerlek", "Yaklaş"), K("V", "Yürü"))
                 : Picked ? string.Join(gap, K("Sol tık", "Al: " + DecorShop.Of(Picked.Item.id).Name), HomePieces.Is(Picked.Item.id) ? "" : K("C", "Renk ve biçim"), K("R", "Döndür"), HomePieces.Is(Picked.Item.id) ? "" : K("X", "Geri ver"), K("V", "Kuş bakışı"))
                 : string.Join(gap, K("Q", "Katalog"), site.Faces.Length > 0 ? K("C", "Bakılan yüzeyi boya") : "", K("V", "Kuş bakışı"), K("Esc", "Bitir"));
@@ -219,8 +219,8 @@ namespace Okey.Game
                 pic.color = Color.clear;
                 shots.Add((pic, id));
                 ScreenKit.Txt(card.transform, item.Name, 0, -H / 2 + 44, w - 16, 26, 19, Color.white, heavy: true);
-                bool rich = CareerMode.State.Money >= item.Price;
-                ScreenKit.Txt(card.transform, ScreenKit.Cash(item.Price), 0, -H / 2 + 20, w - 16, 24, 18, rich ? gold : bad, heavy: true);
+                bool rich = CareerMode.State.Money >= site.Cost(item.Price);
+                ScreenKit.Txt(card.transform, ScreenKit.Cash(site.Cost(item.Price)), 0, -H / 2 + 20, w - 16, 24, 18, rich ? gold : bad, heavy: true);
                 Tap.On(card, () => Fresh(which), null).Hover = 1.02f;
                 n++;
             }
@@ -358,13 +358,13 @@ namespace Okey.Game
                     if (on) ScreenKit.Rim(card.transform, gold, 14, 2.5f);
                     Preview(card.transform, f, i, 0, 20, w - 16, 62, styles[i].Hue, styles[i].Hue2);
                     ScreenKit.Txt(card.transform, NameOf(f, i), 0, -26, w - 10, 22, 16, Color.white, heavy: true);
-                    ScreenKit.Txt(card.transform, own ? "Senin" : ScreenKit.Cash(styles[i].Price), 0, -45, w - 10, 20, 15, own ? good : CareerMode.State.Money >= styles[i].Price ? gold : bad, heavy: true);
+                    ScreenKit.Txt(card.transform, own ? "Senin" : ScreenKit.Cash(site.Cost(styles[i].Price)), 0, -45, w - 10, 20, 15, own ? good : CareerMode.State.Money >= site.Cost(styles[i].Price) ? gold : bad, heavy: true);
                     Tap.On(card, () => Try(s), null).Hover = 1.02f;
                 }
                 int now = d.style[k];
                 if (!site.Owns(f, now))
                 {
-                    ScreenKit.Btn(Row(64), 0, 0, PageW - 60, 58, $"Satın al: {styles[now].Name}, {ScreenKit.Cash(styles[now].Price)}", ScreenKit.Hex("2F7A4A"), () =>
+                    ScreenKit.Btn(Row(64), 0, 0, PageW - 60, 58, $"Satın al: {styles[now].Name}, {ScreenKit.Cash(site.Cost(styles[now].Price))}", ScreenKit.Hex("2F7A4A"), () =>
                     {
                         // Denenen renkler korunur: satın alma yalnız biçimi işler.
                         var hues = (d.hue[k], d.hue2[k]);

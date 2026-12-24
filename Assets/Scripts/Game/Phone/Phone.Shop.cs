@@ -48,7 +48,7 @@ namespace Okey.Game
                 if (art) { var pic = RoundPic.On(row, "w0", -c.Wide / 2 + 70, 0, 122, 92, 12); pic.Show(art); }
                 ScreenKit.Txt(row, item.Name, 72, 36, c.Wide - 160, 28, 19, Color.white, TextAnchor.MiddleLeft, true);
                 ScreenKit.Txt(row, item.Note + (item.Fame > 0 ? $". Her sabah +{item.Fame} ün" : ""), 72, 7, c.Wide - 160, 34, 14, soft, TextAnchor.MiddleLeft);
-                ScreenKit.Txt(row, own ? "Sende var" : ScreenKit.Cash(item.Price), 14, -34, c.Wide - 276, 30, 20, own ? green : S.Money >= item.Price ? amber : red, TextAnchor.MiddleLeft, true);
+                ScreenKit.Txt(row, own ? "Sende var" : ScreenKit.Cash(S.PriceOfGoods(id)), 14, -34, c.Wide - 276, 30, 20, own ? green : S.Money >= S.PriceOfGoods(id) ? amber : red, TextAnchor.MiddleLeft, true);
                 if (own) continue;
                 ScreenKit.Btn(row, c.Wide / 2 - 66, -34, 112, 40, "Al", S.CanOrder(id, out _) ? ScreenKit.Hex("2FA84A") : ScreenKit.Hex("3A4058"), () =>
                 {
@@ -71,7 +71,7 @@ namespace Okey.Game
                 ScreenKit.Txt(row, model.Name, 46, 46, c.Wide - 130, 32, 23, Color.white, TextAnchor.MiddleLeft, true);
                 ScreenKit.Txt(row, model.Note, 46, 10, c.Wide - 130, 42, 16, soft, TextAnchor.MiddleLeft);
                 bool mine = m == S.Phone.model, older = m < S.Phone.model;
-                ScreenKit.Txt(row, mine ? "Elindeki" : older ? "Eskiden vardı" : ScreenKit.Cash(model.Price), -10, -42, c.Wide - 240, 32, 21, mine ? green : older ? soft : S.Money >= model.Price ? amber : red, TextAnchor.MiddleLeft, true);
+                ScreenKit.Txt(row, mine ? "Elindeki" : older ? "Eskiden vardı" : ScreenKit.Cash(S.Haggled(model.Price)), -10, -42, c.Wide - 240, 32, 21, mine ? green : older ? soft : S.Money >= S.Haggled(model.Price) ? amber : red, TextAnchor.MiddleLeft, true);
                 if (mine || older) continue;
                 ScreenKit.Btn(row, c.Wide / 2 - 70, -42, 118, 44, "Satın al", S.CanOrderPhone(m, out _) ? ScreenKit.Hex("2FA84A") : ScreenKit.Hex("3A4058"), () =>
                 {
@@ -105,6 +105,7 @@ namespace Okey.Game
                     int id = i + k;
                     bool on = id == (covers ? S.Phone.cover : S.Phone.paper), has = S.Has(covers, id);
                     var (name, price) = covers ? (PhoneShop.Covers[id].name, PhoneShop.Covers[id].price) : (PhoneShop.Papers[id].name, PhoneShop.Papers[id].price);
+                    price = S.Haggled(price);
                     var tile = ScreenKit.Plate(row, (k - .5f) * (cw + 10), 0, cw, ch, card, 18, .1f);
                     tile.raycastTarget = true;
                     ScreenKit.Rim(tile.transform, on ? green : new Color(1, 1, 1, .1f), 18, on ? 3 : 1.5f);

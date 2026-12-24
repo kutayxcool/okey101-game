@@ -172,6 +172,7 @@ namespace Okey.Core.Career
             {
                 int bill = 0;
                 foreach (var g in p.Guests) bill += g.Bill;
+                bill = S.Billed(bill);
                 D.till += bill;
                 D.today.sales += bill;
             }
@@ -378,6 +379,7 @@ namespace Okey.Core.Career
                 bill += g.Bill;
                 if (g.Step == GuestStep.Done) Rate(g.Mood - Math.Max(0, D.dirt - 20) * .5f, 1);
             }
+            bill = S.Billed(bill);
             if (p.Star >= 0) StarLeaves(p);
             p.Leaves = D.clock + WalkMinutes;
             p.Table.Dirty = true;

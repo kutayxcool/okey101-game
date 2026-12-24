@@ -50,7 +50,7 @@ namespace Okey.Game
                     pic.raycastTarget = false;
                 }
                 ScreenKit.Txt(row, g.Name, 56, 14, c.Wide - 150, 28, 19, Color.white, TextAnchor.MiddleLeft, true);
-                ScreenKit.Txt(row, ScreenKit.Cash(g.Price) + (g.Fame > 0 ? $"  ·  +{g.Fame} ün" : ""), 56, -15, c.Wide - 150, 24, 16, S.Money >= g.Price ? green : amber, TextAnchor.MiddleLeft, true);
+                ScreenKit.Txt(row, ScreenKit.Cash(S.PriceOfGoods(id)) + (g.Fame > 0 ? $"  ·  +{g.Fame} ün" : ""), 56, -15, c.Wide - 150, 24, 16, S.Money >= S.PriceOfGoods(id) ? green : amber, TextAnchor.MiddleLeft, true);
             }
             c.Line("Bunlar salondaki telefon sehpasının üstündeki katalogdan ısmarlanır.", 54, 16, soft, TextAnchor.MiddleCenter);
         }

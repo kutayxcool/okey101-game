@@ -130,7 +130,7 @@ namespace Okey.Core.Career
                 : model == Data.phone.model ? "Bu telefon zaten elinde."
                 : model < Data.phone.model ? "Elindeki daha iyi."
                 : Data.phone.order >= 0 ? "Kurye zaten yolda."
-                : Data.money < PhoneShop.Models[model].Price ? "Paran yetmiyor." : null;
+                : Data.money < Haggled(PhoneShop.Models[model].Price) ? "Paran yetmiyor." : null;
             return reason == null;
         }
 
@@ -139,7 +139,7 @@ namespace Okey.Core.Career
         {
             if (!CanOrderPhone(model, out _)) return false;
             Note("Nakit");
-            Data.money -= PhoneShop.Models[model].Price;
+            Data.money -= Haggled(PhoneShop.Models[model].Price);
             Note(PhoneShop.Models[model].Name);
             Data.phone.order = model;
             Data.phone.orderAt = Clock24 + CourierMinutes;
@@ -166,7 +166,7 @@ namespace Okey.Core.Career
         public bool Dress(bool cover, int id, out string reason)
         {
             reason = null;
-            int price = cover ? PhoneShop.Covers[id].price : PhoneShop.Papers[id].price;
+            int price = Haggled(cover ? PhoneShop.Covers[id].price : PhoneShop.Papers[id].price);
             if (!Has(cover, id))
             {
                 if (Data.money < price) { reason = "Paran yetmiyor."; return false; }
@@ -181,10 +181,10 @@ namespace Okey.Core.Career
 
         // ---------- Banka kredisi ----------
 
-        public int CreditCap => creditCaps[Title];
+        public int CreditCap => creditCaps[Title] * (Has(Skill.BankFriend) ? 3 : 2) / 2;
         public long Credit => Data.phone.credit;
         public int CreditDaysLeft => Credit == 0 ? 0 : Math.Max(0, Data.phone.creditDay - Data.day);
-        public static long WithCreditInterest(long amount) => amount + amount * CreditInterest / 100;
+        public static long WithCreditInterest(long amount, int rate = CreditInterest) => amount + amount * rate / 100;
 
         public bool TakeCredit(int amount)
         {
@@ -192,7 +192,7 @@ namespace Okey.Core.Career
             Note("Nakit");
             Data.money += amount;
             Note("Banka kredisi");
-            Data.phone.credit = WithCreditInterest(amount);
+            Data.phone.credit = WithCreditInterest(amount, CreditRate);
             Data.phone.creditDay = Data.day + CreditDays;
             return true;
         }
@@ -205,6 +205,7 @@ namespace Okey.Core.Career
             Data.money -= paid;
             Data.phone.credit -= paid;
             Note("Kredi ödemesi");
+            if (Credit == 0) Do(Deed.DebtsCleared);
             return paid;
         }
 
@@ -214,7 +215,7 @@ namespace Okey.Core.Career
             if (Credit == 0 || Data.day < Data.phone.creditDay) return;
             long paid = PayCredit(Credit);
             if (Credit == 0) { Receive("Banka", $"Kredinin son ödemesi olan {paid:N0} hesabından alındı. Borcun kapandı."); return; }
-            Data.phone.credit = WithCreditInterest(Credit);
+            Data.phone.credit = WithCreditInterest(Credit, CreditRate);
             Data.phone.creditDay = Data.day + CreditGrace;
             AddFame(-CreditPenalty);
             Receive("Banka", $"Kredi taksitin eksik kaldı. Gecikmeyle borcun {Credit:N0} oldu, {CreditGrace} gün sonra yeniden çekilecek.");
@@ -248,12 +249,13 @@ namespace Okey.Core.Career
         /// <summary>Uygulamadan çağrılan taksi: her saatte gelir, bulunduğun yerden alır.</summary>
         public bool Cab(CareerPlace to)
         {
-            if (!Running || Seated || to == Place || Data.money < CabFare) return false;
+            if (!Running || Seated || to == Place || Data.money < CabPrice) return false;
             Note("Nakit");
             int minutes = RideMinutes(Place, to, true);
             if (InRisk) EndRiskNight();
-            Data.money -= CabFare;
+            Data.money -= CabPrice;
             Note("Taksi");
+            Do(Deed.Rides);
             Data.minute = Math.Min(DayEnd, Data.minute + minutes);
             Data.place = (int)to;
             return true;

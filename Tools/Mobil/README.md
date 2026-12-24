@@ -6,6 +6,7 @@
 - `g0.py` … `g11.py`, `g24.py` … `g30.py`, `g34.py` … `g57.py`: slotların simgeleri (sayı, oyunun numarasıdır). `viking.py`: dört hücrelik dev vikingin dilimleri. `bg*.py`, `duvar.py`, `zemin*.py`: arka planlar. `app.py`: telefon uygulama simgeleri. `el.py`: telefonu tutan el ve tuşlu telefon. `krup.py`: krupiyeler. `q.py`, `q2.py`, `q3.py`, `para.py`, `ates.py`: hızlı oyunların parçaları.
 - `ortak.py`: üçüncü paketin ortak parçaları (kartlar, yüzler, küpler). `bg5.py`: o paketin on iki arka planı. `bg6.py`: dördüncü paketin, `bg7.py`: seçmeli oyunların altışar arka planı. `logosec.py`: seçmeli oyunların adları. `uyg.py`: uygulamanın sandığı, kupası ve hilali (`tasi.py u`). `renk.py`: simgelerin baskın rengini `SlotLook.Tints` için yazar.
 - `logo*.py`, `rakam.py`, `cerceve.py`, `kart.py`, `harita.py`, `sayfa.py`: PIL ile çizilen yazılar, rakamlar, çerçeveler, kartlar, şehir haritası ve simge sayfaları.
+- `uyg.py`, `app.py`: uygulamanın sandığı, kupası ve telefonun uygulama simgeleri. `rozet.py`: kariyer defterinin madalyaları ve yetenek simgeleri.
 - `ses.py`: bütün sesler ve arka plan ezgileri (numpy ve scipy).
 - `ses2.py`: efektlerin ek sesleri (kalp atışı, havai fişek, rüzgâr, jeton).
 - `ses3.py`: ikinci oyun paketinin ezgileri (deniz, kuzey, uzay, ejder, yarış) ve efektleri.

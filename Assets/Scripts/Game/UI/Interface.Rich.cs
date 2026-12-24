@@ -21,7 +21,7 @@ namespace Okey.Game
                 NoteLabel(p, note, 40, y - 16, 18, 480, NotebookMuted, 28, FontStyle.Normal, TextAnchor.MiddleLeft);
                 NoteRule(p, y - 38, 540, "A8231B33");
             }
-            Term(88, s.WearsSuit, "Takım elbise", s.Owns(CareerGoods.Suit) ? "Kendi takımın üstünde" : s.SuitRented ? "Bu gecelik kiralandı" : $"Geceliği {Cash(CareerState.SuitRent)}, satın alırsan {Cash(CareerGoods.All[CareerGoods.Suit].Price)}");
+            Term(88, s.WearsSuit, "Takım elbise", s.Owns(CareerGoods.Suit) ? "Kendi takımın üstünde" : s.SuitRented ? "Bu gecelik kiralandı" : $"Geceliği {Cash(CareerState.SuitRent)}, satın alırsan {Cash(s.PriceOfGoods(CareerGoods.Suit))}");
             Term(6, rich, $"İlk girişte cebinde {Cash(CareerState.CasinoEntry)}", s.Data.casinoSeen ? "Seni tanıyorlar, bir daha sorulmaz" : $"Göstermen yeter, alınmaz. Şu an {Cash(s.Money)}");
             Term(-76, hours, "Açılış 20:00, kapanış 05:00", $"Şimdi saat {s.Clock}");
             if (!ok) CareerLine(p, why, -138, 21, 540, NotebookRed, FontStyle.Bold);
@@ -42,7 +42,7 @@ namespace Okey.Game
         internal void CareerCoat()
         {
             var s = CareerMode.State;
-            int price = CareerGoods.All[CareerGoods.Suit].Price;
+            int price = s.PriceOfGoods(CareerGoods.Suit);
             var p = CareerPaper(640, 400, "Vestiyer", CloseCareerPage);
             CareerLine(p, s.SuitRented ? "“Üstünüzdeki bu gecelik bizim. Beğendiyseniz sizin olsun.”" : "“Size göre bir takımımız var efendim.”", 96, 22, 540, style: FontStyle.Italic);
             CareerRow(p, 42, "Takım elbise, senin olur", Cash(price), NotebookDeep, 480);

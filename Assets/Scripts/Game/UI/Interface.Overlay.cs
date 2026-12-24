@@ -24,6 +24,7 @@ namespace Okey.Game
             bool on = prefs.tableOverlays && v.IsCasino && v.casino != null;
             RouletteFlash(v, on && v.game == RoomRules.Roulette);
             if (on && v.game == RoomRules.Blackjack) BlackjackBadges(v);
+            if (v.IsCasino && v.casino != null && v.game == RoomRules.Poker) TellBadges(v);
             MeldPoints();
             DiceBadges(v, prefs.tableOverlays && v.IsParlor && v.parlor != null && RoomRules.IsDiceGame(v.game));
             EndBadges();
@@ -222,6 +223,20 @@ namespace Okey.Game
                     : o is BjOutcome.Win ? "1F6B3AEE" : "101512D8";
                 string word = OutcomeText(o);
                 ShowBadge("el" + i, table.BjHandWorld(v.me, i, mine.Count, hand.cards.Length), word == null ? total : total + "  ·  " + word, bg, "F3EEE2", 18, 70);
+            }
+        }
+
+        // Poker, Blöf Okuma yeteneği: yüzü okunan rakibin adının üstünde ne sezildiği.
+        void TellBadges(Snapshot v)
+        {
+            var c = v.casino;
+            var table = app.board?.Casino;
+            if (table == null || c.tells == null || c.stage >= (int)PokerStage.HandOver) return;
+            for (int s = 0; s < c.tells.Length && s < v.chairs.Length; s++)
+            {
+                if (c.tells[s] == 0 || s == v.me || c.Has(s, CasinoInfo.Folded) || !c.Has(s, CasinoInfo.InHand)) continue;
+                bool calm = c.tells[s] > 0;
+                ShowBadge("yuz" + s, table.NameWorld(s), calm ? "rahat görünüyor" : "eli titriyor", calm ? "1F6B3AE6" : "8A3A1EE6", "F8F0DC", 16, 42);
             }
         }
 

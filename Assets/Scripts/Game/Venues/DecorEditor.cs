@@ -291,7 +291,7 @@ namespace Okey.Game
                 runner.MoneyChanged();
                 Money();
                 ScreenSound.Play("para", .55f);
-                Say($"{DecorShop.Of(item.id).Name} alındı, {ScreenKit.Cash(DecorShop.Of(item.id).Price)}.");
+                Say($"{DecorShop.Of(item.id).Name} alındı, {ScreenKit.Cash(site.Cost(DecorShop.Of(item.id).Price))}.");
             }
             else ScreenSound.Play("klik", .7f);
             bool again = fresh && more;

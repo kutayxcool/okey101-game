@@ -186,7 +186,7 @@ namespace Okey.Game
             careerDebt.text = s.Free ? "Borcun yok" : s.Owed == 0 ? "Bu haftanın borcu ödendi"
                 : s.Chips > 0 ? $"Nakit {Cash(s.Money)}  ·  Borç {Cash(s.Owed)}"
                 : $"Borç {Cash(s.Owed)}  ·  {(last ? "yarın sabah!" : s.DaysLeft + " gün kaldı")}";
-            careerDebt.color = ColorOf(s.Owed == 0 ? "9BE3B0" : last && s.Money + CareerState.DailyMoney < s.Owed ? "FF9E94" : HudText);
+            careerDebt.color = ColorOf(s.Owed == 0 ? "9BE3B0" : last && s.Money + s.DailyIncome < s.Owed ? "FF9E94" : HudText);
         }
 
         // ---------- Karartma ----------
@@ -310,8 +310,8 @@ namespace Okey.Game
                 int beaten = s.Data.beaten[spot.Regular];
                 CareerLine(p, $"{who.Name}  ·  {who.Trait}", 148, 25, 540, NotebookRed, FontStyle.Bold);
                 CareerLine(p, $"“{(rematch ? who.Rematch : who.Greeting)}”", 116, 20, 540, NotebookInk, FontStyle.Italic);
-                CareerLine(p, rematch ? $"Rövanş istiyor: en az {Cash(asked)} koyarsan +{CareerState.RematchFame} ün"
-                    : beaten > 0 ? $"Onu {beaten} kez yendin. Bir daha yenersen +{CareerState.RegularFame} ün" : $"Yenersen +{CareerState.RegularFame} ün, yarın da rövanş ister",
+                CareerLine(p, rematch ? $"Rövanş istiyor: en az {Cash(asked)} koyarsan +{s.RivalFame(true)} ün"
+                    : beaten > 0 ? $"Onu {beaten} kez yendin. Bir daha yenersen +{s.RivalFame(false)} ün" : $"Yenersen +{s.RivalFame(false)} ün, yarın da rövanş ister",
                     86, 20, 540, rematch ? NotebookRed : NotebookGreen, FontStyle.Bold);
                 y = 48;
             }
@@ -319,7 +319,7 @@ namespace Okey.Game
             int skill = s.OpponentSkill(game, spot.Regular, rematch);
             CareerLine(p, skill < 0 ? stakes[0] : $"{stakes[0]}  ·  rakip: {CareerState.SkillNames[skill].ToLower(Turkish)}", y, 23, 540, NotebookDeep, FontStyle.Bold);
             CareerLine(p, stakes[1], y - 32, 22, 540);
-            CareerLine(p, $"Saat {s.Clock}, yaklaşık {CareerTime(CareerState.Duration(game))} sürer", y - 64, 22, 520, NotebookGreen);
+            CareerLine(p, $"Saat {s.Clock}, yaklaşık {CareerTime(s.TableMinutes(game))} sürer", y - 64, 22, 520, NotebookGreen);
             if (!ok)
             {
                 CareerLine(p, why, y - 128, 23, 520, NotebookRed, FontStyle.Bold);
@@ -369,7 +369,7 @@ namespace Okey.Game
                     _ => new[] { $"“Beylerbeyi'nde {who.Name} var,", $"{RoomRules.GameNames[who.Game]} oynar, burnu havada. Git bir yen şunu.”" }
                 };
             for (int i = 0; i < lines.Length; i++) CareerLine(p, lines[i], 88 - i * 34, 23, 540, style: FontStyle.Italic);
-            var (money, fame) = CareerState.QuestReward(kind);
+            var (money, fame) = s.RewardOf(kind);
             if (kind != CareerQuest.None)
             {
                 CareerLine(p, $"Karşılığı {Cash(money)} ve +{fame} ün", 2, 23, 520, NotebookGreen, FontStyle.Bold);
@@ -394,8 +394,8 @@ namespace Okey.Game
             float lift = (CareerPlaces.Served.Length - 3) * 39; // her semt bir satır
             var p = CareerPaper(660, 460 + lift * 2, title, CloseCareerPage);
             CareerLine(p, s.OwnsCar ? $"Saat {s.Clock}. Araban kapıda, yol parası yok."
-                : s.BusRuns ? $"Saat {s.Clock}. Otobüs gelmek üzere, bilet {Cash(CareerState.BusFare)}."
-                : $"Saat {s.Clock}. Gece yarısından sonra otobüs yok, taksi {Cash(CareerState.TaxiFare)}.", 118 + lift, 22, 520, NotebookDeep, FontStyle.Bold);
+                : s.BusRuns ? $"Saat {s.Clock}. Otobüs gelmek üzere, {(s.BusPrice == 0 ? "şoför senden para almıyor" : $"bilet {Cash(s.BusPrice)}")}."
+                : $"Saat {s.Clock}. Gece yarısından sonra otobüs yok, taksi {Cash(s.NightTaxi)}.", 118 + lift, 22, 520, NotebookDeep, FontStyle.Bold);
             float y = 56 + lift;
             foreach (var place in CareerPlaces.Served)
             {
@@ -408,7 +408,7 @@ namespace Okey.Game
                 NoteRule(p, y - 46, 520, "A8231B33");
                 y -= 78;
             }
-            if (!s.OwnsCar && s.Money < (s.BusRuns ? CareerState.BusFare : CareerState.TaxiFare))
+            if (!s.OwnsCar && s.Money < (s.BusRuns ? s.BusPrice : s.NightTaxi))
                 CareerLine(p, "Paran eksik ama şoför yolda bırakmaz: cebinde ne varsa onu alır.", -112 - lift, 19, 520, NotebookRed);
             Action(p, "Vazgeç", -164 - lift, CloseCareerPage, x: 20, w: 180, bg: Crimson, h: 42, fontSize: 17);
         }
@@ -424,14 +424,19 @@ namespace Okey.Game
         void CareerBook()
         {
             var s = CareerMode.State;
-            var p = CareerPaper(640, 700, "Cep Defteri", CloseCareerPage);
+            int shares = 0;
+            for (int i = 0; i < CareerState.Shares.Length; i++) shares += s.Held(i);
+            int rows = 9 + (s.Free ? 0 : 1) + (s.Loan > 0 ? 1 : 0) + (s.Credit > 0 ? 1 : 0) + (s.Mobile.Balance > 0 ? 1 : 0) + (shares > 0 ? 1 : 0);
+            float gap = rows > 11 ? 31 : 34;
+            var p = CareerPaper(720, 716, "Cep Defteri", CloseCareerPage);
             careerBook = true;
+            BookTabs(p, 0, 240);
             string marks = "", waiting = "";
             for (int i = 0; i < CareerState.Weeks; i++) marks += i < s.Data.paidWeeks ? " ✓" : " ○";
             for (int i = 0; i < CareerRegulars.Count; i++)
                 if (s.WantsRematch(i, out int asked)) waiting += (waiting == "" ? "" : ", ") + $"{CareerRegulars.All[i].Name} ({Cash(asked)})";
-            float y = s.Loan > 0 ? 270 : 254;
-            void Row(string label, string value, string ink = NotebookDeep) => CareerRow(p, y -= 35, label, value, ink, 460);
+            float y = 230;
+            void Row(string label, string value, string ink = NotebookDeep) => CareerRow(p, y -= gap, label, value, ink, 520);
             Row(s.Free ? $"{s.Data.day + 1}. gün, {s.DayName}" : $"{s.Week}. hafta, {s.DayName}", s.Clock);
             Row("Cebindeki para", Cash(s.Money), NotebookGreen);
             if (s.Free) Row("Borç", "Bitti", NotebookGreen);
@@ -449,9 +454,10 @@ namespace Okey.Game
             Row("Kazanılan / kaybedilen", $"{Cash(s.Data.won)} / {Cash(s.Data.lost)}");
             if (s.Credit > 0) Row(s.CreditDaysLeft <= 1 ? "Banka kredisi, yarın" : $"Banka kredisi, {s.CreditDaysLeft} gün", Cash(s.Credit), NotebookRed);
             if (s.Mobile.Balance > 0) Row(MobileCasino.AppName, Cash(s.Mobile.Balance));
-            if (waiting != "") CareerLine(p, "Rövanş bekleyen: " + waiting, y - 34, 18, 540, NotebookRed, FontStyle.Bold);
-            if (s.Owed > 0) CareerLine(p, "Borcunu telefondaki bankadan ödersin (T).", -204, 20, 520, NotebookDeep, FontStyle.Bold);
-            Action(p, "Kapat", -248, CloseCareerPage, x: 16, w: 180, bg: Crimson, h: 42, fontSize: 17);
+            if (shares > 0) Row("Borsadaki kâğıtların", Cash(s.MarketWorth));
+            if (waiting != "") CareerLine(p, "Rövanş bekleyen: " + waiting, y - 34, 18, 600, NotebookRed, FontStyle.Bold);
+            if (s.Owed > 0) CareerLine(p, "Borcunu telefondaki bankadan ödersin (T).", -246, 20, 520, NotebookDeep, FontStyle.Bold);
+            Action(p, "Kapat", -288, CloseCareerPage, x: 16, w: 180, bg: Crimson, h: 42, fontSize: 17);
         }
 
         internal void CareerMorning(MorningReport report, bool slept, Action close)

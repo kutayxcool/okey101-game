@@ -50,6 +50,12 @@ namespace Okey.Core.Career
         public PhoneData phone;                            // telefon, banka ve mobil kumar (eski kayıtta yok)
         public List<VenueData> venues = new List<VenueData>(); // oyuncunun kendi mekânları
         public DecorData home;                             // evin döşemesi
+        public int skills, topTitle;                       // öğrenilen yetenekler (bit) ve ulaşılan en yüksek unvan
+        public int pendingGame = -1, coolDay;              // oturulan masanın oyunu; Soğukkanlı'nın son kullanıldığı gün + 1
+        public List<int> badges = new List<int>();         // kazanılan başarımlar (CareerBadges.All sırası)
+        public long[] deeds;                               // başarımların sayaçları (Deed sırası)
+        public int[] gameWins;                             // oyun başına galibiyet (RoomRules oyun numarası)
+        public MarketData market;                          // borsa
     }
 
     // Bir sabahın dökümü: ekrandaki "yeni gün" kartı bunu gösterir.
@@ -85,11 +91,12 @@ namespace Okey.Core.Career
     /// her pazartesi sabahı 25.000 ödenir. Dört hafta ödeyen kazanır ve isterse borçsuz sürdürür. Para yetmezse
     /// önce evdeki eşyalara haciz gelir; o da yetmezse kariyer biter.
     /// Ün ve bahis sınırları CareerState.Fame.cs, semtler ve yolculuk CareerState.Places.cs, kumar masaları,
-    /// tefeci ve baskın CareerState.Casino.cs içindedir.
+    /// tefeci ve baskın CareerState.Casino.cs,
+    /// başarımlar, yetenekler ve borsa CareerState.Badges.cs, .Skills.cs ve .Market.cs içindedir.
     /// </summary>
     public sealed partial class CareerState
     {
-        public const int StartMoney = 1000, DailyMoney = 1000, WeeklyDebt = 25000, Weeks = 4, MinStake = 100, MaxStake = 100000;
+        public const int StartMoney = 1000, DailyMoney = 1000, WeeklyDebt = 25000, Weeks = 4, MinStake = 100, MaxStake = 100000, EarlyDays = 3;
         public static readonly int[] HardDebts = { 25000, 40000, 60000, 100000 };
         public const int WakeMinute = 8 * 60;      // sabah 08:00
         public const int RestedMinute = 7 * 60;    // sağlam yatakta uyuyan bir saat erken kalkar
@@ -111,6 +118,8 @@ namespace Okey.Core.Career
             CareerRegulars.Fit(ref Data.rematchStake);
             Data.minute = Math.Max(RestedMinute, Math.Min(DayEnd, Data.minute));
             OpenPhone();
+            OpenBadges();
+            OpenMarket();
         }
 
         /// <summary>Yeni kariyer. Zor oynayışta haftalık borç her hafta büyür.</summary>
@@ -184,7 +193,7 @@ namespace Okey.Core.Career
             else if (Seated) reason = "Zaten bir masadasın.";
             else if (!Offers(venue, game)) reason = "Bu oyun burada oynanmıyor.";
             else if (!IsOpen(venue)) reason = ClosedReason(venue);
-            else if (IsDice(game) && DiceLeft == 0) reason = $"Bugünlük zar hakkın bitti (günde {DicePerDay} maç). Yarın gel.";
+            else if (IsDice(game) && DiceLeft == 0) reason = $"Bugünlük zar hakkın bitti (günde {DiceLimit} maç). Yarın gel.";
             else if (Data.money < min) reason = $"Masaya en az {min} koymalısın. Sabahki parayı bekle.";
             else if (stake < min) reason = $"En az bahis {min}.";
             else if (stake > Data.money) reason = "Cebinde o kadar para yok.";
@@ -202,7 +211,8 @@ namespace Okey.Core.Career
             Data.money -= stake;
             Data.pendingStake = stake;
             Data.lastStake = stake;
-            Data.minute = Math.Min(DayEnd, Data.minute + Duration(game));
+            Data.minute = Math.Min(DayEnd, Data.minute + TableMinutes(game));
+            Data.pendingGame = game;
             Data.games++;
             if (IsDice(game)) Data.diceToday++;
             return true;
@@ -227,11 +237,20 @@ namespace Okey.Core.Career
             }
             Data.money = Math.Max(0, Data.money + stake + (long)net);
             Data.pendingStake = 0;
-            if (net > 0) { Data.wins++; Data.won += net; }
+            if (net > 0)
+            {
+                Data.wins++;
+                Data.won += net;
+                CountGame();
+                Best(Deed.BoldWin, stake);
+                Best(Deed.BigWin, net);
+            }
             else Data.lost -= net;
             Note(net > 0 ? "Masa kazancı" : net < 0 ? "Masa kaybı" : "Masa");
             return CountFame(stake, net);
         }
+
+        void CountGame() { if ((uint)Data.pendingGame < Data.gameWins.Length) Data.gameWins[Data.pendingGame]++; }
 
         /// <summary>Masadan maç bitmeden kalktı: bahis masada kalır, ün düşer.</summary>
         public void Forfeit()
@@ -255,7 +274,7 @@ namespace Okey.Core.Career
         public void Refund(int game)
         {
             if (!Seated) return;
-            int took = CupSeat != null ? CupMinutes(game) : Duration(game);
+            int took = CupSeat != null ? CupMinutes(game) : TableMinutes(game);
             CupSeat?.CupSit(false);
             CupSeat = null;
             Data.money += Data.pendingStake;
@@ -267,6 +286,13 @@ namespace Okey.Core.Career
 
         /// <summary>Bu haftanın borcundan öder; ödenen tutarı döndürür.</summary>
         public int Pay(long amount)
+        {
+            int paid = PayDebt(amount);
+            if (paid > 0 && Data.owed == 0 && DaysLeft >= EarlyDays) Do(Deed.EarlyPays);
+            return paid;
+        }
+
+        int PayDebt(long amount)
         {
             if (Phase != CareerPhase.Playing) return 0;
             int paid = (int)Math.Max(0, Math.Min(Math.Min(amount, Data.money), Data.owed));
@@ -281,7 +307,7 @@ namespace Okey.Core.Career
         public bool Pass(float minutes)
         {
             if (!Running || Seated) return false;
-            Data.minute = Math.Min(DayEnd, Data.minute + Math.Max(0, minutes));
+            Data.minute = Math.Min(DayEnd, Data.minute + Math.Max(0, minutes) * WalkPace);
             return Data.minute >= DayEnd;
         }
 
@@ -299,26 +325,30 @@ namespace Okey.Core.Career
             Data.day++;
             Data.minute = slept && Owns(CareerGoods.Bed) ? RestedMinute : WakeMinute;
             Note("Nakit");
-            Data.money += DailyMoney;
+            Data.money += DailyIncome;
             Note("Günlük para");
+            while (Data.market.day < Data.day) MarketDay();
+            if (!slept) Do(Deed.AllNighters);
             VenueMorning();
             Data.diceToday = Data.casinoToday = 0;
             AtCasino = false;
-            int fame = HomeFame;
+            int fame = HomeFame + (Has(Skill.Known) ? KnownFame : 0);
             AddFame(fame);
             if (Free || Data.day % 7 != 0)
             {
                 int lender = CollectLoan();
                 PhoneMorning();
-                return new MorningReport(DailyMoney, false, 0, 0, Phase, null, fame, lender);
+                return new MorningReport(DailyIncome, false, 0, 0, Phase, null, fame, lender);
             }
 
-            int paid = Pay(Data.owed);
+            long sold = SellForDebt(Data.owed);
+            if (sold > 0) Receive("Banka", $"Borcun için borsadaki kâğıtlarından {sold:N0} bozduruldu.");
+            int paid = PayDebt(Data.owed);
             var seized = Seize(out var taken);
             if (Data.owed > 0)
             {
                 Data.phase = (int)CareerPhase.Lost;
-                return new MorningReport(DailyMoney, true, paid, Data.owed, Phase, seized, fame, -1, taken);
+                return new MorningReport(DailyIncome, true, paid, Data.owed, Phase, seized, fame, -1, taken);
             }
             Data.paidWeeks++;
             if (Data.paidWeeks >= Weeks)
@@ -330,7 +360,7 @@ namespace Okey.Core.Career
             // Haftalık borç önce gelir, tefeci kalanla yetinir, banka en sonda çeker.
             int loanPaid = CollectLoan();
             PhoneMorning();
-            return new MorningReport(DailyMoney, true, paid, 0, Phase, seized, fame, loanPaid, taken);
+            return new MorningReport(DailyIncome, true, paid, 0, Phase, seized, fame, loanPaid, taken);
         }
 
         // Haciz önce mekândaki eşyaya gelir, yetmezse eve. Borcu tek başına kapatan en ucuz parça, yoksa en
@@ -353,7 +383,7 @@ namespace Okey.Core.Career
                     fromVenues.Add(name);
                     Data.money += value;
                     Note("Haciz: " + name);
-                    Pay(Data.owed);
+                    PayDebt(Data.owed);
                 }
             // Evde önce sonradan alınan süs eşyası gider, sonra koltuk, televizyon.
             while (Data.owed > 0 && HomePrey(Data.owed) is { } prey)
@@ -362,7 +392,7 @@ namespace Okey.Core.Career
                 fromVenues.Add(DecorShop.Items[prey.id].Name);
                 Data.money += DecorShop.Resale(prey.id);
                 Note("Haciz: " + DecorShop.Items[prey.id].Name);
-                Pay(Data.owed);
+                PayDebt(Data.owed);
             }
             while (Data.owed > 0)
             {
@@ -379,7 +409,7 @@ namespace Okey.Core.Career
                 taken.Add(pick);
                 Data.money += CareerGoods.SeizeValue(pick);
                 Note("Haciz: " + CareerGoods.All[pick].Name);
-                Pay(Data.owed);
+                PayDebt(Data.owed);
             }
             return taken;
         }
@@ -392,12 +422,12 @@ namespace Okey.Core.Career
             Data.owed = 0;
         }
 
-        /// <summary>Kariyer puanı: para, ün, evin değeri, yenilen müdavimler ve kazanma oranı; zor oynayışta bir buçuk kat.</summary>
+        /// <summary>Kariyer puanı: para, ün, evin, mekânların ve borsadaki kâğıtların değeri, yenilen müdavimler ve kazanma oranı; zor oynayışta bir buçuk kat.</summary>
         public int Score
         {
             get
             {
-                long total = Math.Min(Data.money, 100000000) / 100 + Data.fame * 5L + (CareerGoods.Worth(Data.goods) + HomeDecorWorth) / 50 + VenueWorth / 100
+                long total = Math.Min(Data.money, 100000000) / 100 + Data.fame * 5L + (CareerGoods.Worth(Data.goods) + HomeDecorWorth) / 50 + (VenueWorth + MarketWorth) / 100
                     + RegularsBeaten * 400L + WinRate * 20L + Data.paidWeeks * 500L + (OwnsAll ? 10000 : 0) - Data.loan / 100;
                 return (int)Math.Max(0, Math.Min(int.MaxValue, Hard ? total * 3 / 2 : total));
             }

@@ -98,6 +98,7 @@ namespace Okey.Core.Career
             int pot = Jackpot.Grow(JackpotNow, bet, 0);
             Data.jackpot = hit ? Jackpot.Seed : pot;
             Data.jackpotAt = Clock24;
+            if (hit) Do(Deed.Jackpots);
             return hit ? pot : 0;
         }
 
@@ -123,8 +124,8 @@ namespace Okey.Core.Career
             standing = false;
             if (!played) return 0;
             Data.games++;
-            if (net > 0) Data.wins++;
-            else Data.streak = 0;
+            if (net > 0) { Data.wins++; BigTable(net, standPeak); }
+            else BreakStreak();
             if (net <= 0 || Data.casinoToday >= PaidSessions) return 0;
             Data.casinoToday++;
             return CountFame((int)Math.Min(standPeak, net), 1);

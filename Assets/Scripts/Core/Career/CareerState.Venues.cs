@@ -102,6 +102,8 @@ namespace Okey.Core.Career
             {
                 v.D.clock = Clock24;
                 v.Morning(Data.day % 7 == 0);
+                Do(Deed.Guests, v.D.last.guests);
+                Best(Deed.BestDay, v.D.last.sales);
                 string report = v.Report();
                 if (report != null) Receive(v.Name, report);
             }

@@ -22,6 +22,7 @@ if want('q'):
     a=Image.new('RGBA',(2048,1152)); [a.paste(Image.open(f'{O}q_at{h}_{k}.png').convert('RGBA'),(k*256,h*192)) for h in range(6) for k in range(8)]; bleed(a).save(D+'q_atlar.png',optimize=True)
     c=Image.new('RGBA',(512,256)); [c.paste(Image.open(f'{O}d_para{k}.png').convert('RGBA'),(k%4*128,k//4*128)) for k in range(8)]; bleed(c).save(D+'para.png',optimize=True)
 if want('u'): [put(f,os.path.basename(f)[:-4]) for f in glob.glob(O+'u_*.png')] # uygulamanın sandığı, kupası, hilali
+if want('r'): [put(f,os.path.basename(f)[:-4]) for f in glob.glob(O+'r[0-5][0-2].png')+glob.glob(O+'yt[0-9][0-9].png')] # madalyalar, yetenekler
 if want('i'): [put(f,os.path.basename(f)[:-4]) for f in glob.glob(O+'i_*.png')]
 if want('t'): [put(O+f't_{n}.png','t_'+n) for n in ('el0','el1','tuslu')]; [put(O+n+'.png',n) for n in ('kenar','siyah','ekran')]
 if want('b'):
@@ -29,7 +30,7 @@ if want('b'):
 if want('k'):
     for f in [f'{N}k{i}.jpg' for i in ONLY] or glob.glob(N+'k*.jpg'): shutil.copy(f,D)
 if want('s'):
-    for i in ONLY or (*range(12),*range(24,31),*range(34,52)): bleed(Image.open(f'{N}s{i}.png')).save(D+f's{i}.png',optimize=True)
+    for i in ONLY or (*range(12),*range(24,31),*range(34,58)): bleed(Image.open(f'{N}s{i}.png')).save(D+f's{i}.png',optimize=True)
 if want('p'):
     for n in ('rakam0','rakam1','parca','isin','vinyet'): bleed(Image.open(N+n+'.png')).save(D+n+'.png',optimize=True) if n[:3]=='rak' else shutil.copy(N+n+'.png',D)
 if want('ses'):

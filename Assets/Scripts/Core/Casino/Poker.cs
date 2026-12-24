@@ -388,6 +388,18 @@ namespace Okey.Core.Casino
             return strength >= odds + margin ? (PokerMove.Call, 0) : (PokerMove.Fold, 0);
         }
 
+        public const int TellRight = 75; // yüz ifadesinin doğru söyleme yüzdesi
+
+        /// <summary>Botun yüzü: 1 rahat (eli iyi), -1 gergin (eli zayıf), 0 bir şey belli etmiyor. Her zaman doğru değildir.</summary>
+        public static int Tell(PokerGame g, int seat, Random r)
+        {
+            int opponents = Math.Max(1, g.Seats.Count(s => s.Live) - 1);
+            double strength = Strength(g, seat, r, Difficulty.Hard, opponents);
+            // Orta karar elde yüz bir şey söylemez.
+            int real = strength >= .60 ? 1 : strength <= .36 ? -1 : 0;
+            return real == 0 ? 0 : r.Next(100) < TellRight ? real : -real;
+        }
+
         static double Strength(PokerGame g, int seat, Random r, Difficulty d, int opponents)
         {
             var hole = g.Seats[seat].Hole;

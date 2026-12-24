@@ -26,6 +26,42 @@ namespace Okey.Game
             yield return null;
         }
 
+        // Borsa: liste, bir kâğıdın grafiği, alış ve satış.
+        internal IEnumerator MarketParade(Func<string, IEnumerator> shot, Action<bool, string> check)
+        {
+            S.Data.phone.model = Math.Max(S.Data.phone.model, 3);
+            Toggle();
+            yield return new WaitForSecondsRealtime(1);
+            Home();
+            yield return new WaitForSecondsRealtime(.3f);
+            yield return shot("e0_telefon");
+            MarketApp();
+            yield return new WaitForSecondsRealtime(.4f);
+            yield return shot("e1_borsa");
+            foreach (var s in rig.GetComponentsInChildren<UnityEngine.UI.ScrollRect>()) s.verticalNormalizedPosition = 0;
+            yield return new WaitForSecondsRealtime(.3f);
+            yield return shot("e2_borsa_alt");
+            SharePage(2);
+            yield return new WaitForSecondsRealtime(.3f);
+            yield return shot("e3_kagit");
+            Trade(2, true);
+            yield return new WaitForSecondsRealtime(.3f);
+            yield return shot("e4_al");
+            Trade(2, false);
+            yield return new WaitForSecondsRealtime(.3f);
+            yield return shot("e5_sat");
+            int held = S.Held(2);
+            long money = S.Money;
+            S.SellShare(2, held);
+            check(held > 0 && S.Held(2) == 0 && S.Money > money, $"kâğıt satıldı: {held} adet, {money} → {S.Money}");
+            SharePage(2);
+            Snack("Satış tamam.");
+            yield return new WaitForSecondsRealtime(.4f);
+            yield return shot("e6_satildi");
+            Close(true);
+            yield return null;
+        }
+
         // Kumarhane sayfaları: özet, oranlar, sahne, hatırlı misafirler, rakip, ruhsat, rapor.
         internal IEnumerator PalaceParade(Func<string, IEnumerator> shot, Venue v)
         {

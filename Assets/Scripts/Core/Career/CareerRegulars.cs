@@ -89,7 +89,7 @@ namespace Okey.Core.Career
             if (Data.quest == (int)CareerQuest.Beat && Data.questTarget == regular && won) Data.questStep = 1;
             if (!won) return 0;
             Data.beaten[regular]++;
-            int gain = asRematch ? RematchFame : RegularFame;
+            int gain = RivalFame(asRematch);
             AddFame(gain);
             if (!asRematch)
             {
@@ -120,6 +120,13 @@ namespace Okey.Core.Career
             _ => (0, 0)
         };
 
+        /// <summary>Bu oyuncuya ödenecek karşılık: Mahalleli yarı yarıya fazla alır.</summary>
+        public (int money, int fame) RewardOf(CareerQuest quest)
+        {
+            var (money, fame) = QuestReward(quest);
+            return (Has(Skill.Local) ? money * 3 / 2 : money, fame);
+        }
+
         /// <summary>Bugünün işi: gün gün sırayla çay, paket ve "şu adamı yen".</summary>
         public CareerQuest TodaysQuest(out int target)
         {
@@ -144,7 +151,7 @@ namespace Okey.Core.Career
 
         public bool FinishQuest(out int money, out int fame)
         {
-            (money, fame) = QuestReward(Quest);
+            (money, fame) = RewardOf(Quest);
             if (!QuestReady) return false;
             Data.money += money;
             Note("Cemal Dayı'nın işi");
