@@ -381,6 +381,11 @@ namespace Okey.Game
                 facing = turn;
                 flags |= TownPose.Table | TownPose.Sitting;
             }
+            if (CityRides.Riding is { } ride)
+            {
+                flags |= (byte)(TownPose.Riding | ride.model << 6);
+                facing = Quaternion.Euler(0, CityRides.Current.Heading, 0);
+            }
             if (app.Voice.Sending) flags |= TownPose.Talking;
             if (Runner && Runner.Phone && Runner.Phone.IsOpen) flags |= TownPose.Phone;
             self = new TownPose

@@ -598,7 +598,6 @@ namespace Okey.Game
         readonly GameObject glow;
         readonly Material head, lensOff;
         readonly Transform lens, stand;
-        Transform helmet;
         static readonly int[] colors = { 0xb3221f, 0x1f6f6a, 0xd9a32c };
 
         static Vector3 P(float x, float y, float z) => new(x, y, z);
@@ -727,43 +726,7 @@ namespace Okey.Game
             Stand(false);
         }
 
-        // Kasketi olanın şapkası kaskın altında görünmez olur, inince geri gelir.
-        static Material nothing;
-        readonly List<(Renderer r, Material[] had)> hats = new();
-        void Bare(Folk f, bool on)
-        {
-            foreach (var (r, had) in hats) if (r) r.sharedMaterials = had;
-            hats.Clear();
-            if (!on || !(Resources.Load<Shader>("Shaders/MasaYazisi") is { } clear)) return;
-            if (!nothing) { nothing = new Material(clear) { name = "Görünmez", mainTexture = Texture2D.whiteTexture }; nothing.SetColor("_Color", Color.clear); }
-            foreach (var r in f.Frame.GetComponentsInChildren<SkinnedMeshRenderer>())
-            {
-                var mats = r.sharedMaterials;
-                if (!System.Array.Exists(mats, m => m && m.name.Contains("_Hat"))) continue;
-                hats.Add((r, r.sharedMaterials));
-                for (int i = 0; i < mats.Length; i++) if (mats[i] && mats[i].name.Contains("_Hat")) mats[i] = nothing;
-                r.sharedMaterials = mats;
-            }
-        }
-
-        /// <summary>Kask: başın üstüne oturur, siperliği önde.</summary>
-        internal void Helmet(Folk f, bool on)
-        {
-            if (helmet) Object.Destroy(helmet.gameObject);
-            helmet = null;
-            Bare(f, on);
-            if (!on) return;
-            var bone = f.Bone("Head");
-            if (!bone) return;
-            helmet = Shapes.Root(f.Frame, "Kask");
-            helmet.position = f.HeadTop + f.Frame.up * -.105f;
-            helmet.localRotation = Quaternion.identity;
-            Ball(helmet, P(0, .01f, -.012f), P(.335f, .30f, .36f), 0xf0e6d0);
-            Soft(helmet, P(0, -.02f, .165f), P(.26f, .025f, .11f), .01f, Finish(0x17171a, .5f));
-            Soft(helmet, P(0, .045f, -.012f), P(.342f, .035f, .366f), .017f, Finish(colors[0], .7f));
-            foreach (var c in helmet.GetComponentsInChildren<Collider>(true)) Object.Destroy(c);
-            StreetBuilder.SetLayer(helmet, StreetBuilder.Outside);
-            helmet.SetParent(bone, true);
-        }
+        readonly RiderHelmet helmet = new();
+        internal void Helmet(Folk f, bool on) => helmet.Wear(f, on, 0xf0e6d0, colors[0]);
     }
 }

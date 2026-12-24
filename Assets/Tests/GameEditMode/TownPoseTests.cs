@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using Okey.Core.Career;
 using Okey.Game;
 using UnityEngine;
 
@@ -25,6 +26,32 @@ namespace Okey.Tests
                 Assert.That(got.Pitch, Is.EqualTo(-12.5f).Within(.02f));
                 Assert.That((got.Member, got.Place, got.Flat, got.Flags), Is.EqualTo((sent.Member, sent.Place, sent.Flat, sent.Flags)));
             }
+        }
+
+        [Test]
+        public void Bagli_sokaklarda_gorusulur_uzak_semtte_ve_baska_evde_gorusulmez()
+        {
+            TownPose At(CareerPlace place, byte flat = 0) => new() { Place = (byte)place, Flat = flat };
+            Assert.That(At(CareerPlace.Home).With(At(CareerPlace.Meydan)), Is.True);
+            Assert.That(At(CareerPlace.Meydan).With(At(CareerPlace.Home)), Is.True);
+            Assert.That(At(CareerPlace.Home).With(At(CareerPlace.Fener)), Is.False);
+            Assert.That(At(CareerPlace.Fener).With(At(CareerPlace.Fener)), Is.True);
+            Assert.That(At(CareerPlace.Home, 1).With(At(CareerPlace.Home)), Is.False);
+            Assert.That(At(CareerPlace.Home, 1).With(At(CareerPlace.Home, 2)), Is.False);
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        public void Motorun_modeli_bayraklarla_gider_bozuk_model_tasmaz(int model)
+        {
+            var bytes = new byte[TownPose.Size];
+            new TownPose { Flags = (byte)(TownPose.Riding | TownPose.Talking | model << 6) }.Write(bytes, 0);
+            var got = TownPose.Read(bytes, 0);
+            Assert.That(got.Ride, Is.EqualTo(Mathf.Min(model, CareerState.RideModels.Length - 1)));
+            Assert.That(got.Has(TownPose.Talking) && !got.Has(TownPose.Phone), Is.True);
+            Assert.That(new TownPose { Flags = TownPose.Phone }.Ride, Is.EqualTo(-1));
         }
     }
 }

@@ -32,7 +32,19 @@ namespace Okey.Game
             public float Hu, Hv, D;
         }
 
+        /// <summary>İki oyunlu denemede kapalıdır: uzun süren denetim aradaki hattı düşürür.</summary>
+        internal static bool Muted;
+        internal static float Spent { get; private set; }
+
         internal static void Run(Transform root)
+        {
+            if (Muted) return;
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            Search(root);
+            Spent += watch.ElapsedMilliseconds;
+        }
+
+        static void Search(Transform root)
         {
             var parts = new List<Part>();
             foreach (var f in root.GetComponentsInChildren<MeshFilter>())

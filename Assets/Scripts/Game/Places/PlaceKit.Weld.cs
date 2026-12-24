@@ -62,7 +62,7 @@ namespace Okey.Game
         internal static void Weld(Transform root, float cell, params Transform[] moving)
         {
             var app = Bootstrap.Current;
-            var batches = new Dictionary<(Material, int, Vector3Int), Batch>();
+            var batches = new Dictionary<(Material, int, Vector3Int, ShadowCastingMode), Batch>();
             var gone = new List<MeshRenderer>();
             var v = new List<Vector3>();
             var n = new List<Vector3>();
@@ -78,6 +78,12 @@ namespace Okey.Game
                 bool flip = to.determinant < 0;
                 var side = to.inverse.transpose;
                 var at = to.MultiplyPoint3x4(mesh.bounds.center);
+                if (!Sound(to) || float.IsNaN(at.sqrMagnitude))
+                {
+                    // Ölçüsü ya da yönü bozuk tek parça, birleştiği bütün kümeyi görünmez yapar.
+                    Debug.LogWarning("OKEY kaynak bozuk parça: " + Trail(r.transform));
+                    continue;
+                }
                 var key = cell > 0 ? new Vector3Int(Mathf.FloorToInt(at.x / cell), Mathf.FloorToInt(at.y / 6), Mathf.FloorToInt(at.z / cell)) : default;
                 mesh.GetVertices(v);
                 mesh.GetNormals(n);
@@ -94,7 +100,8 @@ namespace Okey.Game
                         dot = Swatch(m.GetColor("_BaseColor"));
                         m = PaletteMaterial(lit ? Mathf.RoundToInt(m.GetFloat("_Smoothness") * 10) * 10 + Mathf.Min(9, Mathf.RoundToInt(m.GetFloat("_Metallic") * 10)) : -1);
                     }
-                    if (!batches.TryGetValue((m, r.gameObject.layer, key), out var b)) batches[(m, r.gameObject.layer, key)] = b = new Batch();
+                    var kind = (m, r.gameObject.layer, key, r.shadowCastingMode);
+                    if (!batches.TryGetValue(kind, out var b)) batches[kind] = b = new Batch();
                     mesh.GetTriangles(tris, s);
                     int lowest = int.MaxValue, highest = -1, start = b.V.Count;
                     foreach (int i in tris) { lowest = Mathf.Min(lowest, i); highest = Mathf.Max(highest, i); }
@@ -122,7 +129,7 @@ namespace Okey.Game
                 if (g.TryGetComponent<Collider>(out var c) && !c.enabled) Object.DestroyImmediate(c);
                 if (g.transform != root && g.transform.childCount == 0 && g.GetComponents<Component>().Length == 1) Object.DestroyImmediate(g);
             }
-            foreach (var ((m, layer, _), b) in batches)
+            foreach (var ((m, layer, _, shade), b) in batches)
             {
                 var mesh = new Mesh { name = "Kaynak", indexFormat = b.V.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
                 mesh.SetVertices(b.V);
@@ -134,9 +141,24 @@ namespace Okey.Game
                 var o = new GameObject("Kaynak " + m.name, typeof(MeshFilter), typeof(MeshRenderer));
                 o.transform.SetParent(root, false);
                 o.GetComponent<MeshFilter>().sharedMesh = mesh;
-                o.GetComponent<MeshRenderer>().sharedMaterial = m;
+                var skin = o.GetComponent<MeshRenderer>();
+                skin.sharedMaterial = m;
+                skin.shadowCastingMode = shade;
                 o.Layer(layer);
             }
+        }
+
+        static bool Sound(Matrix4x4 m)
+        {
+            for (int i = 0; i < 16; i++) if (float.IsNaN(m[i]) || float.IsInfinity(m[i])) return false;
+            return true;
+        }
+
+        static string Trail(Transform t)
+        {
+            string path = t.name;
+            while (t = t.parent) path = t.name + "/" + path;
+            return path;
         }
 
         static bool Shown(Transform t, Transform root)

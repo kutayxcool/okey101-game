@@ -1,3 +1,4 @@
+using Okey.Core.Career;
 using UnityEngine;
 
 namespace Okey.Game
@@ -26,6 +27,7 @@ namespace Okey.Game
         {
             if (body != null && newStyle == style && newLook == look) return;
             if (body != null && newStyle == style) { body.Dress(newLook); look = newLook; Lit(); return; }
+            if (body != null) Ride(-1);
             body?.Free();
             (style, look) = (newStyle, newLook);
             body = Folk.Create(home, style, look, 17 + member * 31);
@@ -53,15 +55,67 @@ namespace Okey.Game
 
         internal void Aim(TownPose p) => now = p;
 
+        // ---------- Motorda ----------
+
+        Motor bike;
+        AudioSource engine;
+        readonly RiderHelmet helmet = new();
+        float lean;
+        internal bool Rides => bike != null;
+
+        void Ride(int model)
+        {
+            if (bike != null && bike.Model == model || bike == null && model < 0) return;
+            if (bike != null)
+            {
+                helmet.Wear(body, false, 0, 0);
+                body.Frame.SetParent(home, false);
+                Object.Destroy(bike.Root.gameObject);
+                bike = null;
+                body.Pegs = body.LeftGoal = body.RightGoal = null;
+                body.Bend = 0;
+                Lit();
+            }
+            if (model < 0) return;
+            bike = new Motor(home, model);
+            bike.Solid = false;
+            bike.Down(false);
+            body.Frame.SetParent(bike.Lean, false);
+            body.Frame.localPosition = Motor.Seat;
+            body.Frame.localRotation = Quaternion.identity;
+            body.Pegs = Motor.Peg - Motor.Seat;
+            helmet.Wear(body, true, 0xe9dcbc, 0x9c2c24);
+            engine = CitySounds.Loop(bike.Root.gameObject, CitySounds.Engine(model), 45);
+            engine.Play();
+        }
+
+        void Rolling(float dt, float turned)
+        {
+            bike.Root.localPosition = at;
+            bike.Root.localRotation = Quaternion.Euler(0, yaw, 0);
+            lean = Mathf.Lerp(lean, -Mathf.Clamp(Mathf.Atan(speed * turned * Mathf.Deg2Rad / 9.81f) * Mathf.Rad2Deg, -36, 36), 1 - Mathf.Exp(-dt * 6));
+            bike.Pose(Mathf.Clamp(turned * .3f, -24, 24), lean, speed / 33);
+            bike.Roll(speed * dt);
+            float hour = CareerMode.State.Data.minute / 60 % 24;
+            bike.Lamp(hour is < 7.4f or > 17.1f);
+            (body.LeftGoal, body.RightGoal) = (bike.Hand(-1), bike.Hand(1));
+            body.Bend = 9;
+            body.Look = null;
+            float revs = CitySounds.Revs(speed / CareerState.RideModels[bike.Model].Top, speed > 1);
+            engine.pitch = Mathf.Lerp(engine.pitch, .72f + revs * 1.75f, 1 - Mathf.Exp(-dt * 8));
+            engine.volume = KiraathanePeople.Quiet ? 0 : (.22f + .22f * revs) * KiraathanePeople.Volume;
+        }
+
         internal void Tick(float dt, bool visible, float voice)
         {
             if (body == null) return;
             // Tam üstümüzde duran arkadaşın içi görünmesin.
             if (visible && HouseMode.Eye && (HouseMode.Eye.transform.position - home.TransformPoint(now.At + Vector3.up * 1.6f)).sqrMagnitude < .16f) visible = false;
+            Ride(visible ? now.Ride : -1);
             if (body.Frame.gameObject.activeSelf != visible) { body.Frame.gameObject.SetActive(visible); placed = false; }
             if (!visible || dt <= 0) return;
             bool lying = now.Has(TownPose.Lying), sitting = now.Has(TownPose.Sitting) && !lying;
-            if (!placed || (now.At - at).sqrMagnitude > 9)
+            if (!placed || (now.At - at).sqrMagnitude > (bike != null ? 144 : 9))
             {
                 at = now.At;
                 yaw = now.Yaw;
@@ -74,12 +128,15 @@ namespace Okey.Game
             var moved = at - before;
             moved.y = 0;
             speed = Mathf.Lerp(speed, moved.magnitude / dt, 1 - Mathf.Exp(-dt * 10));
+            float faced = yaw;
             yaw = Mathf.LerpAngle(yaw, now.Yaw, 1 - Mathf.Exp(-dt * 10));
+            if (bike != null) sitting = true;
             body.Sitting = sitting;
             body.Hands = sitting ? FolkHands.Table : now.Has(TownPose.Phone) ? FolkHands.Chin : FolkHands.Swing;
             talk = Mathf.MoveTowards(talk, voice, dt * 6);
             body.Talking = talk > .05f;
-            if (lying)
+            if (bike != null) Rolling(dt, Mathf.DeltaAngle(faced, yaw) / dt);
+            else if (lying)
             {
                 // Sırtüstü: başı gözün geldiği yerde, yüzü tavana dönük.
                 var flat = Quaternion.Euler(0, yaw, 0);
@@ -96,6 +153,6 @@ namespace Okey.Game
             body.Tick(dt, lying || sitting ? 0 : speed);
         }
 
-        internal void Free() { body?.Free(); body = null; }
+        internal void Free() { if (body != null) Ride(-1); body?.Free(); body = null; }
     }
 }

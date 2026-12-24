@@ -290,7 +290,7 @@ namespace Okey.Game
                 var side = Group(g, "Kemer", Vector3.zero, i * 45 + 22.5f);
                 float z = 2.24f * Mathf.Cos(Mathf.PI / 8), half = 2.24f * Mathf.Sin(Mathf.PI / 8);
                 var shape = new List<Vector3>();
-                for (int j = 0; j <= 14; j++) { float a = Mathf.PI * j / 14; shape.Add(P(-Mathf.Cos(a) * (half - .10f), 2.62f + .50f * Mathf.Pow(Mathf.Sin(a), .7f), z)); }
+                for (int j = 0; j <= 14; j++) { float a = Mathf.PI * j / 14; shape.Add(P(-Mathf.Cos(a) * (half - .10f), 2.62f + .50f * Mathf.Pow(Mathf.Max(0, Mathf.Sin(a)), .7f), z)); }
                 Put(side, "Kemer", Ribbon(shape, P(0, 0, 1) * .10f), marble);
                 Block(side, P(0, 3.26f, z), P(half * 2 + .04f, .20f, .20f), marble, 0);
                 Block(side, P(0, 3.40f, z + .02f), P(half * 2 + .10f, .07f, .28f), Gold, 0);

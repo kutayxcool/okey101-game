@@ -35,7 +35,8 @@ namespace Okey.Game
             new(24, NightSky, NightRoom, NightRoom, .42f, Moon, 95),
         };
 
-        SkyPlan home, plan;
+        SkyPlan home, plan, next;   // next: birbirine bağlı semtlerde öteki yan
+        float share;                // onun payı, 0–1
         Camera eye;
         float inside = 1, deep;
 
@@ -48,21 +49,63 @@ namespace Okey.Game
         {
             eye = camera;
             home = new SkyPlan { Suns = house.SkyLights, Lamps = house.StreetLamps, Window = house.WindowLight, Zone = HomeZone };
-            // Kariyerde gece de sokakta yürünür: lambalar kaldırımı gerçekten aydınlatsın (titreyen lamba kendi hâlinde kalır).
-            foreach (var lamp in home.Lamps.GetComponentsInChildren<Light>(true))
-                if (!lamp.GetComponent<HouseFlicker>()) lamp.intensity *= 5;
+            Strengthen(home.Lamps);
             dome = SkyDome.Create(null, camera);
             Use(home);
+        }
+
+        // Kariyerde gece de sokakta yürünür: lambalar kaldırımı gerçekten aydınlatsın (titreyen lamba kendi hâlinde kalır).
+        static void Strengthen(Transform lamps)
+        {
+            foreach (var lamp in lamps.GetComponentsInChildren<Light>(true))
+                if (!lamp.GetComponent<HouseFlicker>()) lamp.intensity *= 5;
+        }
+
+        /// <summary>Mahalleye sonradan eklenen sokakların lambaları evin göğüyle birlikte yanıp söner.</summary>
+        internal void AddLamps(Transform lamps)
+        {
+            Strengthen(lamps);
+            // Bağlantı yollarında lambalar seyrektir: her biri daha geniş bir yeri aydınlatır.
+            foreach (var lamp in lamps.GetComponentsInChildren<Light>(true))
+                if (lamp.type == LightType.Point && lamp.range > 14) (lamp.intensity, lamp.range) = (lamp.intensity * 1.3f, 18);
+            home.More.Add(lamps);
         }
 
         /// <summary>Başka mekâna geçildi: ışıklar, sis ve iç/dış ayrımı artık onundur.</summary>
         internal void Use(SkyPlan next)
         {
             plan = next;
+            this.next = null;
+            share = 0;
             plan.Remember();
-            RenderSettings.fogStartDistance = 30 * plan.Clear;
-            HouseMode.Far = eye.farClipPlane = 140 * plan.Clear;
+            Clear = plan.Clear;
             Settle();
+        }
+
+        float clear;
+        // Görüş uzaklığının çarpanı: sis ve kameranın en uzak noktası.
+        float Clear
+        {
+            get => clear;
+            set
+            {
+                if (Mathf.Abs(clear - value) < .004f) return;
+                clear = value;
+                RenderSettings.fogStartDistance = 30 * clear;
+                HouseMode.Far = eye.farClipPlane = 140 * clear;
+            }
+        }
+
+        /// <summary>
+        /// İki bağlı semtin arasında: bulunulan semtin göğü ile ötekininki paya göre karışır. İkisinin güneşi de açıktır,
+        /// güçleri paylarıyla çarpılır; ışık sokakta yürürken fark edilmeden döner.
+        /// </summary>
+        internal void Between(SkyPlan here, SkyPlan there, float part)
+        {
+            (plan, next, share) = (here, there, part);
+            here.Remember();
+            there.Remember();
+            Clear = Mathf.Lerp(here.Clear, there.Clear, part);
         }
 
         // Evin ve kıraathanenin iç hacmi, ev kökünün yerel uzayında.
@@ -98,27 +141,31 @@ namespace Okey.Game
 
             float sun = Mathf.Lerp(a.Sun, b.Sun, t);
             bool dark = hour < 7.1f || hour > 17.3f;
-            float day = dark ? 0 : Mathf.InverseLerp(.42f, 1, sun), fair = plan.Fair * day;
+            float day = dark ? 0 : Mathf.InverseLerp(.42f, 1, sun), fair = (next == null ? plan.Fair : Mathf.Lerp(plan.Fair, next.Fair, share)) * day;
             var sky = Color.Lerp(a.Sky, b.Sky, t) * (1 + .12f * fair);
             eye.backgroundColor = Color.Lerp(sky, plan.Buried * .5f, deep);
             RenderSettings.fogColor = eye.backgroundColor;
-            RenderSettings.fogEndDistance = Mathf.Lerp(a.Far, b.Far, t) * plan.Clear;
+            RenderSettings.fogEndDistance = Mathf.Lerp(a.Far, b.Far, t) * clear;
             var room = Color.Lerp(a.Indoor, b.Indoor, t) * plan.Room;
             RenderSettings.ambientLight = Color.Lerp(Color.Lerp(Color.Lerp(a.Outdoor, b.Outdoor, t) * (1 + .30f * fair), room, inside), plan.Buried, deep);
 
             var tint = Color.Lerp(a.Light, b.Light, t);
-            for (int l = 0; l < plan.Suns.Count; l++)
-            {
-                plan.Suns[l].color = tint;
-                plan.Suns[l].intensity = sun * plan.Power[l] * (1 + .45f * fair);
-            }
             if (dome) dome.Paint(sky, tint, day, deep > .5f);
-            if (plan.Lamps.gameObject.activeSelf != dark) plan.Lamps.gameObject.SetActive(dark);
-            if (plan.Window)
+            Shine(plan, 1 - share);
+            if (next != null) Shine(next, share);
+            void Shine(SkyPlan p, float part)
             {
+                for (int l = 0; l < p.Suns.Count; l++)
+                {
+                    p.Suns[l].color = tint;
+                    p.Suns[l].intensity = sun * p.Power[l] * (1 + .45f * fair) * part;
+                    if (p.Suns[l].enabled != part > .001f) p.Suns[l].enabled = part > .001f;
+                }
+                foreach (var lamps in p.AllLamps) if (lamps && lamps.gameObject.activeSelf != dark) lamps.gameObject.SetActive(dark);
+                if (!p.Window) return;
                 // Salon penceresinden giren ışık: gece sokak lambasının turuncusu, gündüz gök ışığı.
-                plan.Window.intensity = dark ? 1.5f : 4;
-                plan.Window.color = dark ? plan.WindowNight : Color.Lerp(tint, Color.white, .5f);
+                p.Window.intensity = dark ? 1.5f : 4;
+                p.Window.color = dark ? p.WindowNight : Color.Lerp(tint, Color.white, .5f);
             }
             plan.Follow?.Invoke(sky, tint, day);
         }
@@ -138,6 +185,8 @@ namespace Okey.Game
     {
         public List<Light> Suns = new();
         public Transform Lamps;              // yalnızca karanlıkta yanar
+        public readonly List<Transform> More = new(); // aynı saatte yanan başka lambalar
+        public IEnumerable<Transform> AllLamps { get { yield return Lamps; foreach (var l in More) yield return l; } }
         public Light Window;
         public Func<Vector3, SkyZone> Zone;  // ev kökünün yerelindeki göz konumuna göre
         public float Clear = 1;              // görüş uzaklığının çarpanı (deniz kıyısında ufuk açıktır)

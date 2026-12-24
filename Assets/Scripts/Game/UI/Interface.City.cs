@@ -1,0 +1,361 @@
+using System.Collections.Generic;
+using Okey.Core.Career;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Okey.Game
+{
+    // RichCity'nin arayüzü: köşe haritası, yol tarifi, hız göstergesi ve Veysel Usta'nın defteri.
+    public sealed partial class Interface
+    {
+        CityHud cityHud;
+        internal CityHud City => cityHud;
+
+        void BuildCity() => cityHud = CityHud.Create(this, careerRoot, careerRunner);
+
+        internal static RectTransform CityRect(Transform p, float x, float y, float w, float h) => Rect(p, x, y, w, h);
+        internal static RectTransform CitySurface(Transform p, float x, float y, float w, float h, string color, int radius, string rim) => Surface(p, x, y, w, h, color, radius, rim, gradient: .04f);
+        internal Text CityLabel(Transform p, string text, float x, float y, int size, float w, string color, float h, FontStyle style = FontStyle.Normal) => Label(p, text, x, y, size, w, color, h, style);
+        internal static Color CityColor(string hex) => ColorOf(hex);
+        internal bool CityHidden => CareerMode.AtTable || finale || DecorEditor.Current || !CareerMode.State.Running;
+
+        // ---------- Veysel Usta ----------
+
+        /// <summary>Veysel Usta'nın defteri: üç motorun fiyatı, alınmışlarsa tamiri ve geri satışı. pick: önce gösterilecek motor.</summary>
+        internal void YardPanel(int pick = -1, int sure = -1)
+        {
+            var s = CareerMode.State;
+            var p = CareerPaper(900, 650, "Veysel Usta", CloseCareerPage);
+            CareerLine(p, s.Rides.Count == 0 ? "“İlk motorun mu? Serçe'den şaşma, üstünde öğrenirsin.”" : "“Getir bir bakayım, sesi hoşuma gitmedi.”", 214, 20, 760, NotebookInk, FontStyle.Italic);
+            CareerLine(p, $"Cebinde {Cash(s.Money)}", 184, 19, 760, NotebookGreen, FontStyle.Bold);
+            for (int i = 0; i < CareerState.RideModels.Length; i++)
+            {
+                int model = i;
+                var m = CareerState.RideModels[i];
+                var own = s.RideOf(i);
+                float x = 14 + (i - 1) * 270;
+                var card = Surface(p, x, -52, 258, 424, i == pick ? "FFF3CF66" : "FFFFFF26", radius: 12, rimHex: i == pick ? "A8231B99" : "6B513866", gradient: .02f);
+                var frame = Surface(card, 0, 134, 240, 142, "3A2716FF", radius: 8, rimHex: null, gradient: .06f);
+                var pic = Rect(frame, 0, 0, 232, 134).gameObject.AddComponent<RawImage>();
+                pic.texture = MotorArt.Of(i);
+                pic.uvRect = new UnityEngine.Rect(0, .065f, 1, .87f);
+                pic.raycastTarget = false;
+                NoteLabel(card, m.Name, 0, 46, 25, 236, NotebookRed, 34, FontStyle.Bold);
+                var note = NoteLabel(card, m.Note, 0, 1, 16, 230, NotebookInk, 50, FontStyle.Italic);
+                note.horizontalOverflow = HorizontalWrapMode.Wrap;
+                note.verticalOverflow = VerticalWrapMode.Overflow;
+                note.lineSpacing = .82f;
+                NoteLabel(card, $"En çok {m.Kmh} km/sa", 0, -40, 18, 232, NotebookDeep, 26, FontStyle.Bold);
+                // Hız çubuğu: üç motor aynı ölçekte.
+                Box(card, 0, -60, 200, 7, "6B513844");
+                var bar = Box(card, 0, -60, 200 * m.Top / 30f, 7, "A8231BCC");
+                bar.anchoredPosition = new Vector2(-100 + 100 * m.Top / 30f, -60);
+                if (own == null)
+                {
+                    NoteLabel(card, Cash(m.Price), 0, -92, 28, 232, NotebookDeep, 36, FontStyle.Bold);
+                    bool can = s.Money >= m.Price;
+                    NoteLabel(card, can ? "Kaldırımda hazır bekler" : $"{Cash(m.Price - s.Money)} daha lazım", 0, -124, 16, 232, can ? NotebookGreen : NotebookRed, 24);
+                    var buy = Action(card, "Satın Al", -168, () =>
+                    {
+                        var (hx, hz, yaw) = CityYard.Handover(model);
+                        if (!s.BuyRide(model, hx, hz, yaw, out var why)) { Toast(why); return; }
+                        CityRides.Current.Refresh();
+                        careerRunner.MoneyChanged();
+                        CloseCareerPage();
+                        Toast($"{m.Name} artık senin. Kaldırımda bekliyor, E ile bin.");
+                    }, x: 0, w: 200, bg: Pine, h: 44, fontSize: 18);
+                    buy.interactable = can;
+                    continue;
+                }
+                int fix = CareerState.RepairPrice(own), back = CareerState.ResalePrice(own);
+                NoteLabel(card, $"Hasar %{Mathf.RoundToInt(own.wear)}  ·  {own.metres / 1000:N1} km", 0, -88, 17, 236, own.wear >= 40 ? NotebookRed : NotebookGreen, 26, FontStyle.Bold);
+                var mend = Action(card, fix == 0 ? "Tamire gerek yok" : $"Tamir et  {Cash(fix)}", -128, () =>
+                {
+                    if (!s.RepairRide(own)) return;
+                    careerRunner.MoneyChanged();
+                    YardPanel(model);
+                    Toast($"{m.Name} yeni gibi oldu.");
+                }, x: 0, w: 216, bg: Pine, h: 42, fontSize: 17);
+                mend.interactable = fix > 0 && s.Money >= fix;
+                Action(card, sure == model ? $"Emin misin? {Cash(back)}" : $"Geri sat  {Cash(back)}", -178, () =>
+                {
+                    if (sure != model) { YardPanel(model, model); return; }
+                    if (!s.SellRide(own)) return;
+                    CityRides.Current.Refresh();
+                    careerRunner.MoneyChanged();
+                    YardPanel(model);
+                }, x: 0, w: 216, bg: sure == model ? Crimson : Walnut, h: 42, fontSize: 17);
+            }
+            Action(p, "Kapat", -288, CloseCareerPage, x: 14, w: 180, bg: Crimson, h: 40, fontSize: 17);
+        }
+    }
+
+    /// <summary>Sol alttaki köşe haritası: yönümüze döner, hedefe giden yolu çizer; motordayken hızı ve hasarı gösterir.</summary>
+    internal sealed class CityHud : MonoBehaviour
+    {
+        const float W = 236, H = 190;
+        Interface ui;
+        CareerRunner runner;
+        RectTransform panel, world, picture, me, goal, speed, wear;
+        Text street, kmh, way;
+        readonly List<Image> lines = new();
+        readonly Dictionary<object, RectTransform> pins = new();
+        readonly HashSet<object> used = new();
+        readonly List<object> spare = new();
+        static Sprite round, arrow;
+        float zoom = 1.6f, nameAt;
+        Transform beam;
+        CareerState S => CareerMode.State;
+
+        internal bool Shown => panel.gameObject.activeSelf;
+        internal string Street => street.text;
+
+        internal static CityHud Create(Interface ui, Transform root, CareerRunner runner)
+        {
+            var holder = Interface.CityRect(root, 0, 0, 0, 0);
+            holder.gameObject.name = "Köşe haritası";
+            holder.anchorMin = holder.anchorMax = Vector2.zero;
+            var hud = holder.gameObject.AddComponent<CityHud>();
+            (hud.ui, hud.runner) = (ui, runner);
+            hud.Make(holder);
+            return hud;
+        }
+
+        void OnDestroy() { if (beam) Destroy(beam.gameObject); CityMap.Forget(); }
+
+        void Make(RectTransform holder)
+        {
+            panel = Interface.CitySurface(holder, 14 + W / 2, 14 + H / 2 + 28, W + 8, H + 8, "0A0E0CE0", 14, "FFFFFF30");
+            var window = Interface.CityRect(panel, 0, 0, W, H);
+            var mask = window.gameObject.AddComponent<Image>();
+            mask.sprite = MenuVisuals.RoundedFill(11, 0);
+            mask.type = Image.Type.Sliced;
+            mask.color = Interface.CityColor("26342EFF");
+            mask.raycastTarget = false;
+            window.gameObject.AddComponent<Mask>().showMaskGraphic = true;
+            world = Interface.CityRect(window, 0, -34, 0, 0);
+            picture = Interface.CityRect(world, 0, 0, 10, 10);
+            var raw = picture.gameObject.AddComponent<RawImage>();
+            raw.texture = CityMap.Picture;
+            raw.raycastTarget = false;
+            me = Pin(window, "FFFFFF", 26, null, Arrow);
+            me.anchoredPosition = new Vector2(0, -34);
+            goal = Pin(world, "F2B81C", 22, "", Round);
+            goal.gameObject.SetActive(false);
+            // Sokak adı şeridi.
+            var strip = Interface.CitySurface(holder, 14 + W / 2, 14 + 11, W + 8, 24, "0A0E0CE0", 9, "FFFFFF1C");
+            street = ui.CityLabel(strip, "", 0, 0, 13, W - 12, "EEE9E0", 22, FontStyle.Bold);
+            street.alignment = TextAnchor.MiddleLeft;
+            way = ui.CityLabel(strip, "", 0, 0, 13, W - 12, "F2C84A", 22, FontStyle.Bold);
+            way.alignment = TextAnchor.MiddleRight;
+            // Hız kartı haritanın üstünde; alttaki tuş yazısına değmez.
+            speed = Interface.CitySurface(holder, 14 + 52, 14 + 28 + H + 8 + 6 + 38, 104, 76, "0A0E0CD0", 12, "FFFFFF1C");
+            kmh = ui.CityLabel(speed, "0", 0, 12, 34, 96, "FFFFFF", 42, FontStyle.Bold);
+            kmh.alignment = TextAnchor.MiddleCenter;
+            var unit = ui.CityLabel(speed, "km/sa", 0, -13, 12, 96, "B5AEA2", 18);
+            unit.alignment = TextAnchor.MiddleCenter;
+            Bar(speed, 84, "FFFFFF26");
+            wear = Bar(speed, 84, "5BC46B");
+            holder.SetAsFirstSibling();
+        }
+
+        static RectTransform Bar(Transform p, float w, string color)
+        {
+            var r = Interface.CityRect(p, 0, -28, w, 5);
+            var i = r.gameObject.AddComponent<Image>();
+            i.color = Interface.CityColor(color);
+            i.raycastTarget = false;
+            return r;
+        }
+
+        static Sprite Round => round ? round : round = Draw((x, y) => Mathf.Clamp01((.47f - Mathf.Sqrt(x * x + y * y)) * 64));
+        // Yön oku: ucu yukarıda, arkası içe girik.
+        static Sprite Arrow => arrow ? arrow : arrow = Draw((x, y) =>
+        {
+            float half = (.46f - y) * .42f, notch = -.42f + Mathf.Max(0, .22f - Mathf.Abs(x)) * .75f;
+            return Mathf.Clamp01(Mathf.Min(half - Mathf.Abs(x), y - notch) * 64);
+        });
+
+        static Sprite Draw(System.Func<float, float, float> alpha)
+        {
+            const int N = 64;
+            var t = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) t.SetPixel(x, y, new Color(1, 1, 1, alpha((x + .5f) / N - .5f, (y + .5f) / N - .5f)));
+            t.Apply(false, true);
+            return Sprite.Create(t, new Rect(0, 0, N, N), new Vector2(.5f, .5f));
+        }
+
+        // Beyaz çerçeveli iğne; letter null ise yalnız şekil.
+        RectTransform Pin(Transform p, string color, float size, string letter, Sprite shape)
+        {
+            var r = Interface.CityRect(p, 0, 0, size, size);
+            var i = r.gameObject.AddComponent<Image>();
+            i.sprite = shape;
+            i.raycastTarget = false;
+            if (letter == null)
+            {
+                i.color = Interface.CityColor(color);
+                var edge = r.gameObject.AddComponent<Outline>();
+                edge.effectColor = new Color(0, 0, 0, .75f);
+                edge.effectDistance = new Vector2(1.4f, 1.4f);
+                return r;
+            }
+            var fill = Interface.CityRect(r, 0, 0, size - 4, size - 4).gameObject.AddComponent<Image>();
+            fill.sprite = shape;
+            fill.color = Interface.CityColor(color);
+            fill.raycastTarget = false;
+            var t = ui.CityLabel(r, letter, 0, 0, Mathf.RoundToInt(size * .56f), size + 6, "FFFFFF", size, FontStyle.Bold);
+            t.alignment = TextAnchor.MiddleCenter;
+            return r;
+        }
+
+        Vector2 Px(float x, float z) => new((x - CityMap.X0) * zoom, (z - CityMap.Z0) * zoom);
+
+        void LateUpdate()
+        {
+            bool riding = CityRides.Riding != null;
+            var root = HouseMode.Root;
+            bool on = root && runner.Places != null && runner.Places.Joined && !ui.CityHidden && (riding || !CareerRunner.InFlat) && Outdoors();
+            if (panel.gameObject.activeSelf != on)
+            {
+                panel.gameObject.SetActive(on);
+                street.transform.parent.gameObject.SetActive(on);
+            }
+            if (speed.gameObject.activeSelf != (on && riding)) speed.gameObject.SetActive(on && riding);
+            Beam(on);
+            if (!on) return;
+            var p = root.InverseTransformPoint(HouseMode.Walker.transform.position);
+            float heading = riding ? CityRides.Current.Heading : HouseMode.Eye.transform.eulerAngles.y;
+            float fast = riding ? Mathf.InverseLerp(3, 24, Mathf.Abs(CityRides.Current.Speed)) : 0;
+            zoom = Mathf.Lerp(zoom, Mathf.Lerp(1.75f, 1.15f, fast), 1 - Mathf.Exp(-Time.unscaledDeltaTime * 2));
+            world.localEulerAngles = new Vector3(0, 0, heading);
+            var here = Px(p.x, p.z);
+            picture.sizeDelta = new Vector2(CityMap.Wide, CityMap.Tall) * zoom;
+            picture.anchoredPosition = picture.sizeDelta / 2 - here;
+            if (CityMap.Track(p))
+            {
+                ui.Toast($"Geldin: {CityMap.GoalName}");
+                CityMap.Forget();
+            }
+            Route(here);
+            Pins(here, heading);
+            if (Time.unscaledTime > nameAt)
+            {
+                nameAt = Time.unscaledTime + .25f;
+                street.text = RichCity.NameAt(p.x, p.z) ?? (runner.Places.Current == CareerPlace.Meydan ? "Çınaraltı Meydanı" : "Bizim Sokak");
+                way.text = CityMap.GoalName == null ? "" : CityMap.Left >= 1000 ? $"{CityMap.Left / 1000:N1} km" : $"{Mathf.RoundToInt(CityMap.Left / 10) * 10} m";
+            }
+            if (!riding) return;
+            kmh.text = Mathf.RoundToInt(CityRides.Current.Kmh).ToString();
+            float whole = 1 - CityRides.Riding.wear / 100;
+            wear.sizeDelta = new Vector2(84 * whole, 5);
+            wear.anchoredPosition = new Vector2(-42 + 42 * whole, -28);
+            wear.GetComponent<Image>().color = whole > .6f ? Interface.CityColor("5BC46B") : whole > .3f ? Interface.CityColor("E8B23A") : Interface.CityColor("E0523E");
+        }
+
+        float outAt;
+        bool outside = true;
+        // Bir mekânın içindeyken harita kapanır; saniyede birkaç kez bakmak yeter.
+        bool Outdoors()
+        {
+            if (Time.unscaledTime < outAt) return outside;
+            outAt = Time.unscaledTime + .3f;
+            var eye = HouseMode.Root.InverseTransformPoint(HouseMode.Eye.transform.position);
+            return outside = runner.Places.Scene.Sky.Zone(eye) == SkyZone.Outside;
+        }
+
+        void Route(Vector2 here)
+        {
+            var path = CityMap.GoalName == null ? null : CityMap.Way;
+            int n = path == null ? 0 : path.Count - 1;
+            while (lines.Count < n)
+            {
+                var r = Interface.CityRect(world, 0, 0, 5, 5);
+                r.SetSiblingIndex(1);
+                var i = r.gameObject.AddComponent<Image>();
+                i.color = Interface.CityColor("F2B81CFF");
+                i.raycastTarget = false;
+                lines.Add(i);
+            }
+            for (int i = 0; i < lines.Count; i++)
+            {
+                if (lines[i].enabled != i < n) lines[i].enabled = i < n;
+                if (i >= n) continue;
+                Vector2 a = Px(path[i].x, path[i].z) - here, b = Px(path[i + 1].x, path[i + 1].z) - here, d = b - a;
+                var r = lines[i].rectTransform;
+                r.anchoredPosition = (a + b) / 2;
+                r.sizeDelta = new Vector2(5.5f, d.magnitude + 5);
+                r.localEulerAngles = new Vector3(0, 0, -Mathf.Atan2(d.x, d.y) * Mathf.Rad2Deg);
+            }
+        }
+
+        static readonly string[] letters = { "E", "B", "Ç", "V", "M" };
+
+        void Pins(Vector2 here, float heading)
+        {
+            used.Clear();
+            void Put(object key, float x, float z, string color, string letter, float size, bool edge)
+            {
+                if (!pins.TryGetValue(key, out var r) || !r) pins[key] = r = Pin(world, color, size, letter, Round);
+                used.Add(key);
+                Set(r, Px(x, z) - here, heading, edge);
+            }
+            for (int i = 0; i < RichCity.Spots.Length; i++)
+            {
+                var s = RichCity.Spots[i];
+                if (CityMap.GoalName == s.Name) continue;
+                Put(letters[i], s.X, s.Z, s.Color.ToString("X6"), letters[i], 20, false);
+            }
+            foreach (var d in S.Rides) if (d != CityRides.Riding) Put(d, d.x, d.z, "2A2E34", "●", 16, false);
+            if (TownLife.On)
+                foreach (int m in TownLife.Current.Friends)
+                    if (TownLife.Current.Person(m) is { } a && RichCity.Joined((CareerPlace)a.Pose.Place)) Put(m, a.Pose.At.x, a.Pose.At.z, "3AA0F0", TownLife.Current.NameOf(m)[..1], 20, true);
+            spare.Clear();
+            foreach (var (k, r) in pins) if (!used.Contains(k)) spare.Add(k);
+            foreach (var k in spare) { if (pins[k]) Destroy(pins[k].gameObject); pins.Remove(k); }
+            bool aim = CityMap.GoalName != null;
+            if (goal.gameObject.activeSelf != aim) { goal.gameObject.SetActive(aim); goal.SetAsLastSibling(); }
+            if (aim) Set(goal, Px(CityMap.Goal.x, CityMap.Goal.y) - here, heading, true);
+        }
+
+        // edge: haritanın dışında kalan iğne kenarda bekler.
+        static void Set(RectTransform r, Vector2 at, float heading, bool edge)
+        {
+            var turn = Quaternion.Euler(0, 0, heading);
+            if (edge)
+            {
+                Vector2 seen = turn * at;
+                float k = 1;
+                if (Mathf.Abs(seen.x) > W / 2 - 13) k = Mathf.Min(k, (W / 2 - 13) / Mathf.Abs(seen.x));
+                float up = H / 2 + 34 - 13, down = H / 2 - 34 - 13;
+                if (seen.y > up) k = Mathf.Min(k, up / seen.y);
+                if (seen.y < -down) k = Mathf.Min(k, down / -seen.y);
+                at *= k;
+            }
+            r.anchoredPosition = at;
+            r.localRotation = Quaternion.Inverse(turn);
+        }
+
+        // Hedefin üstünde dönen altın ok; uzaktan da seçilir.
+        void Beam(bool on)
+        {
+            bool show = on && CityMap.GoalName != null;
+            if (!show) { if (beam && beam.gameObject.activeSelf) beam.gameObject.SetActive(false); return; }
+            if (!beam)
+            {
+                beam = Shapes.Root(HouseMode.Root, "Hedef oku");
+                var gold = Shapes.Paint(0xffc030, true);
+                PlaceKit.Put(beam, "Uç", PlaceKit.Turned(new Vector2(0, 0), new Vector2(170, 0), new Vector2(0, -270)), gold);
+                PlaceKit.Soft(beam, new Vector3(0, .15f, 0), new Vector3(.13f, .30f, .13f), .02f, gold);
+                foreach (var c in beam.GetComponentsInChildren<Collider>()) Destroy(c);
+                StreetBuilder.SetLayer(beam, StreetBuilder.Outside);
+            }
+            if (!beam.gameObject.activeSelf) beam.gameObject.SetActive(true);
+            var at = new Vector3(CityMap.Goal.x, Apartman.StreetY + .12f, CityMap.Goal.y);
+            float far = Vector3.Distance(HouseMode.Eye.transform.position, HouseMode.Root.TransformPoint(at));
+            beam.localPosition = at + Vector3.up * (2.5f + .12f * Mathf.Sin(Time.time * 3) + Mathf.Clamp(far - 8, 0, 90) * .04f);
+            beam.localRotation = Quaternion.Euler(0, Time.time * 70, 0);
+            beam.localScale = Vector3.one * Mathf.Clamp(far / 11, .9f, 7);
+        }
+    }
+}

@@ -362,6 +362,106 @@ namespace Okey.Game
                 bool can = S.Money >= S.CabPrice;
                 ScreenKit.Btn(info.transform, 0, cy - 124, W - 48, 58, $"Taksi çağır   {CareerState.RideMinutes(S.Place, at.at, true)} dk, {ScreenKit.Cash(S.CabPrice)}", ScreenKit.Hex("D89A10"), () => { if (can) Ride(at.at); else Snack("Taksi parası çıkışmıyor.", true); }, 20, 18).Enabled = can;
             }
+            ScreenKit.Btn(info.transform, 0, cy - 192, W - 48, 54, "RichCity sokakları  ›", ScreenKit.Hex("2A7AE0"), () => CityApp(), 20, 18);
+        }
+
+        // ---------- Şehir haritası ----------
+
+        static readonly string[] cityNotes = { "Üçüncü kat. Uyku, dolap, televizyon", "Sekiz top, üç bant ve dart", "Okey, pişti, batak, tavla ve zar", "İkinci el motor, tamir ve yedek parça", "Ulu çınar, şadırvan ve kahvehaneler" };
+
+        /// <summary>Birbirine bağlı sokakların haritası: seçilen yere yol tarifi, bırakılan motoru getirtme. pick 100 ve üstü motorlardır.</summary>
+        internal void CityApp(int pick = -1)
+        {
+            var p = Sheet(() => MapApp());
+            float mapH = W * CityMap.Tall / CityMap.Wide;
+            var map = Art(p, CityMap.Picture, 0, H / 2 - mapH / 2, W, mapH);
+            Vector2 Px(float x, float z) { var u = CityMap.At(x, z); return new((u.x - .5f) * W, (u.y - .5f) * mapH); }
+            bool joined = RichCity.Joined(S.Place);
+            var me = HouseMode.Root.InverseTransformPoint(HouseMode.Walker.transform.position);
+            if (joined && CityMap.GoalName != null)
+            {
+                var way = RichCity.Route(me.x, me.z, CityMap.Goal.x, CityMap.Goal.y);
+                for (int i = 1; i < way.Count; i++)
+                {
+                    Vector2 a = Px(way[i - 1].x, way[i - 1].z), b = Px(way[i].x, way[i].z), d = b - a;
+                    var line = ScreenKit.Plate(map.transform, (a.x + b.x) / 2, (a.y + b.y) / 2, 7, d.magnitude + 7, ScreenKit.Hex("F2B81C"), 3);
+                    line.rectTransform.localEulerAngles = new Vector3(0, 0, -Mathf.Atan2(d.x, d.y) * Mathf.Rad2Deg);
+                }
+            }
+            void Pin(int n, string name, float x, float z, string hue)
+            {
+                var c = Px(x, z);
+                bool on = n == pick;
+                var pin = ScreenKit.Plate(map.transform, c.x, c.y, on ? 36 : 26, on ? 36 : 26, ScreenKit.Hex(hue), on ? 18 : 13, .3f);
+                pin.raycastTarget = true;
+                ScreenKit.Rim(pin.transform, Color.white, on ? 18 : 13, 3);
+                Tap.On(pin, () => CityApp(n), null).Hover = 1.15f;
+                float side = c.x > 40 ? -1 : 1, drop = 0;
+                // Motorun adı, yanındaki yerin adının altına iner.
+                if (n >= 100) foreach (var o in RichCity.Spots) if (Mathf.Abs(Px(o.X, o.Z).y - c.y) < 27) drop = Px(o.X, o.Z).y - c.y - 28;
+                var tag = ScreenKit.Plate(map.transform, c.x + side * (96 + (on ? 5 : 0)), c.y + drop, 148, 26, new Color(.04f, .06f, .12f, .82f), 13);
+                ScreenKit.Txt(tag.transform, name, 0, 0, 138, 24, 15, Color.white, heavy: true);
+            }
+            for (int i = 0; i < RichCity.Spots.Length; i++) Pin(i, RichCity.Spots[i].Name, RichCity.Spots[i].X, RichCity.Spots[i].Z, RichCity.Spots[i].Color.ToString("X6"));
+            for (int i = 0; i < S.Rides.Count; i++) if (S.Rides[i] != CityRides.Riding) Pin(100 + i, CareerState.RideModels[S.Rides[i].model].Name, S.Rides[i].x, S.Rides[i].z, "3A3F48");
+            if (joined)
+            {
+                var c = Px(me.x, me.z);
+                var dot = ScreenKit.Plate(map.transform, c.x, c.y, 20, 20, ScreenKit.Hex("2A8AF6"), 10);
+                ScreenKit.Rim(dot.transform, Color.white, 10, 3);
+            }
+            ScreenKit.Btn(p, -W / 2 + 40, H / 2 - 82, 46, 46, "‹", new Color(.05f, .07f, .14f, .85f), Back, 32, 23).Sound = "kapat";
+
+            float foot = H - mapH + 10;
+            var info = ScreenKit.Plate(p, 0, -H / 2 + foot / 2 - 6, W, foot + 12, ScreenKit.Hex("141930"), 24);
+            float cy = foot / 2 - 40;
+            void Say(string title, string note, string third, Color ink)
+            {
+                ScreenKit.Txt(info.transform, title, 0, cy, W - 48, 36, 26, Color.white, TextAnchor.MiddleLeft, true);
+                ScreenKit.Txt(info.transform, note, 0, cy - 32, W - 48, 26, 17, soft, TextAnchor.MiddleLeft);
+                ScreenKit.Txt(info.transform, third, 0, cy - 64, W - 48, 26, 17, ink, TextAnchor.MiddleLeft, true);
+            }
+            if (pick < 0)
+            {
+                Say("RichCity", "Bir yere dokun, köşe haritası seni götürsün.", joined ? "Mavi nokta sensin" : "Şu an başka semttesin", joined ? green : soft);
+                if (CityMap.GoalName != null) ScreenKit.Btn(info.transform, 0, cy - 124, W - 48, 58, $"Yol tarifini kapat   {CityMap.GoalName}", ScreenKit.Hex("8A3A44"), () => { CityMap.Forget(); CityApp(); }, 20, 18);
+                return;
+            }
+            float x1, z1;
+            string goal;
+            if (pick >= 100)
+            {
+                var ride = S.Rides[pick - 100];
+                (x1, z1, goal) = (ride.x, ride.z, CareerState.RideModels[ride.model].Name);
+                Say(goal, RichCity.NameAt(x1, z1) is { } road ? $"{road} üzerinde duruyor" : "Meydanda duruyor", $"Hasar %{Mathf.RoundToInt(ride.wear)}   ·   {ride.metres / 1000:N1} km yaptı", ride.wear >= 40 ? red : green);
+            }
+            else
+            {
+                var s = RichCity.Spots[pick];
+                (x1, z1, goal) = (s.X, s.Z, s.Name);
+                float far = joined ? RichCity.Length(RichCity.Route(me.x, me.z, x1, z1)) : 0;
+                Say(goal, cityNotes[pick], joined ? $"Yoldan {Mathf.RoundToInt(far / 10) * 10} metre" : "Önce mahalleye dön", joined ? green : soft);
+            }
+            bool fetch = pick >= 100;
+            float wide = fetch ? (W - 58) / 2 : W - 48;
+            var go = ScreenKit.Btn(info.transform, fetch ? -wide / 2 - 5 : 0, cy - 124, wide, 58, "Yol tarifi", ScreenKit.Hex("2A7AE0"), () =>
+            {
+                CityMap.Aim(goal, x1, z1);
+                Close();
+                Runner.Ui.Toast($"Yol çizildi: {goal}");
+            }, 20, 18);
+            go.Enabled = joined;
+            if (!fetch) return;
+            bool can = S.Money >= CareerState.FetchPrice;
+            ScreenKit.Btn(info.transform, wide / 2 + 5, cy - 124, wide, 58, $"Eve getirt   {ScreenKit.Cash(CareerState.FetchPrice)}", ScreenKit.Hex("D89A10"), () =>
+            {
+                var ride = S.Rides[pick - 100];
+                if (!S.FetchRide(ride, -11.9f, 4.4f + ride.model * 1.5f, 180)) { Snack("Çırağa verecek paran çıkışmıyor.", true); return; }
+                CityRides.Current.Refresh();
+                Runner.MoneyChanged();
+                CityApp(pick);
+                Snack("Çırak motoru evinin önüne bıraktı.");
+            }, 20, 18).Enabled = can;
         }
 
         // ---------- Haberler ----------

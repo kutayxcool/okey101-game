@@ -94,7 +94,7 @@ namespace Okey.Game
         internal void EnterCareer(bool fresh, int level = 0)
         {
             if (HouseMode.Active) return;
-            EnterHouse();
+            EnterHouse(true);
             CareerMode.Begin(this, fresh, level);
         }
 
@@ -106,7 +106,7 @@ namespace Okey.Game
                 TownLife.Current.StartOver();
                 CareerMode.End();
                 HouseMode.Exit();
-                EnterHouse();
+                EnterHouse(true);
                 CareerMode.BeginTown(this, TownLife.Current, true);
                 TownLife.Current.ShopsAgain();
                 return;
@@ -148,6 +148,7 @@ namespace Okey.Game
             careerFadeText = NoteLabel(shade, "", 0, 0, 30, 900, Cream, 130, FontStyle.Bold);
             SetFade(0);
             BuildTown();
+            BuildCity();
             shade.SetAsLastSibling();
             CareerOrder();
         }

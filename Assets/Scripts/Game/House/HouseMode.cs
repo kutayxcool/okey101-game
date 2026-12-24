@@ -23,9 +23,13 @@ namespace Okey.Game
         static Color skyWas;
         public static HouseLayout Layout { get; private set; }
 
-        public static void Enter(Interface ui)
+        /// <summary>Sokağımız RichCity'nin yollarına bağlı mı (kariyer)?</summary>
+        internal static bool City { get; private set; }
+
+        public static void Enter(Interface ui, bool city = false)
         {
             if (Active) return;
+            City = city;
             root = new GameObject("HarapEv").transform;
             RenderSettings.ambientMode = AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(.15f,.14f,.13f);
@@ -74,6 +78,21 @@ namespace Okey.Game
             root.GetComponent<HouseVices>().enabled = true;
             HouseHud.Show();
         }
+
+        /// <summary>Motora binildi ya da inildi: yürüyen gövde durur, göz motorun kamerasına geçer.</summary>
+        internal static void Mounted(bool on)
+        {
+            var vices = root.GetComponent<HouseVices>();
+            if (on) vices.PutAway();
+            vices.enabled = !on;
+            HouseHud.SetPrompt("");
+            HouseHud.Aim(!on);
+            Walker.Suspend(on);
+            if (!on) camera.fieldOfView = 72;
+        }
+
+        /// <summary>Evin sokağı görünmez olunca açık kalan televizyon da susar.</summary>
+        internal static void QuietTv() { if (tv.On) tv.Toggle(); }
 
         // Kariyerde başka semte gidilince evin eşyaları elden bırakılır, televizyon kapanır.
         internal static void LeaveHome()

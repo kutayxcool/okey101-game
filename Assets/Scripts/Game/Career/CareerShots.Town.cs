@@ -74,7 +74,7 @@ namespace Okey.Game
         static IEnumerator Play(string join, ushort port, int part)
         {
             Directory.CreateDirectory(folder);
-            CareerMode.Volatile = TownLife.Volatile = Interface.IgnoreFocus = true;
+            CareerMode.Volatile = TownLife.Volatile = Interface.IgnoreFocus = SceneAudit.Muted = true;
             while (Bootstrap.Current?.UI == null || !Bootstrap.Current.MenuReady) yield return null;
             app = Bootstrap.Current;
             var ui = app.UI;
@@ -105,6 +105,7 @@ namespace Okey.Game
             if (part is 0 or 4) yield return Home(host, friend);
             if (part is 0 or 5) yield return Night(host, friend);
             if (part == 6) yield return Abroad(host, friend);
+            if (part == 7) yield return Bikes(host, friend);
 
             yield return Meet("bitti");
             if (host)
@@ -141,6 +142,64 @@ namespace Okey.Game
             Check(off < .6f, $"arkadaş meydanda doğru yerde ({off:F2} m)");
             yield return Shot("60_meydan");
             yield return Meet("meydan_bitti");
+        }
+
+        // ---------- Motorla buluşma ----------
+
+        // Kurucu motorla Bizim Sokak'tan caddeye iner; arkadaşı kaldırımdan izler, sonra yürüyerek meydana geçer.
+        static IEnumerator Bikes(bool host, int friend)
+        {
+            var road = new Vector3(-13.9f, Apartman.StreetY, 0);
+            Stand(road + new Vector3(host ? -3 : -4, 1.76f, host ? -100 : -131), road + new Vector3(0, 1, -116));
+            if (host)
+            {
+                S.Data.money = 60000;
+                S.BuyRide(2, road.x, -96, 180, out _);
+                CityRides.Current.Refresh();
+                CityRides.Current.Mount(S.RideOf(2));
+            }
+            yield return Meet("motor");
+            yield return Until(() => Town.Person(friend)?.Shown == true, "arkadaş sokakta görünüyor");
+            if (host)
+            {
+                CityRides.Current.Auto.Enqueue(new Vector2(road.x, -130));
+                float until = Time.time + 12;
+                while (CityRides.Current.Auto.Count > 0 && Time.time < until) yield return null;
+                CityRides.Current.Hold = true;
+                yield return new WaitForSecondsRealtime(3);
+                CityRides.Current.Hold = false;
+            }
+            else
+            {
+                var p = Town.Person(friend);
+                Check(p.Rides && p.Pose.Ride == 2, "arkadaş motorun üstünde");
+                float top = 0, wait = Time.time + 9;
+                bool shot = false;
+                while (Time.time < wait)
+                {
+                    yield return null;
+                    top = Mathf.Max(top, p.Speed);
+                    if (shot || p.Pose.At.z > -119) continue;
+                    shot = true;
+                    var head = HouseMode.Root.InverseTransformPoint(p.HeadTop);
+                    Stand(road + new Vector3(-4, 1.76f, -131), head - Vector3.up * .6f);
+                    yield return Shot("70_motorda");
+                }
+                Check(top > 6, $"arkadaşın motoru akıcı gidiyor ({top:F1} m/sn)");
+                Stand(p.Pose.At + new Vector3(-2.2f, 1.62f, 1.8f), p.Pose.At + Vector3.up * .9f);
+                yield return new WaitForSecondsRealtime(.6f);
+                yield return Shot("71_yaninda");
+            }
+            yield return Meet("motor_durdu");
+            // Biri sınırın öte yanında, meydan semtindeyken de birbirlerini görürler.
+            if (host) CityRides.Current.Dismount();
+            else Stand(road + new Vector3(-6, 1.76f, -165.5f), road + new Vector3(0, 1, -150));
+            yield return new WaitForSecondsRealtime(1.5f);
+            Check(host == (S.Place == CareerPlace.Home), $"semtler ayrı: {S.Place}");
+            var other = Town.Person(friend);
+            Check(other?.Shown == true, "sınırın iki yanından görünüyorlar");
+            if (!host) Check(!other.Rides, "inince motor görüntüsü kalktı");
+            yield return Meet("motor_bitti");
         }
 
         // ---------- Sokakta buluşma, defter, havale ----------

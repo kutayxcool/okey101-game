@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using static Okey.Game.Shapes;
 using static Okey.Game.HouseRoom;
@@ -67,7 +68,12 @@ namespace Okey.Game
                 d.SkyLights.Add(moon);
             }
             if (SceneAudit.Enabled) SceneAudit.Run(root);
-            StaticBatchingUtility.Combine(statik.gameObject);
+            // Binalar, direkler ve döküntü birleştirilir: her karede binlerce küçük parça yerine birkaç yüz çizilir.
+            // Apartmanımızın ve kıraathanenin içi ayrı kalır (masalar oturunca saklanır), titreyen lambanın ampulü de.
+            var apart = new List<Transform> { statik.Find("Apartmanımız"), statik.Find("Çiçek Kıraathanesi") };
+            foreach (var t in apart) StaticBatchingUtility.Combine(t.gameObject);
+            foreach (var f in lights.GetComponentsInChildren<HouseFlicker>(true)) apart.Add(f.Tube);
+            PlaceKit.Weld(statik, 26, apart.ToArray());
             StreetEnds.Build(world, lights);
             KiraathanePeople.Build(world.Find("Kıraathane canlı"), d); // hareketli, birleştirmenin dışında
         }

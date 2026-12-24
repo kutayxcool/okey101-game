@@ -405,6 +405,20 @@ namespace Okey.Game
             var bulb = Box(g, new(1.45f, 5.86f, 0), new(.45f, .05f, .2f), 0xffd59a, true);
             var light = Lamp(lights, lights.InverseTransformPoint(g.TransformPoint(new Vector3(1.45f, 5.6f, 0))), 2.6f, new Color(1, .72f, .42f), 15);
             if (flicker) light.gameObject.AddComponent<HouseFlicker>().Tube = bulb;
+            else
+            {
+                // Yola düşen ışık havuzu: koni yola eğiktir, arkasındaki dükkânın içine taşmaz.
+                var pool = Root(lights, "Işık", light.transform.localPosition);
+                pool.rotation = Quaternion.LookRotation(g.TransformDirection(new Vector3(.31f, -.95f, 0)), g.forward);
+                var cone = pool.gameObject.AddLight();
+                cone.type = LightType.Spot;
+                cone.spotAngle = 86;
+                cone.innerSpotAngle = 34;
+                cone.range = 15;
+                cone.color = new Color(1, .74f, .45f);
+                cone.intensity = 28;
+                cone.shadows = LightShadows.None;
+            }
             return light;
         }
 

@@ -42,7 +42,7 @@ namespace Okey.Game
 
     internal static class TownMsg
     {
-        internal const int Version = 1;
+        internal const int Version = 2; // 2: meydan mahallenin yanına taşındı, motordaki arkadaş görünür
 
         internal static byte[] Pack(TownTag tag, object body = null)
         {
@@ -64,12 +64,13 @@ namespace Okey.Game
     internal struct TownPose
     {
         internal const int Size = 16;
-        internal const byte Sitting = 1, Lying = 2, Talking = 4, Table = 8, Phone = 16;
+        internal const byte Sitting = 1, Lying = 2, Talking = 4, Table = 8, Phone = 16, Riding = 32;   // son iki bit: bindiği motorun modeli
         public byte Member, Place, Flat, Flags;   // Flat: evin içindeyse sahibinin sırası + 1
         public Vector3 At;                        // ayağın yeri, ev kökünün uzayında
         public float Yaw, Pitch;
 
         internal bool Has(byte flag) => (Flags & flag) != 0;
+        internal int Ride => Has(Riding) ? Mathf.Min(Flags >> 6, CareerState.RideModels.Length - 1) : -1;
 
         static void Put(byte[] b, int i, float metres)
         {
@@ -103,7 +104,7 @@ namespace Okey.Game
             At = new Vector3(GetFar(b, i + 4), Get(b, i + 7), GetFar(b, i + 9)), Yaw = Get(b, i + 12), Pitch = Get(b, i + 14)
         };
 
-        /// <summary>İkisi birbirini görebilir mi: aynı semtte, evdelerse aynı evde.</summary>
-        internal bool With(TownPose o) => Place == o.Place && Flat == o.Flat;
+        /// <summary>İkisi birbirini görebilir mi: aynı semtte ya da birbirine bağlı sokaklarda, evdelerse aynı evde.</summary>
+        internal bool With(TownPose o) => Flat == o.Flat && (Place == o.Place || RichCity.Joined((CareerPlace)Place) && RichCity.Joined((CareerPlace)o.Place));
     }
 }

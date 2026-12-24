@@ -50,6 +50,7 @@ namespace Okey.Game
                 button.onClick.AddListener(click);
                 Label(item.transform,name,0,21,260);
             }
+            aim = true;
             marker = Label(root,"•",0,19,30);
             dot = marker.rectTransform;
             ring = Rect(root,"Halka",54,54,0).gameObject.AddComponent<Image>();
@@ -109,6 +110,10 @@ namespace Okey.Game
             ring.fillAmount = part;
         }
 
+        // Motorda bakış noktası gösterilmez.
+        static bool aim = true;
+        internal static void Aim(bool on) { aim = on; Focus(false); Refresh(); }
+
         internal static void Focus(bool active)
         {
             marker.fontSize = active ? 28 : 19;
@@ -148,7 +153,7 @@ namespace Okey.Game
         static void Refresh()
         {
             bool stop = Paused;
-            dot.gameObject.SetActive(!stop);
+            dot.gameObject.SetActive(!stop && aim);
             prompt.gameObject.SetActive(!stop);
             hint.enabled = !stop && !string.IsNullOrEmpty(hint.text);
             Cursor.lockState = stop ? CursorLockMode.None : CursorLockMode.Locked;

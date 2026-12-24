@@ -228,6 +228,7 @@ namespace Okey.Game
             Venues = gameObject.AddComponent<CareerVenues>();
             Venues.Init(this);
             SportHall.AddTables(this);
+            places.Join();
             if (S.Place != CareerPlace.Home) places.Enter(S.Place); // kayıt başka semtte kalmış
             sky.Snap(S.Data.minute);
             Refresh();
@@ -347,7 +348,9 @@ namespace Okey.Game
             if (HouseHud.Paused && !Phone.IsOpen && !pc && !AtWork && !TownLife.On) return;
             Courier();
 
-            bool morning = S.Pass(Time.deltaTime * CareerMode.MinutesPerSecond);
+            places.Tick();
+            // Yolda saat yavaşlar: şehirde gezmek günü yemesin.
+            bool morning = S.Pass(Time.deltaTime * CareerMode.MinutesPerSecond * (OnRoad ? CareerState.RoadPace : 1));
             Venues.Tick();
             if (S.TitleTick())
             {
@@ -432,6 +435,18 @@ namespace Okey.Game
         internal void Travel(CareerPlace to, bool cab = false)
         {
             if (!Busy && Table < 0 && S.Running && to != S.Place) StartCoroutine(Ride(to, cab));
+        }
+
+        /// <summary>Motorun üstünde ya da semtleri bağlayan sokaklarda mı?</summary>
+        internal bool OnRoad
+        {
+            get
+            {
+                if (TownLife.On || !places.Joined) return false;
+                if (CityRides.Riding != null) return true;
+                var p = HouseMode.Root.InverseTransformPoint(HouseMode.Walker.transform.position);
+                return p.z < -84 && p.z > RichCity.South - 4 || p.x < -54 && p.z > RichCity.South;
+            }
         }
 
         static bool Visiting => TownLife.On && TownLife.Current.Visiting >= 0;

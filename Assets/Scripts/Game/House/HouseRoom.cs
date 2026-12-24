@@ -393,7 +393,7 @@ namespace Okey.Game
             float t=Time.time%11.3f;
             bool dim=t<.06f || t>.14f && t<.19f;
             source.intensity=dim ? Power*.22f : Power;
-            if (Tube.gameObject.activeSelf==dim) Tube.gameObject.SetActive(!dim);
+            if (Tube && Tube.gameObject.activeSelf==dim) Tube.gameObject.SetActive(!dim);
         }
     }
 }

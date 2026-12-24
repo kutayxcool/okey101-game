@@ -941,7 +941,7 @@ namespace Okey.Game
                 new() { Text = "Şans Cebimde", Act = MobileGames },
                 new() { Text = "Karakterim", Act = CharacterPage },
                 new() { Text = "Ayarlar", Act = () => Options(0) },
-                new() { Text = "Evim", Act = EnterHouse },
+                new() { Text = "Evim", Act = () => EnterHouse() },
                 new() { Text = "Kariyer", Act = CareerPage },
                 new() { Text = "Oyundan Ayrıl", Danger = true, Act = ToggleExitConfirm },
             };

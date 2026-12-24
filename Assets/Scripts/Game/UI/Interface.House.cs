@@ -7,14 +7,15 @@ namespace Okey.Game
         internal Transform OverlayCanvas => canvas;
         internal Font UiFont => font;
 
-        public void EnterHouse()
+        /// <summary>Eve girilir. city: kariyerde sokağın güney ve batı ucu RichCity'ye açılır, yoksa yalnız kendi sokağımız gezilir.</summary>
+        public void EnterHouse(bool city = false)
         {
             if (HouseMode.Active) return;
             Clear();
             if (preview) preview.gameObject.SetActive(false);
             if (cameraDrift) cameraDrift.Active = false;
             app.MenuMusic?.SetMenuActive(false);
-            HouseMode.Enter(this);
+            HouseMode.Enter(this, city);
         }
 
         public void LeaveHouse()

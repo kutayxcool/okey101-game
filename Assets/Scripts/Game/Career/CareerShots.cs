@@ -106,6 +106,7 @@ namespace Okey.Game
             if (part == "sampiyona") yield return TitleTour();
             if (part == "rakip") yield return RivalTour();
             if (part == "yeni") yield return Fresh();
+            if (part == "sehir") yield return CityTour();
             if (part == "meydan") yield return Cafe();
             if (part == "saray") yield return Saray();
             if (part == "telefon") yield return Runner.Phone.Parade(Shot, Check, folder, false);

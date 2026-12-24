@@ -17,8 +17,9 @@ namespace Okey.Game
     }
 
     /// <summary>
-    /// Semtler arası geçiş. Ev ve sokak hep yüklüdür; diğer semt ilk gidişte, ekran karanlıkken kurulur.
-    /// Aynı anda yalnızca bulunulan semt açıktır.
+    /// Semtler arası geçiş. Evin sokağı ile Çınaraltı Meydanı RichCity'nin yollarıyla birbirine bağlıdır: arada yürünür ya da
+    /// motorla gidilir, sınırda ekran kararmaz; yalnız görünmeyen yan kapatılır. Öteki semtlere otobüs, taksi ya da araba gider;
+    /// onlar ilk gidişte, ekran karanlıkken kurulur ve aynı anda yalnız bulunulan yer açıktır.
     /// </summary>
     internal sealed class CareerPlaces
     {
@@ -43,8 +44,73 @@ namespace Okey.Game
             };
         }
 
-        /// <summary>Verilen semti açar ve oyuncuyu durağa (ya da sabahsa eve) koyar.</summary>
-        internal void Enter(CareerPlace place, bool wake = false)
+        // ---------- Bağlı semtler ----------
+
+        Transform city;                       // bağlantı sokakları, trafik ve motorlar
+        bool street = true, square = true;    // evin sokağı ve meydan şu an açık mı?
+        internal Transform City => city;
+        internal bool Joined => RichCity.Joined(Current);
+        internal (bool street, bool square) Shown => (street, square);
+
+        /// <summary>Kariyer açılırken bir kez: sokaklar ve meydan mahallenin yanına kurulur.</summary>
+        internal void Join()
+        {
+            float audit = SceneAudit.Spent;
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            city = CityRoads.Build(HouseMode.Root, runner);
+            float roads = watch.ElapsedMilliseconds - (SceneAudit.Spent - audit);
+            runner.Sky.AddLamps(city.Find("Sokak ışıkları"));
+            Construct(CareerPlace.Meydan);
+            Stream(true);
+            Debug.Log($"OKEY kariyer şehir kuruldu: sokaklar {roads:F0} ms, hepsi {watch.ElapsedMilliseconds - (SceneAudit.Spent - audit):F0} ms");
+        }
+
+        static Vector3 Feet => HouseMode.Root.InverseTransformPoint(HouseMode.Walker.transform.position);
+
+        /// <summary>Gezinirken her karede: sınır geçilince semt değişir, görünmeyen yan kapanır, gökler karışır.</summary>
+        internal void Tick()
+        {
+            if (!Joined) return;
+            var now = RichCity.District(Current, Feet.z);
+            if (now != Current && CareerMode.State.Stroll(now))
+            {
+                Current = now;
+                runner.MoneyChanged();
+            }
+            Stream(false);
+        }
+
+        void Stream(bool at)
+        {
+            var p = Feet;
+            // Evin sokağı yalnız Bizim Sokak'ın ve Çiçek Sokağı'nın doğrultusundan görünür; meydanı caddenin sıra evleri saklar.
+            float far = street && !at ? 6 : 0;
+            ShowStreet(p.x > -31 - far || p.z > -76 - far);
+            ShowSquare(p.z < -134 + (square && !at ? 10 : 0));
+            float south = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(-95, -160, p.z));
+            SkyPlan home = scenes[CareerPlace.Home].Sky, there = scenes[CareerPlace.Meydan].Sky;
+            if (Current == CareerPlace.Home) runner.Sky.Between(home, there, south);
+            else runner.Sky.Between(there, home, 1 - south);
+        }
+
+        void ShowStreet(bool on)
+        {
+            if (street == on) return;
+            street = on;
+            if (on) ShowHome();
+            else { HouseMode.QuietTv(); HideHome(); }
+        }
+
+        void ShowSquare(bool on)
+        {
+            if (square == on) return;
+            square = on;
+            scenes[CareerPlace.Meydan].Root.gameObject.SetActive(on);
+        }
+
+        // ---------- Geçiş ----------
+
+        CareerScene Construct(CareerPlace place)
         {
             if (!scenes.TryGetValue(place, out var scene))
             {
@@ -62,28 +128,49 @@ namespace Okey.Game
                 runner.Venues.Arrived(place);
                 runner.Story.Arrived(place, scene.Root);
             }
+            return scene;
+        }
+
+        /// <summary>Verilen semti açar ve oyuncuyu durağa (ya da sabahsa eve) koyar.</summary>
+        internal void Enter(CareerPlace place, bool wake = false)
+        {
+            CityRides.Current?.Drop();
+            var scene = Construct(place);
+            bool near = RichCity.Joined(place);
             if (Current != place)
             {
-                if (Current == CareerPlace.Home) HideHome();
-                else scenes[Current].Root.gameObject.SetActive(false);
-                if (place == CareerPlace.Home) ShowHome();
+                if (Current == CareerPlace.Home) HouseMode.LeaveHome();
+                if (Joined && !near)
+                {
+                    ShowStreet(false);
+                    ShowSquare(false);
+                    city.gameObject.SetActive(false);
+                }
+                else if (!Joined) scenes[Current].Root.gameObject.SetActive(false);
+                if (near) city.gameObject.SetActive(true);
                 else scene.Root.gameObject.SetActive(true);
                 Current = place;
+            }
+            if (near)
+            {
+                // Ayak basılacak zemin önce açılsın.
+                ShowStreet(true);
+                ShowSquare(true);
             }
             if (wake) HouseMode.Walker.TeleportView(scene.Layout.Spawn + Vector3.up * 1.62f, new Vector3(8, scene.Layout.SpawnYaw, 0));
             else HouseMode.Walker.TeleportView(scene.Arrive + Vector3.up * 1.62f, new Vector3(4, scene.ArriveYaw, 0));
             Physics.SyncTransforms();
             runner.Sky.Use(scene.Sky);
+            if (near) Stream(true);
             scene.Entered?.Invoke();
         }
 
         // Evin parçaları kökün doğrudan çocuklarıdır; oyuncu dışında açık olanlar gizlenir ve dönüşte açılır.
         void HideHome()
         {
-            HouseMode.LeaveHome();
             foreach (Transform t in HouseMode.Root)
             {
-                if (t == HouseMode.Walker.transform || !t.gameObject.activeSelf || IsScene(t)) continue;
+                if (t == HouseMode.Walker.transform || t == city || !t.gameObject.activeSelf || IsScene(t)) continue;
                 hidden.Add(t.gameObject);
                 t.gameObject.SetActive(false);
             }

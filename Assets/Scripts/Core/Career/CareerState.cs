@@ -12,6 +12,7 @@ namespace Okey.Core.Career
     {
         public int version = 1;
         public int day;                                    // 0 = ilk pazartesi
+        public List<RideData> rides = new List<RideData>(); // motorlar, nereye bırakıldılarsa orada
         public float minute = CareerState.WakeMinute;      // gece yarısından beri dakika; 24:00'ten sonra artmaya devam eder
         public long money = CareerState.StartMoney;
         public int owed = CareerState.WeeklyDebt;          // bu haftanın kalan borcu

@@ -11,7 +11,8 @@ namespace Okey.Game
     // meydan onun çerçevesini kullanır: ön cephe z=0'da, +Z meydana bakar, zemin y=0. Yan sokaklar x=±26'da açılır.
     internal static partial class Meydan
     {
-        internal static readonly Vector3 Offset = new(1200, 0, 0);
+        // Caddesi RichCity'nin güney yoludur: cadde yüzeyi sokakların yüzeyiyle aynı hizadadır.
+        internal static readonly Vector3 Offset = new(Okey.Core.Career.RichCity.SquareX, Apartman.StreetY + .12f, Okey.Core.Career.RichCity.SquareZ);
         internal static Transform Root { get; private set; }
         internal static Transform Closed { get; private set; }     // satın alınana kadar duran kepenkli dükkân
         const float Axis = 4.55f; // kapının ekseni: yol ve şadırvan bu çizgidedir
@@ -147,11 +148,9 @@ namespace Okey.Game
             Put(k, "Halka", Disk(3.15f, 0), Finish(0x8a7a64, .2f), P(Axis, .008f, 20));
             Put(k, "Halka", Disk(3.4f, 2.0f), Flags, P(-11, .007f, 12));
             // Sınırlar.
-            Blocker(k, P(0, 2, Curb + .35f), P(96, 4, .3f));
             foreach (int s in new[] { -1, 1 })
             {
                 Blocker(k, P(s * 30.5f, 2, 6), P(.3f, 4, 12.4f));
-                Blocker(k, P(s * 27.2f, 2, 32.6f), P(.3f, 4, 2.6f));
                 // Yan sokak trafiğe kapalı: zincirli taş babalar.
                 for (int i = 0; i < 5; i++)
                 {
@@ -227,7 +226,9 @@ namespace Okey.Game
                 H(at + w / 2, Far, 180, w, 9, 4 + i * 5 % 2, tones[i], 0xe8dec8, Skin.Plain, new[] { "MARKET", null, "PASTANE", "TUHAFİYE", null, "KIRTASİYE", "BANKA", null, "NALBUR" }[i], new[] { 0x1f5a8a, 0, 0xb04a6a, 0x4a3a7a, 0, 0x2a6a5a, 0x24406a, 0, 0x8a5a1c }[i]);
                 at += w + .02f;
             }
-            foreach (int s in new[] { -1, 1 }) H(s * 48, 37, -s * 90, 13, 8, 5, 0xb4aa9a, 0xe0d6c0, Skin.Plain);
+            // Köşedeki manavın ve çiçekçinin caddeye bakan yan cepheleri.
+            Flank(k, lamps, P(-Edge - 5, 0, 33.6f), 10, 3, 0x6f8c98, 0xf2ecdc, r);
+            Flank(k, lamps, P(Edge + 5, 0, 33.6f), 10, 3, 0xe4c8a0, 0x8a5a3a, r);
             // Kahvehanenin arkası: terastan görünen sırt.
             H(-9, -19, 0, 17, 8, 4, 0xd8c4a0, 0xf0e6d0, Skin.Plain);
             H(9, -19, 0, 18, 8, 4, 0xb87a60, 0xf0e6d0, Skin.Plain);
@@ -235,6 +236,22 @@ namespace Okey.Game
         }
 
         const float Base = 3.7f, Floor1 = 3.05f;
+
+        // Kör yan duvar yerine pencereli cephe: gövde komşu yüzünündür, yalnız pencere ve silme eklenir.
+        static void Flank(Transform k, Transform lamps, Vector3 at, float w, int floors, int color, int trim, System.Random r)
+        {
+            var g = Group(k, "Yan cephe", at);
+            var night = Group(lamps, "Ev ışıkları", at);
+            var line = Finish(trim, .28f);
+            Piece(g, P(-w / 2, 0, -.2f), P(w / 2, .55f, .05f), Finish(Darker(color, .55f), .15f), 2, false, "Subasman");
+            Piece(g, P(-w / 2, Base - .16f, -.2f), P(w / 2, Base, .10f), line, 2, false, "Silme");
+            for (int f = 0; f < floors; f++)
+                for (int c = 0; c < 4; c++)
+                {
+                    if (f == 0 && c % 2 == 1) continue;
+                    Pane(g, night, P(-w / 2 + w / 4 * (c + .5f), f == 0 ? 2.1f : Base + (f - 1) * Floor1 + 1.62f, 0), .98f, f == 0 ? 1.5f : 1.72f, Skin.Plain, trim, color, r);
+                }
+        }
 
         // Eski ev: tabanda dükkân ya da kapı, üstte pervazlı pencereler, ahşapsa cumba, kagirse alınlık ve köşe taşları.
         static void House(Transform k, Transform lamps, Vector3 at, float yaw, float w, float d, int floors, int color, int trim, Skin skin, string shop, int awning, bool glow, System.Random r)

@@ -124,7 +124,7 @@ namespace Okey.Game
         internal void EnterTown()
         {
             if (HouseMode.Active) return;
-            EnterHouse();
+            EnterHouse(true);
             CareerMode.BeginTown(this, TownLife.Current, false);
             TownChanged();
         }

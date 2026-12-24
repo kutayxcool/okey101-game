@@ -7184,3 +7184,58 @@ Gül	Rose
 Pul	Scales
 Gri	Grey
 Ara	Call
+Çınaraltı Caddesi	Under-the-Plane Avenue
+Bahçe Sokağı	Garden Street
+Çiçek Sokağı	Flower Street
+Veysel Usta	Master Veysel
+Veysel Usta'yla konuş	Talk to Master Veysel
+{0} motoruna bin	Get on the {0}
+{0} motoruna bin  ·  hasar %{1}	Get on the {0}  ·  {1}% damage
+İnmek için önce dur.	Stop before you get off.
+[E] İn	[E] Get off
+[W] Gaz   ·   [S] Fren   ·   [Boşluk] El freni   ·   [V] Kamera   ·   [F] Korna   ·   [E] İn	[W] Throttle   ·   [S] Brake   ·   [Space] Handbrake   ·   [V] Camera   ·   [F] Horn   ·   [E] Get off
+Motor pert oldu, ancak sürünerek gider. Veysel Usta'ya götür.	The bike is wrecked and can only crawl. Take it to Master Veysel.
+Motor hasar aldı: %{0}. Tamiri şimdilik {1}.	The bike took damage: {0}%. Repair is {1} for now.
+Motorun yolu kapatıyordu, esnaf kenara çekti.	Your bike was blocking the road, the shopkeepers pulled it aside.
+“İlk motorun mu? Serçe'den şaşma, üstünde öğrenirsin.”	“Your first bike? Stick with the Sparrow, you'll learn on it.”
+“Getir bir bakayım, sesi hoşuma gitmedi.”	“Bring it here, I don't like the sound of it.”
+Serçe 100	Sparrow 100
+Martı 125	Seagull 125
+Doğan 250	Falcon 250
+Yaşlı ama inatçı. İlk motor diye herkes bunu alır.	Old but stubborn. Everyone's first bike.
+Kromu parlak, sesi tok. Kaptan Orhan'dan yadigâr.	Shiny chrome, deep voice. Once Captain Orhan's.
+Mahallenin en hızlısı. Gaza dikkat, köşeler çabuk gelir.	The fastest around. Mind the throttle, corners come quickly.
+En çok {0} km/sa	Top speed {0} km/h
+km/sa	km/h
+Kaldırımda hazır bekler	Waiting on the pavement
+{0} daha lazım	{0} more needed
+{0} zaten senin.	The {0} is already yours.
+{0} için {1} daha lazım.	You need {1} more for the {0}.
+{0} artık senin. Kaldırımda bekliyor, E ile bin.	The {0} is yours. It's waiting on the pavement, press E to ride.
+Hasar %{0}  ·  {1} km	{0}% damage  ·  {1} km
+RichCity sokakları  ›	RichCity streets  ›
+Tamire gerek yok	No repair needed
+Tamir et  {0}	Repair  {0}
+Geri sat  {0}	Sell back  {0}
+Emin misin? {0}	Are you sure? {0}
+{0} yeni gibi oldu.	The {0} is as good as new.
+Geldin: {0}	You've arrived: {0}
+Yol çizildi: {0}	Route set: {0}
+Yol tarifi	Directions
+Yol tarifini kapat   {0}	Cancel directions   {0}
+Eve getirt   {0}	Bring it home   {0}
+Çırağa verecek paran çıkışmıyor.	You can't afford the apprentice.
+Çırak motoru evinin önüne bıraktı.	The apprentice left the bike in front of your home.
+İkinci el motor, tamir ve yedek parça	Used bikes, repairs and spare parts
+Ulu çınar, şadırvan ve kahvehaneler	Great plane tree, fountain and coffeehouses
+Bir yere dokun, köşe haritası seni götürsün.	Tap a place and the mini map will guide you.
+Mavi nokta sensin	You are the blue dot
+Şu an başka semttesin	You're in another district right now
+Önce mahalleye dön	Go back to the neighbourhood first
+Yoldan {0} metre	{0} metres by road
+{0} üzerinde duruyor	Parked on {0}
+Meydanda duruyor	Parked on the square
+Hasar %{0}   ·   {1} km yaptı	{0}% damage   ·   {1} km driven
+Motor	Motorbike
+Motor satışı	Motorbike sale
+Motor getirtme	Motorbike delivery

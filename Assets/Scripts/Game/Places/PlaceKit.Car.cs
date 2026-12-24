@@ -49,7 +49,7 @@ namespace Okey.Game
         }
 
         // Kesitler arasını yumuşak eğriyle doldurur (Catmull-Rom).
-        static (float x, float w, float lo, float hi, float hard)[] Fine(int steps, params (float x, float w, float lo, float hi, float hard)[] rings)
+        internal static (float x, float w, float lo, float hi, float hard)[] Fine(int steps, params (float x, float w, float lo, float hi, float hard)[] rings)
         {
             var list = new List<(float, float, float, float, float)>();
             for (int i = 0; i + 1 < rings.Length; i++)
