@@ -60,6 +60,7 @@ namespace Okey.Game
         readonly Difficulty difficulty;
         float nextCasinoPublish;
         ParlorHost parlor;
+        internal int[] DevFleet(int seat) => parlor?.DevFleet(seat);    // yalnız geliştirici testi kullanır
         DamaHost dama;
         // Duman testinde kart ve zar masalarındaki insanların hamlesini sunucu (bot mantığıyla) yapar.
         public static bool AutoplayHumans;
@@ -90,7 +91,7 @@ namespace Okey.Game
                 CasinoLimit = rules.CasinoLimit, PokerTournament = rules.PokerTournament, Tells = rules.Tells,
                 BatakVariant = rules.BatakVariant, BatakHands = rules.BatakHands, Skill = rules.Skill,
                 DamaMaxCapture = rules.DamaMaxCapture, DamaOneVsOneDraw = rules.DamaOneVsOneDraw,
-                DartPlayers = rules.DartPlayers, DartStart = rules.DartStart, DartLegs = rules.DartLegs, PoolVariant = rules.PoolVariant,
+                DartPlayers = rules.DartPlayers, DartStart = rules.DartStart, DartLegs = rules.DartLegs, PoolVariant = rules.PoolVariant, KizmaPawns = rules.KizmaPawns,
                 PartnerDoubling = rules.Teams && rules.Doubling && rules.PartnerDoubling
             };
             seats = Enumerable.Range(0, this.rules.SeatCount).Select(_ => new Chair()).ToArray();
@@ -362,6 +363,8 @@ namespace Okey.Game
                     case Intent.CardLayOff: case Intent.CardDiscard: case Intent.DiceRoll: case Intent.DiceMove:
                     case Intent.BoardMove: case Intent.BoardResign: case Intent.BoardDraw:
                     case Intent.DartThrow: case Intent.PoolAim: case Intent.PoolPlace: case Intent.PoolShoot: case Intent.SportResign:
+                    case Intent.PartyMark: case Intent.PartyClaim: case Intent.PartyMove: case Intent.PartyLay: case Intent.PartyPass:
+                    case Intent.PartyCall: case Intent.PartyPush: case Intent.PartyPlace: case Intent.PartyShoot:
                         if (parlor.Handle(s, cmd, session.Now)) Publish();
                         return;
                     case Intent.NewMatch:

@@ -243,7 +243,7 @@ namespace Okey.Game
             }
 
             if (app.board.Sport != null) { SportInput(v, net, k, m); return; }
-            if (k.spaceKey.wasPressedThisFrame) SetTopDown(!TopDown);
+            if (k.spaceKey.wasPressedThisFrame && v.game != RoomRules.BilekGuresi) SetTopDown(!TopDown); // bilek güreşinde Space basma tuşudur
             bool zooming = k.shiftKey.isPressed;
             app.board.Zooming = zooming;
 
@@ -725,6 +725,7 @@ namespace Okey.Game
             HoverPrompt = null;
             if (RoomRules.IsDiceGame(v.game)) { DiceInput(v, net, hit, m); return; }
             if (RoomRules.IsBoardGame(v.game)) { BoardInput(v, net, hit, m); return; }
+            if (RoomRules.IsPartyGame(v.game)) { PartyInput(v, net, hit, m); return; }
             if (app.CursorFree && app.OverHelpers(m.position.ReadValue())) { table.Hovered = -1; return; }
             bool left = m.leftButton.wasPressedThisFrame, right = m.rightButton.wasPressedThisFrame;
             bool mine = p.turnSeat == v.me;

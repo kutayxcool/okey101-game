@@ -96,7 +96,9 @@ namespace Okey.Game
         DiceRoll, DiceMove, DamaMove,
         BoardMove, BoardResign, BoardDraw,
         // Dart ve bilardo
-        DartThrow, PoolAim, PoolPlace, PoolShoot, SportResign
+        DartThrow, PoolAim, PoolPlace, PoolShoot, SportResign,
+        // Tombala, Kızma Birader, Blöf, bilek güreşi, Amiral Battı
+        PartyMark, PartyClaim, PartyMove, PartyLay, PartyPass, PartyCall, PartyPush, PartyPlace, PartyShoot
     }
 
     [Serializable]
@@ -205,7 +207,7 @@ namespace Okey.Game
         public bool pokerTournament;
         public CasinoInfo casino;
         public bool IsCasino => RoomRules.IsCasinoGame(game);
-        public int batakVariant, batakHands, dartStart, dartLegs, poolVariant;
+        public int batakVariant, batakHands, dartStart, dartLegs, poolVariant, kizmaPawns;
         public ParlorInfo parlor;
         public bool IsParlor => RoomRules.IsParlorGame(game);
         public bool damaMaxCapture = true, damaOneVsOneDraw = true;
@@ -236,6 +238,7 @@ namespace Okey.Game
             dartStart = rules.DartStart;
             dartLegs = rules.DartLegs;
             poolVariant = rules.PoolVariant;
+            kizmaPawns = rules.KizmaPawns;
             damaMaxCapture = rules.DamaMaxCapture;
             damaOneVsOneDraw = rules.DamaOneVsOneDraw;
         }

@@ -49,7 +49,7 @@ namespace Okey.Game
         static AudioClip[] wood, cloth;
 
         // Gerçek zardan iri: karşı koltuğun attığı da okunsun.
-        float DieSize => game == RoomRules.Tavla ? .038f : .070f;
+        float DieSize => game == RoomRules.Tavla ? .038f : game == RoomRules.KizmaBirader ? .058f : .070f;
 
         // Fildişi zar: yuvarlatılmış gövde ve kakma noktalar. Yüz düzeni: +Y 1, -Y 6, +Z 2, -Z 5, +X 3, -X 4.
         Die NewDie(Vector3 pos)
@@ -148,6 +148,13 @@ namespace Okey.Game
                 var c = SeatRot(seat) * new Vector3(BoardW * BoardScale * .5f + .34f, 0, -.05f);
                 return (new Vector3(c.x, Felt, c.z), new Vector2(.2f, .3f), Felt);
             }
+            if (game == RoomRules.KizmaBirader)
+            {
+                // Tahtanın atan oyuncuya yakın kenarındaki çuha şeridi.
+                var c = SeatRot(seat) * new Vector3(0, 0, -1.02f);
+                bool turned = Mathf.Abs(c.x) > .5f;
+                return (new Vector3(c.x, Felt, c.z), turned ? new Vector2(.14f, .62f) : new Vector2(.62f, .14f), Felt);
+            }
             return (Vector3.zero, new Vector2(1.13f, 1.13f), Felt);
         }
 
@@ -160,7 +167,7 @@ namespace Okey.Game
         Die[] Pair(int key)
         {
             if (dicePairs.TryGetValue(key, out var pair)) return pair;
-            int count = 2;
+            int count = game == RoomRules.KizmaBirader ? 1 : 2;
             pair = new Die[count];
             for (int i = 0; i < count; i++) pair[i] = NewDie(new Vector3(0, -5, 0));
             return dicePairs[key] = pair;
@@ -194,6 +201,7 @@ namespace Okey.Game
             var rot = SeatRot(seat);
             Vector3 hand, aim;
             if (game == RoomRules.Tavla) { hand = c + rot * new Vector3(-.12f, .16f, -.24f); aim = rot * new Vector3(.25f, -.1f, 1.1f); }
+            else if (game == RoomRules.KizmaBirader) { hand = SeatPoint(seat, new Vector3(-.5f, Felt + .15f, -1.04f)); aim = rot * new Vector3(1.25f, -.05f, .1f); }
             else { hand = SeatPoint(seat, new Vector3(0, Felt + .17f, -.82f)); aim = rot * new Vector3(0, -.05f, game == RoomRules.BuyukZar ? .95f : 1.25f); }
 
             var bodies = new Rigidbody[values.Length];

@@ -1,7 +1,7 @@
-# Kart masası sözleri (VoxCPM2): Batak, King, Pis Yedili ve Konken için oyuncuların dört sesi.
+# Kart, zar ve eğlence masası sözleri (VoxCPM2): oyuncuların dört sesi.
 # make_voices_voxcpm.py'nin ürettiği referans_v*.wav klipleri kullanılır (aynı tını).
-# Kullanım: python make_parlor_voices.py <referans klasörü> Assets/Resources/Voices [--kart] [--zar]
-# Çıktı: Voices/v{n}/masa_{anahtar}.wav (kart sözleri ve zar sözleri; seçenek yoksa ikisi de)
+# Kullanım: python make_parlor_voices.py <referans klasörü> Assets/Resources/Voices [--kart] [--zar] [--parti]
+# Çıktı: Voices/v{n}/masa_{anahtar}.wav (seçenek yoksa hepsi)
 import os
 import sys
 
@@ -11,7 +11,8 @@ import torch
 from voxcpm import VoxCPM
 
 ref_root, out_root = sys.argv[1], sys.argv[2]
-only = set(a.lstrip("-") for a in sys.argv[3:]) or {"kart", "zar"}
+only = set(a.lstrip("-") for a in sys.argv[3:] if ":" not in a) or {"kart", "zar", "parti"}
+again = {a for a in sys.argv[3:] if ":" in a}      # v2:parti_cinko biçiminde verilirse yalnız onlar yeniden üretilir
 
 # Oyuncu sözleri: (anahtar, söz, duygu)
 PLAYER = [
@@ -41,6 +42,21 @@ DICE = [
     ("zar_mars", "Mars oldun!", "triumphant, mocking playfully"),
     ("zar_geldi", "Geldi işte!", "triumphant, cheering"),
     ("zar_yandim", "Yandım!", "frustrated, groaning"),
+]
+
+# Eğlence masaları: Tombala, Kızma Birader, Blöf, bilek güreşi, Amiral Battı.
+PARTY = [
+    ("parti_cinko", "Çinko!", "shouting happily across the table"),
+    ("parti_cinko2", "İkinci çinko!", "excited, shouting"),
+    ("parti_tombala", "Tombala!", "overjoyed, shouting loudly"),
+    ("parti_alti", "Altı geldi!", "delighted"),
+    ("parti_kizma", "Kızmadım ki!", "sulking but joking"),
+    ("parti_blof", "Blöf!", "accusing, sharp and confident"),
+    ("parti_yakalandim", "Yakalandım ya!", "caught, embarrassed laugh"),
+    ("parti_dogru", "Eyvah, doğruymuş.", "regretful, sighing"),
+    ("parti_bilek", "Yatırdım işte!", "triumphant, out of breath"),
+    ("parti_isabet", "İsabet!", "excited, commanding"),
+    ("parti_batti", "Battı!", "triumphant"),
 ]
 
 
@@ -77,10 +93,14 @@ def say(text, path, ref=None, seed=7, min_s=0.25, max_s=4.0):
     return dur
 
 
-lines = (PLAYER if "kart" in only else []) + (DICE if "zar" in only else [])
+lines = (PLAYER if "kart" in only else []) + (DICE if "zar" in only else []) + (PARTY if "parti" in only else [])
 for v in range(4):
     ref = os.path.join(ref_root, f"referans_v{v}.wav")
     folder = os.path.join(out_root, f"v{v}")
+    os.makedirs(folder, exist_ok=True)
     for i, (key, text, style) in enumerate(lines):
-        d = say(f"({style}){text}", os.path.join(folder, f"masa_{key}.wav"), ref=ref, seed=211 + i + v * 7)
+        if again and f"v{v}:{key}" not in again:
+            continue
+        seed = 211 + (sum(key.encode()) % 97 if key.startswith("parti") else i) + v * 7 + (577 if again else 0)
+        d = say(f"({style}){text}", os.path.join(folder, f"masa_{key}.wav"), ref=ref, seed=seed, max_s=2.4 if key.startswith("parti") else 4.0)
         print(f"v{v} {key} {d:.2f} sn", flush=True)

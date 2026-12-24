@@ -472,13 +472,16 @@ namespace Okey.Game
 
         // ---------- Masaya oturma ----------
 
-        internal void Sit(int table, int stake)
+        int playing;                     // masada oynanan oyun: boş masada masanın kendi oyunundan başkası seçilebilir
+
+        internal void Sit(int table, int stake, int choice = -1)
         {
             if (Busy || Table >= 0) return;
             var spot = tables[table];
+            int game = choice >= 0 ? choice : spot.Game;
             string why;
-            if (RoomRules.IsCasinoGame(spot.Game) ? !S.CanJoin(spot.Game, spot.Venue, out why) : !S.CanPlay(spot.Game, stake, out why, spot.Venue)) { ui.Toast(why); return; }
-            StartCoroutine(SitDown(table, tables[table].Game, stake));
+            if (RoomRules.IsCasinoGame(game) ? !S.CanJoin(game, spot.Venue, out why) : !S.CanPlay(game, stake, out why, spot.Venue)) { ui.Toast(why); return; }
+            StartCoroutine(SitDown(table, game, stake));
         }
 
         /// <summary>Kendi kahvehanemizde turnuva maçı: bahis yok, tek parti, sonucu turnuvanın tablosuna yazılır.</summary>
@@ -496,13 +499,14 @@ namespace Okey.Game
         IEnumerator SitDown(int table, int game, int stake)
         {
             busy = true;
+            playing = game;
             int skill = cup != null ? CareerState.CupSkill(cup) : -1;
             yield return ui.CareerFade(1, .45f, cup != null ? $"{Venue.CupRounds[cup.Cup.round]}\n{cup.CupRival} karşına oturdu…" : RoomRules.IsSportGame(game) ? game == RoomRules.Dart ? "Oklarını alıyorsun…" : "Istakanı seçiyorsun…" : RoomRules.GameNames[game] + " masasına oturuyorsun…");
             var app = Bootstrap.Current;
             // Önceki masanın bağlantısı tamamen kapanmadan yenisi açılamaz.
             for (float until = Time.unscaledTime + 8; !app.TableReady && Time.unscaledTime < until;) yield return null;
 
-            Pocket = (int)Math.Min(int.MaxValue, RoomRules.IsCasinoGame(tables[table].Game) ? S.Purse : S.Money);
+            Pocket = (int)Math.Min(int.MaxValue, RoomRules.IsCasinoGame(game) ? S.Purse : S.Money);
             waitNewMatch = false;
             var spot = tables[table];
             bool casino = RoomRules.IsCasinoGame(game);
@@ -652,6 +656,7 @@ namespace Okey.Game
             }
             CareerMode.Save();
             ui.CareerResult(net);
+            if (S.LastPrize > 0) ui.Toast($"Tombala gecesi! Kahveden {Interface.Cash(S.LastPrize)} ödül.");
         }
 
         internal bool AtRematch => rematch;
@@ -662,9 +667,9 @@ namespace Okey.Game
             if (S.Seated || cup != null) return false;
             var spot = tables[Table];
             rematch = IsRematch(spot, stake);
-            if (!S.Sit(spot.Game, stake, spot.Venue))
+            if (!S.Sit(playing, stake, spot.Venue))
             {
-                S.CanPlay(spot.Game, stake, out var why, spot.Venue);
+                S.CanPlay(playing, stake, out var why, spot.Venue);
                 ui.Toast(why);
                 return false;
             }
@@ -689,7 +694,7 @@ namespace Okey.Game
                     S.Forfeit();
                     if (Table >= 0 && tables[Table].Regular >= 0) S.MeetRegular(tables[Table].Regular, stake, false, rematch);
                 }
-                else S.Refund(tables[Table].Game);
+                else S.Refund(playing);
             }
             if (Table >= 0) tables[Table].Clear?.Invoke(false);
             Table = -1;

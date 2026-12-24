@@ -1234,13 +1234,15 @@ namespace Okey.Game
         }
 
         // Masa kurarken önce oyun seçilir: Okey 101, Pişti ya da kumar masaları (Yirmibir, Poker, Rulet).
+        internal void OpenGameChoice() => GameChoice(false);
+
         void GameChoice(bool online)
         {
             Action back = () => { if (online) OnlineMenu(); else LanMenu(); };
             NotebookPanel("Hangi Oyun?", online ? "ONLINE MASA" : "YEREL AĞ MASASI", back);
             NoteLabel(card, "Masada ne oynanacağını seç; kuralları sonraki sayfada belirlersin.", 0, 262, 19, 560, NotebookInk, 30, FontStyle.Bold);
             NoteRule(card, 240, 540);
-            // Üç bölüm: kahvehane (Okey 101, Pişti ve kart masaları), zar ve tahta oyunları, kumar masaları.
+            // Dört bölüm: kahvehane (Okey 101, Pişti ve kart masaları), zar, tahta ve salon oyunları, eğlence ve kumar masaları.
             var sections = new (string head, (string title, string sub, int game)[] games, string ink)[]
             {
                 ("KAHVEHANE", new[]
@@ -1256,6 +1258,12 @@ namespace Okey.Game
                     ("⛂ Dama", "Türk daması, 2 kişi", RoomRules.Dama), ("◎ Dart", "501 / 301, çiftle biter", RoomRules.Dart),
                     ("⑧ Bilardo", "Sekiz top ya da üç bant", RoomRules.Bilardo),
                 }, NotebookDeep),
+                ("EĞLENCE", new[]
+                {
+                    ("Tombala", "6 kişi, 90 taş", RoomRules.Tombala), ("Kızma Birader", "4 kişi, tek zar", RoomRules.KizmaBirader),
+                    ("Blöf", "Kapalı at, inandır", RoomRules.Blof), ("Bilek Güreşi", "2 kişi, 3 raunt", RoomRules.BilekGuresi),
+                    ("Amiral Battı", "2 kişi, gizli gemiler", RoomRules.AmiralBatti),
+                }, NotebookGreen),
                 ("KUMAR", new[]
                 {
                     ("♣ Yirmibir", "Krupiyeye karşı", RoomRules.Blackjack), ("♠ Poker", "Texas Hold'em, 6 kişi", RoomRules.Poker),
@@ -1265,44 +1273,21 @@ namespace Okey.Game
             float y = 214;
             foreach (var sec in sections)
             {
-                NoteLabel(card, sec.head, -246, y, 16, 160, NotebookMuted, 24, FontStyle.Bold).alignment = TextAnchor.MiddleLeft;
-                NoteRule(card, y - 14, 548, "1B335C2A");
-                y -= 32;
-                if (sec.games.Length == 7)
+                NoteLabel(card, sec.head, -196, y, 16, 260, NotebookMuted, 24, FontStyle.Bold).alignment = TextAnchor.MiddleLeft;
+                NoteRule(card, y - 13, 548, "1B335C2A");
+                y -= 28;
+                // Satır başına üç düğme; yedi oyunda ikinci satır dört, beş oyunda ikidir.
+                int count = sec.games.Length;
+                for (int i = 0; i < count; i++)
                 {
-                    // İlk satır: Okey 101, Pişti, Dama (3 sütun); ikinci satır: Batak, King, Pis Yedili, Konken (4 sütun).
-                    for (int i = 0; i < 3; i++)
-                    {
-                        var g = sec.games[i];
-                        float x = -188 + i * 188;
-                        NoteButton(card, g.title, y, () => { prefs.rules.Game = g.game; Connection(true, online); },
-                            x: x, w: 178, h: 42, inkHex: sec.ink, fontSize: 22, stamped: false);
-                        NoteLabel(card, g.sub, x, y - 30, 14, 178, NotebookMuted, 20);
-                    }
-                    y -= 72;
-                    for (int i = 3; i < 7; i++)
-                    {
-                        var g = sec.games[i];
-                        float x = -213 + (i - 3) * 142;
-                        NoteButton(card, g.title, y, () => { prefs.rules.Game = g.game; Connection(true, online); },
-                            x: x, w: 136, h: 40, inkHex: sec.ink, fontSize: 19, stamped: false);
-                        NoteLabel(card, g.sub, x, y - 28, 12, 136, NotebookMuted, 18);
-                    }
+                    var g = sec.games[i];
+                    int row = Math.Min(1, i / 3), wide = row == 1 ? count - 3 : 3, col = i - row * 3;
+                    float step = wide == 4 ? 142 : 188, x = (col - (wide - 1) * .5f) * step, by = y - row * 58;
+                    NoteButton(card, g.title, by, () => { prefs.rules.Game = g.game; Connection(true, online); },
+                        x: x, w: step - (wide == 4 ? 6 : 10), h: 38, inkHex: sec.ink, fontSize: wide == 4 ? 18 : 21, stamped: false);
+                    NoteLabel(card, g.sub, x, by - 27, wide == 4 ? 12 : 13, step - 4, NotebookMuted, 18);
                 }
-                else
-                {
-                    for (int i = 0; i < sec.games.Length; i++)
-                    {
-                        var g = sec.games[i];
-                        int col = i % 3;
-                        if (i > 0 && col == 0) y -= 72;
-                        float x = -188 + col * 188;
-                        NoteButton(card, g.title, y, () => { prefs.rules.Game = g.game; Connection(true, online); },
-                            x: x, w: 178, h: 42, inkHex: sec.ink, fontSize: 22, stamped: false);
-                        NoteLabel(card, g.sub, x, y - 30, 14, 178, NotebookMuted, 20);
-                    }
-                }
-                y -= 84;
+                y -= (count > 3 ? 58 : 0) + 58;
             }
         }
 
@@ -3477,7 +3462,8 @@ namespace Okey.Game
             bool show = !string.IsNullOrEmpty(text) && !resume.activeSelf && !app.RadioOpen && !app.EmoteOpen;
             hintBox.SetActive(show);
             // Kumar çubuğu açıkken ipucu onun üstünde durur.
-            if (show) ((RectTransform)hintBox.transform).anchoredPosition = new Vector2(0, casinoBar && casinoBar.gameObject.activeInHierarchy ? 162 : app.board?.Sport != null ? 84 : 20);
+            if (show) ((RectTransform)hintBox.transform).anchoredPosition = new Vector2(0, casinoBar && casinoBar.gameObject.activeInHierarchy ? 162 : app.board?.Sport != null ? 84
+                : parlorBar && parlorBar.gameObject.activeInHierarchy && (RoomRules.IsPartyGame(v.game) || RoomRules.IsDiceGame(v.game) || RoomRules.IsBoardGame(v.game)) ? 22 + parlorBar.sizeDelta.y : 20);
             if (show) hint.text = text;
         }
 
@@ -3591,6 +3577,7 @@ namespace Okey.Game
         public bool Tick(Snapshot v)
         {
             SportFrame(v);
+            PartyFrame(v);
             TableOverlays(v); // her kare: zar durunca ve sonuç süresi bitince hemen tepki versin
             if (BookletTick(v)) return false; // ilk oturuşta oyun rehberi açık: masa girdisi işlenmez
             if (v.IsCasino) CasinoKeys(v);

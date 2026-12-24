@@ -26,7 +26,7 @@ namespace Okey.Game
             if (on && v.game == RoomRules.Blackjack) BlackjackBadges(v);
             if (v.IsCasino && v.casino != null && v.game == RoomRules.Poker) TellBadges(v);
             MeldPoints();
-            DiceBadges(v, prefs.tableOverlays && v.IsParlor && v.parlor != null && RoomRules.IsDiceGame(v.game));
+            DiceBadges(v, prefs.tableOverlays && v.IsParlor && v.parlor != null && ShowsDie(v));
             EndBadges();
         }
 

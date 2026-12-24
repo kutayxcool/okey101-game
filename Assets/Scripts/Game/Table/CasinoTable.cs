@@ -55,10 +55,10 @@ namespace Okey.Game
             return dc + Mathf.Sqrt(Mathf.Max(0, dc * dc - c.sqrMagnitude + r * r));
         }
 
-        // Masa biçimi: 0 yuvarlak, 1 stadyum (poker), 2 yarım ay (yirmibir; düz kenarda krupiye), 3 dikdörtgen (rulet).
+        // Masa biçimi: 0 yuvarlak, 1 stadyum (poker), 2 yarım ay (yirmibir; düz kenarda krupiye), 3 dikdörtgen (rulet), 4 bilek güreşi masası.
         public static int Shape(int game) => game switch
         {
-            RoomRules.Poker => 1, RoomRules.Blackjack => 2, RoomRules.Roulette => 3, _ => 0
+            RoomRules.Poker => 1, RoomRules.Blackjack => 2, RoomRules.Roulette => 3, RoomRules.BilekGuresi => 4, _ => 0
         };
         public const float HalfMoonChord = .8f;
 

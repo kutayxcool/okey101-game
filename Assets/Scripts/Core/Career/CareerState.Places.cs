@@ -26,17 +26,21 @@ namespace Okey.Core.Career
 
         static readonly int[][] Offered =
         {
-            new[] { RoomRules.Okey, RoomRules.Pisti, RoomRules.Batak, RoomRules.Tavla, RoomRules.BuyukZar, RoomRules.Barbut },
-            new[] { RoomRules.Satranc, RoomRules.Dama, RoomRules.Okey, RoomRules.Pisti, RoomRules.Tavla, RoomRules.BuyukZar, RoomRules.Barbut },
+            new[] { RoomRules.Okey, RoomRules.Pisti, RoomRules.Batak, RoomRules.Tavla, RoomRules.BuyukZar, RoomRules.Barbut,
+                RoomRules.Tombala, RoomRules.KizmaBirader, RoomRules.Blof },
+            new[] { RoomRules.Satranc, RoomRules.Dama, RoomRules.Okey, RoomRules.Pisti, RoomRules.Tavla, RoomRules.BuyukZar, RoomRules.Barbut,
+                RoomRules.Tombala, RoomRules.Blof, RoomRules.BilekGuresi, RoomRules.AmiralBatti },
             new[] { RoomRules.Blackjack, RoomRules.Poker, RoomRules.Roulette },
             new[] { RoomRules.Blackjack, RoomRules.Poker, RoomRules.Roulette },
             new[] { RoomRules.Blackjack, RoomRules.Poker, RoomRules.Roulette },
-            new[] { RoomRules.Okey, RoomRules.Pisti, RoomRules.Batak, RoomRules.Tavla, RoomRules.Satranc, RoomRules.Dama, RoomRules.BuyukZar, RoomRules.Barbut, RoomRules.Poker },
+            new[] { RoomRules.Okey, RoomRules.Pisti, RoomRules.Batak, RoomRules.Tavla, RoomRules.Satranc, RoomRules.Dama, RoomRules.BuyukZar, RoomRules.Barbut, RoomRules.Poker,
+                RoomRules.Tombala, RoomRules.KizmaBirader, RoomRules.Blof, RoomRules.BilekGuresi, RoomRules.AmiralBatti },
             new[] { RoomRules.Bilardo, RoomRules.Dart }
         };
 
         /// <summary>Oyuncunun kendi masasında kurabildiği oyunlar. Poker yalnız gizli kattadır.</summary>
-        public static readonly int[] OwnGames = { RoomRules.Okey, RoomRules.Pisti, RoomRules.Batak, RoomRules.Tavla, RoomRules.Satranc, RoomRules.Dama, RoomRules.BuyukZar, RoomRules.Barbut };
+        public static readonly int[] OwnGames = { RoomRules.Okey, RoomRules.Pisti, RoomRules.Batak, RoomRules.Tavla, RoomRules.Satranc, RoomRules.Dama, RoomRules.BuyukZar, RoomRules.Barbut,
+            RoomRules.Tombala, RoomRules.KizmaBirader, RoomRules.Blof, RoomRules.BilekGuresi, RoomRules.AmiralBatti };
 
         public static bool Offers(CareerVenue venue, int game) => Array.IndexOf(Offered[(int)venue], game) >= 0;
         public CareerPlace Place => (CareerPlace)Math.Max(0, Math.Min(PlaceNames.Length - 1, Data.place));

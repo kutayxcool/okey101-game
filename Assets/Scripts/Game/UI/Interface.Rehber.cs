@@ -20,7 +20,8 @@ namespace Okey.Game
         static readonly string[] GuideNames =
         {
             "Okey 101", "Pişti", "Yirmibir", "Texas Hold'em Poker", "Rulet", "Batak",
-            "King", "Pis Yedili", "Konken", "Büyük Zar", "Barbut", "Tavla", "Türk Daması", "Satranç", "Dart", "Bilardo"
+            "King", "Pis Yedili", "Konken", "Büyük Zar", "Barbut", "Tavla", "Türk Daması", "Satranç", "Dart", "Bilardo",
+            "Tombala", "Kızma Birader", "Blöf", "Bilek Güreşi", "Amiral Battı"
         };
 
         internal static readonly GuidePage[][] Guides =
@@ -392,6 +393,82 @@ namespace Okey.Game
                     "Masada delik yoktur, üç top vardır. Beyaz ve sarı oyuncuların toplarıdır, kırmızı ortaktır.\n\n" +
                     "Kendi topun öteki iki topa da değmeli, ikincisine değmeden önce en az üç kez banda çarpmalıdır. O zaman bir sayı alırsın.\n\n" +
                     "Beş sayıya ilk ulaşan kazanır. Burada faulün cezası yalnızca sıranın geçmesidir."),
+            },
+            // 16 · Tombala
+            new GuidePage[]
+            {
+                new("Tombala",
+                    "Altı kişiye kadar oynanır. Herkesin önünde on beş sayılı bir kart vardır: üç satır, her satırda beş sayı.\n\n" +
+                    "Torbadan sırayla 1'den 90'a kadar numaralı kütükler çekilir. Çekilen sayı ortadaki tahtada yerine konur, sağ üstte de yazar.\n\n" +
+                    "Herkes aynı anda oynar, sıra beklenmez."),
+                new("Kartını kapat",
+                    "Çekilen sayı kartında varsa üstüne tıkla: üstüne halka konur. Çekilmemiş sayı kapanmaz.\n\n" +
+                    "Kaçırdığın sayıyı sonradan da kapatabilirsin, ortadaki tahta hangi taşların çıktığını gösterir.\n\n" +
+                    "Rakiplerinin kartları da masada açık durur; kimin yaklaştığını görebilirsin."),
+                new("Çinko ve tombala",
+                    "Bir satırını dolduran “Çinko!” diye bağırır ve havuzun %15'ini alır. İki satırını ilk dolduran ikinci çinkoyu, %25'i alır.\n\n" +
+                    "Bütün kartını dolduran “Tombala!” der, kalan %60'ı alır ve oyun biter.\n\n" +
+                    "Bağırmak için alttaki düğmeye ya da Enter'a bas. Satırın dolmadan bağırırsan beş taş boyunca susarsın."),
+            },
+            // 17 · Kızma Birader
+            new GuidePage[]
+            {
+                new("Kızma Birader",
+                    "Dört kişiye kadar oynanır. Piyonların kendi rengindeki köşede bekler; tahtayı bir tur dönüp önündeki eve girerler.\n\n" +
+                    "Kısa oyunda ikişer, uzun oyunda dörder piyon vardır. Masayı kuran seçer.\n\n" +
+                    "Bütün piyonlarını eve ilk sokan kazanır."),
+                new("Zar ve yürüyüş",
+                    "Sıran gelince zarı at, sonra yürüteceğin piyona tıkla. Oynayabilen piyonların altında sarı halka yanar; üstüne gelince gideceği yer yeşille görünür.\n\n" +
+                    "Piyon çıkarmak için 6 gerekir. Bütün piyonların bekliyorsa üç kez deneyebilirsin.\n\n" +
+                    "6 atan bir daha atar."),
+                new("Kırmak ve ev",
+                    "Rakibin durduğu haneye gelirsen piyonunu kırarsın, o da köşesine geri döner. Aynı şey senin başına da gelir.\n\n" +
+                    "Kendi piyonunun üstüne gelemezsin.\n\n" +
+                    "Eve tam sayıyla girilir ve evin içinde piyon atlanmaz. Evdeki piyona kimse dokunamaz."),
+            },
+            // 18 · Blöf
+            new GuidePage[]
+            {
+                new("Blöf",
+                    "Dört kişiye kadar, bir desteyle oynanır. Elindeki kartları ilk bitiren kazanır.\n\n" +
+                    "Turu açan 1 ile 4 arası kartı kapalı atar ve bir sayı söyler: “iki tane yedi” gibi. Söylediği doğru olmak zorunda değildir.\n\n" +
+                    "Sıradaki aynı sayıdan attığını söyleyerek ekler, pas geçer ya da inanmaz."),
+                new("Kart atmak",
+                    "Elindeki kartlara tıklayıp seç (en çok dört). Turu sen açıyorsan alttan söyleyeceğin sayıyı seç; elinde gerçekten olan sayılar yeşildir.\n\n" +
+                    "Tur açıksa seçtiğin kartlar o turun sayısından sayılır. İster doğru at, ister blöf yap.\n\n" +
+                    "Herkes pas geçerse yığın kenara gider, son atan yeni turu açar."),
+                new("“Blöf!”",
+                    "İnanmıyorsan “Blöf!” de: son atılan kartlar açılır.\n\n" +
+                    "Yalansa yığının tamamını atan alır, doğruysa sen alırsın. Haklı çıkan yeni turu açar.\n\n" +
+                    "Elini bitiren hemen kazanmaz: son attığına inanılırsa ya da doğruysa kazanır. Elinde o sayıdan üç kart varken biri “iki tane” diyorsa yalan söylüyordur."),
+            },
+            // 19 · Bilek güreşi
+            new GuidePage[]
+            {
+                new("Bilek Güreşi",
+                    "İki kişi oynar, iki raunt alan kazanır.\n\n" +
+                    "Alttaki göstergede bir ibre sağa sola gider gelir. İbre yeşil dilimdeyken Space'e ya da sol tuşa bas: bileğin rakibininkini iter.\n\n" +
+                    "Rakibinin elini yastığa yatırınca raundu alırsın. Otuz saniyede yatan olmazsa önde olan kazanır."),
+                new("Güç ve ritim",
+                    "Sarı orta dilim en güçlü itiştir. Her isabette dilim daralır, ibre hızlanır; kaçırınca eski haline döner ama gücünden yer.\n\n" +
+                    "Gücün azaldıkça itişin zayıflar. Birkaç saniye basmazsan toparlanır, ama bilek de yavaşça ortaya döner.\n\n" +
+                    "Acele etme: iki isabet, üç kaçırılmış basıştan iyidir."),
+            },
+            // 20 · Amiral Battı
+            new GuidePage[]
+            {
+                new("Amiral Battı",
+                    "İki kişi oynar. Önündeki kutunun alt gözü kendi denizin, dik kapağı rakibin denizidir.\n\n" +
+                    "İkinizin de beş gemisi vardır: 5, 4, 3, 3 ve 2 karelik. Rakibin gemilerinin yerini göremezsin, o da seninkileri göremez.\n\n" +
+                    "Rakibin beş gemisini ilk batıran kazanır."),
+                new("Gemilerini diz",
+                    "Oyun başında gemiler hazır dizilmiştir. Yerini değiştirmek için gemiye tıkla, götür, tekrar tıkla. R ya da sağ tık çevirir, Karıştır yeniden dizer.\n\n" +
+                    "Gemiler birbirine değemez, aralarında en az bir boş kare kalır.\n\n" +
+                    "Beğenince Hazırım'a bas."),
+                new("Ateş et",
+                    "Sıran gelince dik kapaktan bir kare seç. Beyaz çivi karavana, kırmızı çivi isabettir.\n\n" +
+                    "Vuran bir daha atar. Batan geminin çevresindeki kareler boş olduğu için kendiliğinden işaretlenir.\n\n" +
+                    "İsabetten sonra komşu kareleri dene; kısa gemileri de bulmak için karelere birer atlayarak bak."),
             },
         };
 

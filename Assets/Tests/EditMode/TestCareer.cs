@@ -171,13 +171,44 @@ namespace Okey.Tests
             loaded.Forfeit();
             Assert.AreEqual(2000, loaded.Money);
 
-            foreach (int game in new[] { RoomRules.Okey, RoomRules.Pisti, RoomRules.Batak, RoomRules.BuyukZar, RoomRules.Barbut, RoomRules.Tavla })
+            foreach (int game in new[] { RoomRules.Okey, RoomRules.Pisti, RoomRules.Batak, RoomRules.BuyukZar, RoomRules.Barbut, RoomRules.Tavla,
+                RoomRules.Tombala, RoomRules.KizmaBirader, RoomRules.Blof, RoomRules.BilekGuresi, RoomRules.AmiralBatti })
             {
                 Assert.Greater(CareerState.Duration(game), 0);
                 var r = CareerState.RulesFor(game, 750);
                 Assert.AreEqual(game, r.Game);
                 Assert.AreEqual(750, r.Stake);
             }
+        }
+
+        [Test]
+        public void SideGamesOpenOnlyWhereTheyAreOfferedAndSaturdayTombalaPaysExtra()
+        {
+            var c = With(3000);
+            foreach (int game in CareerState.SideGames(CareerVenue.Cicek)) Assert.IsTrue(c.CanPlay(game, 500, out var why), why);
+            Assert.IsFalse(c.CanPlay(RoomRules.BilekGuresi, 500, out _), "Kıraathanede bilek güreşi yok");
+
+            c.Data.day = 5;
+            c.Data.minute = CareerState.NightFrom - 60;
+            Assert.IsFalse(c.TombalaNight);
+            c.Sit(RoomRules.Tombala, 500);
+            Assert.GreaterOrEqual(c.Data.minute, CareerState.NightFrom - 60);
+            c.Finish(1000);
+            Assert.AreEqual(0, c.LastPrize, "Akşamdan önce oturana ödül yok");
+
+            c.Data.minute = CareerState.NightFrom;
+            Assert.IsTrue(c.TombalaNight);
+            long before = c.Money;
+            c.Sit(RoomRules.Tombala, 500);
+            c.Finish(1000);
+            Assert.AreEqual(500, c.LastPrize);
+            Assert.AreEqual(before + 1500, c.Money);
+
+            before = c.Money;
+            c.Sit(RoomRules.Tombala, 500);
+            c.Finish(-500);
+            Assert.AreEqual(0, c.LastPrize);
+            Assert.AreEqual(before - 500, c.Money);
         }
 
         // ---------- Ün, zar sınırı, haciz, yolculuk, müdavimler ----------

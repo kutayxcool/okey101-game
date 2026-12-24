@@ -52,6 +52,7 @@ namespace Okey.Game
             suitMark = Flat("", new Vector3(0, Felt + .003f, 0), .22f, Color.white);
             if (RoomRules.IsDiceGame(game)) BuildDice();
             if (RoomRules.IsBoardGame(game)) BuildSquares();
+            if (RoomRules.IsPartyGame(game)) BuildParty();
             Refresh(v);
         }
 
@@ -174,6 +175,7 @@ namespace Okey.Game
             if (info == null) return;
             if (RoomRules.IsDiceGame(game)) { RefreshDice(v); return; }
             if (RoomRules.IsBoardGame(game)) { RefreshSquares(); return; }
+            if (RoomRules.IsPartyGame(game)) { RefreshParty(v); return; }
             if (info.trickWinner >= 0) lastTrickWinner = info.trickWinner;
             if (prev != null && prev.hand.Length != info.hand.Length) { Selected.Clear(); Hovered = -1; }
             Selected.RemoveWhere(k => k >= info.hand.Length);
@@ -299,6 +301,8 @@ namespace Okey.Game
             if (info == null) return;
             if (RoomRules.IsDiceGame(game)) { TickDice(dt); return; }
             if (RoomRules.IsBoardGame(game)) { TickSquares(dt); return; }
+            if (RoomRules.IsPartyGame(game)) TickParty(dt);
+            if (RoomRules.IsPartyGame(game) && game != RoomRules.Blof || BlofRevealing) return;
             var occurrences = new Dictionary<int, int>();
             float size = Mathf.Lerp(HandScale, 1.5f, topDown);
             for (int k = 0; k < info.hand.Length; k++)
@@ -312,6 +316,7 @@ namespace Okey.Game
 
         public void Cue(int seat, int code, string message)
         {
+            if (code > ParlorHost.PartyCueBase) { CueParty(seat, code, message); return; }
             var kind = (Okey.Core.Cards.CardEventKind)(code - 1);
             switch (kind)
             {

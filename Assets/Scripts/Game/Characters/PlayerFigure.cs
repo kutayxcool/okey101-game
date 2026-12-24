@@ -23,6 +23,8 @@ namespace Okey.Game
         public Vector3 LeftReach;
         public float LeftUntil;
         float cheerFrom, cheerUntil, sighFrom, sighUntil;
+        /// <summary>Bilek güreşinde kilitli sağ kol: dirsek ve el (koltuk uzayında), eğim ve gövdenin öne yüklenmesi (derece).</summary>
+        public (Vector3 elbow, Vector3 hand, float roll, float lean)? Brace;
         Vector3? leftHand; // boş duran sol elin geçici hedefi
         public Transform Grip => figure?.Grip ?? right;
         public Vector3 TileOffset => figure == null ? new(-.067f, .019f, .064f) : new(-.042f, .037f, .035f);
@@ -389,8 +391,14 @@ namespace Okey.Game
                     if (!reaching) rightBlend = t * .7f;
                 }
                 var look = local ? Look : Look + new Vector2(13f * sigh * Mathf.Sin((Time.time - sighFrom) * 7.4f), 9f * cheer - 11f * sigh);
-                figure.Pose(look, reaching ? rightBlend : t, reaching ? Reach : default, (local ? .4f : 1f) * (5f * sigh - 17f * cheer));
+                figure.Pose(look, reaching ? rightBlend : t, reaching ? Reach : default, (local ? .4f : 1f) * (5f * sigh - 17f * cheer) + (Brace is { } held && cheer <= 0 ? held.lean : 0));
                 MoveSeatedProps(c.prop, t);
+                if (Brace is { } lockUp && !reaching && !lighting && cheer <= 0)
+                {
+                    figure.BraceRight(lockUp.elbow, lockUp.hand, lockUp.roll);
+                    figure.PoseRightFingers(HandPose.Clasp, t);
+                    return;
+                }
                 figure.MoveRight(b, rightBlend);
                 figure.PoseRightFingers(c.heldSlot >= 0 || lighting ? HandPose.TileGrip : HandPose.Relaxed, t);
                 return;

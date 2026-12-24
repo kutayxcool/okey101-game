@@ -60,7 +60,8 @@ namespace Okey.Game
             DartPlayers = PlayerPrefs.GetInt("dartPlayers", 2),
             DartStart = PlayerPrefs.GetInt("dartStart", 501),
             DartLegs = PlayerPrefs.GetInt("dartLegs", 1),
-            PoolVariant = PlayerPrefs.GetInt("poolVariant", 0)
+            PoolVariant = PlayerPrefs.GetInt("poolVariant", 0),
+            KizmaPawns = PlayerPrefs.GetInt("kizmaPawns", 2)
         };
         public ushort port = 7777;
         public string address = "127.0.0.1";
@@ -174,6 +175,7 @@ namespace Okey.Game
             PlayerPrefs.SetInt("dartStart", rules.DartStart);
             PlayerPrefs.SetInt("dartLegs", rules.DartLegs);
             PlayerPrefs.SetInt("poolVariant", rules.PoolVariant);
+            PlayerPrefs.SetInt("kizmaPawns", rules.KizmaPawns);
             PlayerPrefs.Save();
         }
     }

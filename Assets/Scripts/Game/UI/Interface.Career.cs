@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Linq;
 using Okey.Core;
 using Okey.Core.Career;
 using UnityEngine;
@@ -286,6 +287,11 @@ namespace Okey.Game
             RoomRules.BuyukZar => "4 kişi, tek atış\nEn büyük atan ortadaki dört bahsi alır",
             RoomRules.Barbut => "4 kişi, 6-6 kazanır, 1-1 yanar\nKazanan ortadaki dört bahsi alır",
             RoomRules.Satranc => "2 kişi, kişi başı 10 dakika\nKazanan iki bahsi alır, berabere biterse bahsin geri gelir",
+            RoomRules.Tombala => "6 kişi, 90 taş; çinkoda havuzun %15'i ve %25'i\nTombala yapan kalan %60'ı alır",
+            RoomRules.KizmaBirader => "4 kişi, ikişer piyon\nPiyonlarını eve ilk sokan ortadaki dört bahsi alır",
+            RoomRules.Blof => "4 kişi, kartını kapalı at, inandır\nElini ilk bitiren ortadaki dört bahsi alır",
+            RoomRules.BilekGuresi => "2 kişi, iki raunt alan kazanır\nKazanan iki bahsi alır",
+            RoomRules.AmiralBatti => "2 kişi, beşer gizli gemi\nRakibin filosunu ilk batıran iki bahsi alır",
             RoomRules.Dama => "2 kişi, Türk daması, tek oyun\nKazanan iki bahsi alır, berabere biterse bahsin geri gelir",
             _ => "2 kişi, tek oyun\nKazanan iki bahsi alır, mars bir bahis daha götürür"
         };
@@ -293,17 +299,31 @@ namespace Okey.Game
         static string CareerTime(int minutes) => minutes < 60 ? $"{minutes} dakika"
             : minutes % 60 == 0 ? $"{minutes / 60} saat" : $"{minutes / 60} saat {minutes % 60} dakika";
 
-        internal void CareerSitPanel(int table)
+        /// <param name="choice">Boş masada seçilen oyun; -1 masanın kendi oyunu.</param>
+        internal void CareerSitPanel(int table, int choice = -1)
         {
             var s = CareerMode.State;
             var spot = careerRunner.Tables[table];
-            int game = spot.Game, min = s.MinStakeAt(spot.Venue), asked = 0;
+            int game = choice >= 0 ? choice : spot.Game, min = s.MinStakeAt(spot.Venue), asked = 0;
             if (RoomRules.IsCasinoGame(game)) { CareerCasinoPanel(table); return; }
+            // Müdavim kendi oyununu ister; boş masada eğlence oyunlarından biri de açılabilir.
+            var side = spot.Regular < 0 ? CareerState.SideGames(spot.Venue) : new int[0];
+            float grow = side.Length > 0 ? 34 : 0;
             int max = (int)Math.Min(s.StakeCap(game), s.Money);
             bool regular = spot.Regular >= 0, rematch = regular && s.WantsRematch(spot.Regular, out asked);
             bool ok = s.CanPlay(game, min, out var why, spot.Venue);
-            var p = CareerPaper(660, regular ? 530 : 440, RoomRules.IsSportGame(game) ? CareerSportName(spot) : RoomRules.GameNames[game] + " Masası", CloseCareerPage);
-            float y = 104;
+            var p = CareerPaper(660, (regular ? 530 : 440) + grow * 2, RoomRules.IsSportGame(game) ? CareerSportName(spot) : RoomRules.GameNames[game] + " Masası", CloseCareerPage);
+            float y = 104 - grow;
+            if (side.Length > 0)
+            {
+                var all = new[] { spot.Game }.Concat(side).ToArray();
+                float w = 540f / all.Length;
+                for (int i = 0; i < all.Length; i++)
+                {
+                    int pick = all[i];
+                    Action(p, RoomRules.GameNames[pick], 98 + grow, () => CareerSitPanel(table, pick), x: 20 + (i - (all.Length - 1) * .5f) * w, w: w - 8, bg: pick == game ? Pine : Walnut, h: 38, fontSize: all.Length > 4 ? 14 : 16);
+                }
+            }
             if (regular)
             {
                 var who = CareerRegulars.All[spot.Regular];
@@ -323,19 +343,20 @@ namespace Okey.Game
             if (!ok)
             {
                 CareerLine(p, why, y - 128, 23, 520, NotebookRed, FontStyle.Bold);
-                Action(p, "Kapat", regular ? -194 : -150, CloseCareerPage, x: 20, w: 200, bg: Crimson, h: 42, fontSize: 17);
+                Action(p, "Kapat", (regular ? -194 : -150) - grow, CloseCareerPage, x: 20, w: 200, bg: Crimson, h: 42, fontSize: 17);
                 return;
             }
             app.casinoChip = Mathf.Clamp(rematch ? asked : s.Data.lastStake > 0 ? s.Data.lastStake : min, min, max);
             AmountPicker(p, 20, y - 124, 520, min, max, "Bahis", max < s.Money ? "masa sınırı" : "cebin", Cash);
             CareerLine(p, CareerState.IsDice(game) ? $"Zar sınırı {Cash(s.StakeCap(game))}, ünle artar. Bugün {s.DiceLeft} zar maçın kaldı."
+                : game == RoomRules.Tombala && s.TombalaNight ? $"Tombala gecesi: kazanana bahsi kadar ek ödül, en çok {Cash(CareerState.NightMost)}."
                 : $"Maç bitmeden kalkarsan bahsin masada kalır, ünün {CareerState.FleePenalty} düşer.", y - 176, 19, 520, NotebookMuted);
-            float foot = regular ? -194 : -142;
+            float foot = (regular ? -194 : -142) - grow;
             Action(p, RoomRules.IsSportGame(game) ? "Oyna" : "Masaya Otur", foot, () =>
             {
                 int stake = app.casinoChip;
                 CloseCareerPage();
-                careerRunner.Sit(table, stake);
+                careerRunner.Sit(table, stake, game);
             }, x: 130, w: 210, bg: Pine, h: 44, fontSize: 18);
             Action(p, "Vazgeç", foot, CloseCareerPage, x: -96, w: 170, bg: Crimson, h: 44, fontSize: 17);
         }

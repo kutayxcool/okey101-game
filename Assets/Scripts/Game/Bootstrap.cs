@@ -420,6 +420,7 @@ namespace Okey.Game
         {
             board?.ParlorCue(seat, code, message);
             if (View == null) return;
+            if (code > ParlorHost.PartyCueBase) { PartyCue(seat, (Okey.Core.Party.PartyEventKind)(code - ParlorHost.PartyCueBase - 1), message); return; }
             if (code >= ParlorHost.DartCueBase) { SportCue(seat, code, message); return; }
             if (code >= ParlorHost.BoardCueBase) { BoardCue(seat, (Okey.Core.Board.BoardEventKind)(code - ParlorHost.BoardCueBase - 1), message); return; }
             if (code >= ParlorHost.DiceCueBase) { DiceCue(seat, (Okey.Core.Dice.DiceEventKind)(code - ParlorHost.DiceCueBase - 1), message); return; }
@@ -439,6 +440,49 @@ namespace Okey.Game
                     break;
             }
             ParlorVoice(seat, kind, message);
+        }
+
+        // Eğlence masaları: kısa yazı ve söz. Zar, gülle ve açılan kart görülmeden sonuç söylenmez.
+        void PartyCue(int seat, Okey.Core.Party.PartyEventKind kind, string message)
+        {
+            bool mine = seat == View.me;
+            string who = (uint)seat < View.chairs.Length && View.chairs[seat].name != null ? (mine ? "Sen" : View.chairs[seat].name) : "";
+            var parts = (message ?? "").Split('|');
+            int.TryParse(parts[0], out int a);
+            int b = parts.Length > 1 && int.TryParse(parts[1], out int second) ? second : 0;
+            string text = null, voice = null;
+            float delay = 0;
+            switch (kind)
+            {
+                case Okey.Core.Party.PartyEventKind.FirstRow: text = $"{who}: birinci çinko!"; voice = "parti_cinko"; break;
+                case Okey.Core.Party.PartyEventKind.SecondRow: text = $"{who}: ikinci çinko!"; voice = "parti_cinko2"; break;
+                case Okey.Core.Party.PartyEventKind.Tombala: text = $"{who}: Tombala!"; voice = "parti_tombala"; break;
+                case Okey.Core.Party.PartyEventKind.FalseClaim: text = mine ? "Satırın dolu değil: 5 taş susacaksın" : $"{who} boşuna bağırdı"; break;
+                case Okey.Core.Party.PartyEventKind.Rolled: if (a == 6) { voice = "parti_alti"; delay = 1.7f; } break;
+                case Okey.Core.Party.PartyEventKind.NoMove: text = mine ? "Oynayacak piyonun yok" : null; delay = 1.7f; break;
+                case Okey.Core.Party.PartyEventKind.Kicked: text = mine ? $"Piyonun kırıldı: {message}" : $"{who}: piyonu kırıldı"; voice = "parti_kizma"; delay = .9f; break;
+                case Okey.Core.Party.PartyEventKind.Home: text = mine ? "Bir piyonun eve girdi" : $"{who}: bir piyonu eve girdi"; delay = .8f; break;
+                case Okey.Core.Party.PartyEventKind.Laid: if (!mine) text = $"{who}: {a} tane {Okey.Core.Party.BlofGame.RankNames[Mathf.Clamp(b, 0, 13)]}"; break;
+                case Okey.Core.Party.PartyEventKind.Passed: voice = UnityEngine.Random.value < .4f ? "pas" : null; break;
+                case Okey.Core.Party.PartyEventKind.Called: text = $"{who}: Blöf!"; voice = "parti_blof"; break;
+                case Okey.Core.Party.PartyEventKind.Caught: text = mine ? $"Yakalandın: {message}" : $"{who} yakalandı, {message}"; voice = "parti_yakalandim"; delay = 1.6f; break;
+                case Okey.Core.Party.PartyEventKind.Honest: text = mine ? $"Doğruymuş: {message.Replace("aldı", "aldın")}" : $"Doğruymuş: {who} {message}"; voice = "parti_dogru"; delay = 1.6f; break;
+                case Okey.Core.Party.PartyEventKind.Swept: text = "Kimse itiraz etmedi, yığın kenara gitti"; break;
+                case Okey.Core.Party.PartyEventKind.Emptied: text = $"{who}: eli bitti!"; break;
+                case Okey.Core.Party.PartyEventKind.RoundWon: text = mine ? "Raundu aldın!" : $"Raundu {who} aldı"; voice = "parti_bilek"; delay = .4f; break;
+                case Okey.Core.Party.PartyEventKind.Placed: if (!mine) text = $"{who} hazır"; break;
+                case Okey.Core.Party.PartyEventKind.Hit: voice = UnityEngine.Random.value < .5f ? "parti_isabet" : null; delay = 1f; break;
+                case Okey.Core.Party.PartyEventKind.Sunk:
+                    string ship = Okey.Core.Party.AmiralGame.ShipNames[Mathf.Clamp(b, 0, 4)];
+                    text = mine ? $"{ship} battı!" : $"{who} gemini batırdı: {ship}"; voice = "parti_batti"; delay = 1f; break;
+            }
+            if (text == null && voice == null) return;
+            StartCoroutine(Later(delay, () =>
+            {
+                if (text != null) Toast(text);
+                if (voice != null && TableVoices && View != null && (uint)seat < View.chairs.Length && View.chairs[seat].name != null)
+                    board?.Speak(seat, Voices.Parlor(Voices.VoiceFor(View.chairs[seat].avatar), voice));
+            }));
         }
 
         // Dart ve bilardo: kısa yazı, sonuç göründükten sonra çıkar.
@@ -696,7 +740,8 @@ namespace Okey.Game
                 if (becameMyTurn) board?.PlayTurnCue();
             }
             TrackStats(v, previous);
-            if (smoke && v.parlor != null && quitAt == 0 && (v.parlor.handNumber >= 3 || v.parlor.winners.Length > 0 || v.parlor.rollSeq >= 6 || v.parlor.plies >= 12 || v.parlor.throwSeq >= 9 || v.parlor.shotSeq >= 4))
+            if (smoke && v.parlor != null && quitAt == 0 && (v.parlor.handNumber >= 3 || v.parlor.winners.Length > 0 || v.parlor.rollSeq >= 6 || v.parlor.plies >= 12 || v.parlor.throwSeq >= 9 || v.parlor.shotSeq >= 4 ||
+                v.parlor.drawn.Length >= 10 || v.parlor.caller >= 0 || v.game == RoomRules.BilekGuresi && v.parlor.handNumber >= 2))
             {
                 Debug.Log($"OKEY parlor game={v.game} hands={v.parlor.handNumber} rolls={v.parlor.rollSeq}");
                 Debug.Log("OKEY smoke round complete");
@@ -805,7 +850,11 @@ namespace Okey.Game
             ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, "menu_secili.png"));
             yield return new WaitForSecondsRealtime(.6f);
             int chosen = settings.rules.Game;
-            foreach (int game in new[] { RoomRules.Okey, RoomRules.PisYedili })
+            ui?.OpenGameChoice();
+            yield return new WaitForSecondsRealtime(1.2f);
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(folder, "oyun_sec.png"));
+            yield return new WaitForSecondsRealtime(.3f);
+            foreach (int game in new[] { RoomRules.Okey, RoomRules.PisYedili, RoomRules.KizmaBirader })
             {
                 settings.rules.Game = game;
                 ui?.OpenRoomSetup();
@@ -991,6 +1040,7 @@ namespace Okey.Game
             if (link) link.Send(Intent.Start);
             while ((board == null || View?.playing != true) && Time.time < until) yield return null;
             if (RoomRules.IsSportGame(View?.game ?? 0)) { yield return SportShots.Run(this, folder); yield break; }
+            if (RoomRules.IsPartyGame(View?.game ?? 0)) { yield return PartyShots.Run(this, folder); yield break; }
             yield return new WaitForSeconds(3.4f); // dağıtım gösterisi bitsin
             var poses = new (string name, Vector3 pos, Vector3 euler)[]
             {

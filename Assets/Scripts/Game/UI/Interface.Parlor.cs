@@ -29,7 +29,9 @@ namespace Okey.Game
         {
             RoomRules.Batak => "♥ Batak", RoomRules.King => "♛ King", RoomRules.PisYedili => "7 Pis Yedili", RoomRules.Konken => "♦ Konken",
             RoomRules.BuyukZar => "⚀ Büyük Zar", RoomRules.Barbut => "⚅ Barbut", RoomRules.Tavla => "◐ Tavla",
-            RoomRules.Satranc => "♚ Satranç", RoomRules.Dart => "◎ Dart", RoomRules.Bilardo => "⑧ Bilardo", _ => ""
+            RoomRules.Satranc => "♚ Satranç", RoomRules.Dart => "◎ Dart", RoomRules.Bilardo => "⑧ Bilardo",
+            RoomRules.Tombala => "⑨ Tombala", RoomRules.KizmaBirader => "♟ Kızma Birader", RoomRules.Blof => "♠ Blöf", RoomRules.BilekGuresi => "✊ Bilek Güreşi",
+            RoomRules.AmiralBatti => "⚓ Amiral Battı", _ => ""
         };
 
         // Masa kurulumu: oyuna özel seçenekler (Connection içinden).
@@ -38,6 +40,7 @@ namespace Okey.Game
             Button botBtn = null;
             string BotTxt() => "Botlar: " + (prefs.difficulty == Difficulty.Easy ? "Kolay" : prefs.difficulty == Difficulty.Hard ? "Zor" : "Orta");
             bool sport = RoomRules.IsSportGame(rules.Game), half = rules.Game == RoomRules.Batak || sport;
+            bool party = RoomRules.IsPartyGame(rules.Game);
             float botX = half ? 140 : 0, botY = half ? 150 : 206;
             botBtn = NoteButton(card, BotTxt(), botY, () =>
             {
@@ -107,6 +110,27 @@ namespace Okey.Game
                     about = rules.PoolVariant == 1 ? "Kendi topunla iki topa da değ, ikinciden önce üç banda çarp\n5 sayıyı ilk bulan kazanır"
                         : "İlk giren top takımını belirler · yedisini sok, sonra siyahı\nFaulde beyaz top rakibin eline geçer · siyahı erken sokan kaybeder";
                     break;
+                case RoomRules.Tombala:
+                    about = "6 kişi · çıkan sayıyı kartında kapat · ilk satır, ikinci satır ve bütün kart kazandırır\nHavuzun %15'i, %25'i ve %60'ı · satırın dolunca bağıran alır";
+                    break;
+                case RoomRules.KizmaBirader:
+                    Button pawnBtn = null;
+                    pawnBtn = NoteButton(card, rules.KizmaPawns == 4 ? "Uzun oyun: 4 piyon" : "Kısa oyun: 2 piyon", 150, () =>
+                    {
+                        rules.KizmaPawns = rules.KizmaPawns == 4 ? 2 : 4;
+                        pawnBtn.GetComponentInChildren<Text>().text = rules.KizmaPawns == 4 ? "Uzun oyun: 4 piyon" : "Kısa oyun: 2 piyon";
+                    }, w: 548, h: 46, inkHex: NotebookRed, fontSize: 19);
+                    about = "6 atan piyon çıkarır ve bir daha atar · üstüne geldiğin piyon başa döner\nPiyonlarını eve ilk sokan kazanır";
+                    break;
+                case RoomRules.Blof:
+                    about = "Kartlarını kapalı at, sayısını söyle · inanmayan “Blöf!” der\nYalansa atan, doğruysa inanmayan yığını alır · eli biten kazanır";
+                    break;
+                case RoomRules.BilekGuresi:
+                    about = "2 kişi, iki raunt alan kazanır · ibre yeşildeyken bas, bileği yatır\nHer isabette dilim daralır · kaçıran gücünden yer";
+                    break;
+                case RoomRules.AmiralBatti:
+                    about = "2 kişi, onar kareye onar kare · gemilerini diz, rakibinkileri bul\nVuran bir daha atar · beş gemiyi batıran kazanır";
+                    break;
                 case RoomRules.Satranc:
                     about = "2 kişi, kişi başı 10 dakika · süresi biten kaybeder\nBeraberlikte pot paylaşılır · her yeni maçta renkler değişir";
                     break;
@@ -114,8 +138,8 @@ namespace Okey.Game
                     about = "Klasik tavla, 2 kişi · her oyun bir maç\nMars iki kat ödenir (bahisliyse)";
                     break;
             }
-            NoteLabel(card, about, 0, half ? 98 : 140, 16, 556, NotebookMuted, 54, FontStyle.Bold);
-            if ((RoomRules.IsDiceGame(rules.Game) || RoomRules.IsBoardGame(rules.Game) || sport) && rules.Stake <= 0) rules.Stake = ParlorHost.MinStake;
+            NoteLabel(card, about, 0, half || rules.Game == RoomRules.KizmaBirader ? 98 : 140, 16, 556, NotebookMuted, 54, FontStyle.Bold);
+            if ((RoomRules.IsDiceGame(rules.Game) || RoomRules.IsBoardGame(rules.Game) || sport || party) && rules.Stake <= 0) rules.Stake = ParlorHost.MinStake;
         }
 
         internal string ParlorLobbyLine(Snapshot v) => RoomRules.GameNames[v.game] +
@@ -123,6 +147,7 @@ namespace Okey.Game
             (v.game == RoomRules.PisYedili ? " · " + (v.houseRules ? "Yalnızca 8 atlatır" : "8 ve As atlatır") : "") +
             (v.game == RoomRules.Dart ? $" · {v.dartStart} · {(v.dartLegs == 1 ? "tek leg" : v.dartLegs + " leg")}" : "") +
             (v.game == RoomRules.Bilardo ? " · " + RoomRules.PoolVariantNames[Mathf.Clamp(v.poolVariant, 0, 1)] : "") +
+            (v.game == RoomRules.KizmaBirader ? $" · {v.kizmaPawns} piyon" : "") +
             (v.stake > 0 ? $" · Masa bahsi {FormatMoney(v.stake)}" : " · Bahissiz");
 
         void ParlorHud(Snapshot v)
@@ -131,15 +156,20 @@ namespace Okey.Game
             int me = v.me;
             string turn = p.turnSeat < 0 ? "—" : p.turnSeat == me ? "Sende" : v.chairs[p.turnSeat].name;
             bool sport = RoomRules.IsSportGame(v.game);
-            string hands = sport ? "" : p.handsTotal > 0 ? $"El {p.handNumber}/{p.handsTotal}" : p.handNumber > 0 ? $"El {p.handNumber}" : "";
+            bool party = RoomRules.IsPartyGame(v.game);
+            string hands = sport || party ? "" : p.handsTotal > 0 ? $"El {p.handNumber}/{p.handsTotal}" : p.handNumber > 0 ? $"El {p.handNumber}" : "";
             string stake = p.stake > 0 ? $"   •   Pot: {FormatMoney(p.pot)}" : "";
-            top.text = $"{ParlorTitle(v.game)}   •   {(hands.Length > 0 ? hands + "   •   " : "")}Sıra: {turn}{stake}\n" + ParlorSecondLine(v);
+            top.text = $"{ParlorTitle(v.game)}   •   {(hands.Length > 0 ? hands + "   •   " : "")}{(party && p.turnSeat < 0 ? "" : $"Sıra: {turn}")}{(party && p.turnSeat < 0 && stake.Length > 0 ? stake.Substring(7) : stake)}\n" + ParlorSecondLine(v);
             if (handScoreLabel) handScoreLabel.text = ParlorMine(v);
             if (helpers) helpers.gameObject.SetActive(false);
             if (pauseModeLabel) pauseModeLabel.text = ParlorLobbyLine(v);
             if (sport) SportHud(v);
-            if (pauseControls && !pauseControls.text.StartsWith("Kart masası") && !pauseControls.text.StartsWith("Tahta") && !pauseControls.text.StartsWith("Salon"))
-                pauseControls.text = v.game == RoomRules.Dart
+            if (party) PartyHud(v);
+            if (pauseControls && !pauseControls.text.StartsWith("Kart masası") && !pauseControls.text.StartsWith("Tahta") && !pauseControls.text.StartsWith("Salon") && !pauseControls.text.StartsWith("Masa  ·"))
+                pauseControls.text = party
+                    ? PartyHelp(v.game) + "\nAlt basılı: etrafa bak  ·  Shift: yakınlaş" + (v.game == RoomRules.BilekGuresi ? "" : "  ·  Space: kuş bakışı") + "\n" +
+                      "E  ·  Sehpa & Radyo   |   B  ·  Çay / Sigara   |   T  ·  Sözler   |   Tab  ·  Puan tablosu"
+                    : v.game == RoomRules.Dart
                     ? "Salon  ·  Çubuk sağa sola kayarken sol tık ya da Space: durdurur\n" +
                       "Sonra yukarı aşağı kayan çubuğu durdur: ok kesiştikleri yere saplanır\n" +
                       "Shift: tahtaya yakınlaş   |   Rakip atarken Alt + fare: etrafa bak   |   T  ·  Sözler   |   Tab  ·  Puan tablosu"
@@ -182,6 +212,7 @@ namespace Okey.Game
                     return $"Deste: {p.stock}   •   Yerde: {(p.discardTop >= 0 ? KonkenText(p.discardTop) : "—")}   •   Masada {p.meldStarts.Length} per";
                 case RoomRules.Satranc: return BoardSecondLine(v);
                 case RoomRules.Dart: case RoomRules.Bilardo: return SportSecondLine(v);
+                case >= RoomRules.Tombala and <= RoomRules.AmiralBatti: return PartySecondLine(v);
                 default:
                     return DiceSecondLine(v);
             }
@@ -207,6 +238,7 @@ namespace Okey.Game
                         (konkenGroups.Count > 0 ? $"    •    Ayrılan: {konkenGroups.Count} per, {KonkenGroupsValue()} sayı" : "");
                 case RoomRules.Satranc: return BoardMine(v);
                 case RoomRules.Dart: case RoomRules.Bilardo: return SportMine(v);
+                case >= RoomRules.Tombala and <= RoomRules.AmiralBatti: return PartyMine(v);
                 default:
                     return DiceMine(v);
             }
@@ -236,6 +268,7 @@ namespace Okey.Game
                     : RoomRules.IsDiceGame(v.game) ? DiceBoardValue(v, s)
                     : RoomRules.IsBoardGame(v.game) ? BoardValue(v, s)
                     : RoomRules.IsSportGame(v.game) ? SportValue(v, s)
+                    : RoomRules.IsPartyGame(v.game) ? PartyValue(v, s)
                     : $"Puan {Get(p.scores, s)}" + (p.lastScores.Length > s && p.lastScores[s] != 0 ? $" (son el {(p.lastScores[s] > 0 ? "+" : "")}{p.lastScores[s]})" : "");
                 string money = p.stake > 0 && Get(p.net, s) != 0 ? $"   {(Get(p.net, s) > 0 ? "+" : "−")}{FormatMoney(Math.Abs(Get(p.net, s)))}" : "";
                 lines.Add($"{(s == v.me ? "▶ " : "")}{ch.name}     {val}{money}");
@@ -258,6 +291,7 @@ namespace Okey.Game
             if (RoomRules.IsDiceGame(v.game)) return DiceContext(v) + time;
             if (RoomRules.IsBoardGame(v.game)) return BoardContext(v);
             if (RoomRules.IsSportGame(v.game)) return SportContext(v) + time;
+            if (RoomRules.IsPartyGame(v.game)) return PartyContext(v) + time;
             if (p.trickComplete) return p.trickWinner >= 0 ? $"Levhayı {(p.trickWinner == me ? "sen" : v.chairs[p.trickWinner].name)} aldı" : "";
             switch (v.game)
             {
@@ -296,7 +330,7 @@ namespace Okey.Game
             var p = v.parlor;
             var sel = app.board?.Parlor?.Selected;
             return $"{v.game}/{p.stage}/{p.phase}/{p.turnSeat == v.me}/{p.hasDrawn}/{p.pendingDraw > 0}/{p.chooseMask}/{pendingJack}/{kingKozPick}/" +
-                $"{p.winners.Length}/{sel?.Count ?? 0}/{konkenGroups.Count}/{p.highBid}/{Get(p.opened, v.me)}/{app.Host}/{DiceBarKey(v)}/{BoardBarKey(v)}/{SportBarKey(v)}";
+                $"{p.winners.Length}/{sel?.Count ?? 0}/{konkenGroups.Count}/{p.highBid}/{Get(p.opened, v.me)}/{app.Host}/{DiceBarKey(v)}/{BoardBarKey(v)}/{SportBarKey(v)}/{PartyBarKey(v)}";
         }
 
         int[] SelectedCards()
@@ -324,8 +358,9 @@ namespace Okey.Game
         void BuildParlorBar(Snapshot v)
         {
             if (parlorBar) UnityEngine.Object.Destroy(parlorBar.gameObject);
-            bool sport = RoomRules.IsSportGame(v.game), slim = sport && v.parlor.winners.Length == 0;
-            bool boardGame = RoomRules.IsBoardGame(v.game) || sport;
+            bool sport = RoomRules.IsSportGame(v.game), party = RoomRules.IsPartyGame(v.game);
+            bool slim = v.parlor.winners.Length == 0 && sport;
+            bool boardGame = RoomRules.IsBoardGame(v.game) || sport || party && v.game != RoomRules.Blof;
             parlorBar = Surface(page, 0, 0, boardGame ? 660 : 920, slim ? 48 : boardGame ? 104 : 128, HudGlassSoft, radius: 14, rimHex: HudRim, gradient: .04f);
             parlorBar.anchorMin = parlorBar.anchorMax = parlorBar.pivot = new Vector2(.5f, 0);
             parlorBar.anchoredPosition = new Vector2(0, 14);
@@ -356,6 +391,15 @@ namespace Okey.Game
             if (RoomRules.IsDiceGame(v.game)) { BuildDiceBar(v); return; }
             if (RoomRules.IsBoardGame(v.game)) { BuildBoardBar(v); return; }
             if (sport) { BuildSportBar(v); return; }
+            if (party)
+            {
+                BuildPartyBar(v);
+                // Basılacak düğme yoksa çubuk tek satıra iner.
+                if (parlorBar.GetComponentsInChildren<Button>().Length > 0) return;
+                parlorBar.sizeDelta = new Vector2(parlorBar.sizeDelta.x, 48);
+                parlorInfo.rectTransform.anchoredPosition = Vector2.zero;
+                return;
+            }
 
             void SuitRow(float y, System.Action<int> pick)
             {

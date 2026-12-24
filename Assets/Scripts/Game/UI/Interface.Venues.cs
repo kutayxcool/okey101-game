@@ -155,8 +155,8 @@ namespace Okey.Game
             {
                 int game = games[i];
                 bool ok = s.CanPlay(game, s.MinStakeAt(CareerVenue.Own), out _, CareerVenue.Own);
-                float x = 20 + (i % 2 == 0 ? -140 : 140), y = 74 + up - i / 2 * 54;
-                Action(p, RoomRules.GameNames[game], y, () => { CloseCareerPage(); careerRunner.Venues.Deal(body, game); }, x: x, w: 260, bg: ok ? Pine : Walnut, h: 44, fontSize: 18);
+                float x = 20 + (i % 3 - 1) * 192, y = 76 + up - i / 3 * 46;
+                Action(p, RoomRules.GameNames[game], y, () => { CloseCareerPage(); careerRunner.Venues.Deal(body, game); }, x: x, w: 184, bg: ok ? Pine : Walnut, h: 40, fontSize: 17);
             }
             if (cup != null)
                 Action(p, $"Turnuva: {Venue.CupRounds[cup.Cup.round]}, {cup.CupRival}", -124, () => { CloseCareerPage(); careerRunner.Venues.DealCup(body); }, x: 20, w: 540, bg: "B8893E", h: 44, fontSize: 18);

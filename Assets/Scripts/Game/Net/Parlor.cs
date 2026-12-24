@@ -52,6 +52,20 @@ namespace Okey.Game
         public int shotSeq, aim;
         public bool inHand, breaking, lining;
         public string foul = "";
+        // Tombala: çekilen taşlar, bütün kartlar (koltuk * 27) ve kapatılanlar, ödülleri alanlar
+        public int[] drawn = new int[0], card = new int[0], marks = new int[0], prizes = new int[0];
+        public int muted;
+        // Kızma Birader: koltuk koltuk piyonların yeri (-2 boş koltuk). Blöf: söylenen sayı ve açılan kartlar
+        public int[] pawns = new int[0], shown = new int[0];
+        public int rank, lastRank, lastSeat = -1, lastCount, caller = -1, emptied = -1;
+        public bool honest;
+        // Bilek güreşi: bileğin eğimi (artı 0 numaralı koltuk), güçler ve art arda isabetler
+        public float lean;
+        public float[] power = new float[0];
+        public int[] streaks = new int[0];
+        // Amiral Battı: kendi gemilerim, rakip denizin açık yüzü ve batan gemileri (batmamışsa -1)
+        public int[] fleet = new int[0], enemy = new int[0], wrecks = new int[0];
+        public bool[] ready = new bool[0];
         // Masa bahsi
         public int pot, stake;
         public int[] wallet = new int[0], net = new int[0];
@@ -137,6 +151,7 @@ namespace Okey.Game
                 case RoomRules.Konken: konken = new KonkenGame(random, n); break;
                 case RoomRules.Satranc: StartBoard(now); break;
                 case RoomRules.Dart: case RoomRules.Bilardo: StartSport(now); break;
+                case RoomRules.Tombala: case RoomRules.KizmaBirader: case RoomRules.Blof: case RoomRules.BilekGuresi: case RoomRules.AmiralBatti: StartParty(now); break;
                 default: StartDice(now); break;
             }
             botAt = now + 2f;
@@ -159,7 +174,7 @@ namespace Okey.Game
                     return king.Stage == KingStage.Choosing ? king.Chooser : king.Stage == KingStage.Playing ? king.Turn : -1;
                 if (pis != null) return pis.Stage == PisStage.Playing ? pis.Turn : -1;
                 if (konken != null) return konken.Stage == KonkenStage.Playing ? konken.Turn : -1;
-                return IsSport ? SportTurn : boardGame != null ? boardGame.Turn : DiceTurn;
+                return IsParty ? PartyTurn : IsSport ? SportTurn : boardGame != null ? boardGame.Turn : DiceTurn;
             }
         }
 
@@ -167,7 +182,7 @@ namespace Okey.Game
             pis?.Stage == PisStage.HandOver || konken?.Stage == KonkenStage.HandOver || DiceHandOver;
         public bool MatchOver => MatchOverNow;
         bool MatchOverNow => batak?.Stage == BatakStage.MatchOver || king?.Stage == KingStage.MatchOver ||
-            pis?.Stage == PisStage.MatchOver || konken?.Stage == KonkenStage.MatchOver || boardGame?.Over == true || SportOver || DiceMatchOver;
+            pis?.Stage == PisStage.MatchOver || konken?.Stage == KonkenStage.MatchOver || boardGame?.Over == true || SportOver || PartyOver || DiceMatchOver;
         bool TrickComplete => batak != null ? batak.TrickComplete : king != null && king.TrickComplete;
 
         string LastError => batak?.LastError ?? king?.LastError ?? pis?.LastError ?? konken?.LastError ?? "Bu hamle yapılamaz.";
@@ -183,6 +198,7 @@ namespace Okey.Game
             if (IsDice) return HandleDice(s, cmd, now);
             if (IsBoard) return HandleBoard(s, cmd, now);
             if (IsSport) return HandleSport(s, cmd, now);
+            if (IsParty) return HandleParty(s, cmd, now);
             bool ok = false;
             int[] ids = cmd.ids ?? new int[0];
             switch (cmd.kind)
@@ -224,6 +240,7 @@ namespace Okey.Game
             if (IsDice) return TickDice(now);
             if (IsBoard) return TickBoard(now);
             if (IsSport) return TickSport(now);
+            if (IsParty) return TickParty(now);
             bool changed = false;
             if (MatchOverNow)
             {
@@ -295,7 +312,7 @@ namespace Okey.Game
             if (king != null) return king.Winners ?? new int[0];
             if (pis != null) return pis.Winner >= 0 ? new[] { pis.Winner } : new int[0];
             if (konken != null) return konken.Winner >= 0 ? new[] { konken.Winner } : new int[0];
-            return IsSport ? SportWinners() : boardGame != null ? boardGame.Winners : DiceWinners();
+            return IsParty ? PartyWinners() : IsSport ? SportWinners() : boardGame != null ? boardGame.Winners : DiceWinners();
         }
 
         void Settle()
@@ -361,6 +378,7 @@ namespace Okey.Game
             if (IsDice) { FillDice(info, me); return info; }
             if (IsBoard) { FillBoard(info, me); return info; }
             if (IsSport) { FillSport(info); return info; }
+            if (IsParty) { FillParty(info, me); return info; }
             info.handCounts = new int[n];
             if (batak != null) FillBatak(info, me);
             else if (king != null) FillKing(info, me);

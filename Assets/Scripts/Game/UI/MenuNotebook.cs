@@ -180,7 +180,7 @@ namespace Okey.Game
             BuildPaperBase();
 
             // Başlık (sol üst) ve tutarlı Geri düğmesi (sağ üst) — spiral telin altında ferah üst boşluk.
-            var title = Write(canvasRect, titleText ?? "", TextLeft, 344, 56, InkRed, FontStyle.Bold);
+            var title = Write(canvasRect, titleText ?? "", TextLeft, 344, Mathf.Min(56, 700 / Mathf.Max(1, (titleText ?? "").Length)), InkRed, FontStyle.Bold); // uzun başlık “Geri”ye değmesin
             title.rectTransform.localEulerAngles = new Vector3(0, 0, 0.8f);
 
             if (onBack != null)

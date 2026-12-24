@@ -167,6 +167,11 @@ namespace Okey.Core.Career
             RoomRules.Dama => 30,
             RoomRules.Dart => 20,
             RoomRules.Bilardo => 30,
+            RoomRules.Tombala => 40,
+            RoomRules.KizmaBirader => 40,
+            RoomRules.Blof => 30,
+            RoomRules.BilekGuresi => 15,
+            RoomRules.AmiralBatti => 30,
             _ => 0
         };
 
@@ -180,7 +185,7 @@ namespace Okey.Core.Career
 
         public static readonly string[] SkillNames = { "Yeni öğreniyor", "Acemi", "Orta", "İyi", "Usta", "Çok usta" };
 
-        /// <summary>Satranç, dama, dart ve bilardo rakibinin gücü: boş masaya her gün başka biri oturur, müdavim rövanşa çalışıp gelir.</summary>
+        /// <summary>Satranç, dama, dart, bilardo, bilek güreşi ve Amiral Battı rakibinin gücü: boş masaya her gün başka biri oturur, müdavim rövanşa çalışıp gelir.</summary>
         public int OpponentSkill(int game, int regular, bool asRematch) =>
             !RoomRules.HasSkill(game) ? -1 : regular >= 0 ? asRematch ? 4 : 3 : (Data.day * 5 + 1) % 3;
 
@@ -211,6 +216,7 @@ namespace Okey.Core.Career
             Data.money -= stake;
             Data.pendingStake = stake;
             Data.lastStake = stake;
+            SeatNight(game);
             Data.minute = Math.Min(DayEnd, Data.minute + TableMinutes(game));
             Data.pendingGame = game;
             Data.games++;
@@ -246,6 +252,7 @@ namespace Okey.Core.Career
                 Best(Deed.BigWin, net);
             }
             else Data.lost -= net;
+            PayNight(stake, net);
             Note(net > 0 ? "Masa kazancı" : net < 0 ? "Masa kaybı" : "Masa");
             return CountFame(stake, net);
         }

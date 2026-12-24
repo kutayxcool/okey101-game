@@ -214,12 +214,15 @@ namespace Okey.Game
                 if (shifts != null) side.localPosition = shifts[i];
                 Chair(side, 1.87f);
                 SeatLamp(side);
+                // Küçük masada iki lamba aynı yeri aydınlatır; ışıkları kısılır.
+                if (shape == 4) foreach (var l in side.GetComponentsInChildren<Light>()) l.intensity *= .55f;
             }
         }
 
         internal static void CasinoTop(Transform top, int shape)
         {
-            if (shape != 0) ShapedTable(top, shape);
+            if (shape == 4) ArmTable(top);
+            else if (shape != 0) ShapedTable(top, shape);
             else
             {
                 var wood = Current?.walnut ? Current.walnut : Paint(Walnut);
@@ -236,6 +239,53 @@ namespace Okey.Game
                 Disc(top, new(0, .32f, 0), .22f, .58f, Walnut);
                 Disc(top, new(0, .03f, 0), .95f, .06f, Walnut);
             }
+        }
+
+        // Bilek güreşi masası: küçük, kalın ceviz tabla; dirsek yastıkları, tutunma çubukları ve kenarda yatırma minderleri.
+        static void ArmTable(Transform top)
+        {
+            var wood = Current?.walnut;
+            const float half = .46f;
+            Block(top, new(0, .715f, 0), new(half * 2, .07f, half * 2), wood, Walnut);
+            Block(top, new(0, .753f, 0), new(half * 2 - .05f, .014f, half * 2 - .05f), Current?.felt, 0x126049);
+            foreach (int s in new[] { -1, 1 })
+            {
+                Block(top, new(s * (half + .012f), .727f, 0), new(.028f, .074f, half * 2 + .05f), wood, Oak);
+                Block(top, new(0, .727f, s * (half + .012f)), new(half * 2, .074f, .028f), wood, Oak);
+                Box(top, new(s * (half - .028f), .7605f, 0), new(.006f, .002f, half * 2 - .05f), Brass);
+                Box(top, new(0, .7605f, s * (half - .028f)), new(half * 2 - .05f, .002f, .006f), Brass);
+                // Dirsek yastığı (sağ el), sol elin tutunma çubuğu, bileğin yatacağı minder.
+                var pad = Root(top, "Dirsek yastığı", new(s * -.10f, .762f, s * .35f));
+                Cushion(pad, new(.17f, .045f, .17f));
+                var rest = Root(top, "Minder", new(s * .29f, .762f, 0));
+                Cushion(rest, new(.10f, .075f, .22f));
+                var peg = Root(top, "Tutunma çubuğu", new(s * .33f, .762f, s * .20f));
+                Disc(peg, new(0, .008f, 0), .06f, .016f, Brass);
+                Disc(peg, new(0, .075f, 0), .024f, .13f, Brass);
+                Part(peg, PrimitiveType.Sphere, new(0, .145f, 0), Vector3.one * .038f, 0x1a1311);
+            }
+            Disc(top, new(0, .36f, 0), .16f, .62f, Walnut);
+            Disc(top, new(0, .03f, 0), .62f, .06f, Walnut);
+            Disc(top, new(0, .066f, 0), .5f, .016f, Brass);
+        }
+
+        // Kenarı yuvarlak deri yastık.
+        static void Cushion(Transform at, Vector3 size)
+        {
+            foreach (var (w, y, h) in new[] { (1f, .42f, .84f), (.94f, .5f, .96f), (.86f, .52f, 1f) })
+            {
+                var b = Box(at, new(0, size.y * y, 0), new(size.x * w, size.y * h, size.z * w), 0x6e1a18);
+                b.GetComponent<Renderer>().sharedMaterial = RedLeather();
+            }
+        }
+
+        static Material redLeather;
+        static Material RedLeather()
+        {
+            if (redLeather) return redLeather;
+            redLeather = new Material(Paint(0x6e1a18)) { name = "Kızıl deri" };
+            if (redLeather.HasProperty("_Smoothness")) redLeather.SetFloat("_Smoothness", .5f);
+            return redLeather;
         }
 
         static Material leather;

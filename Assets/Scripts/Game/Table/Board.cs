@@ -106,16 +106,18 @@ namespace Okey.Game
             sportMode = parlorMode && RoomRules.IsSportGame(v.game);
             damaMode = v.IsDama && v.dama != null;
             seatCount = Mathf.Min(v.chairs.Length, RoomRules.MaxSeats);
-            var yaws = casinoMode ? TableLayout.Yaws(v.game) : parlorMode && seatCount == 2 ? new float[] { 0, -180 } : null;
-            var shifts = casinoMode ? TableLayout.Shifts(v.game) : null;
+            // Tombala yuvarlak masada, bilek güreşi küçük masada oynanır; koltuklar masayla birlikte kurulur.
+            bool ownTable = casinoMode || parlorMode && v.game is RoomRules.Tombala or RoomRules.BilekGuresi;
+            var yaws = casinoMode || parlorMode && v.game == RoomRules.Tombala ? TableLayout.Yaws(v.game) : parlorMode && seatCount == 2 ? new float[] { 0, -180 } : null;
+            var shifts = casinoMode ? TableLayout.Shifts(v.game) : parlorMode && v.game == RoomRules.BilekGuresi ? new[] { new Vector3(0, 0, ParlorTable.ArmShift), new Vector3(0, 0, -ParlorTable.ArmShift) } : null;
             CemalDayiNpc.SeatYaws = yaws;
             CemalDayiNpc.SeatShifts = shifts;
             room = Root(null, "Masa");
-            Room.Build(room, v.map, v.tableSpot, casinoMode ? yaws : null, shifts, casinoMode ? TableLayout.Shape(v.game) : 0, v.game, v.poolVariant);
+            Room.Build(room, v.map, v.tableSpot, ownTable ? yaws : null, shifts, ownTable ? TableLayout.Shape(v.game) : 0, v.game, v.poolVariant);
             var centerLamp = room.Find("Sarkıt");
             centerLampMeshes = centerLamp ? centerLamp.GetComponentsInChildren<Renderer>(true) : Array.Empty<Renderer>();
             Radio = new Radio(room, app);
-            if (casinoMode && yaws != null) PlaceRadio(yaws, shifts);
+            if (ownTable && yaws != null) PlaceRadio(yaws, shifts, v.game == RoomRules.BilekGuresi ? .8f : 1.5f);
             if (sportMode) Radio.Place(new Vector3(0, -8, 0), Quaternion.identity); // salonda müzik dolabı var; radyo tuşları çalışır
             hover = Root(room, "Hedef").gameObject.AddComponent<LineRenderer>();
             hover.enabled = false;
@@ -182,6 +184,7 @@ namespace Okey.Game
             if (!casinoMode && !parlorMode && !damaMode) Target(room, new(0, .756f, 0), new(2.48f, .01f, 2.48f), Spot.Center);
             if (sportMode) Sport = new SportTable(app, room, seatCount, me, v);
             else if (parlorMode) Parlor = new ParlorTable(app, room, seats, seatCount, me, v);
+            if (Parlor != null) Parlor.People = people;
             if (cardMode) Cards = new CardTable(room, seats, me, app, people, s => shake = Mathf.Max(shake, s));
             if (casinoMode) Casino = new CasinoTable(app, room, seats, seatCount, me, v);
             sound = room.gameObject.AddComponent<AudioSource>();
@@ -730,7 +733,7 @@ namespace Okey.Game
 
         public void CasinoCue(int seat, int code) => Casino?.Cue(seat, code);
         // Koltuk 0'ın çevresinde (sağ, sol, sağ arka, sol arka) başka koltuklardan ve masadan en uzak yeri seçer.
-        void PlaceRadio(float[] yaws, Vector3[] shifts)
+        void PlaceRadio(float[] yaws, Vector3[] shifts, float edge)
         {
             Vector3 Chair(int i) => (shifts != null && i < shifts.Length ? shifts[i] : Vector3.zero) + Quaternion.Euler(0, yaws[i], 0) * new Vector3(0, 0, -1.87f);
             var rot0 = Quaternion.Euler(0, yaws[0], 0);
@@ -750,7 +753,7 @@ namespace Okey.Game
                 for (int i = 1; i < yaws.Length; i++) clear = Mathf.Min(clear, Vector2.Distance(new Vector2(p.x, p.z), new Vector2(Chair(i).x, Chair(i).z)));
                 // Masaya (merkezden ~1.45 m içi) girmesin.
                 float fromCenter = new Vector2(p.x, p.z).magnitude;
-                if (fromCenter < 1.5f) clear -= 2f;
+                if (fromCenter < edge) clear -= 2f;
                 if (clear > best) { best = clear; pick = (p, rot0 * Quaternion.Euler(0, yaw, 0)); }
             }
             Radio.Place(pick.pos, pick.rot);
