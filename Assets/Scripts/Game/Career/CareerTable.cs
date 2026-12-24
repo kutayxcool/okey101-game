@@ -17,5 +17,7 @@ namespace Okey.Game
         public float Yaw;
         public Action<bool> Clear;  // oturunca çevredeki dekoru kaldırır, kalkınca geri koyar
         public int Regular = -1;    // masada oturan müdavim (CareerRegulars.All sırası)
+        public Bout Bout;           // sıradan bahis masası değilse hangi özel maç oynanır (şampiyona, koğuş, düello)
+        public Func<string> Prompt; // özel maç masasının yazısı
     }
 }

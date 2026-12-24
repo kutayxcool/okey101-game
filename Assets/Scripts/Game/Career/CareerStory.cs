@@ -227,12 +227,12 @@ namespace Okey.Game
             Disc(lamp, new(0, .172f, 0), .086f, .165f, 0xffd890, true);
             foreach (int s in new[] { -1, 1 }) Put(lamp, "Tel", Tube(new[] { new Vector3(s * .062f, .08f, 0), new Vector3(s * .062f, .27f, 0) }, .005f, 5), Finish(0x2a2a2a, .4f));
             StreetBuilder.SetLayer(angler, StreetBuilder.Outside);
-            var glow = Root(lamp, "Işık", new(-.12f, .55f, -.35f)).gameObject.AddComponent<Light>();
+            var glow = Root(lamp, "Işık", new(-.12f, .55f, -.35f)).gameObject.AddLight();
             glow.type = LightType.Point;
             glow.range = 5.5f;
             glow.intensity = 1.5f;
             glow.color = new Color(1, .80f, .52f);
-            glow.cullingMask = 1 << StreetBuilder.Outside;
+            glow.Only(1 << StreetBuilder.Outside);
             glow.shadows = LightShadows.None;
             if (!halit) return;
             var talk = halit.gameObject.AddComponent<HouseInteractable>();

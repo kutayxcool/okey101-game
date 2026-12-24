@@ -25,7 +25,7 @@ namespace Okey.Game
             Box(root, P(0, 3, -5), P(24, 8, .1f), 0x7c7a78);
             foreach (var (x, y, power, warm) in new[] { (38f, 205f, 1.5f, true), (14f, 130f, .5f, false) })
             {
-                var sun = Root(root, "Işık").gameObject.AddComponent<Light>();
+                var sun = Root(root, "Işık").gameObject.AddLight();
                 sun.type = LightType.Directional;
                 sun.intensity = power;
                 sun.color = warm ? new Color(1, .95f, .87f) : new Color(.8f, .88f, 1);

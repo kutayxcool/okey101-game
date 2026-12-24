@@ -37,7 +37,7 @@ namespace Okey.Game
 
         internal static Light Lamp(Transform p,Vector3 pos,float power,Color color,float range = 5.6f)
         {
-            var light = Root(p,"Işık",pos).gameObject.AddComponent<Light>();
+            var light = Root(p,"Işık",pos).gameObject.AddLight();
             light.type = LightType.Point;
             light.range = range;
             light.color = color;

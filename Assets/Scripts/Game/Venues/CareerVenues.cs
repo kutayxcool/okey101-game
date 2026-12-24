@@ -34,6 +34,7 @@ namespace Okey.Game
             runner = owner;
             Sale();
             Open(VenueKind.Kiraathane);
+            Parlak.Begin(runner);
         }
 
         /// <summary>Semt ilk kez kuruldu: oradaki mekânımız ya da satılık levhası yerine konur.</summary>
@@ -46,6 +47,7 @@ namespace Okey.Game
                 Open(VenueKind.Kumarhane);
             }
             if (place != CareerPlace.Meydan) return;
+            TitleStage.Begin(runner);
             Board(VenueKind.Kahvehane, 0, HouseRoom.Group(Meydan.Root, "Satılık", Vector3.zero), "devren kahvehane");
             Boards();
             Open(VenueKind.Kahvehane);

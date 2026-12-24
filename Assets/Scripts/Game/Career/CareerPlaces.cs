@@ -54,6 +54,7 @@ namespace Okey.Game
                     CareerPlace.RiskRich => RiskRich.Build(HouseMode.Root, runner),
                     CareerPlace.Meydan => Meydan.Build(HouseMode.Root, runner),
                     CareerPlace.Fener => Fener.Build(HouseMode.Root, runner),
+                    CareerPlace.Cell => Nezarethane.Build(HouseMode.Root, runner),
                     _ => throw new System.ArgumentOutOfRangeException(nameof(place))
                 };
                 HouseInteraction.Instance.Bind(scene.Layout);

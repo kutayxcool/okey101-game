@@ -72,12 +72,12 @@ namespace Okey.Game
             // Güneş denizden ve sokaktan yalnızca dış katmana vurur.
             foreach (var (euler, power) in new[] { (new Vector3(38, 205, 0), .46f), (new Vector3(50, 20, 0), .30f) })
             {
-                var sun = Root(root, "Güneş").gameObject.AddComponent<Light>();
+                var sun = Root(root, "Güneş").gameObject.AddLight();
                 sun.type = LightType.Directional;
                 sun.transform.rotation = Quaternion.Euler(euler);
                 sun.intensity = power;
                 sun.shadows = LightShadows.None;
-                sun.cullingMask = 1 << StreetBuilder.Outside;
+                sun.Only(1 << StreetBuilder.Outside);
                 scene.Sky.Suns.Add(sun);
             }
             // Camlardan salona dolan gündüz ışığı.

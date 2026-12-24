@@ -60,7 +60,7 @@ namespace Okey.Game
             }
             Weld(g, 0);
             // Her iki rafın önünde küçük, gölgesiz bir ışık.
-            for (int i = 0; i < 3; i++) Lamp(g, P(0, High - .16f - i * Step * 2, Deep / 2 - .06f), .20f, new Color(1, .86f, .64f), 1.1f).cullingMask = 1 << Lit;
+            for (int i = 0; i < 3; i++) Lamp(g, P(0, High - .16f - i * Step * 2, Deep / 2 - .06f), .20f, new Color(1, .86f, .64f), 1.1f).Only(1 << Lit);
             Shine(g);
             StreetKit.Blocker(g, P(0, High / 2, 0), P(Wide, High, Deep));
             var hit = Root(g, "Vitrine bak", P(0, 1.1f, .06f)).gameObject.AddComponent<BoxCollider>();
@@ -76,7 +76,7 @@ namespace Okey.Game
 
         static void Shine(Transform t)
         {
-            foreach (var r in t.GetComponentsInChildren<Renderer>(true)) r.gameObject.layer = Lit;
+            foreach (var r in t.GetComponentsInChildren<Renderer>(true)) r.gameObject.Layer(Lit);
         }
 
         static float Shelf(int row) => Foot + .030f + (CareerBadges.Groups.Length - 1 - row) * Step;
@@ -84,8 +84,9 @@ namespace Okey.Game
         /// <summary>Raflardaki kupaları kazanılanlara eşitler.</summary>
         internal void Refresh()
         {
-            if (shown == S.BadgeCount) return;
-            shown = S.BadgeCount;
+            int now = S.BadgeCount + S.City.titles * 1000;
+            if (shown == now) return;
+            shown = now;
             if (prizes) Destroy(prizes.gameObject);
             prizes = Group(transform, "Kupalar", Vector3.zero);
             if (!stand) stand = Turned(new(0, 14), new(21, 14), new(23, 11), new(24, 0), new(0, 0));
@@ -118,6 +119,9 @@ namespace Okey.Game
                 inner.localRotation = Quaternion.Euler(90, 0, 0);
                 inner.localScale = new Vector3(.62f, 1.25f, .62f);
             }
+            // Şehir şampiyonasının kupaları vitrinin üstünde durur; en çok üçü yan yana sığar.
+            int cups = Mathf.Min(3, S.City.titles);
+            for (int i = 0; i < cups; i++) TitleStage.CityCup(prizes, new Vector3((i - (cups - 1) / 2f) * .30f, High + .050f, 0), .56f);
             Weld(prizes, 0);
             Shine(prizes);
         }

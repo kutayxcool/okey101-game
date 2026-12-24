@@ -2,8 +2,8 @@ using System;
 
 namespace Okey.Core.Career
 {
-    /// <summary>Otobüsle gidilen semtler.</summary>
-    public enum CareerPlace { Home, Beylerbeyi, RiskRich, Meydan, Fener }
+    /// <summary>Otobüsle gidilen semtler; Cell (nezarethane) yalnız baskında yakalanınca görülür.</summary>
+    public enum CareerPlace { Home, Beylerbeyi, RiskRich, Meydan, Fener, Cell }
 
     /// <summary>Oyun oynanan yerler. Alt kat Beylerbeyi'nin altındadır; Own oyuncunun kendi mekânıdır.</summary>
     public enum CareerVenue { Cicek, Beylerbeyi, Cellar, RiskRich, RiskVip, Own, Salon }
@@ -15,7 +15,7 @@ namespace Okey.Core.Career
         public const int NightStart = 24 * 60;          // bu saatten sonra otobüs yok
         public const int CasinoEntry = 100000;          // Risk - Rich'e ilk girişte cepte görülmesi gereken para
 
-        public static readonly string[] PlaceNames = { "Bizim Sokak", "Beylerbeyi Kahvehanesi", "Risk - Rich", "Çınaraltı Meydanı", "Fener Burnu" };
+        public static readonly string[] PlaceNames = { "Bizim Sokak", "Beylerbeyi Kahvehanesi", "Risk - Rich", "Çınaraltı Meydanı", "Fener Burnu", "Nezarethane" };
         public static readonly string[] VenueNames =
             { "Çiçek Kıraathanesi", "Beylerbeyi Kahvehanesi", "Beylerbeyi'nin alt katı", "Risk - Rich", "Risk - Rich VIP", "Senin mekânın", "Bilardo Salonu" };
 
@@ -111,7 +111,7 @@ namespace Okey.Core.Career
 
         public bool Ride(CareerPlace to)
         {
-            if (!Running || Seated || to == Place) return false;
+            if (!Running || Seated || to == Place || InCell || to == CareerPlace.Cell) return false;
             int minutes = RideMinutes(Place, to, OwnsCar || !BusRuns);
             if (InRisk) EndRiskNight(); // kalan fiş veznede bozulur
             Note("Nakit");

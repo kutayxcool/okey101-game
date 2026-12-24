@@ -21,11 +21,7 @@ namespace Okey.Game
                 match = new Match(this, career ? RuleMode.Strict : app.settings.mode,
                     career ? CareerMode.AtRematch ? Okey.Core.Bot.Difficulty.Hard : Okey.Core.Bot.Difficulty.Normal : app.settings.difficulty,
                     new System.Random(), app.CareerRules ?? app.settings.rules);
-                if (career && CareerMode.RegularAtTable >= 0)
-                {
-                    var who = Okey.Core.Career.CareerRegulars.All[CareerMode.RegularAtTable];
-                    match.Guest = new Chair { name = who.Name, avatar = who.Style, look = Cosmetics.Of(who) };
-                }
+                if (career && CareerMode.GuestAtTable is { } guest) match.Guest = guest;
                 NetworkManager.OnClientDisconnectCallback += Lost;
             }
             HelloRpc(app.settings.name.Trim(), app.settings.avatar, app.settings.finishMove, app.settings.look,

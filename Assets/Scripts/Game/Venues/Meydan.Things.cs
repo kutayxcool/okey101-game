@@ -430,7 +430,7 @@ namespace Okey.Game
             foreach (var (x, z) in new[] { (-23.4f, 13.4f), (-23.4f, 22f), (-23.4f, 29.6f), (23.4f, 13.0f), (23.4f, 21.2f), (23.4f, 29.2f), (10.2f, 30.6f), (17.8f, 30.6f), (-14.6f, 30.6f) }) Linden(k, P(x, 0, z), r);
 
             // Çiçek tarhları.
-            foreach (var (x, z, w, d) in new[] { (17.6f, 17.4f, 3.4f, 2.0f), (-16.6f, 25.4f, 3.6f, 2.2f) })
+            foreach (var (x, z, w, d) in new[] { (17.6f, 17.4f, 3.4f, 2.0f), (-18.4f, 17.4f, 3.6f, 2.2f) })
             {
                 var g = Group(k, "Tarh", P(x, 0, z));
                 foreach (int s in new[] { -1, 1 }) { Soft(g, P(0, .14f, s * d / 2), P(w + .16f, .28f, .16f), .03f, Finish(0xb8ad98, .2f)); Soft(g, P(s * w / 2, .14f, 0), P(.16f, .28f, d), .03f, Finish(0xb8ad98, .2f)); }

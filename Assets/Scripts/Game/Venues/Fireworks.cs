@@ -33,12 +33,12 @@ namespace Okey.Game
             f.sparks = f.Cloud("Kıvılcımlar", .35f, .055f, 9000);
             f.falling = f.Cloud("Salkımlar", .85f, .09f, 6000);
             f.bloom = f.Cloud("Göbek ışığı", 0, 0, 200);
-            f.flash = new GameObject("Parıltı").AddComponent<Light>();
+            f.flash = new GameObject("Parıltı").AddLight();
             f.flash.transform.SetParent(f.transform, false);
             f.flash.type = LightType.Point;
             f.flash.range = 130;
             f.flash.shadows = LightShadows.None;
-            f.flash.cullingMask = 1 << StreetBuilder.Outside;
+            f.flash.Only(1 << StreetBuilder.Outside);
             f.flash.intensity = 0;
             f.voices = new AudioSource[8];
             for (int i = 0; i < f.voices.Length; i++)

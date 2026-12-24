@@ -170,7 +170,7 @@ namespace Okey.Game
                 {
                     var lightObj = Root(seat, "OyuncuIşığı", new(0, 2.38f, -1.46f));
                     lightObj.LookAt(seat.TransformPoint(new Vector3(0, .88f, -1.04f)));
-                    var spot = lightObj.gameObject.AddComponent<Light>();
+                    var spot = lightObj.gameObject.AddLight();
                     spot.type = LightType.Spot;
                     spot.color = new Color(1f, .95f, .86f);
                     spot.intensity = 2.4f;

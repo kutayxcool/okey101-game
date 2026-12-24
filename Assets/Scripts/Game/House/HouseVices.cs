@@ -187,13 +187,13 @@ namespace Okey.Game
             ash.localEulerAngles = new(90, 0, 0);
             ember = Ball(cigRoot, Vector3.zero, Vector3.one * Dia * .95f, EmberDim, true);
             emberRenderer = ember.GetComponent<Renderer>();
-            emberLight = ember.gameObject.AddComponent<Light>();
+            emberLight = ember.gameObject.AddLight();
             emberLight.type = LightType.Point;
             emberLight.color = new Color(1, .45f, .15f);
             emberLight.range = .28f;
             emberLight.intensity = .05f;
             flame = Ball(cigRoot, Vector3.zero, new(.012f, .03f, .012f), 0xffd36a, true);
-            flameLight = flame.gameObject.AddComponent<Light>();
+            flameLight = flame.gameObject.AddLight();
             flameLight.type = LightType.Point;
             flameLight.color = new Color(1, .75f, .35f);
             flameLight.range = 1.6f;

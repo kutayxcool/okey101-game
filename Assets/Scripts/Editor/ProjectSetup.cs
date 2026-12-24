@@ -43,8 +43,9 @@ namespace Okey.EditorTools
             list.GetArrayElementAtIndex(1).objectReferenceValue = simple;
             urp.FindProperty("m_AdditionalLightShadowsSupported").boolValue = true;
             urp.FindProperty("m_SoftShadowsSupported").boolValue = true;
+            urp.FindProperty("m_SupportsLightLayers").boolValue = true;
             urp.ApplyModifiedPropertiesWithoutUndo();
-            pipeline.maxAdditionalLightsCount = 8;
+            LightLayers();
             pipeline.msaaSampleCount = 4;
             pipeline.shadowDistance = 12;
             pipeline.additionalLightsShadowmapResolution = 1024;
@@ -109,9 +110,22 @@ namespace Okey.EditorTools
             data.postProcessData = AssetDatabase.LoadAssetAtPath<PostProcessData>(
                 "Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset");
             if (!data.postProcessData) throw new IOException("URP efekt verisi bulunamadı.");
+            // Forward+: nesne başına lamba sınırı yok. Forward'da sekizden çok lambalı odada zemin parçaları farklı aydınlanıyordu.
+            data.renderingMode = RenderingMode.ForwardPlus;
             data.SetDirty();
             EditorUtility.SetDirty(data);
             return data;
+        }
+
+        /// <summary>Lambaların kime çalışacağını ayıran çizim katmanları; sırası LightMask ile aynıdır.</summary>
+        static void LightLayers()
+        {
+            string[] names = { "Default", "Vitrin", "Dışarısı", "Merdiven", "Daire kapısı", "Stüdyo" };
+            var tags = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset")[0]);
+            var list = tags.FindProperty("m_RenderingLayers");
+            list.arraySize = Mathf.Max(list.arraySize, names.Length);
+            for (int i = 0; i < names.Length; i++) list.GetArrayElementAtIndex(i).stringValue = names[i];
+            tags.ApplyModifiedPropertiesWithoutUndo();
         }
 
         static void AddOcclusion(UniversalRendererData data)
@@ -305,8 +319,11 @@ namespace Okey.EditorTools
         {
             PlayerSettings.bundleVersion = "1.25.0";
             AssetDatabase.SaveAssets();
-            Directory.CreateDirectory("Builds/Windows");
-            var report = BuildPipeline.BuildPlayer(new[] { ProjectSetup.Main }, "Builds/Windows/Okey101.exe",
+            // Oyun açıkken de derlenebilsin: OKEY_BUILD_DIR verilirse çıktı oraya yazılır.
+            string dir = System.Environment.GetEnvironmentVariable("OKEY_BUILD_DIR");
+            if (string.IsNullOrEmpty(dir)) dir = "Builds/Windows";
+            Directory.CreateDirectory(dir);
+            var report = BuildPipeline.BuildPlayer(new[] { ProjectSetup.Main }, Path.Combine(dir, "Okey101.exe"),
                 BuildTarget.StandaloneWindows64, BuildOptions.None);
             Debug.Log($"OKEY Windows {report.summary.result} errors={report.summary.totalErrors}");
             if (report.summary.result != BuildResult.Succeeded) throw new System.Exception("Derleme başarısız");

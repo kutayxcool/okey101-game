@@ -140,7 +140,7 @@ namespace Okey.Game
         void Mass(float x0, float x1, float y0, float y1, float z0, float z1, Material m, bool outside = false)
         {
             var t = StreetKit.Piece(core, P(x0, y0, z0), P(x1, y1, z1), m, 3.2f, true, "Gövde");
-            if (outside) t.gameObject.layer = StreetBuilder.Outside;
+            if (outside) t.gameObject.Layer(StreetBuilder.Outside);
         }
 
         void Shell()

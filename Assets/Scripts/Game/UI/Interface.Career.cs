@@ -589,11 +589,11 @@ namespace Okey.Game
             careerBar.anchoredPosition = new Vector2(0, 12);
             careerBar.GetComponent<Image>().raycastTarget = true;
             var text = Label(careerBar, careerRunner.CupTable ? $"{careerRunner.CupLine}     Saat {s.Clock}" : (net > 0 ? $"Kazandın  +{Cash(net)}" : net < 0 ? $"Kaybettin  -{Cash(-net)}" : "Bahsini geri aldın") +
-                (careerRunner.LastFame > 0 ? $"  ·  +{careerRunner.LastFame} ün" : "") + $"     Cebinde {Cash(s.Money)}     Saat {s.Clock}", careerRunner.CupTable ? -200 : 0, careerRunner.CupTable ? 0 : 29, 16, careerRunner.CupTable ? 430 : 820, net > 0 ? "9BE3B0" : net < 0 ? "FF9E94" : HudText, 40, FontStyle.Bold);
+                (careerRunner.LastFame > 0 ? $"  ·  +{careerRunner.LastFame} ün" : "") + $"     Cebinde {Cash(s.Money)}     Saat {s.Clock}", careerRunner.CupTable ? -130 : 0, careerRunner.CupTable ? 0 : 29, 16, careerRunner.CupTable ? 570 : 820, net > 0 ? "9BE3B0" : net < 0 ? "FF9E94" : HudText, 40, FontStyle.Bold);
             text.alignment = careerRunner.CupTable ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter;
             if (careerRunner.CupTable)
             {
-                Action(careerBar, "Salona Dön", 0, () => app.Leave(), x: 300, w: 180, bg: Pine, h: 36, accentHex: null, fontSize: 15);
+                Action(careerBar, careerRunner.BoutExit, 0, () => app.Leave(), x: 300, w: 180, bg: Pine, h: 36, accentHex: null, fontSize: 15);
                 yield break;
             }
             // Yeni maçın bahsi burada değişir; masadan kalkmaya gerek yok.

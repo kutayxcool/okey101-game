@@ -168,7 +168,7 @@ namespace Okey.Game
             float z = cabinet ? 4.43f : 5.1f;
             Block(root, new(.3f, .53f, z), new(2.52f, 1.06f, .75f), Current?.panels, Walnut);
             Block(root, new(.3f, 1.09f, z), new(2.64f, .08f, .84f), Current?.walnut, Oak);
-            var light = Root(root, "Çay ocağı", new(.2f, 2.35f, 3.85f)).gameObject.AddComponent<Light>();
+            var light = Root(root, "Çay ocağı", new(.2f, 2.35f, 3.85f)).gameObject.AddLight();
             light.type = LightType.Point;
             light.color = new Color(1, .70f, .40f);
             light.range = 3.0f;
@@ -407,7 +407,7 @@ namespace Okey.Game
                 Part(lamp, PrimitiveType.Sphere, new(0, -.01f, 0), new(.16f, .12f, .16f), 0xffe8ad, true);
             }
             // Loş ortamı bozmadan oyuncunun ıstakasını ve yan sehpasını aydınlatan küçük spot.
-            var light = Root(lamp, "OyuncuIşığı", new(0, -.06f, 0)).gameObject.AddComponent<Light>();
+            var light = Root(lamp, "OyuncuIşığı", new(0, -.06f, 0)).gameObject.AddLight();
             light.type = LightType.Spot;
             light.transform.localRotation = Quaternion.Euler(78, 0, 0);
             light.color = new Color(1f, .84f, .62f);
@@ -427,7 +427,7 @@ namespace Okey.Game
                 Disc(lamp, new(0, .12f, 0), .72f, .23f, 0x1b4738);
                 Part(lamp, PrimitiveType.Sphere, default, new(.56f, .15f, .56f), 0xffdf98, true);
             }
-            var light = Root(lamp, "Işık", new(0, -.16f, 0)).gameObject.AddComponent<Light>();
+            var light = Root(lamp, "Işık", new(0, -.16f, 0)).gameObject.AddLight();
             light.type = main ? LightType.Spot : LightType.Point;
             light.color = main ? new Color(1, .90f, .74f) : new Color(1, .72f, .45f);
             light.intensity = main ? 9.2f : .42f;
@@ -442,7 +442,7 @@ namespace Okey.Game
             light.shadowNormalBias = .18f;
 
             // Gentle elevated face-level fill (1m above the felt so it softly warms players' faces without overexposing center tiles).
-            var bounce = Root(p, "MasaYansımaIşığı", new(0, 1.72f, 0)).gameObject.AddComponent<Light>();
+            var bounce = Root(p, "MasaYansımaIşığı", new(0, 1.72f, 0)).gameObject.AddLight();
             bounce.type = LightType.Point;
             bounce.color = new Color(1f, .86f, .65f);
             bounce.intensity = 1.7f;

@@ -58,6 +58,9 @@ namespace Okey.Core.Career
         public MarketData market;                          // borsa
         public StoryData story;                            // Cemal Dayı'nın hikâyesi
         public NeighbourData door;                         // komşular
+        public CellData cell;                              // nezarethane geceleri
+        public TitleData city;                             // şehir şampiyonası
+        public RivalData rival;                            // mahalledeki rakip patron
     }
 
     // Bir sabahın dökümü: ekrandaki "yeni gün" kartı bunu gösterir.
@@ -236,6 +239,12 @@ namespace Okey.Core.Career
         {
             if (!Seated) return 0;
             int stake = Data.pendingStake;
+            if (Bouting != Bout.None)
+            {
+                int famed = Data.fame;
+                EndBout(net, false);
+                return Data.fame - famed;
+            }
             if (CupSeat != null)
             {
                 // Turnuva maçında bahis yoktur; ortaya konan geri döner, sonuç tabloya yazılır.
@@ -269,6 +278,7 @@ namespace Okey.Core.Career
         public void Forfeit()
         {
             if (!Seated) return;
+            if (Bouting != Bout.None) { EndBout(-Data.pendingStake, true); return; }
             if (CupSeat != null)
             {
                 Data.money += Data.pendingStake;
@@ -287,6 +297,7 @@ namespace Okey.Core.Career
         public void Refund(int game)
         {
             if (!Seated) return;
+            if (Bouting != Bout.None) { UndoBout(); return; }
             int took = CupSeat != null ? CupMinutes(game) : TableMinutes(game);
             CupSeat?.CupSit(false);
             CupSeat = null;
@@ -334,6 +345,7 @@ namespace Okey.Core.Career
             Forfeit();
             EndRiskNight();
             CloseVenues(Data.day);
+            if (InCell) slept = false; // koğuşun ranzası dinlendirmez
             Data.place = (int)CareerPlace.Home; // nerede sabahlarsa sabahlasın evinde uyanır
             Data.day++;
             Data.minute = slept && Owns(CareerGoods.Bed) ? RestedMinute : WakeMinute;
@@ -344,6 +356,8 @@ namespace Okey.Core.Career
             if (!slept) Do(Deed.AllNighters);
             VenueMorning();
             PlanKnock();
+            TitleMorning();
+            RivalMorning();
             Data.diceToday = Data.casinoToday = 0;
             AtCasino = false;
             int fame = HomeFame + (Has(Skill.Known) ? KnownFame : 0);

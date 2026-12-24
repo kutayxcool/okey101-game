@@ -55,6 +55,8 @@ namespace Okey.Game
             {
                 var anchor = Root(goods, "Yer: " + HomePieces.All[k].Good.Name);
                 d.pieces[k] = DecorBody.Wrap(anchor, HomePieces.Default(k));
+                // Tutamak hemen yerine konur: kayıttaki koltuk takımı, televizyonun yerine bakarak kurulur.
+                Put(d.pieces[k]);
             }
             d.Gather(d.home, -1);
             d.leaning = d.home.Find("Dayalı kapı");

@@ -156,35 +156,39 @@ namespace Okey.Game
 
         // Salonun alkışı: yüzlerce küçük el vuruşu.
         static AudioClip hands;
+        /// <summary>Beş saniyelik salon alkışı; şampiyona sahnesinde de çalar.</summary>
+        internal static AudioClip Clapping => hands ? hands : hands = Clap();
+        static AudioClip Clap()
+        {
+            const int Rate = 22050;
+            var data = new float[Rate * 5];
+            var r = new System.Random(5);
+            for (int k = 0; k < 1500; k++)
+            {
+                float at = Mathf.Pow((float)r.NextDouble(), 1.25f) * 4.6f, hz = 900 + (float)r.NextDouble() * 1500, gain = .3f + .7f * (float)r.NextDouble();
+                gain *= Mathf.Clamp01(at * 3) * Mathf.Clamp01((4.7f - at) * .6f);
+                int from = (int)(at * Rate);
+                float held = 0;
+                for (int i = 0; i < 520 && from + i < data.Length; i++)
+                {
+                    float x = (float)r.NextDouble() * 2 - 1;
+                    held += (x - held) * (hz / 2600);
+                    data[from + i] += gain * held * Mathf.Exp(-i * .011f);
+                }
+            }
+            float peak = 0;
+            foreach (float s in data) peak = Mathf.Max(peak, Mathf.Abs(s));
+            for (int i = 0; i < data.Length; i++) data[i] *= .8f / peak;
+            var clip = AudioClip.Create("Alkış", data.Length, 1, Rate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
         void Applaud(float power)
         {
             if (KiraathanePeople.Quiet) return;
-            if (!hands)
-            {
-                const int Rate = 22050;
-                var data = new float[Rate * 5];
-                var r = new System.Random(5);
-                for (int k = 0; k < 1500; k++)
-                {
-                    float at = Mathf.Pow((float)r.NextDouble(), 1.25f) * 4.6f, hz = 900 + (float)r.NextDouble() * 1500, gain = .3f + .7f * (float)r.NextDouble();
-                    gain *= Mathf.Clamp01(at * 3) * Mathf.Clamp01((4.7f - at) * .6f);
-                    int from = (int)(at * Rate);
-                    float held = 0;
-                    for (int i = 0; i < 520 && from + i < data.Length; i++)
-                    {
-                        float x = (float)r.NextDouble() * 2 - 1;
-                        held += (x - held) * (hz / 2600);
-                        data[from + i] += gain * held * Mathf.Exp(-i * .011f);
-                    }
-                }
-                float peak = 0;
-                foreach (float s in data) peak = Mathf.Max(peak, Mathf.Abs(s));
-                for (int i = 0; i < data.Length; i++) data[i] *= .8f / peak;
-                hands = AudioClip.Create("Alkış", data.Length, 1, Rate, false);
-                hands.SetData(data, 0);
-            }
             if (!claps) { claps = KiraathanePeople.Source(Root(palace.Live, "Alkış", P(0, 2, -21)).gameObject, 40); claps.minDistance = 7; }
-            claps.PlayOneShot(hands, power * .5f * KiraathanePeople.Volume);
+            claps.PlayOneShot(Clapping, power * .5f * KiraathanePeople.Volume);
         }
 
         // ---------- Kuruluş ----------
@@ -202,7 +206,7 @@ namespace Okey.Game
                 beams.Add((cone, m, from));
             }
             var lamp = Root(set, "Takip ışığı", P(0, 5.6f, -23.5f)).gameObject;
-            spot = lamp.AddComponent<Light>();
+            spot = lamp.AddLight();
             spot.type = LightType.Spot;
             spot.range = 14;
             spot.spotAngle = act == 3 ? 60 : 34;
@@ -211,7 +215,7 @@ namespace Okey.Game
             spot.shadows = LightShadows.None;
             lamp.transform.localRotation = Quaternion.LookRotation(P(0, 1.5f, -29.6f) - P(0, 5.6f, -23.5f));
             // Salondan vuran geniş ön ışık: arkadaki çalgıcılar da görünsün.
-            front = Root(set, "Ön ışık", P(0, 7.4f, -20.5f)).gameObject.AddComponent<Light>();
+            front = Root(set, "Ön ışık", P(0, 7.4f, -20.5f)).gameObject.AddLight();
             front.type = LightType.Spot;
             front.range = 20;
             front.spotAngle = 74;

@@ -42,7 +42,7 @@ namespace Okey.Game
             void Mass(float x0, float x1, float y0, float y1, float z0, float z1, bool outside = false)
             {
                 var t = StreetKit.Piece(core, P(x0, y0, z0), P(x1, y1, z1), plaster, 3.2f, true, "Gövde");
-                if (outside) t.gameObject.layer = Out;
+                if (outside) t.gameObject.Layer(Out);
             }
             Mass(R + Skin, Wing, 0, Upper, -Deep, -.02f, true);
             Mass(S - Skin, R + Skin, 0, Upper, -Deep, Back - Skin);
@@ -84,7 +84,7 @@ namespace Okey.Game
             foreach (int s in new[] { -1, 1 }) StreetKit.Piece(core, P(s < 0 ? -Wing : Wing - .25f, Upper - .03f, -Deep), P(s < 0 ? .25f - Wing : Wing, 4.42f, -.34f), plaster, 3.2f, true, "Korkuluk");
             StreetKit.Piece(core, P(-Wing, Upper - .03f, -Deep), P(Wing, 4.9f, -11.75f), plaster, 3.2f, true, "Korkuluk");
             foreach (var (x0, x1, z0, z1, y) in new[] { (-8.04f, 8.04f, -.40f, .06f, 4.42f), (-8.04f, -7.70f, -11.75f, -.40f, 4.42f), (7.70f, 8.04f, -11.75f, -.40f, 4.42f), (-8.04f, 8.04f, -12.04f, -11.7f, 4.9f) })
-                StreetKit.Piece(core, P(x0, y, z0), P(x1, y + .07f, z1), Finish(0xe6dcc6, .25f), 2, false, "Harpuşta").gameObject.layer = Out;
+                StreetKit.Piece(core, P(x0, y, z0), P(x1, y + .07f, z1), Finish(0xe6dcc6, .25f), 2, false, "Harpuşta").gameObject.Layer(Out);
             // Teras ve bahçe güneşin altındadır.
             int before = core.childCount;
             if (Terrace) RoofTerrace(hole);
@@ -317,7 +317,7 @@ namespace Okey.Game
             for (int i = 0; i < 9; i++)
             {
                 float x = -7.1f + i * 1.42f;
-                Soft(core, P(x, 4.60f, -.20f), P(1.0f, .19f, .22f), .02f, Finish(0xa8563a, .2f)).gameObject.layer = Out;
+                Soft(core, P(x, 4.60f, -.20f), P(1.0f, .19f, .22f), .02f, Finish(0xa8563a, .2f)).gameObject.Layer(Out);
                 for (int k = 0; k < 16; k++)
                 {
                     var p = P(x + (float)r.NextDouble() * .92f - .46f, 4.70f + (float)r.NextDouble() * .1f, -.20f + (float)r.NextDouble() * .24f - .12f);

@@ -14,7 +14,7 @@ namespace Okey.Game
         internal const float Pitch = 2.82f, Ground = -Below * Pitch, StreetY = Ground - .14f;
         internal const float Front = -8.5f, South = -3.19f, North = 1.75f;
         internal const int Inside = 9; // merdiven boşluğunun ışık katmanı
-        const int DoorLayer = 10;
+        internal const int DoorLayer = 10;
         const float In = -8.35f, Wall = -6.09f, Mid = -1.99f, Edge = .25f, Half = Pitch / 2;
         const float Rise = Pitch / 18, Tread = .28f;
         const float RailX = -7.22f, East = -7.17f, West = -7.27f;
@@ -48,11 +48,11 @@ namespace Okey.Game
             Entrance(shell, inside, live, d);
             Junk(inside, live);
             Lamps(live);
-            // Dairenin lambaları duvarın arkasındaki merdivene sızmasın (bir nesneye en çok sekiz ışık vurur);
+            // Dairenin lambaları duvarın arkasındaki merdivene sızmasın (lambaların gölgesi yok);
             // daire kapısı ise iki yüzünden de aydınlansın: içeriden koridorun, dışarıdan sahanlığın lambası.
             var root = d.CeilingRoot.parent;
             foreach (var light in root.GetComponentsInChildren<Light>(true))
-                if (!light.transform.IsChildOf(world)) light.cullingMask &= ~(1 << Inside);
+                if (!light.transform.IsChildOf(world)) light.Only(light.cullingMask & ~(1 << Inside));
             StreetBuilder.SetLayer(root.Find("Dış kapı"), DoorLayer);
             Roof(d.CeilingRoot);
 
@@ -470,12 +470,12 @@ namespace Okey.Game
                     light = Lamp(live, new(-7.2f, y + 2.3f, 1), k == 2 ? 1.3f : 1.7f, warm, 4.6f);
                 }
                 // Üst iki lamba duvardan dairenin içine sızmasın.
-                if (k >= 2) light.cullingMask = 1 << Inside | 1 << DoorLayer;
+                if (k >= 2) light.Only(1 << Inside | 1 << DoorLayer);
                 if (k == Below) continue;
                 Ball(live, new(-7.2f, y + Half + 2.62f, -2.6f), new(.16f, .09f, .16f), k == 1 ? 0x8d8674 : 0xffdda0, k != 1);
                 if (k == 1) continue; // bu ampul yanık
                 light = Lamp(live, new(-7.2f, y + Half + 2.3f, -2.6f), .95f, warm, 3.6f);
-                if (k == 2) light.cullingMask = 1 << Inside;
+                if (k == 2) light.Only(1 << Inside);
             }
         }
 

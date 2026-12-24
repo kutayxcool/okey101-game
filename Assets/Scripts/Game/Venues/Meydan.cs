@@ -57,12 +57,12 @@ namespace Okey.Game
             };
             foreach (var (euler, power) in new[] { (P(44, 212, 0), .50f), (P(40, 28, 0), .34f) })
             {
-                var sun = Shapes.Root(root, "Güneş").gameObject.AddComponent<Light>();
+                var sun = Shapes.Root(root, "Güneş").gameObject.AddLight();
                 sun.type = LightType.Directional;
                 sun.transform.rotation = Quaternion.Euler(euler);
                 sun.intensity = power;
                 sun.shadows = LightShadows.None;
-                sun.cullingMask = 1 << StreetBuilder.Outside;
+                sun.Only(1 << StreetBuilder.Outside);
                 scene.Sky.Suns.Add(sun);
             }
             return scene;

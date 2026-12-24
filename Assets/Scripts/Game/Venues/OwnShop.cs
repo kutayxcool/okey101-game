@@ -181,7 +181,7 @@ namespace Okey.Game
             void Mass(float x0, float x1, float y0, float y1, float z0, float z1, bool outside = false)
             {
                 var t = StreetKit.Piece(core, P(x0, y0, z0), P(x1, y1, z1), plaster, 3.2f, true, "Gövde");
-                if (outside) t.gameObject.layer = StreetBuilder.Outside;
+                if (outside) t.gameObject.Layer(StreetBuilder.Outside);
             }
             StreetKit.Piece(core, P(-half, -.2f, -Deep), P(half, -.03f, -.02f), plaster, 3, true, "Temel");
             // Sağ yan: apartmanın girişi. Sol yan: yan dükkân alınmadıysa kepenkli dükkân.
@@ -192,8 +192,8 @@ namespace Okey.Game
             {
                 Mass(-half, S - Skin, 0, Upper, -Deep, -.02f, true);
                 float w = S - .3f + half, mid = (S - .3f - half) / 2;
-                StreetKit.Slab(core, P(mid, 1.25f, .02f), P(w - .3f, 2.5f, .05f), StreetKit.Shutter, 1.5f, false, "Kepenk").gameObject.layer = StreetBuilder.Outside;
-                Box(core, P(mid, 2.62f, .08f), P(w - .2f, .24f, .18f), 0x5a5652).gameObject.layer = StreetBuilder.Outside;
+                StreetKit.Slab(core, P(mid, 1.25f, .02f), P(w - .3f, 2.5f, .05f), StreetKit.Shutter, 1.5f, false, "Kepenk").gameObject.Layer(StreetBuilder.Outside);
+                Box(core, P(mid, 2.62f, .08f), P(w - .2f, .24f, .18f), 0x5a5652).gameObject.Layer(StreetBuilder.Outside);
                 Box(core, P(mid, 1.55f, .055f), P(1.25f, .62f, .02f), 0xf0ead8);
                 Box(core, P(mid, 1.55f, .062f), P(1.17f, .54f, .012f), 0xb01c20);
                 StreetKit.Sign(core, "KİRALIK", P(mid, 1.62f, .075f), .19f, new Color(1, .95f, .82f), 180);

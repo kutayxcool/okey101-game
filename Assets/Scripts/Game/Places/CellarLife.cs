@@ -192,7 +192,7 @@ namespace Okey.Game
             Light red = Beacon(new(5, -1.2f, 1.6f), new(1, .10f, .06f)), blue = Beacon(new(9.6f, -1.6f, 2.2f), new(.12f, .28f, 1));
             var exit = HouseRoom.Lamp(night, new Vector3(10.5f, -3.45f, 12.2f), 2.2f, new Color(.42f, 1, .62f), 5);
             var police = new List<Bystander>();
-            var torch = Root(night, "Fener").gameObject.AddComponent<Light>();
+            var torch = Root(night, "Fener").gameObject.AddLight();
             torch.type = LightType.Spot;
             torch.color = new Color(1, .96f, .86f);
             torch.range = 17;

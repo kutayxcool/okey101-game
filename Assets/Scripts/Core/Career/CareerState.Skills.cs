@@ -90,7 +90,7 @@ namespace Okey.Core.Career
         public int CabPrice => Has(Skill.Local) ? CabFare / 2 : CabFare;
         public int FinePercent => Has(Skill.Nimble) ? RaidFine / 2 : RaidFine;
         /// <summary>Baskında kaçmak için verilen sürenin çarpanı.</summary>
-        public float EscapeFactor => Has(Skill.Nimble) ? 1.4f : 1;
+        public float EscapeFactor => (Has(Skill.Nimble) ? 1.4f : 1) * (Cell.tip ? CellTipFactor / 100f : 1);
         /// <summary>Ayaktayken geçen sürenin çarpanı.</summary>
         public float WalkPace => Has(Skill.Sleepless) ? 2 / 3f : 1;
         /// <summary>Kendi mekânındaki hesap.</summary>

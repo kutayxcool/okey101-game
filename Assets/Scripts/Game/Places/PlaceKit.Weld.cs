@@ -131,10 +131,11 @@ namespace Okey.Game
                 mesh.SetTriangles(b.T, 0);
                 mesh.RecalculateBounds();
                 mesh.UploadMeshData(false);
-                var o = new GameObject("Kaynak " + m.name, typeof(MeshFilter), typeof(MeshRenderer)) { layer = layer };
+                var o = new GameObject("Kaynak " + m.name, typeof(MeshFilter), typeof(MeshRenderer));
                 o.transform.SetParent(root, false);
                 o.GetComponent<MeshFilter>().sharedMesh = mesh;
                 o.GetComponent<MeshRenderer>().sharedMaterial = m;
+                o.Layer(layer);
             }
         }
 

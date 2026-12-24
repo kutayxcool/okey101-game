@@ -224,7 +224,7 @@ namespace Okey.Core.Career
 
         /// <summary>Dakikada gelen grup sayısı.</summary>
         public float Traffic => Spec.Demand * Shop.Demand * RoomPull * NightPull * Crowd(Minute / 60) * (S.Data.day % 7 >= 5 ? 1.2f : 1) * (.35f + .9f * D.rating / 100)
-            * PriceDraw(PriceLevel) * Variety * (1 + .06f * S.Title) * TroubleDraw * ReviewDraw / 7.5f;
+            * PriceDraw(PriceLevel) * Variety * (1 + .06f * S.Title) * TroubleDraw * ReviewDraw * (Kind == VenueKind.Kiraathane ? S.RivalDraw : 1) / 7.5f;
 
         int FreeTables { get { int n = 0; foreach (var t in tables) if (t.Guests == null && !t.Dirty) n++; return n; } }
 

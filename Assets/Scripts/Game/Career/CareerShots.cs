@@ -90,6 +90,7 @@ namespace Okey.Game
             if (Runs("alt")) yield return Cellar();
             if (part == "rich") yield return RiskNight();
             if (part == "ev") yield return Evim();
+            if (part == "koltuk") yield return Seats();
             if (part == "plan") yield return Plans();
             if (part == "salon") yield return Salon();
             if (part == "eglence") yield return SideTables();
@@ -97,6 +98,10 @@ namespace Okey.Game
             if (part == "hikaye") yield return LifeTour();
             if (part == "resim") yield return StoryPictures();
             if (part == "dukkan") yield return OwnShell();
+            if (part == "isik") yield return StoveLight();
+            if (part == "kogus") yield return CellTour();
+            if (part == "sampiyona") yield return TitleTour();
+            if (part == "rakip") yield return RivalTour();
             if (part == "meydan") yield return Cafe();
             if (part == "saray") yield return Saray();
             if (part == "telefon") yield return Runner.Phone.Parade(Shot, Check, folder, false);

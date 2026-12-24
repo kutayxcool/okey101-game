@@ -91,6 +91,18 @@ namespace Okey.Core.Career
             }
         }
 
+        // Rakibin yazdırdığı düzmece yorumlar. İşareti satır numarasındadır: gerçek yorum 1000'in altında kalır.
+        const int Smeared = 1000;
+        internal void Smear(int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                D.reviews.Insert(0, new ReviewData { who = people[Gossip.Next(people.Length)], stars = 1, first = 1, cause = (int)(i % 2 == 0 ? ReviewCause.Dirty : ReviewCause.Stale), line = Smeared + Gossip.Next(1000), day = S.Data.day, minute = (int)Math.Max(0, Minute) });
+                if (D.reviews.Count > MaxReviews) D.reviews.RemoveAt(MaxReviews);
+            }
+        }
+        internal void Unsmear() => D.reviews.RemoveAll(r => r.line >= Smeared);
+
         // Kalkan masadan biri, en çok aklında kalanı yazar.
         void PartyReview(Party p)
         {

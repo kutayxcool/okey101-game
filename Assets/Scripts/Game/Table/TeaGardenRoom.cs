@@ -167,7 +167,7 @@ namespace Okey.Game
             foreach (var p in new[] { new Vector3(-2.6f, 3.1f, -2.6f), new Vector3(2.6f, 3.1f, -2.6f),
                                       new Vector3(-2.6f, 3.1f,  2.6f), new Vector3(2.6f, 3.1f,  2.6f) })
             {
-                var light = Root(root, "BahceAmpul", p).gameObject.AddComponent<Light>();
+                var light = Root(root, "BahceAmpul", p).gameObject.AddLight();
                 light.type = LightType.Point;
                 light.color = new Color(1f, .80f, .50f);
                 light.intensity = 1.65f;
@@ -219,7 +219,7 @@ namespace Okey.Game
             foreach (int sx in new[] { -1, 1 })
             foreach (int sz in new[] { -1, 1 })
                 Block(table, new(sx * (Half - .08f), .33f, sz * (Half - .08f)), new(.11f, .66f, .11f), Current?.walnut, Wood);
-            var glow = Root(table, "MasaIşığı", new(0, 2.35f, 0)).gameObject.AddComponent<Light>();
+            var glow = Root(table, "MasaIşığı", new(0, 2.35f, 0)).gameObject.AddLight();
             glow.type = LightType.Point;
             glow.color = new Color(1f, .82f, .54f);
             glow.intensity = 2.6f;

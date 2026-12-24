@@ -45,5 +45,43 @@ namespace Okey.Tests
             Assert.AreEqual(0, t.Venues[0].Crew.Count, "izindeki işçi salonda değildir");
             Assert.AreEqual(2, t.Venues[0].Reviews[0].stars);
         }
+
+        [Test]
+        public void OldSaveHasNoCellCupOrRival()
+        {
+            var s = new CareerState(JsonUtility.FromJson<CareerData>(Old));
+            Assert.IsFalse(s.InCell);
+            Assert.AreEqual(0, s.Cell.nights);
+            Assert.IsFalse(s.TitleWeek);
+            Assert.IsFalse(s.TitleReady);
+            Assert.AreEqual(0, s.City.titles);
+            Assert.IsFalse(s.RivalHere);
+            Assert.AreEqual(50, s.RivalShare);
+            Assert.AreEqual(1, s.RivalDraw, 1e-4);
+            Assert.AreEqual(Bout.None, s.Bouting);
+        }
+
+        [Test]
+        public void CupAndRivalSurviveTheSave()
+        {
+            var s = new CareerState(JsonUtility.FromJson<CareerData>(Old));
+            s.Data.day = CareerState.TitleFirst - CareerState.TitleNotice - 1;
+            s.SeedTitle(3);
+            s.Morning(true);
+            Assert.IsTrue(s.TitleWeek);
+            Assert.IsTrue(s.JoinTitle());
+            s.Rival.day = 9;
+            s.Rival.share = 64;
+            s.StartMove(RivalMove.Challenge, s.Venues[0]);
+            s.Cell.nights = 2;
+            var t = new CareerState(JsonUtility.FromJson<CareerData>(JsonUtility.ToJson(s.Data)));
+            Assert.IsTrue(t.City.joined);
+            CollectionAssert.AreEqual(s.City.names, t.City.names);
+            CollectionAssert.AreEqual(s.City.wins, t.City.wins);
+            Assert.AreEqual(s.TitleRival, t.TitleRival);
+            Assert.AreEqual(RivalMove.Challenge, t.RivalPending);
+            Assert.AreEqual((64, s.Rival.stake), (t.RivalShare, t.Rival.stake));
+            Assert.AreEqual(2, t.Cell.nights);
+        }
     }
 }

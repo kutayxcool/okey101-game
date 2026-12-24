@@ -29,7 +29,7 @@ namespace Okey.Game
             var root = new GameObject("Stüdyo").transform;
             root.position = new Vector3(400 + 12 * (stall++ % 8), -260, 0);
             build(root);
-            foreach (var t in root.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = Layer;
+            foreach (var t in root.GetComponentsInChildren<Transform>(true)) t.gameObject.Layer(Layer);
             var box = new Bounds(root.position, Vector3.zero);
             bool first = true;
             foreach (var r in root.GetComponentsInChildren<Renderer>())
@@ -40,13 +40,13 @@ namespace Okey.Game
             }
             Light Sun(float x, float y, float power, Color c)
             {
-                var l = new GameObject("Işık").AddComponent<Light>();
+                var l = new GameObject("Işık").AddLight();
                 l.transform.SetParent(root, false);
                 l.transform.rotation = Quaternion.Euler(x, y, 0);
                 l.type = LightType.Directional;
                 l.intensity = power;
                 l.color = c;
-                l.cullingMask = 1 << Layer;
+                l.Only(1 << Layer);
                 return l;
             }
             Sun(44, 150, 1.5f, new Color(1, .95f, .86f));

@@ -36,12 +36,12 @@ namespace Okey.Game
             sound = KiraathanePeople.Source(spot.gameObject, 15);
             sound.minDistance = 2.4f;
             // Merdiven lambası arkada kalır: kapıya gelenin yüzünü eşikten vuran yumuşak ışık aydınlatır.
-            lamp = Root(HouseMode.Root, "Eşik ışığı", new(-6.02f, 1.98f, .93f)).gameObject.AddComponent<Light>();
+            lamp = Root(HouseMode.Root, "Eşik ışığı", new(-6.02f, 1.98f, .93f)).gameObject.AddLight();
             lamp.type = LightType.Point;
             lamp.range = 2.6f;
             lamp.intensity = 1.15f;
             lamp.color = new Color(1, .84f, .64f);
-            lamp.cullingMask = 1 << Apartman.Inside;
+            lamp.Only(1 << Apartman.Inside);
             lamp.shadows = LightShadows.None;
             lamp.enabled = false;
             leaf = hinge.GetComponent<HouseInteractable>();

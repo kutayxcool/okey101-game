@@ -11,6 +11,45 @@ namespace Okey.Game
         static DecorBody HomeBody(int piece) => Runner.Home.Decor.Bodies.Find(b => b.Item.id == HomePieces.First + piece);
         static Ray Down(float x, float z) => new(HouseMode.Root.TransformPoint(new(x, 8, z)), Vector3.down);
 
+        // Koltuklar televizyona bakar: eşya oyun içinde alınınca da, kayıtla birlikte yüklenince de, televizyon taşınmışken de.
+        static IEnumerator Seats()
+        {
+            var ui = Bootstrap.Current.UI;
+            for (int turn = 0; turn < 4; turn++)
+            {
+                var s = CareerMode.State;
+                if (turn == 1) { s.Data.goods.Add(CareerGoods.Sofa); Runner.Home.Refresh(); yield return null; }
+                if (turn > 1)
+                {
+                    if (turn == 2) s.Data.goods.Add(CareerGoods.Tv);
+                    else (HomeBody(HomePieces.Tv).Item.x, HomeBody(HomePieces.Tv).Item.z) = (-5.6f, -1.5f);
+                    CareerMode.Kept = JsonUtility.ToJson(s.Data);
+                    ui.LeaveHouse();
+                    yield return new WaitForSecondsRealtime(1.2f);
+                    ui.EnterCareer(false);
+                    yield return new WaitForSecondsRealtime(1.5f);
+                    ui.CloseCareerPage();
+                    yield return null;
+                }
+                int n = 0;
+                foreach (var spot in HouseMode.Root.GetComponentsInChildren<HouseInteractable>())
+                {
+                    var at = HouseMode.Root.InverseTransformPoint(spot.transform.position);
+                    if (!spot.isActiveAndEnabled || spot.Prompt != "Otur" || at.x is < -6 or > 1 || at.z is > .2f or < -5) continue;
+                    spot.Use();
+                    yield return new WaitForSeconds(.8f);
+                    var eye = HouseMode.Eye.transform;
+                    float off = Vector3.Angle(eye.forward, HouseMode.Layout.TvScreen.position - eye.position);
+                    Check(off < 3, $"koltuk {turn}.{n} televizyona bakıyor ({off:F0}°)");
+                    yield return Shot($"koltuk_{turn}_{n++}");
+                    HouseInteraction.Instance.Stand();
+                    yield return new WaitForSeconds(.7f);
+                }
+                Check(n == 3, $"salonda oturma yeri: {n}");
+            }
+            CareerMode.Kept = "";
+        }
+
         static IEnumerator HomeDecorating()
         {
             var s = CareerMode.State;

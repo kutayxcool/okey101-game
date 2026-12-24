@@ -92,7 +92,7 @@ namespace Okey.Game
 
         static Light Spot(Transform p, Vector3 at, Vector3 to, float power, float range, float angle, Color color, bool shadows)
         {
-            var l = Root(p, "Işık", at).gameObject.AddComponent<Light>();
+            var l = Root(p, "Işık", at).gameObject.AddLight();
             l.type = LightType.Spot;
             l.transform.localRotation = Quaternion.LookRotation(to - at, Mathf.Abs((to - at).normalized.y) > .95f ? Vector3.forward : Vector3.up);
             l.color = color;

@@ -57,7 +57,7 @@ namespace Okey.Game
             Light(t, "Dolgu", new(1.8f, 1.6f, 2.2f), new(.3f, .9f, 0), 10f, 70f, new Color(.72f, .8f, 1f), false);
             Light(t, "Arka", new(.4f, 2.6f, -1.6f), new(0, 1.3f, 0), 14f, 55f, new Color(1f, .78f, .5f), false);
 
-            var sun = Root(t, "Işık Yön").gameObject.AddComponent<Light>();
+            var sun = Root(t, "Işık Yön").gameObject.AddLight();
             sun.type = LightType.Directional;
             sun.intensity = 1.25f;
             sun.color = new Color(1f, .9f, .78f);
@@ -74,7 +74,7 @@ namespace Okey.Game
         static void Light(Transform parent, string name, Vector3 local, Vector3 target, float intensity, float angle, Color color, bool shadows)
         {
             var go = Root(parent, "Işık " + name, local).gameObject;
-            var l = go.AddComponent<Light>();
+            var l = go.AddLight();
             l.type = LightType.Spot;
             l.intensity = intensity;
             l.range = 7f;

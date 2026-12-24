@@ -17,16 +17,16 @@ namespace Okey.Game
             if (f == null) { Object.DestroyImmediate(root.gameObject); return tex; }
             f.Frame.localRotation = Quaternion.Euler(0, 16, 0);
             for (int i = 0; i < 8; i++) f.Tick(.1f, 0);
-            foreach (var t in root.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = Layer;
+            foreach (var t in root.GetComponentsInChildren<Transform>(true)) t.gameObject.Layer(Layer);
             void Sun(float x, float y, float power, Color c)
             {
-                var l = new GameObject("Işık").AddComponent<Light>();
+                var l = new GameObject("Işık").AddLight();
                 l.transform.SetParent(root, false);
                 l.transform.rotation = Quaternion.Euler(x, y, 0);
                 l.type = LightType.Directional;
                 l.intensity = power;
                 l.color = c;
-                l.cullingMask = 1 << Layer;
+                l.Only(1 << Layer);
             }
             Sun(34, 212, 1.7f, Color.white);
             Sun(8, 120, .45f, Color.white);

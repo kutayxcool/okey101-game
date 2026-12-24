@@ -34,7 +34,7 @@ namespace Okey.Game
             SideStreet(statik, r);
             Furniture(statik, lights, r);
             // Sokak lambaları cephenin arkasındaki merdivene vurmasın.
-            foreach (var lamp in lights.GetComponentsInChildren<Light>()) lamp.cullingMask &= ~(1 << Apartman.Inside);
+            foreach (var lamp in lights.GetComponentsInChildren<Light>()) lamp.Only(lamp.cullingMask & ~(1 << Apartman.Inside));
             KiraathaneTop = Kiraathane.Build(world, statik, lights, d);
             SportHall.InStreet(world, statik, d);
 
@@ -52,18 +52,18 @@ namespace Okey.Game
             Apartman.Layers(statik);
             SetLayer(statik.Find("Çiçek Kıraathanesi"), 0);
             foreach (Transform t in statik.Find("Çiçek Kıraathanesi"))
-                if (t.name == "Dış sıva") t.gameObject.layer = Outside;
+                if (t.name == "Dış sıva") t.gameObject.Layer(Outside);
             SetLayer(KiraathaneTop.Find("Kıraathane binası"), Outside);
             // Ay batıdan doğu sırasının cephelerine, gök ışığı doğudan batı sırasına ve kıraathaneye vurur.
             foreach (var (euler, power) in new[] { (new Vector3(40, 100, 0), .42f), (new Vector3(52, 284, 0), .26f) })
             {
-                var moon = Root(world, "Ay ışığı").gameObject.AddComponent<Light>();
+                var moon = Root(world, "Ay ışığı").gameObject.AddLight();
                 moon.type = LightType.Directional;
                 moon.transform.rotation = Quaternion.Euler(euler);
                 moon.color = new Color(.58f, .66f, .86f);
                 moon.intensity = power;
                 moon.shadows = LightShadows.None;
-                moon.cullingMask = 1 << Outside;
+                moon.Only(1 << Outside);
                 d.SkyLights.Add(moon);
             }
             if (SceneAudit.Enabled) SceneAudit.Run(root);
@@ -75,7 +75,7 @@ namespace Okey.Game
         internal static void SetLayer(Transform t, int layer)
         {
             if (!t) return;
-            t.gameObject.layer = layer;
+            t.gameObject.Layer(layer);
             foreach (Transform c in t) SetLayer(c, layer);
         }
 
@@ -294,7 +294,7 @@ namespace Okey.Game
             }
             Car(s, new(-9.0f, 0, 8), 90, 0x9c3a32, 0, r);
             Car(s, new(-9.0f, 0, -12), 90, 0xd8d6cc, 1, r);
-            Car(s, new(-9.0f, 0, -35), 90, 0x3b6390, 0, r);
+            Car(s, new(-9.0f, 0, -44.8f), 90, 0x3b6390, 0, r); // dükkânın önü ve yaya geçidi boş kalır
             Car(s, new(-9.0f, 0, -63), 90, 0xc9b48a, 1, r);
             Car(s, new(-14.0f, 0, -8), -90, 0x4a6a4a, 0, r);
             Car(s, new(-14.0f, 0, -22), -90, 0xd9b23a, 3, r);

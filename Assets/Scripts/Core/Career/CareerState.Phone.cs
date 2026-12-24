@@ -249,7 +249,7 @@ namespace Okey.Core.Career
         /// <summary>Uygulamadan çağrılan taksi: her saatte gelir, bulunduğun yerden alır.</summary>
         public bool Cab(CareerPlace to)
         {
-            if (!Running || Seated || to == Place || Data.money < CabPrice) return false;
+            if (!Running || Seated || to == Place || InCell || to == CareerPlace.Cell || Data.money < CabPrice) return false;
             Note("Nakit");
             int minutes = RideMinutes(Place, to, true);
             if (InRisk) EndRiskNight();

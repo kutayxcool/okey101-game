@@ -27,6 +27,22 @@ namespace Okey.Game
             return v;
         }
 
+        // Çok lambalı salonda sobanın ışığı: zeminin parçaları arasında kesilme olmamalı.
+        static IEnumerator StoveLight()
+        {
+            var v = Buy(1, 255, 3);
+            v.D.decor.style[(int)DecorFace.Floor] = 2;
+            v.D.decor.items.Add(new DecorItem { id = 27, x = -2.6f, z = -3.2f });
+            Runner.Venues.Rebuilt();
+            own = OwnShop.Current;
+            CareerMode.State.Data.minute = 22 * 60;
+            yield return View("i0_soba", O(1.4f, 1.62f, -5.8f), O(-2.6f, .4f, -3.0f));
+            yield return View("i1_soba_ust", O(-1.2f, 1.62f, -5.2f), O(-2.7f, .1f, -3.0f));
+            yield return View("i2_salon", O(3.2f, 1.62f, -1.0f), O(-2.6f, .9f, -7));
+            yield return FrameTime("sobalı salon");
+            yield return View("i3_cephe", O(-2, 1.65f, 9), O(0, 2.4f, 0));
+        }
+
         static IEnumerator OwnShell()
         {
             var data = CareerMode.State.Data;

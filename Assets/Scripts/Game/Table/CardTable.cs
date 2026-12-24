@@ -1395,7 +1395,7 @@ namespace Okey.Game
             int mainCol = jack ? 0xff5a4f : 0xffd166;
             int altCol = jack ? 0xffd166 : 0xfff0b8;
             ring = Disc(transform, Vector3.zero, .12f, .006f, mainCol, true);
-            glow = gameObject.AddComponent<Light>();
+            glow = gameObject.AddLight();
             glow.type = LightType.Point;
             glow.color = jack ? new Color(1f, .42f, .32f) : new Color(1f, .84f, .38f);
             glow.range = 2.6f;

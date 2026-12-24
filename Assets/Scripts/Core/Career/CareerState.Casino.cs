@@ -217,6 +217,7 @@ namespace Okey.Core.Career
             Data.raidDay = Data.day;
             Data.raidMinute = Sealed;
             Do(caught ? Deed.RaidsCaught : Deed.RaidsEscaped);
+            Cell.tip = false; // koğuşta alınan tüyo bir baskında işe yarar
             if (!caught) return 0;
             int fine = (int)Math.Min(RaidFineCap, Data.money * FinePercent / 100);
             Data.money -= fine;
