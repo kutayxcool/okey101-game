@@ -214,6 +214,7 @@ namespace Okey.Game
                     bool Acts(SlotRound r, ActKind kind) { foreach (var f in r.Spins[0].Frames) foreach (var a in f.Acts) if (a.Kind == kind) return true; return false; }
                     g.Wanted = id switch
                     {
+                        58 => r => r.Spins[0].Frames.Count >= 5, 59 => r => Acts(r, ActKind.Surprise), 60 => r => Acts(r, ActKind.Munch) && r.Pay >= 200, 61 => r => r.Spins[0].Frames[0].Factor >= 4 && r.Pay > 0, 62 => r => r.Spins[0].Frames[0].Size >= 4 && r.Pay > 100, 63 => r => r.Spins[0].Frames.Count >= 4,
                         46 => Moves, 48 => r => r.Pay >= 300 && r.Spins[0].Factor >= 5, 50 => r => r.Spins[0].Factor > 1 && r.Pay > 200, 51 => r => r.Pay >= 500, 53 => r => Acts(r, ActKind.Wilds), 54 => r => Acts(r, ActKind.Duel), _ => r => r.Pay is >= 100 and < 2000
                     };
                     g.Try(BuyKind.None);

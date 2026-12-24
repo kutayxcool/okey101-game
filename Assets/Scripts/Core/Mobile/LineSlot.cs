@@ -23,9 +23,9 @@ namespace Okey.Core.Mobile
 
         /// <summary>
         /// Çizgilerin kazancı. value verilirse jökerlerin üstündeki çarpanlar çizgide toplanır. back, çizgileri sağdan okur;
-        /// boydan boya tutan çizgi soldan zaten ödendiği için orada sayılmaz.
+        /// boydan boya tutan çizgi soldan zaten ödendiği için orada sayılmaz. gone verilirse kazanan hücreler orada işaretlenir.
         /// </summary>
-        protected long Score(int[] grid, int[] value, List<SlotWin> wins, bool quiet, bool back = false)
+        protected long Score(int[] grid, int[] value, List<SlotWin> wins, bool quiet, bool back = false, bool[] gone = null)
         {
             long total = 0;
             for (int l = 0; l < Lines.Length; l++)
@@ -46,6 +46,7 @@ namespace Okey.Core.Mobile
                 if (pay == 0) continue;
                 factor = Math.Max(1, factor);
                 total += (long)pay * factor;
+                if (gone != null) for (int i = 0; i < n; i++) { int c = back ? Reels - 1 - i : i; gone[c * Rows + line[c]] = true; }
                 if (quiet) continue;
                 var cells = new int[n];
                 for (int i = 0; i < n; i++) { int c = back ? Reels - 1 - i : i; cells[i] = c * Rows + line[c]; }

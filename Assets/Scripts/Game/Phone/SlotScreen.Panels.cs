@@ -160,12 +160,12 @@ namespace Okey.Game
 
         void Badge(int factor, bool pop = false)
         {
-            if (G is FishingSlot or BookSlot or HerdSlot && free) return;
+            if (G is FishingSlot or BookSlot or HerdSlot && free || G is LadderSlot) return;
             badge.gameObject.SetActive(true);
             badgeTitle.text = G is AnywhereSlot a && a.Extra == AnywhereExtra.Orbs && free ? "TOPLAM ÇARPAN" : G is FruitSlot ? "HER KAZANÇ" : "ÇARPAN";
             if (G is PortalSlot) badgeTitle.text = "EN BÜYÜK GEÇİT";
             if (G is GemsSlot) badgeTitle.text = "TOPLAM ÇARPAN";
-            badgeNote.text = G is WolfSlot ? "her dev kurt +1" : G is GemsSlot ? "yandaki makara ekler" : G is FruitSlot ? "bu katla ödenir" : G is WaysSlot { WheelSpins: not null } ? "çarktan gelen çarpan" : G is WaysSlot { WildSets: not null } ? "bütün kazançlar" : G is WaysSlot ? "her patlama +1" : G is TikiSlot ? "her maske +1" : G is PortalSlot ? "her atlayış +1" : G is NudgeSlot ? "her itiş +1" : G is StarSlot ? "her yıldız +1" : G is ClusterSlot ? "her lazer +1" : "";
+            badgeNote.text = G is StickSlot ? "her yapışma +1" : G is TouchSlot ? "altın jokerlerin toplamı" : G is JewelSlot j ? $"her {j.FeverStep} taş +{j.FeverPlus}" : G is WolfSlot ? "her dev kurt +1" : G is GemsSlot ? "yandaki makara ekler" : G is FruitSlot ? "bu katla ödenir" : G is WaysSlot { WheelSpins: not null } ? "çarktan gelen çarpan" : G is WaysSlot { WildSets: not null } ? "bütün kazançlar" : G is WaysSlot ? "her patlama +1" : G is TikiSlot ? "her maske +1" : G is PortalSlot ? "her atlayış +1" : G is NudgeSlot ? "her itiş +1" : G is StarSlot ? "her yıldız +1" : G is ClusterSlot ? "her lazer +1" : "";
             if (free && G.Choices > 1) PackFace(false);
             badgeNumber.Value = "x" + factor;
             StartCoroutine(Go());

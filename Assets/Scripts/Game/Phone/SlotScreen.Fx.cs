@@ -77,6 +77,7 @@ namespace Okey.Game
                 p.Since += dt * (Rush ? 2 : 1);
                 if (p.Since > .55f) p.Since = -1;
             }
+            if (boss is { Since: >= 0 } && (boss.Since += dt * (Rush ? 2 : 1)) > .55f) boss.Since = -1;
             if (hotColumn >= 0 && now > thump)
             {
                 thump = now + .34f;

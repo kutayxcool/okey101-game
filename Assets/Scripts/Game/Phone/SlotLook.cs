@@ -571,6 +571,81 @@ namespace Okey.Game
                     "Gergedan sürüsü bir makarayı boydan boya doldurabilir. Savana güneşi jokerdir.",
                     "4 akasya 12 bedava dönüş verir; jokerler 2, 3 ya da 5 kat taşır, aynı yoldakilerin çarpanı toplanır."
                 }
+            },
+            // Aztek Merdiveni
+            [58] = new SlotLook
+            {
+                Accent = "5AE0B0", Panel = "0C2A1E", Super = "Basamaklar 5, 10, 15 ve 25 kat olur",
+                Tints = "587ED8 D88D4E D85D60 64D890 8A6AD8 5DC1D8 B1BCD8 D8B371 D89E3F",
+                Rules = new[]
+                {
+                    "15 çizgi, soldan sağa öder. Kazanan taşlar patlar, üsttekiler düşer; aynı çevirmede yeni kazançlar gelebilir.",
+                    "Art arda her kazanç merdivende bir basamak çıkar: 1, 2, 3 ve 5 kat. Kazanç bitince merdiven başa döner.",
+                    "3 Altın Mühür 10 bedava düşüş verir; basamaklar 3, 6, 9 ve 15 kattır."
+                }
+            },
+            // Mücevher Ustası
+            [59] = new SlotLook
+            {
+                Accent = "C89AFF", Panel = "1E0A3E", Super = "Çarpan 5 katıyla başlar",
+                Notes = new[] { "joker", "4 tanesi özelliği açar" },
+                Tints = "F15768 AB61F2 5690F8 75E2A2 F19852 F6DB59 F583BE DDAC54 D89540",
+                Rules = new[]
+                {
+                    "Sekize sekiz tahta: yan yana ya da alt alta değen en az 5 aynı taş patlar, yenileri düşer.",
+                    "Küme kalmayınca usta sürpriz yapabilir: joker yağmuru, ikiz taşlar, dev mücevher, renk değişimi ya da tahtayı süpüren çekiç.",
+                    "4 külçe 8 bedava dönüş verir. Patlayan her 40 taş çarpanı 2 artırır ve bir dönüş ekler."
+                }
+            },
+            // Obur Tavşan
+            [60] = new SlotLook
+            {
+                Accent = "FFB84A", Panel = "1E3410", Super = "Tavşan ikiye iki boyunda başlar",
+                Notes = new[] { "joker, havuç yer", "3 tanesi özelliği açar", "tavşan yiyince joker olur" },
+                Tints = "D85F5B 65D87B D89469 89B8E6 F8D95A E5844F E05151 7DD85C E64F7C F9AA4D ECB951 ED834B",
+                Rules = new[]
+                {
+                    "15 çizgi, soldan sağa öder. Tavşan jokerdir; ekranda havuç varsa hepsini yer, yediği yerler joker olur.",
+                    "3 ay çiçeği 8 bedava dönüş verir. Tavşan her dönüşte tahtadadır ve yediği havuçlar birikir.",
+                    "4, 8, 12 ve 16 havuçta tavşan bir boy büyür, beşe beşe kadar çıkar; her büyüme 3 dönüş ekler."
+                }
+            },
+            // Altın Dokunuş
+            [61] = new SlotLook
+            {
+                Accent = "FFD24A", Panel = "34200A", Super = "İki altın jokerle başlar",
+                Notes = new[] { "1, 2 ya da 3 kat joker", "3 tanesi özelliği açar" },
+                Tints = "DBB562 D89E41 D89F3F D8AB4C D89D3C D85E62 5A8FD8 AD6DD8 6AD89D D89D56 D8AB4E E5C467",
+                Rules = new[]
+                {
+                    "15 çizgi, soldan sağa öder. Altın El jokerdir ve 1, 2 ya da 3 kat taşır; ekrandaki jokerlerin katları toplanır.",
+                    "3, 4 ya da 5 hazine kapısı 10, 12 ya da 15 bedava dönüş verir.",
+                    "Bedava dönüşte altın el simgelere dokunur. Dokunduğu yer sona kadar altın joker kalır, katı toplama eklenir; en çok 9 altın joker olur."
+                }
+            },
+            // Dev Meyveler
+            [62] = new SlotLook
+            {
+                Accent = "FF6A7A", Panel = "3A0A1E", Super = "Dev meyve üçe üç boyunda başlar",
+                Tints = "E25B64 F15160 9350D8 D94D57 EA904E EACC52 715AD8 D84C56 E6B84C E3B956",
+                Rules = new[]
+                {
+                    "15 çizgi, soldan sağa öder. Ana oyunda tahtaya ikiye ikiden dörde dörde tek parça dev meyve inebilir.",
+                    "3 çan 9 bedava dönüş verir; her dönüşte bir dev meyve gelir.",
+                    "Dev meyve kazandırınca bir boy büyüyebilir, beşe beşe kadar çıkar; her büyüme bir dönüş ekler."
+                }
+            },
+            // Yapışkan İkili
+            [63] = new SlotLook
+            {
+                Accent = "6AF0FF", Panel = "2A0A44", Super = "Çarpan 6 katıyla başlar",
+                Tints = "D85572 D8525C E18E40 8559D8 A392D8 4493D8 D89356 F9D062 D89760 74E083 E78457",
+                Rules = new[]
+                {
+                    "10 çizgi, soldan sağa öder. Kazanan simgeler yerine yapışır, ötekiler yeniden döner.",
+                    "Yeni eşleşme geldikçe dönüş sürer ve çarpan bir artar; kazanç zincir bitince ödenir.",
+                    "3 balon sakız 10 bedava dönüş verir; çarpan dönüşler boyunca sıfırlanmaz, 50 kata kadar çıkar."
+                }
             }
         };
     }

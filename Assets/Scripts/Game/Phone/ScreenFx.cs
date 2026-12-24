@@ -48,7 +48,8 @@ namespace Okey.Game
         static readonly Layer[] none = Array.Empty<Layer>();
         static readonly Layer[][] airs = { sugar, jelly, storm, sand, sea, leaves, mine, gold, west, fire, petals, fresh, none, mine, bokeh, none, fire, bokeh, bokeh, none, gold, bokeh, bokeh, bokeh,
             sea, cove, snow, west, stars, stars, lotus, bokeh, bokeh, none, leaves, snow, sand, fire, jelly, gold, fire, leaves, fire, jelly, west, bokeh,
-            night, fire, leaves, sand, dream, west, west, haunt, storm, petals, gold, sand };
+            night, fire, leaves, sand, dream, west, west, haunt, storm, petals, gold, sand,
+            leaves, mine, petals, gold, sugar, stars };
 
         Layer[] layers;
         Mote[] motes;

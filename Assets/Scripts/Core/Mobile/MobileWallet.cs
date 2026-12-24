@@ -41,7 +41,7 @@ namespace Okey.Core.Mobile
     /// </summary>
     public sealed partial class MobileWallet
     {
-        public const int Games = 58;
+        public const int Games = 64;
         public const int WelcomeCap = 5000, WelcomeTurnover = 20, MinDeposit = 1;
         public static readonly string[] Levels = { "Bronz", "Gümüş", "Altın", "Platin", "Elmas" };
         public static readonly long[] LevelAt = { 0, 250000, 1000000, 5000000, 25000000 };

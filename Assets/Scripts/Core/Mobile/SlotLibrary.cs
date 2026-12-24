@@ -3,7 +3,7 @@ namespace Okey.Core.Mobile
     /// <summary>Slotların tanımı. Oyunların numarası kayda yazıldığı için değişmez; yeni slotlar 24'ten başlar. Ödemeler bahsin yüzde biri cinsindendir; Knob değerleri ölçülerek bulunmuştur.</summary>
     public static class SlotLibrary
     {
-        public static readonly int[] Ids = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 24, 25, 26, 27, 28, 29, 30, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57 };
+        public static readonly int[] Ids = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 24, 25, 26, 27, 28, 29, 30, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63 };
         static readonly SlotGame[] made = new SlotGame[MobileWallet.Games];
 
         public static bool Has(int id) => System.Array.IndexOf(Ids, id) >= 0;
@@ -391,13 +391,55 @@ namespace Okey.Core.Mobile
                 Pays = new[] { new[] { 10, 200, 700, 4000 }, new[] { 0, 150, 500, 2500 }, new[] { 0, 100, 350, 1500 }, new[] { 0, 80, 250, 1000 }, new[] { 0, 60, 200, 800 },
                     new[] { 0, 30, 100, 400 }, new[] { 0, 30, 100, 400 }, new[] { 0, 25, 80, 300 }, new[] { 0, 20, 60, 250 }, new[] { 0, 20, 60, 250 } }
             },
-            _ => new WaysSlot
+            57 => new WaysSlot
             {
                 Name = "Gergedan Ovası", Tagline = "Üst üste gergedan, büyüyen ova", Reels = 6, Rows = 7, MaxWin = 20000, Volatility = 5, ScatterNeed = 4, StackReel = .05,
                 Symbols = new[] { "Gergedan", "Fil", "Timsah", "Suaygırı", "Flamingo", "As", "Papaz", "Kız", "Vale", "On", "Savana Güneşi", "Akasya" },
                 Regular = 10, Wild = 10, Scatter = 11, Knob = new[] { .0562, .2757, .1850 }, SuperStart = 3, SuperWild = .06, WildSets = new[] { new[] { 2, 3, 5 } }, Spins = 12,
                 Pays = new[] { new[] { 30, 60, 120, 300 }, new[] { 15, 30, 60, 150 }, new[] { 12, 25, 50, 120 }, new[] { 10, 20, 40, 100 }, new[] { 8, 16, 30, 80 },
                     new[] { 4, 8, 15, 30 }, new[] { 4, 8, 15, 30 }, new[] { 3, 6, 12, 25 }, new[] { 2, 5, 10, 20 }, new[] { 2, 5, 10, 20 } }
+            },
+            58 => new LadderSlot
+            {
+                Name = "Aztek Merdiveni", Tagline = "Her patlama bir basamak", MaxWin = 5000, Volatility = 4, Lines = SlotGame.Lines3,
+                Symbols = new[] { "Güneş Maskesi", "Jaguar Maskesi", "Kartal Maskesi", "Yılan Maskesi", "Kurbağa Maskesi", "Balık Taşı", "Ay Taşı", "Soru Taşı", "Altın Mühür" },
+                Regular = 7, Wild = 7, Scatter = 8, Knob = new[] { .1426, .3583, .5441 },
+                Pays = new[] { new[] { 0, 125, 625, 6250 }, new[] { 0, 50, 250, 2500 }, new[] { 0, 40, 125, 1250 }, new[] { 0, 25, 50, 500 }, new[] { 0, 10, 25, 190 }, new[] { 0, 10, 20, 125 }, new[] { 0, 10, 15, 100 } }
+            },
+            59 => new JewelSlot
+            {
+                Name = "Mücevher Ustası", Tagline = "Beş sürpriz, bir çılgınlık", MaxWin = 10000, Volatility = 5, Tilt = .8, Knob = new[] { .0895, .1051, .2007 },
+                Symbols = new[] { "Kızıl Yakut", "Mor Ametist", "Mavi Safir", "Yeşil Zümrüt", "Turuncu Topaz", "Sarı Sitrin", "Pembe Kuvars", "Ustanın Yıldızı", "Altın Külçe" },
+                Regular = 7, Wild = 7, Scatter = 8, Scale = new[] { .8, .5, .35, .28, .22, .18, .15 }
+            },
+            60 => new RabbitSlot
+            {
+                Name = "Obur Tavşan", Tagline = "Havuç yedikçe büyür", MaxWin = 7500, Volatility = 4, Lines = SlotGame.Lines5,
+                Symbols = new[] { "Çiftlik Evi", "Traktör", "Korkuluk", "Süt Güğümü", "Mısır", "Kabak", "Domates", "Bezelye", "Turp", "Tavşan", "Ay Çiçeği", "Havuç" },
+                Regular = 9, Wild = 9, Scatter = 10, Special = 11, Knob = new[] { .4191, .03064, .04406 },
+                Pays = new[] { new[] { 0, 100, 400, 1500 }, new[] { 0, 80, 300, 1000 }, new[] { 0, 60, 200, 800 }, new[] { 0, 50, 150, 600 }, new[] { 0, 30, 90, 350 }, new[] { 0, 30, 90, 350 }, new[] { 0, 20, 70, 250 }, new[] { 0, 20, 60, 200 }, new[] { 0, 20, 60, 200 } }
+            },
+            61 => new TouchSlot
+            {
+                Name = "Altın Dokunuş", Tagline = "Dokunduğu yer altın olur", MaxWin = 5000, Volatility = 5, Lines = SlotGame.Lines3,
+                Symbols = new[] { "Kral", "Altın Taç", "Altın Kadeh", "Altın Lir", "Altın Üzüm", "As", "Papaz", "Kız", "Vale", "On", "Altın El", "Hazine Kapısı" },
+                Regular = 10, Wild = 10, Scatter = 11, Knob = new[] { .3069, .09815, .11128 },
+                Pays = new[] { new[] { 0, 150, 500, 2500 }, new[] { 0, 100, 350, 1500 }, new[] { 0, 80, 250, 1000 }, new[] { 0, 60, 200, 750 }, new[] { 0, 50, 150, 500 },
+                    new[] { 0, 25, 80, 300 }, new[] { 0, 25, 80, 300 }, new[] { 0, 20, 60, 250 }, new[] { 0, 20, 60, 200 }, new[] { 0, 20, 60, 200 } }
+            },
+            62 => new GiantSlot
+            {
+                Name = "Dev Meyveler", Tagline = "Meyve büyür, kazanç büyür", MaxWin = 5000, Volatility = 3, Lines = SlotGame.Lines5,
+                Symbols = new[] { "Yedi", "Karpuz", "Üzüm", "Çilek", "Portakal", "Limon", "Erik", "Kiraz", "Yıldız", "Çan" },
+                Regular = 8, Wild = 8, Scatter = 9, Knob = new[] { .3135, .3115, .4393 },
+                Pays = new[] { new[] { 0, 135, 540, 2025 }, new[] { 0, 80, 270, 1080 }, new[] { 0, 80, 270, 1080 }, new[] { 0, 55, 160, 675 }, new[] { 0, 40, 110, 405 }, new[] { 0, 40, 110, 405 }, new[] { 0, 25, 80, 270 }, new[] { 0, 25, 80, 270 } }
+            },
+            _ => new StickSlot
+            {
+                Name = "Yapışkan İkili", Tagline = "Eşleşen kalır, ötekiler döner", MaxWin = 10000, Volatility = 4, Lines = Take(SlotGame.Lines4, 10),
+                Symbols = new[] { "Sakız Makinesi", "Kırmızı Kasetçalar", "Paten", "Oyun Kolu", "Diskotek Topu", "Gazoz", "Hamburger", "Patates", "Dondurma", "Yapışkan El", "Balon Sakız" },
+                Regular = 9, Wild = 9, Scatter = 10, Knob = new[] { .2212, .5298, .8356 },
+                Pays = new[] { new[] { 0, 25, 100, 600 }, new[] { 0, 20, 80, 400 }, new[] { 0, 15, 60, 300 }, new[] { 0, 10, 50, 200 }, new[] { 0, 10, 30, 120 }, new[] { 0, 5, 20, 80 }, new[] { 0, 5, 20, 80 }, new[] { 0, 5, 15, 60 }, new[] { 0, 5, 15, 60 } }
             }
         };
 

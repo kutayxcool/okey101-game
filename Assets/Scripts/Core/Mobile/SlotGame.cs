@@ -18,7 +18,7 @@ namespace Okey.Core.Mobile
     public enum FrameMove { Flow, Respin, Nudge, Blast, Refill }
 
     /// <summary>Kareye gelirken ızgarada olan olay. Ekran bunları sırayla oynatır, sonra kareyi yerleştirir.</summary>
-    public enum ActKind { Turn, Reveal, Gather, Multiply, Expand, Boost, Duel, Wilds, Roll, Roam, Merge, Charge, Shoot, Clover, Open }
+    public enum ActKind { Turn, Reveal, Gather, Multiply, Expand, Boost, Duel, Wilds, Roll, Roam, Merge, Charge, Shoot, Clover, Open, Surprise, Munch, Touch }
 
     public sealed class SlotAct
     {
@@ -39,6 +39,7 @@ namespace Okey.Core.Mobile
         public int Factor = 1;             // bu karede geçerli genel çarpan
         public FrameMove Move;
         public int Meter;                  // karenin sonunda dolan sayaç (kitabın sayfaları)
+        public int Block = -1, Size;       // dev simgenin sol üst hücresi ve kenarı (tek parça çizilir)
         public readonly List<SlotAct> Acts = new List<SlotAct>();
 
         internal void Act(ActKind kind, int cell, int value, int[] cells = null, int extra = 0)
