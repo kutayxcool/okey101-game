@@ -61,7 +61,7 @@ namespace Okey.EditorTools
             }
             QualitySettings.SetQualityLevel(current, false);
             PlayerSettings.companyName = PlayerSettings.productName = "Okey 101 Kahvehane";
-            PlayerSettings.bundleVersion = "1.27.0";
+            PlayerSettings.bundleVersion = "1.28.0";
             PlayerSettings.runInBackground = true;
             AssignApplicationIcon();
             var settings = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0]);
@@ -331,7 +331,7 @@ namespace Okey.EditorTools
         [MenuItem("Okey/Windows Derle")]
         public static void BuildWindows()
         {
-            PlayerSettings.bundleVersion = "1.27.0";
+            PlayerSettings.bundleVersion = "1.28.0";
             ProjectSetup.FogVariants();
             AssetDatabase.SaveAssets();
             // Oyun açıkken de derlenebilsin: OKEY_BUILD_DIR verilirse çıktı oraya yazılır.
