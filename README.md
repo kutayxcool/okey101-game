@@ -1,6 +1,6 @@
-# Okey 101 Kahvehane
+# Kıraathane
 
-Aynı yerel ağdaki (LAN) arkadaşlarla oynanan, birinci şahıs kahvehane okey 101 simülatörü. 4 kişiden az oyuncu varsa boş koltuklara bot oturur.
+Aynı yerel ağdaki (LAN) veya internet üzerinden arkadaşlarla oynanan, birinci şahıs kahvehane oyunları simülatörü (Okey 101, Pişti, Dama, kart, zar, salon ve kumar masaları). 4 kişiden az oyuncu varsa boş koltuklara bot oturur.
 
 - **Kurallar, ağ yapısı, kontroller ve mimari:** [`docs/SPEC.md`](docs/SPEC.md). Bu belge ekibin ortak sözleşmesidir.
 - **Yapay zekâ ajanları (Gemini, Claude, Codex) için talimatlar:** [`GEMINI.md`](GEMINI.md) (ayrıca `AGENTS.md`, `CLAUDE.md` buraya yönlendirir).
@@ -23,7 +23,7 @@ git clone https://github.com/kutayxcool/okey101-game.git
 
 1. Unity Hub → **Add → Add project from disk** → klonlanan klasörü seçin, sürüm 6000.6.7f1.
 2. Proje açılınca menüden **Okey → Kurulum** çalıştırın. URP ayarlarını, malzemeleri, prefabları, karakterleri ve `Main` sahnesini üretir. Girdi ayarı değiştiyse Unity yeniden başlatmanızı ister.
-3. `Assets/Scenes/Main.unity` sahnesini açıp **Play**'e basın, ya da **Okey → Windows Derle** ile `Builds/Windows/Okey101.exe` üretin.
+3. `Assets/Scenes/Main.unity` sahnesini açıp **Play**'e basın, ya da **Okey → Windows Derle** ile `Builds/Windows/Kiraathane.exe` üretin.
 
 ## Oynamak
 

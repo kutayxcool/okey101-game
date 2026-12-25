@@ -223,7 +223,7 @@ namespace Okey.Game
             BuildPaperBase();
 
             // Başlık ve sağ üstte oyuncu adı.
-            var title = Write(canvasRect, "Okey 101", TextLeft, 352, 78, InkRed, FontStyle.Bold);
+            var title = Write(canvasRect, "Kıraathane", TextLeft, 352, 70, InkRed, FontStyle.Bold);
             title.rectTransform.localEulerAngles = new Vector3(0, 0, 1.2f);
             nameItem = AddItem(player, 300, 357, 36, Pencil, openProfile, true, 300f);
             float nw = Mathf.Min(290f, nameItem.Label.preferredWidth);

@@ -113,7 +113,7 @@ namespace Okey.Game.Updating
 
             string safeTag = SanitizeSegment(release.TagName);
             string safeName = SanitizeSegment(asset.Name);
-            string destPath = Path.Combine(Path.GetTempPath(), "Okey101_Update", safeTag, safeName);
+            string destPath = Path.Combine(Path.GetTempPath(), "Kiraathane_Update", safeTag, safeName);
 
             onProgress?.Invoke(0f, "İndirme başlatılıyor…");
             transport.DownloadFile(downloadUrl, headers, destPath,

@@ -94,7 +94,7 @@ namespace Okey.Game
 
             // Title & subtitle.
             MakeLabel(card, font, "K A H V E H A N E", 0, 84, 13, 480, new Color32(245, 196, 120, 255), FontStyle.Bold);
-            var title = MakeLabel(card, font, "Okey 101 & Pişti", 0, 48, 36, 480, new Color32(255, 244, 224, 255), FontStyle.Bold);
+            var title = MakeLabel(card, font, "Kıraathane", 0, 48, 36, 480, new Color32(255, 244, 224, 255), FontStyle.Bold);
             var shadow = title.gameObject.AddComponent<Shadow>();
             shadow.effectColor = new Color(0f, 0f, 0f, 0.55f);
             shadow.effectDistance = new Vector2(0f, -2f);

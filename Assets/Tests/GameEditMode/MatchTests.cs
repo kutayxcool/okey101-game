@@ -447,6 +447,20 @@ namespace Okey.Tests
         }
 
         [Test]
+        public void GencUsesDedicatedV4VoiceAndAll16FilesExist()
+        {
+            Assert.AreEqual(Voices.GencVoice, Voices.EmoteVoiceFor(Voices.GencAvatar));
+            for (int a = 0; a < Avatars.Count; a++)
+                if (a != Voices.GencAvatar)
+                    Assert.AreEqual(Voices.VoiceFor(a), Voices.EmoteVoiceFor(a));
+
+            string dir = System.IO.Path.Combine(UnityEngine.Application.dataPath, "Resources/Voices/v4");
+            for (int i = 0; i < 16; i++)
+                Assert.IsTrue(System.IO.File.Exists(System.IO.Path.Combine(dir, $"emote_{i:00}.wav")),
+                    $"Eksik ses dosyası: v4/emote_{i:00}.wav");
+        }
+
+        [Test]
         public void EmoteIndexIsValidatedAndRateLimited()
         {
             int before = output.events.Count(e => e == EventKind.Emote);
