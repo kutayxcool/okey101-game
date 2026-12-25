@@ -62,6 +62,7 @@ namespace Okey.Core.Career
         public CellData cell;                              // nezarethane geceleri
         public PoliceData police;                          // trafik cezaları ve kaçışlar
         public JobsData jobs;                              // paket servis, taksicilik ve balıkçılık
+        public EstateData estate;                          // evler ve satılık işyerleri
         public TitleData city;                             // şehir şampiyonası
         public RivalData rival;                            // mahalledeki rakip patron
         public TvData tv;                                  // televizyon: son kanal ve bilgi yarışması
@@ -359,9 +360,9 @@ namespace Okey.Core.Career
             EndRiskNight();
             CloseVenues(Data.day);
             if (InCell) slept = false; // koğuşun ranzası dinlendirmez
-            Data.place = (int)CareerPlace.Home; // nerede sabahlarsa sabahlasın evinde uyanır
+            Data.place = (int)HomePlace; // nerede sabahlarsa sabahlasın evinde uyanır
             Data.day++;
-            Data.minute = slept && Owns(CareerGoods.Bed) ? RestedMinute : WakeMinute;
+            Data.minute = slept && (Living != HomeKind.Flat || Owns(CareerGoods.Bed)) ? RestedMinute : WakeMinute;
             Note("Nakit");
             Data.money += DailyIncome;
             Note("Günlük para");
@@ -375,10 +376,11 @@ namespace Okey.Core.Career
             NeedsMorning();
             PoliceMorning();
             RidesMorning();
+            EstateMorning();
             Data.faced = null;
             Data.diceToday = Data.casinoToday = 0;
             AtCasino = false;
-            int fame = HomeFame + (Has(Skill.Known) ? KnownFame : 0);
+            int fame = HomeFame + Homes[(int)Living].Daily + (Has(Skill.Known) ? KnownFame : 0);
             AddFame(fame);
             if (Free || Data.day % 7 != 0 || Data.day == Data.graceDay)
             {
@@ -421,6 +423,7 @@ namespace Okey.Core.Career
             foreach (var v in Venues) worth += v.SeizeWorth;
             foreach (int id in Data.goods) worth += CareerGoods.SeizeValue(id);
             foreach (var i in Home.items) if (!HomePieces.Is(i.id)) worth += DecorShop.Resale(i.id);
+            worth += EstateWorth;
             if (worth < Data.owed) return taken;
             foreach (var v in Venues)
                 while (Data.owed > 0)
@@ -452,6 +455,15 @@ namespace Okey.Core.Career
                     bool covers = value >= Data.owed, bestCovers = best >= Data.owed;
                     if (pick < 0 || covers && (!bestCovers || value < best) || !covers && !bestCovers && value > best) pick = id;
                 }
+                // Eşya bitti: sıra işyerinde ve evde.
+                if (pick < 0)
+                {
+                    string lost = SeizeEstate();
+                    if (lost == null) break;
+                    fromVenues.Add(lost);
+                    PayDebt(Data.owed);
+                    continue;
+                }
                 Data.goods.Remove(pick);
                 taken.Add(pick);
                 Data.money += CareerGoods.SeizeValue(pick);
@@ -474,7 +486,7 @@ namespace Okey.Core.Career
         {
             get
             {
-                long total = Math.Min(Data.money, 100000000) / 100 + Data.fame * 5L + (CareerGoods.Worth(Data.goods) + HomeDecorWorth) / 50 + (VenueWorth + MarketWorth) / 100
+                long total = Math.Min(Data.money, 100000000) / 100 + Data.fame * 5L + (CareerGoods.Worth(Data.goods) + HomeDecorWorth) / 50 + (VenueWorth + MarketWorth + EstateWorth) / 100
                     + RegularsBeaten * 400L + WinRate * 20L + Data.paidWeeks * 500L + (OwnsAll ? 10000 : 0) - Data.loan / 100;
                 return (int)Math.Max(0, Math.Min(int.MaxValue, Hard ? total * 3 / 2 : total));
             }

@@ -178,6 +178,16 @@ namespace Okey.Game
             return gate * (Mathf.Sin(2 * Mathf.PI * 1240 * t) + .6f * Mathf.Sin(2 * Mathf.PI * 1870 * t)) * .32f * Mathf.Exp(-3.2f * hit);
         });
 
+        /// <summary>Şömine: odunun çıtırtısı ve alevin uğultusu.</summary>
+        internal static AudioClip Hearth => Make("Şömine", 3, (t, i) =>
+        {
+            dust = Mathf.Lerp(dust, (float)dice.NextDouble() * 2 - 1, .06f);
+            if (dice.NextDouble() < .0007) spark = .5f + .5f * (float)dice.NextDouble();
+            spark *= .988f;
+            return dust * .8f * (.8f + .2f * Mathf.Sin(2 * Mathf.PI * t / 1.5f)) + spark * ((float)dice.NextDouble() * 2 - 1) * .7f;
+        });
+        static float spark;
+
         internal static AudioSource Loop(GameObject at, AudioClip clip, float range)
         {
             var s = KiraathanePeople.Source(at, range);

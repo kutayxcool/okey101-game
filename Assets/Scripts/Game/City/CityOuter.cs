@@ -130,7 +130,8 @@ namespace Okey.Game
         static readonly (int side, float from, float to, string title, string line)[] Plots =
         {
             (-1, RichCity.StationFrom, RichCity.StationTo, null, null), (1, RichCity.ClinicFrom, RichCity.ClinicTo, null, null), (-1, RichCity.WorksFrom, RichCity.WorksTo, null, null),
-            (1, RichCity.CabsFrom, RichCity.CabsTo, null, null)
+            (1, RichCity.CabsFrom, RichCity.CabsTo, null, null), (-1, RichCity.EstateFrom, RichCity.EstateTo, null, null), (-1, RichCity.SmallFrom, RichCity.SmallTo, null, null),
+            (1, RichCity.GardenFrom, RichCity.GardenTo, null, null)
         };
 
         static void Houses2(Transform s, System.Random r)
@@ -171,9 +172,9 @@ namespace Okey.Game
                 void Fill(float a, float b) { if (b - a > 7) Row(Ex + side * 5.5f, side < 0 ? 90 : -90, a, b, Mathf.Max(1, Mathf.RoundToInt((b - a) / 12.6f))); }
             }
             Along(-1, Sz + 19.5f, FenerZ);
-            Along(1, Sz - 15.4f, Cz - 6);
-            Block(Ex + 5.5f, Ex + 15.5f, Cz - 6, Quay, 4, 0xd7b46f, north: true, west: true);
-            Row(Cz + 5.5f, 0, Ex + 15.5f, Ex + 83, 6, 9);
+            Along(1, Sz - 15.4f, RichCity.VillaFrom);
+            // Köşe villanındır; rıhtımın kalanı arkasından başlar.
+            Row(Cz + 5.5f, 0, Ex + 37, Ex + 83, 4, 9);
             // Batı ucu: köprü ayağının iki yanında evler, yolun sonunda bir apartman. Buraya girilmez.
             foreach (var (line, yaw) in new[] { (Cz - 5.55f, 0f), (Cz + 5.35f, 180f) })
             {
@@ -294,9 +295,9 @@ namespace Okey.Game
             for (float z = Sz + 22; z < Cz - 12; z += 18.5f)
             {
                 // Benzinliğin ve sanayinin ağzı açık kalır.
-                if (z is not (> RichCity.StationFrom and < RichCity.StationTo or > RichCity.WorksFrom and < RichCity.WorksTo)) Tree(s, W(Ex - 4.4f, Walk, z), r);
+                if (z is not (> RichCity.StationFrom and < RichCity.StationTo or > RichCity.WorksFrom and < RichCity.WorksTo or > RichCity.SmallFrom and < RichCity.SmallTo or > RichCity.EstateFrom and < RichCity.EstateTo)) Tree(s, W(Ex - 4.4f, Walk, z), r);
                 // Doğudaki lambaların arasına düşer; durağın ağzı açık kalır.
-                if (z + 13 is not (> RichCity.CabsFrom and < RichCity.CabsTo)) Tree(s, W(Ex + 4.4f, Walk, z + 13), r);
+                if (z + 13 is not (> RichCity.CabsFrom and < RichCity.CabsTo or > RichCity.GardenFrom and < RichCity.GardenTo or > RichCity.VillaFrom)) Tree(s, W(Ex + 4.4f, Walk, z + 13), r);
             }
             foreach (float x in new[] { 3f, 16f }) Tree(s, W(x, Walk, Sz - 5.0f), r);
             // Köprünün altındaki yamaç.

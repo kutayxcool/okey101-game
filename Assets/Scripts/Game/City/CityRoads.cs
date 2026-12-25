@@ -41,6 +41,8 @@ namespace Okey.Game
             CityGallery.Build(root, s, lamps, runner);
             CityHarbour.Build(root, s, lamps, runner);
             CityTaxi.Build(root, s, lamps, runner);
+            CityEstate.Build(root, s, lamps, runner);
+            CityHomes.Build(root, s, lamps, runner);
             foreach (var lamp in lamps.GetComponentsInChildren<Light>()) lamp.Only(lamp.cullingMask & ~(1 << Apartman.Inside));
 
             StreetBuilder.SetLayer(s, StreetBuilder.Outside);

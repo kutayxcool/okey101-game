@@ -122,14 +122,18 @@ namespace Okey.Game
     internal sealed class SlideDoor : MonoBehaviour
     {
         internal Transform Left, Right;
+        internal float Half = .775f, Travel = 1.42f, Front = .14f; // kanadın orta yeri, kayma boyu, duvarın önüne çıkışı
+        internal Vector2 Reach = new(2, 2.4f);                      // açıldığı uzaklık: yana ve öne
+        internal bool Wheels;                                       // araçla gelene de açılır
         float open, goal, hold;
         AudioSource sound;
 
         void Update()
         {
             if (HouseHud.Frozen || CareerMode.AtTable || !HouseMode.Walker) return;
-            var p = transform.InverseTransformPoint(HouseMode.Walker.transform.position);
-            bool near = Mathf.Abs(p.x) < 2 && Mathf.Abs(p.z) < 2.4f && Mathf.Abs(p.y) < 1.6f;
+            var who = Wheels && CityRides.Riding != null ? CityRides.Current.Machine.Root : HouseMode.Walker.transform;
+            var p = transform.InverseTransformPoint(who.position);
+            bool near = Mathf.Abs(p.x) < Reach.x && Mathf.Abs(p.z) < Reach.y && Mathf.Abs(p.y) < 1.6f;
             if (near)
             {
                 hold = 1.1f;
@@ -142,10 +146,10 @@ namespace Okey.Game
             }
             else if ((hold -= Time.deltaTime) <= 0) goal = 0;
             open = Mathf.MoveTowards(open, goal, Time.deltaTime * 2.4f);
-            float slide = Mathf.SmoothStep(0, 1, open) * 1.42f;
+            float slide = Mathf.SmoothStep(0, 1, open) * Travel;
             // Açılan kanat duvarın içine değil önüne kayar.
-            Left.localPosition = new Vector3(-.775f - slide, 0, .14f);
-            Right.localPosition = new Vector3(.775f + slide, 0, .14f);
+            Left.localPosition = new Vector3(-Half - slide, 0, Front);
+            Right.localPosition = new Vector3(Half + slide, 0, Front);
         }
     }
 }

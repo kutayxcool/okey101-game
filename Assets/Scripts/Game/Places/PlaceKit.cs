@@ -30,7 +30,7 @@ namespace Okey.Game
         internal static Material Dark => Finish(0x2c1a10, .4f);
 
         static Material planks, siding, cini, velvet, wcTile, marble, steel;
-        static float Hash(int x, int y) => Mathf.Repeat(Mathf.Sin(x * 127.1f + y * 311.7f) * 43758.5453f, 1);
+        internal static float Hash(int x, int y) => Mathf.Repeat(Mathf.Sin(x * 127.1f + y * 311.7f) * 43758.5453f, 1);
 
         /// <summary>Geniş, yıpranmış döşeme tahtası; tahtalar doku X'i boyunca uzanır, bir doku 16 sıra tahtadır.</summary>
         internal static Material Planks => planks ? planks : planks = StreetKit.Lit(StreetKit.Tex(1024, (x, y) =>

@@ -115,6 +115,7 @@ namespace Okey.Game
         internal static void Sleep()
         {
             if (!runner) return;
+            runner.Settle();
             // Ortak mahallede yatağa girilir; herkes yatınca sabah olur.
             if (TownLife.On) { if (!runner.Busy) TownLife.Current.Bed(!TownLife.Current.InBed); }
             else runner.Night(true);
@@ -229,7 +230,8 @@ namespace Okey.Game
             Venues.Init(this);
             SportHall.AddTables(this);
             places.Join();
-            if (S.Place != CareerPlace.Home) places.Enter(S.Place); // kayıt başka semtte kalmış
+            if (S.Living != HomeKind.Flat && S.Place == S.HomePlace) WakeHome(); // satın aldığı evde uyanır
+            else if (S.Place != CareerPlace.Home) places.Enter(S.Place); // kayıt başka semtte kalmış
             sky.Snap(S.Data.minute);
             Refresh();
             if (!S.Running) ui.CareerEndPanel();
@@ -462,14 +464,41 @@ namespace Okey.Game
             }
         }
 
-        /// <summary>H tuşu: bulunulan yerden doğruca eve. Mahalledeyken bedava; başka semtten durağa inmeden otobüs (gece taksi) parası kesilir, araba varsa yol bedava.</summary>
+        /// <summary>Oturulan evin içinde mi: eski daire ya da satın alınan ev.</summary>
+        internal static bool AtHome
+        {
+            get
+            {
+                var s = CareerMode.State;
+                if (s.Place != s.HomePlace || Visiting) return false;
+                return s.Living == HomeKind.Flat ? InFlat : CityHomes.Inside(s.Living, HouseMode.Root.InverseTransformPoint(HouseMode.Walker.transform.position));
+            }
+        }
+
+        // Oyuncu oturduğu evin yatağının başında ayağa kalkar.
+        void WakeHome()
+        {
+            if (S.Living == HomeKind.Flat) { places.Enter(CareerPlace.Home, true); return; }
+            var (at, yaw) = CityHomes.Bed(S.Living);
+            places.WakeAt(S.HomePlace, at, yaw);
+        }
+
+        /// <summary>Yattığı ev artık evidir: H tuşu oraya götürür, sabah orada uyanır.</summary>
+        internal void Settle()
+        {
+            if (Visiting) return;
+            var kind = CityHomes.At(HouseMode.Root.InverseTransformPoint(HouseMode.Walker.transform.position));
+            if ((kind != HomeKind.Flat || S.Place == CareerPlace.Home && InFlat) && S.MoveTo(kind)) CareerMode.Save();
+        }
+
+        /// <summary>H tuşu: bulunulan yerden doğruca eve. Evin semtindeyken bedava; başka semtten durağa inmeden otobüs (gece taksi) parası kesilir, araba varsa yol bedava.</summary>
         internal void GoHome()
         {
             if (Busy || Table >= 0 || !S.Running || AtWork || HouseHud.Paused && !Phone.IsOpen || DecorEditor.Current) return;
-            if (S.Place == CareerPlace.Home && InFlat && !Visiting) { ui.Toast("Zaten evdesin."); return; }
+            if (AtHome) { ui.Toast("Zaten evdesin."); return; }
             if (S.InCell) { ui.Toast("Kapı kilitli. Nöbetçiye seslen ya da sabahı bekle."); return; }
             Phone.Close(true);
-            StartCoroutine(S.Place == CareerPlace.Home ? Walk() : Ride(CareerPlace.Home, false, true));
+            StartCoroutine(S.Place == S.HomePlace ? Walk() : Ride(S.HomePlace, false, true));
 
             IEnumerator Walk()
             {
@@ -478,7 +507,7 @@ namespace Okey.Game
                 HouseInteraction.Instance?.Stand();
                 yield return ui.CareerFade(1, .6f, "Eve yürüyorsun…");
                 if (Visiting) TownLife.Current.VisitOver();
-                places.Enter(CareerPlace.Home, true);
+                WakeHome();
                 for (int i = 0; i < 4; i++) yield return null;
                 yield return ui.CareerFade(0, .6f);
                 busy = false;
@@ -498,7 +527,7 @@ namespace Okey.Game
             int fare = cab ? S.CabPrice : S.RideFare;
             if (cab ? S.Cab(to) : S.Ride(to))
             {
-                places.Enter(to, indoors);
+                if (indoors) WakeHome(); else places.Enter(to);
                 CareerMode.Save();
                 sky.Snap(S.Data.minute);
                 Refresh();
@@ -1118,7 +1147,7 @@ namespace Okey.Game
             int cost = S.Recover(t);
             if (Visiting) TownLife.Current.VisitOver();
             if (t == Trouble.Faint) places.WakeAt(CareerPlace.Fener, CityHospital.Bed.at, CityHospital.Bed.yaw);
-            else places.Enter(CareerPlace.Home, true);
+            else WakeHome();
             CareerMode.Save();
             sky.Snap(S.Data.minute);
             Refresh();
@@ -1169,7 +1198,7 @@ namespace Okey.Game
             int price = S.BailPrice;
             if (!S.CanBail(out var why)) { ui.Toast(why); return; }
             S.PayBail();
-            StartCoroutine(Moved(CareerPlace.Home, "Evrak imzalandı.\nEve dönüyorsun…", $"{Interface.Cash(price)} kefaletle çıktın. Saat {S.Clock}."));
+            StartCoroutine(Moved(S.HomePlace, "Evrak imzalandı.\nEve dönüyorsun…", $"{Interface.Cash(price)} kefaletle çıktın. Saat {S.Clock}."));
         }
 
         // Ekran karanlıkken yer değişir.
@@ -1180,7 +1209,7 @@ namespace Okey.Game
             HouseInteraction.Instance?.Stand();
             yield return ui.CareerFade(1, .7f, dark);
             yield return new WaitForSecondsRealtime(1.6f);
-            places.Enter(to, to == CareerPlace.Home);
+            if (to == S.HomePlace) WakeHome(); else places.Enter(to);
             CareerMode.Save();
             sky.Snap(S.Data.minute);
             Refresh();
@@ -1202,10 +1231,10 @@ namespace Okey.Game
             CareerMode.Save();
             sky.Apply(S.Data.minute);
             Refresh();
-            if (places.Current != CareerPlace.Home)
+            if (places.Current != S.HomePlace || S.Living != HomeKind.Flat && !AtHome)
             {
                 HouseInteraction.Instance?.Stand();
-                places.Enter(CareerPlace.Home, true);
+                WakeHome();
                 Home.Refresh(true);
                 sky.Snap(S.Data.minute);
             }

@@ -87,7 +87,7 @@ namespace Okey.Core.Career
         public int LoanTerm => LoanDays + (Has(Skill.GoBetween) ? 2 : 0);
         public int BusPrice => Has(Skill.Local) ? 0 : BusFare;
         public int NightTaxi => Has(Skill.Local) ? TaxiFare / 2 : TaxiFare;
-        public int CabPrice => Has(Skill.Local) ? CabFare / 2 : CabFare;
+        public int CabPrice => FirmOf(FirmKind.Cabs) != null ? 0 : Has(Skill.Local) ? CabFare / 2 : CabFare;
         public int FinePercent => Has(Skill.Nimble) ? RaidFine / 2 : RaidFine;
         /// <summary>Baskında kaçmak için verilen sürenin çarpanı.</summary>
         public float EscapeFactor => (Has(Skill.Nimble) ? 1.4f : 1) * (Cell.tip ? CellTipFactor / 100f : 1);

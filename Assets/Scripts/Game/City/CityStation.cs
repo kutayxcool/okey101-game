@@ -260,7 +260,7 @@ namespace Okey.Game
             var hit = Root(live, "Pompa", at + P(0, .85f, 0)).gameObject.AddComponent<BoxCollider>();
             hit.size = P(1.2f, 1.7f, .62f);
             var act = hit.gameObject.AddComponent<HouseInteractable>();
-            act.DynamicPrompt = () => Near(n) is { } d ? $"{CareerState.RideModels[d.model].Name} deposunu doldur  ·  {Interface.Cash(CareerState.FillPrice(d))}" : "";
+            act.DynamicPrompt = () => Near(n) is { } d ? $"{CareerState.RideModels[d.model].Name} deposunu doldur  ·  {(S.Litre == 0 ? "bedava" : Interface.Cash(CareerState.FillPrice(d)))}" : "";
             act.Blocked = () => filling != null ? "Depo doluyor" : !S.Rides.Exists(o => CareerState.RideModels[o.model].Petrol) ? "Benzin litresi " + Interface.Cash(CareerState.LitrePrice) : Near(n) is not { } d ? "Aracını pompanın yanına çek" : CareerState.FillPrice(d) == 0 ? "Deposu dolu" : S.Money <= 0 ? "Yakıt parası yok" : null;
             act.Use = () => { if (Near(n) is { } d) Begin(d, n); };
         }
@@ -573,14 +573,14 @@ namespace Okey.Game
             if (best < 0) return null;
             int cost = CareerState.FillPrice(d);
             if (cost == 0 || S.Money <= 0) return null;
-            return ($"Depoyu doldur  {Interface.Cash(cost)}", () => Begin(d, best));
+            return (S.Litre == 0 ? "Depoyu doldur, istasyon senin" : $"Depoyu doldur  {Interface.Cash(cost)}", () => Begin(d, best));
         }
 
         void Begin(RideData d, int n)
         {
             if (filling != null || CareerState.FillPrice(d) == 0 || S.Money <= 0) return;
             (filling, pump, poured) = (d, n, 0);
-            want = Mathf.Min(CareerState.Missing(d), S.Money / (float)CareerState.LitrePrice);
+            want = S.Litre == 0 ? CareerState.Missing(d) : Mathf.Min(CareerState.Missing(d), S.Money / (float)S.Litre);
             rate = want / Mathf.Clamp(want * .6f, 1.6f, 6.5f);
             var p = Local(d.x, d.z);
             side = p.y > pumps[n].y ? 0 : 1;
@@ -637,7 +637,7 @@ namespace Okey.Game
             // Araç satıldı ya da kariyer bitti.
             if (!S.Rides.Contains(filling)) { filling = null; if (hose) Destroy(hose.gameObject); flow.Stop(); return; }
             poured = Mathf.Min(want, poured + rate * Time.deltaTime);
-            for (int f = 0; f < 2; f++) Show(pump, f, poured, poured * CareerState.LitrePrice);
+            for (int f = 0; f < 2; f++) Show(pump, f, poured, poured * S.Litre);
             if (poured >= want) Fill(false);
         }
     }

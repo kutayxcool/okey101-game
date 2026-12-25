@@ -288,7 +288,7 @@ namespace Okey.Game
             bool lucky = Random.value < .5f, late = clock < 0;
             var (fare, tip) = ride.Settle(late, lucky);
             fare = S.JobPay(JobKind.Taxi, fare);
-            if (OnLoan) fare = Mathf.RoundToInt(fare * (1 - CareerState.CabCut) / 5) * 5; // durağın payı; bahşiş şoförün
+            if (OnLoan) fare = Mathf.RoundToInt(fare * (1 - S.CabShare) / 5) * 5; // durağın payı; bahşiş şoförün
             string rank = S.EarnJob(JobKind.Taxi, fare + tip);
             Trips++;
             Made += fare + tip;

@@ -329,7 +329,7 @@ namespace Okey.Core.Career
             Data.money -= cost;
             Note(t == Trouble.Faint ? "Acil servis" : "Sızınca eksilen");
             Spent(180);
-            Data.place = (int)(t == Trouble.Faint ? CareerPlace.Fener : CareerPlace.Home); // bayılan hastanede uyanır
+            Data.place = (int)(t == Trouble.Faint ? CareerPlace.Fener : HomePlace); // bayılan hastanede uyanır
             n.day = Data.day;
             n.minute = Data.minute;
             n.empty = 0;

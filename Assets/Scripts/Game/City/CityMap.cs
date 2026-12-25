@@ -133,10 +133,13 @@ namespace Okey.Game
                 Row(20.5f, 29.5f, -85, 23, 7, false);
                 Row(RichCity.WestEnd + 1 + k, home - 15.6f, cz - 14.6f, cz - 5.6f, 5, true);
                 Row(x2 - 15.5f, x2 - 5.5f, so + 5.5f, -98, 4, false);
-                Row(x2 - 15.5f, x2 - 5.5f, -70, -20, 4, false);
-                Row(x2 - 15.5f, x2 - 5.5f, 6, cz - 71.4f, 2, false);
+                Row(x2 - 15.5f, x2 - 5.5f, -70, RichCity.SmallFrom, 1, false);
+                Row(x2 - 15.5f, x2 - 5.5f, RichCity.SmallTo, -20, 2, false);
+                Row(x2 - 15.5f, x2 - 5.5f, 6, RichCity.EstateFrom, 1, false);
                 Row(x2 + 5.5f, x2 + 15.5f, so - 15, -44, 9, false);
-                Row(x2 + 5.5f, x2 + 15.5f, -8, cz + 9, 9, false);
+                Row(x2 + 5.5f, x2 + 15.5f, -8, RichCity.CabsFrom, 2, false);
+                Row(x2 + 5.5f, x2 + 15.5f, RichCity.CabsTo, RichCity.GardenFrom, 1, false);
+                Row(x2 + 5.5f, x2 + 15.5f, RichCity.GardenTo, RichCity.VillaFrom, 1, false);
                 Row(home + 15.4f, RichCity.RichX - 9 + k, so + 5.5f, so + 15.5f, 3, true);
                 Row(RichCity.RichX + 49.5f + k, x2 - 15.5f, so + 5.5f, so + 15.5f, 2, true);
                 Row(home + 3.5f, RichCity.GalleryFrom + k, so - 15.4f, so - 6.4f, 9, true);
@@ -163,6 +166,21 @@ namespace Okey.Game
                 Fill(x2 + 13.5f, x2 + 18.2f, RichCity.CabsFrom + .8f, RichCity.CabsTo - .8f, 0xe0a81c);
                 Fill(x2 + 14.2f, x2 + 17.5f, RichCity.CabsFrom + 1.5f, RichCity.CabsTo - 1.5f, 0x2a2c30);
                 foreach (float z in new[] { -.3f, -6.2f }) Fill(x2 + 8.4f, x2 + 12.6f, (RichCity.CabsFrom + RichCity.CabsTo) / 2 + z - 1, (RichCity.CabsFrom + RichCity.CabsTo) / 2 + z + 1, 0xf0b41c);
+                // Emlak ofisi, bahçeli iki ev ve havuzlu villa.
+                float ez = (RichCity.EstateFrom + RichCity.EstateTo) / 2;
+                Fill(x2 - 17.5f, x2 - 5.5f, RichCity.EstateFrom, RichCity.EstateTo, 0xb8b0a0);
+                Fill(x2 - 16.9f, x2 - 7.1f, ez - 6.6f, ez + 6.6f, 0x1f6a50);
+                Fill(x2 - 19.5f, x2 - 5.5f, RichCity.SmallFrom, RichCity.SmallTo, 0x7fa055);
+                Fill(x2 - 18.5f, x2 - 10.1f, -55.6f, -44.6f, 0xbf5a38);
+                Fill(x2 + 5.5f, x2 + 25.5f, RichCity.GardenFrom, RichCity.GardenTo, 0x72a756);
+                Fill(x2 + 11.4f, x2 + 23.1f, 44.6f, 59.6f, 0xbf5736);
+                Fill(x2 + 11.9f, x2 + 18.1f, 60.2f, 65.7f, 0x6a5040);
+                Fill(x2 + 5.5f, x2 + 35.5f, RichCity.VillaFrom, RichCity.VillaTo, 0x75a852);
+                Fill(x2 + 5.5f, x2 + 15.5f, RichCity.VillaFrom, 99, 0xb8b0a0);
+                Fill(x2 + 15.5f, x2 + 29.5f, 76.4f, 99, 0xf6f2e8);
+                Fill(x2 + 17.1f, x2 + 27.4f, 80, 96, 0xdcd4c4);
+                Fill(x2 + 17.5f, x2 + 27.5f, 101.4f, 107, 0x39afbe);
+                Dot(x2 + 10.5f, 91, 3.8f, 0x8ec0d0);
                 // Balıkçı limanı: rıhtım, kollu iskele ve üç taka.
                 float lx = RichCity.HarbourX + k, lz = cz + 9;
                 Fill(lx - 13.5f, lx + 13.5f, lz, lz + 9, 0xb8b0a0);

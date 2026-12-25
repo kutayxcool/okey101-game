@@ -41,7 +41,7 @@ namespace Okey.Game
                     y -= 58;
                 }
                 foreach (var c in cars) Row($"{CareerState.RideModels[c.model].Name} ile çalış, kazancın hepsi senin", c);
-                Row($"Durağın taksisiyle çalış, ücretin %{Mathf.RoundToInt(CareerState.CabCut * 100)}'i durağın", null);
+                Row(s.CabShare == 0 ? "Durağın taksisiyle çalış, durak senin: pay kesilmez" : $"Durağın taksisiyle çalış, ücretin %{Mathf.RoundToInt(s.CabShare * 100)}'i durağın", null);
                 CareerLine(p, "Yolcu teklifini 1 ile al, 2 ile geç. Sorularına 1, 2, 3 ile cevap ver.", y + 4, 16, 560, NotebookInk, FontStyle.Normal);
             }
             Action(p, "Kapat", 37 - top, CloseCareerPage, x: 14, w: 180, bg: Crimson, h: 40, fontSize: 17);

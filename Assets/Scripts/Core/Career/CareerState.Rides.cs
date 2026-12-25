@@ -66,10 +66,10 @@ namespace Okey.Core.Career
         {
             var m = RideModels[model];
             why = RideOf(model) != null ? $"{m.Name} zaten senin."
-                : Data.money < m.Price ? $"{m.Name} için {m.Price - Data.money} daha lazım." : null;
+                : Data.money < RidePrice(model) ? $"{m.Name} için {RidePrice(model) - Data.money} daha lazım." : null;
             if (why != null || !Running) return false;
             Note("Nakit");
-            Data.money -= m.Price;
+            Data.money -= RidePrice(model);
             Note("Araç");
             // Galeriden sıfır araba çıkar; ikinci el biraz yorgundur.
             Rides.Add(new RideData { model = model, x = x, z = z, yaw = yaw, wear = m.Lux ? 0 : 12, burnt = m.Range == 0 ? 0 : m.Lux ? 5 : 35 });

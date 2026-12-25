@@ -75,7 +75,7 @@ namespace Okey.Core.Career
             Data.money -= BailPrice;
             Data.lost += BailPrice;
             Note("Kefalet");
-            Data.place = (int)CareerPlace.Home;
+            Data.place = (int)HomePlace;
             if (!InTown) Data.minute = Math.Min(DayEnd - 5, Data.minute + 40);
             return true;
         }

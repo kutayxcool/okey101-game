@@ -7732,3 +7732,131 @@ Kalan süre	Time left
 [E] Paketi al: {0}	[E] Pick up: {0}
 Misina	Line
 İşi al	Take the job
+Araba yıkama	Car wash
+Arıza	Breakdown repair
+Avlusunda dört araçlık yer	Room for four vehicles in the courtyard
+Bahçeli Ev	Garden House
+Boğaz Villası	Bosphorus Villa
+Küçük Ev	Little House
+Eski daire	Old flat
+Emlak Ofisi	Estate Agency
+Emlak ofisi	Estate Agency
+RichCity Emlak	RichCity Estates
+Cam salon, döner tablalar, espresso. Hafta sonu müşterisi cüzdanıyla gelir.	Glass showroom, turntables, espresso. Weekend customers come with their wallets.
+Davet akşam verilir: 18.00'den sonra.	Parties are held in the evening: after 18:00.
+Davet villada verilir.	Parties are held at the villa.
+Davet {0} tutar.	The party costs {0}.
+Deneme sürüşü pisti	Test drive track
+Dolapta her gün bedava bir öğün	One free meal a day in the fridge
+Döner tablanın motoru yandı	The turntable motor burnt out
+Dört pompa, bir market, yirmi dört saat açık. Fener Yolu'ndan geçen buraya uğrar.	Four pumps, a shop, open around the clock. Everyone on Lighthouse Road stops here.
+Ev satışı	House sale
+Fener Yolu'nda tek katlı, erik ağaçlı. Sahibi köye dönüyor, eşyası da kalıyor.	Single storey on Lighthouse Road, with a plum tree. The owner is moving back to the village, the furniture stays.
+Galerici Selin	Selin at the showroom
+Galerideki arabalar sana %15 indirimli	15% off showroom cars for you
+Garajında üç araçlık yer	Room for three vehicles in the garage
+Gümrükte bekleyen arabalar gecikti	The cars held at customs are late
+Haftada bir davet: +15 ün	A party once a week: +15 fame
+Her sabah +1 ün	+1 fame every morning
+Her sabah +2 ün	+2 fame every morning
+Her sabah +4 ün	+4 fame every morning
+Kapının önünde bir araçlık yer	Parking for one vehicle at the door
+Kendi depon bedava dolar	You fill your own tank for free
+Komşular daha geçen davetin yorgunu. {0} gün sonra.	The neighbours are still tired from the last party. In {0} days.
+Markete fırın	Bakery in the shop
+Marketin dolabı bozuldu, içecekler ısındı	The shop fridge broke, the drinks went warm
+On iki plaka, bir çardak, hiç susmayan bir telsiz. Yağmurlu günde kasa dolup taşar.	Twelve plates, a pergola and a radio that never shuts up. On rainy days the till overflows.
+Patron, {0} kasası doldu: {1}. Gel al, fazlasını koyacak yer yok.	Boss, the {0} till is full: {1}. Come and get it, there's no room for more.
+Patron, {0}. {1} verirsen bugün hallederim, yoksa üç gün yarım çalışırız.	Boss, {0}. Give me {1} and I'll sort it today, otherwise we run at half speed for three days.
+Pompacı Sefa	Sefa the pump attendant
+Sabah 07.00'de dinlenmiş kalkarsın	You wake up rested at 07:00
+Sahil Yolu'nun ucunda, havuzu denize bakar. Piyanosu bile akortlu.	At the end of Coast Road, the pool faces the sea. Even the piano is in tune.
+Taksi sana bedava, mesaide durak payı kesilmez	Cabs are free for you, no stand cut on your shifts
+Telefonla çağrı merkezi	Phone call centre
+Telsiz bozuldu, şoförler birbirini bulamıyor	The radio is down, the drivers can't find each other
+Verandalı, şömineli, bahçesinde hamak. Komşular daha taşınmadan börek getirmiş.	A veranda, a fireplace, a hammock in the garden. The neighbours brought pastries before the move.
+Villada davet	Party at the villa
+Yurt dışından siparişler	Orders from abroad
+Üç taksi aynı gün sanayiye çekildi	Three cabs went to the garage on the same day
+Üç yeni plaka	Three new plates
+Üçüncü kat, akan musluk, sağlam komşular. Her şey burada başladı.	Third floor, a dripping tap, solid neighbours. It all started here.
+İki pompa su kaçırıyor, kapandı	Two pumps are leaking and closed
+İşyeri satışı	Business sale
+{0} kasası	{0} till
+Arızayı gidert  ·  {0}	Get it repaired  ·  {0}
+Defterlere bak	Look at the books
+Kasayı al  ·  {0}	Take the till  ·  {0}
+Perihan Hanım	Mrs Perihan
+Perihan Hanım'la konuş	Talk to Mrs Perihan
+Tamir parası çıkışmıyor.	You can't cover the repair.
+Usta çağrıldı, arıza giderildi. Yarın kasa tam dolar.	The repairman came and fixed it. Tomorrow the till fills up properly.
+{0} kasasından {1} aldın.	You took {1} from the {0} till.
+Bugün yıkandın	You've already showered today
+Buz gibi su iyi geldi, uykun açıldı.	The ice-cold water did you good, you're wide awake.
+Dolap yarın yeniden dolar	The fridge fills up again tomorrow
+Dolapta ne varsa yedin. Karnın doydu, susuzluğun geçti.	You ate whatever was in the fridge. You're full and no longer thirsty.
+Dolaptan bir şeyler ye	Eat something from the fridge
+Duş al	Take a shower
+Hamağa uzan	Lie in the hammock
+Otur, ateşi seyret	Sit and watch the fire
+Satılık. {0} için Emlak Ofisi'ne uğra	For sale. Visit the Estate Agency about the {0}
+Şezlonga uzan	Lie on the sun lounger
+Depoyu doldur, istasyon senin	Fill the tank, the station is yours
+Arızayı gidert  {0}	Get it repaired  {0}
+Bundan büyüğü yok	It can't grow any bigger
+Burada oturuyorsun	You live here
+Buraya taşın	Move in here
+Devren işyerleri	Businesses
+Dün {0}  ·  günde {1}	Yesterday {0}  ·  {1} a day
+Günde yaklaşık {0}	About {0} a day
+Hayırlı olsun! {0} artık senin. H tuşu seni oraya götürür, sabahları orada uyanırsın.	Congratulations! The {0} is yours. H takes you there and you wake up there in the morning.
+Kasada {0}	{0} in the till
+Kasadan {0} geldi.	{0} came from the till.
+Kasayı getirt  (%10 komisyon)	Have it sent  (10% fee)
+Müdürü: {0}	Manager: {0}
+Satılık evler	Houses for sale
+Satın al  {0}	Buy  {0}
+Usta yola çıktı, arıza bugün biter.	The repairman is on the way, it'll be fixed today.
+{0} artık evin.	The {0} is your home now.
+{0} artık senin. Kasa {1}'in yanında, her sabah dolar.	The {0} is yours. The till is next to {1} and fills up every morning.
+{0} hazır. Günlük kazanç arttı.	{0} is ready. Daily income went up.
+“Eviniz hayırlı olsun. Büyüğüne bakmak ister misiniz?”	“Enjoy your home. Would you like to see a bigger one?”
+“Kapıları açık bıraktım, git gez. Beğenirsen anahtar bende.”	“I left the doors open, go and look around. If you like it, I have the keys.”
+“Müdürü de, ustası da kalıyor. Sen kasayı topla yeter.”	“The manager and the staff are staying. You just collect the till.”
+Durağın taksisiyle çalış, durak senin: pay kesilmez	Drive the stand's cab, the stand is yours: no cut
+Evin burası	This is your home
+Havuzlu, piyanolu, kapısı demir	Pool, piano and iron gates
+Hep açık   ·   anahtarlar Perihan Hanım'da	Always open   ·   Mrs Perihan has the keys
+Perihan Hanım: evler ve devren işyerleri	Mrs Perihan: houses and businesses
+Satılık   ·   {0}	For sale   ·   {0}
+Senin, boş duruyor	Yours, standing empty
+Tek katlı, erik ağaçlı, bir araçlık	Single storey, plum tree, one parking spot
+Şömineli, hamaklı, üç araçlık	Fireplace, hammock, three parking spots
+Arıza giderildi.	Repaired.
+Benim	Mine
+Bugünkü yemeği yedin	You've had today's meal
+Daha işyerin yok. Devren satılıklar İşyerleri sayfasında; anahtarı Perihan Hanım verir.	You have no business yet. See the Businesses page; Mrs Perihan hands over the keys.
+Dolapta bugünün yemeği duruyor	Today's meal is waiting in the fridge
+Dün {0} kazandı	Made {0} yesterday
+Emlak	Estates
+Evler	Houses
+Getirt (%10)	Send it (10%)
+Kasa dolu, fazlası işlemiyor	The till is full, the rest is lost
+Mal varlığın: {0}	Your property: {0}
+Perihan Hanım ofiste, anahtarlar onda.	Mrs Perihan is at the office, she has the keys.
+Ofise git	To the office
+Oturduğun ev	Your home
+Tamir {0}	Repair {0}
+Taşın	Move in
+Yarın sabah ilk hesabı kapatır	Closes its first accounts tomorrow morning
+Üçüncü kat, hiç kira istemez	Third floor, never asks for rent
+İşyerleri	Businesses
+Havuz başında davet ver  ·  {0}	Throw a pool party  ·  {0}
+Konuklar geliyor. Komşular pencereden bakıyor: +{0} ün.	The guests are arriving. The neighbours are at their windows: +{0} fame.
+Konuklar terasta	The guests are on the terrace
+Konuklar teşekkür edip dağıldı.	The guests said thank you and left.
+Piyano akortlu. Villayı alan çalar	The piano is in tune. Whoever buys the villa plays it
+Piyanoda Für Elise'yi çal	Play Für Elise on the piano
+Piyanoda Türk Marşı'nı çal	Play the Turkish March on the piano
+Çalmayı bırak	Stop playing
+bedava	free

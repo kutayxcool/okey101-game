@@ -215,10 +215,14 @@ namespace Okey.Game
             return true;
         }
 
-        /// <summary>Evin önündeki kaldırım kenarında, kapıya en yakın boş yer.</summary>
+        /// <summary>Oturulan evin araçlık yeri; doluysa ya da eski dairedeyse sokağın kaldırım kenarında, kapıya en yakın boş yer.</summary>
         internal static (float x, float z, float yaw) Curb(RideData d)
         {
-            IEnumerable<(float, float, float)> Places() { for (float z = CareerState.RideModels[d.model].Car ? 6.4f : 4.4f; z < 60; z += .5f) yield return (-11.75f, z, 180); }
+            IEnumerable<(float, float, float)> Places()
+            {
+                foreach (var p in CityHomes.Parking(CareerMode.State.Living)) yield return p;
+                for (float z = CareerState.RideModels[d.model].Car ? 6.4f : 4.4f; z < 60; z += .5f) yield return (-11.75f, z, 180);
+            }
             return Spot(d.model, d, Places());
         }
 
@@ -498,7 +502,7 @@ namespace Okey.Game
         }
 
         // Araçla girilmeyen yer: binaların içi ve şehrin dışı.
-        bool Shut(Vector3 local) => runner.Sky.Home.Zone(local + Vector3.up) != SkyZone.Outside || runner.Places.Scene.Sky.Zone(local + Vector3.up) != SkyZone.Outside || CityStation.Indoors(local) || CityWorks.Indoors(local) || CityHospital.Indoors(local) || CityGallery.Indoors(local) || local.y < Apartman.StreetY - 1.2f;
+        bool Shut(Vector3 local) => runner.Sky.Home.Zone(local + Vector3.up) != SkyZone.Outside || runner.Places.Scene.Sky.Zone(local + Vector3.up) != SkyZone.Outside || CityStation.Indoors(local) || CityHomes.Indoors(local) || CityEstate.Indoors(local) || CityWorks.Indoors(local) || CityHospital.Indoors(local) || CityGallery.Indoors(local) || local.y < Apartman.StreetY - 1.2f;
 
         // Tekerler, lambalar, binenin duruşu, sayaç ve taşınan gövde: her araçta aynı.
         void Rolled(float dt, float metres, float gas, bool hand)

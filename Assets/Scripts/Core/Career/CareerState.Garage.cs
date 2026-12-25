@@ -24,6 +24,12 @@ namespace Okey.Core.Career
         /// <summary>Depoyu doldurur; para yetmezse yettiği kadar. most: tabanca erken bırakılırsa akan litre. Dönen: alınan litre ve ödenen.</summary>
         public (float litres, int paid) Refuel(RideData r, float most = float.MaxValue)
         {
+            if (Running && Litre == 0 && r.burnt >= 1)
+            {
+                float own = Math.Min(most, Missing(r));
+                r.burnt = own >= Missing(r) ? 0 : Math.Max(0, r.burnt - own / RideModels[r.model].Tank * 100);
+                return (own, 0);
+            }
             int full = r.burnt < 1 ? 0 : (int)Math.Ceiling(Math.Min(most, Missing(r)) * LitrePrice);
             if (!Running || full <= 0 || Data.money <= 0) return (0, 0);
             int pay = (int)Math.Min(full, Data.money);

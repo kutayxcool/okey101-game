@@ -311,18 +311,20 @@ namespace Okey.Game
 
         // ---------- Harita ----------
 
-        static readonly string[] cityNotes = { "Üçüncü kat. Uyku, dolap, televizyon", "Sekiz top, üç bant ve dart", "Okey, pişti, batak, tavla ve zar", "İkinci el motor, bisiklet ve araba", "Ulu çınar, şadırvan ve kahvehaneler", "Boğaz kıyısında satranç, dama ve müdavimler", "Kapıda takım elbise aranır", "Kordon, fener kulesi ve burundaki saray", "Depo doldurma, market, hava ve su", "Tamir, boya, plaka, neon ve garaj", "Muayene, eczane, bayılanların uyandığı yer", "Sıfır kilometre lüks arabalar", "İskelede olta, Hacer'de taze balık", "Sarı taksiyle mesai, yolcu taşı" };
+        static readonly string[] cityNotes = { "Üçüncü kat. Uyku, dolap, televizyon", "Sekiz top, üç bant ve dart", "Okey, pişti, batak, tavla ve zar", "İkinci el motor, bisiklet ve araba", "Ulu çınar, şadırvan ve kahvehaneler", "Boğaz kıyısında satranç, dama ve müdavimler", "Kapıda takım elbise aranır", "Kordon, fener kulesi ve burundaki saray", "Depo doldurma, market, hava ve su", "Tamir, boya, plaka, neon ve garaj", "Muayene, eczane, bayılanların uyandığı yer", "Sıfır kilometre lüks arabalar", "İskelede olta, Hacer'de taze balık", "Sarı taksiyle mesai, yolcu taşı", "Perihan Hanım: evler ve devren işyerleri", "Tek katlı, erik ağaçlı, bir araçlık", "Şömineli, hamaklı, üç araçlık", "Havuzlu, piyanolu, kapısı demir" };
 
         // Yerin altındaki durum satırı: açık mı, satılık mı.
         (string text, bool good) CityState(int pick)
         {
             string Own(VenueKind kind, string sale) => S.VenueOf(kind) is { } own ? $"{own.Name} burada" : sale;
             (string, bool) Hours(CareerVenue v) { bool open = S.IsOpen(v); return ((open ? "Şimdi açık" : "Şimdi kapalı") + "   ·   " + CareerState.HoursOf(v), open); }
+            (string, bool) House(HomeKind k) => (S.Living == k ? "Evin burası" : S.OwnsHome(k) ? "Senin, boş duruyor" : $"Satılık   ·   {ScreenKit.Cash(CareerState.Homes[(int)k].Price)}", true);
             return pick switch
             {
+                14 => ("Hep açık   ·   anahtarlar Perihan Hanım'da", true), 15 => House(HomeKind.Small), 16 => House(HomeKind.Garden), 17 => House(HomeKind.Villa),
                 0 => ("Kapın hep açık", true), 1 => Hours(CareerVenue.Salon), 2 => Hours(CareerVenue.Cicek), 5 => Hours(CareerVenue.Beylerbeyi), 6 => Hours(CareerVenue.RiskRich),
                 4 => (Own(VenueKind.Kahvehane, "Satılık bir kahvehane var"), true), 7 => (Own(VenueKind.Kumarhane, "Terk edilmiş bir saray satılık"), true),
-                8 => ($"24 saat açık   ·   litresi {ScreenKit.Cash(CareerState.LitrePrice)}", true), 9 => ("Hep açık   ·   garaj bedava", true), 11 => ("Hep açık   ·   anahtar teslim", true), 10 => ($"Hep açık   ·   muayene {ScreenKit.Cash(CareerState.ExamFee)}", true), 12 => ("Hep açık   ·   balık günün her saati vurur", true), 13 => ("Gece gündüz   ·   araban yoksa taksi durağın", true), _ => ("Kapısı hep açık", true)
+                8 => ($"24 saat açık   ·   litresi {ScreenKit.Cash(S.Litre)}", true), 9 => ("Hep açık   ·   garaj bedava", true), 11 => ("Hep açık   ·   anahtar teslim", true), 10 => ($"Hep açık   ·   muayene {ScreenKit.Cash(CareerState.ExamFee)}", true), 12 => ("Hep açık   ·   balık günün her saati vurur", true), 13 => ("Gece gündüz   ·   araban yoksa taksi durağın", true), _ => ("Kapısı hep açık", true)
             };
         }
 
@@ -351,25 +353,29 @@ namespace Okey.Game
             var pins = new List<(int n, string name, Vector2 at, string hue)>();
             for (int i = 0; i < RichCity.Spots.Length; i++) pins.Add((i, RichCity.Spots[i].Name, Px(RichCity.Spots[i].X, RichCity.Spots[i].Z), RichCity.Spots[i].Color.ToString("X6")));
             for (int i = 0; i < S.Rides.Count; i++) if (S.Rides[i] != CityRides.Riding) pins.Add((100 + i, CareerState.RideModels[S.Rides[i].model].Name, Px(S.Rides[i].x, S.Rides[i].z), "3A3F48"));
-            // Adlar birbirinin ve iğnelerin üstüne binmesin: her ad, çevresindeki en boş yere yazılır. Seçilen önce yer kapar.
-            const float TagW = 140, TagH = 25;
+            // Adlar birbirinin ve iğnelerin üstüne binmesin: her ad, çevresindeki boş yere yazılır; seçilen ve oturulan ev önce yer
+            // kapar. Yer kalmayan yalnız iğnesiyle durur, dokununca adı aşağıda okunur.
+            const float TagH = 25;
+            int lived = (int)CareerState.Homes[(int)S.Living].Spot;
             Rect Around(Vector2 c, float w, float h) => new(c.x - w / 2, c.y - h / 2, w, h);
             static float Clash(Rect a, Rect b) => Mathf.Max(0, Mathf.Min(a.xMax, b.xMax) - Mathf.Max(a.xMin, b.xMin)) * Mathf.Max(0, Mathf.Min(a.yMax, b.yMax) - Mathf.Max(a.yMin, b.yMin));
             var taken = new List<Rect> { Around(new Vector2(-W / 2 + 40, mapH / 2 - 82), 56, 56), new(-W / 2, mapH / 2 - 44, W, 60) };
             foreach (var pin in pins) taken.Add(Around(pin.at, 26, 26));
-            pins.Sort((a, b) => (b.n == pick).CompareTo(a.n == pick) is var first && first != 0 ? first : a.n.CompareTo(b.n));
+            int Rank(int n) => n == pick ? -2 : n == lived ? -1 : n;
+            pins.Sort((a, b) => Rank(a.n).CompareTo(Rank(b.n)));
             foreach (var pin in pins)
             {
-                float gap = pin.n == pick ? 5 : 0, best = float.MaxValue;
+                float gap = pin.n == pick ? 5 : 0, best = float.MaxValue, TagW = 20 + 8.2f * Okey.Core.Lang.T(pin.name).Length, side = TagW / 2 + 18, half = TagW * .32f;
                 Vector2 spot = default;
                 int rank = 0;
-                foreach (var d in new Vector2[] { new(88 + gap, 0), new(-88 - gap, 0), new(0, 28 + gap), new(0, -28 - gap), new(60, 28 + gap), new(-60, 28 + gap), new(60, -28 - gap), new(-60, -28 - gap), new(0, 56), new(0, -56) })
+                foreach (var d in new Vector2[] { new(side + gap, 0), new(-side - gap, 0), new(0, 28 + gap), new(0, -28 - gap), new(half, 28 + gap), new(-half, 28 + gap), new(half, -28 - gap), new(-half, -28 - gap) })
                 {
                     var r = Around(pin.at + d, TagW, TagH);
-                    float cost = rank++ * 6 + 8 * (TagW * TagH - Clash(r, new Rect(-W / 2 + 4, -mapH / 2 + 18, W - 8, mapH - 22)));
+                    float cost = rank++ * 2 + 8 * (TagW * TagH - Clash(r, new Rect(-W / 2 + 4, -mapH / 2 + 18, W - 8, mapH - 22)));
                     foreach (var t in taken) cost += Clash(r, t);
                     if (cost < best) (best, spot) = (cost, pin.at + d);
                 }
+                if (best > 50 && pin.n != pick) continue;
                 taken.Add(Around(spot, TagW, TagH));
                 var tag = ScreenKit.Plate(map.transform, spot.x, spot.y, TagW, TagH, new Color(.04f, .06f, .12f, .82f), 12);
                 ScreenKit.Txt(tag.transform, pin.name, 0, 0, TagW - 8, 24, 15, Color.white, heavy: true);

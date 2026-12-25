@@ -426,6 +426,7 @@ namespace Okey.Game
             Grid("i_mekan", "Mekânlarım", VenuesApp, alarm ? -1 : 0);
             Grid("i_ev", "Evim", HomeApp);
             Grid("i_isler", "İşler", () => JobsApp());
+            Grid("i_emlak", "Emlak", () => EstateApp(), EstateNews ? -1 : 0);
             Grid("i_borsa", "Borsa", MarketApp);
             Grid("i_rakip", "Rakipler", RivalsApp, RivalNews ? -1 : 0);
             var dock = Glass(p, 0, -H / 2 + 76, W - 28, 116, null);

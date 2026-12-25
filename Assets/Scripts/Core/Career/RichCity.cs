@@ -37,6 +37,9 @@ namespace Okey.Core.Career
         public const float StationFrom = -20, StationTo = 6, WorksFrom = -98, WorksTo = -70; // Fener Yolu'nun batısındaki benzinlik ve sanayi, z
         public const float ClinicFrom = -44, ClinicTo = -8;                             // doğusundaki hastane
         public const float CabsFrom = 14, CabsTo = 32;                                  // hastanenin kuzeyindeki taksi durağı
+        public const float EstateFrom = 14, EstateTo = 28;                              // durağın karşısındaki emlak ofisi
+        public const float SmallFrom = -60, SmallTo = -44, GardenFrom = 44, GardenTo = 66; // Fener Yolu'ndaki satılık evler
+        public const float VillaFrom = Coast + 9 - 34, VillaTo = Coast + 9;             // Sahil Yolu'nun ucundaki villa; kuzeyi denizdir
         public const float HarbourX = -8, HarbourHalf = 14;                             // evin sokağının ucundaki balıkçı limanı
         public const float GalleryFrom = RichX + 56, GalleryTo = GalleryFrom + 28;      // Altın Cadde'nin güneyindeki araba galerisi, x
 
@@ -55,7 +58,7 @@ namespace Okey.Core.Career
             new(11, 12, 0, "Fener Burnu")
         };
 
-        public enum Place { Home, Salon, Cicek, Dealer, Square, Beylerbeyi, Rich, Fener, Station, Works, Clinic, Gallery, Harbour, Cabs }
+        public enum Place { Home, Salon, Cicek, Dealer, Square, Beylerbeyi, Rich, Fener, Station, Works, Clinic, Gallery, Harbour, Cabs, Estate, Small, Garden, Villa }
 
         /// <summary>Yol tarifi istenebilen yerler: kapılarının önündeki nokta.</summary>
         public static readonly Spot[] Spots =
@@ -74,6 +77,10 @@ namespace Okey.Core.Career
             new("Altın Galeri", (GalleryFrom + GalleryTo) / 2, South - 5.4f, 0xB8763A, CareerPlace.RiskRich, false),
             new("Balıkçı Limanı", HarbourX + 3.9f, Coast + 6, 0x2E6FA8, CareerPlace.Home, false),
             new("Taksi Durağı", East + 7, (CabsFrom + CabsTo) / 2 - 3, 0xE0A81C, CareerPlace.Fener, false),
+            new("Emlak Ofisi", East - 7, (EstateFrom + EstateTo) / 2, 0x1F6A50, CareerPlace.Fener, false),
+            new("Küçük Ev", East - 7, (SmallFrom + SmallTo) / 2, 0xD8A860, CareerPlace.Fener, false),
+            new("Bahçeli Ev", East + 7, (GardenFrom + GardenTo) / 2, 0x6A9A4A, CareerPlace.Fener, false),
+            new("Boğaz Villası", East + 7, (VillaFrom + VillaTo) / 2, 0x4A9AC8, CareerPlace.Fener, false),
         };
 
         /// <summary>Bütün semtler aynı şehirdedir: aralarında yürünür, ekran kararmaz. Yalnız nezarethane ayrı durur.</summary>
