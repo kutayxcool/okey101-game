@@ -7363,3 +7363,44 @@ Atölyeye al	Into the workshop
 Gövde	Body
 Benzin litresi {0}	Petrol is {0} a litre
 Sanayi Sitesi	Workshop Yard
+Hastane	Hospital
+Danışmaya sor	Ask the front desk
+Danışma: “Yüzün solgun. Doktor Bey sağdaki odada, geç bekletmesin.”	Front desk: “You look pale. The doctor is in the room on the right, go straight in.”
+Danışma: “Geçmiş olsun. Doktor sağda, eczane solda, yatan hastalar arkada.”	Front desk: “Get well soon. Doctor on the right, pharmacy on the left, ward at the back.”
+Doktor Nihal'a muayene ol	Let Doctor Nihal examine you
+Eczaneden al	Buy from the pharmacy
+Şehir Eczanesi	City Pharmacy
+Geçmiş olsun, aldığın doğruca çantana girer.	Get well soon, whatever you buy goes straight into your bag.
+Doktor Nihal: “Serumu taktık, turp gibisin.” Muayene {0}.	Doctor Nihal: “We gave you a drip, you're fit as a fiddle.” Exam {0}.
+Doktor Nihal: “Sapasağlamsın. Boşuna para verme.”	Doctor Nihal: “You're perfectly healthy. Don't waste your money.”
+Doktor Nihal: “Muayene {0} dolar. Paran olunca gel.”	Doctor Nihal: “An exam is {0} dollars. Come back when you have it.”
+Muayene	Medical exam
+Polis çevirmesi: kenara çek ve dur.	Police checkpoint: pull over and stop.
+Radar: {0} km/sa, sınır {1}. Kenara çek ve dur.	Radar: {0} km/h, limit {1}. Pull over and stop.
+İzini kaybettirdin. Plakana {0} ceza yazıldı, sabah kesilir.	You lost them. {0} was written to your plate, due in the morning.
+Polis çevirmesi	Police checkpoint
+Alkolmetre: {0} promil	Breath test: {0} per mille
+“Temiz. Kaskın da başında, aferin. İyi yolculuklar.”	“All clear. Helmet on too, well done. Safe travels.”
+Sağ ol memur bey	Thank you, officer
+Alkollü araç kullanma	Riding drunk
+Hız cezası	Speeding ticket
+“Ayakta zor duruyorsun. Bu gece misafirimizsin.”	“You can barely stand. You're our guest tonight.”
+“Bu hâlde motora binilmez. Motorun sanayiye çekilecek.”	“You can't ride like this. Your bike goes to the workshop yard.”
+Radar: {0} km/sa  ·  sınır {1}	Radar: {0} km/h  ·  limit {1}
+“Ağır ol, kahve kaçmıyor. Ehliyet, ruhsat, bir de imza.”	“Slow down, the coffee isn't going anywhere. Licence, papers and a signature.”
+Ceza  {0}	Fine  {0}
+Cebindeki yetmezse kalanı plakana yazılır, sabah kesilir.	What your pocket can't cover goes on your plate, due in the morning.
+Öde  {0}	Pay  {0}
+Rica et  (%{0})	Plead  ({0}%)
+“Hadi bu seferlik yarısını yazdım. Bir daha görmeyeyim.”	“Fine, I'll write half this once. Don't let me see you again.”
+“Bir de pazarlık mı yapıyorsun? Üstüne yazdım.”	“Haggling with me? I've added some on top.”
+{0} ödedin, kalan {1} plakana yazıldı.	You paid {0}, the other {1} went on your plate.
+{0} ceza ödedin.	You paid a {0} fine.
+Motorun sanayiye çekildi. Ayılınca garajdan alırsın.	Your bike was towed to the workshop yard. Collect it from the garage when you sober up.
+Trafik cezası	Traffic fine
+Muayene, eczane, bayılanların uyandığı yer	Exams, pharmacy, where the faint wake up
+Hep açık   ·   muayene {0}	Always open   ·   exam {0}
+Şehir Hastanesi'ndesin, saat {0}. Serum {1} tuttu. Bir şeyler ye.	You're at the City Hospital, it's {0}. The drip cost {1}. Eat something.
+Yağmur {0} gibi başlayıp {1} sularında dinecek. Yollar kaygan, motorcular dikkat.	Rain starts around {0} and stops around {1}. Roads are slippery, riders beware.
+Sis {0} sularında dağılacak. Sahil Yolu'nda göz gözü görmüyor.	The fog lifts around {0}. You can't see a thing on the Coast Road.
+bulutlu	cloudy

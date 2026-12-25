@@ -8,7 +8,7 @@ namespace Okey.Game
     /// </summary>
     internal sealed class SkyDome : MonoBehaviour
     {
-        static readonly int Horizon = Shader.PropertyToID("_Ufuk"), Zenith = Shader.PropertyToID("_Tepe"), Cloud = Shader.PropertyToID("_BulutRengi"), Night = Shader.PropertyToID("_Gece");
+        static readonly int Horizon = Shader.PropertyToID("_Ufuk"), Zenith = Shader.PropertyToID("_Tepe"), Cloud = Shader.PropertyToID("_BulutRengi"), Night = Shader.PropertyToID("_Gece"), Gap = Shader.PropertyToID("_Kapali");
         static Texture2D clouds;
 
         Camera eye;
@@ -35,7 +35,7 @@ namespace Okey.Game
         }
 
         /// <summary>day: 0 gece, 1 öğle. shut: kapalı yerde (bodrum, kumarhane) gök çizilmez.</summary>
-        internal void Paint(Color sky, Color light, float day, bool shut)
+        internal void Paint(Color sky, Color light, float day, bool shut, float cover = 0)
         {
             if (body.enabled == shut) body.enabled = !shut;
             if (shut) return;
@@ -43,7 +43,8 @@ namespace Okey.Game
             look.SetColor(Horizon, sky);
             look.SetColor(Zenith, new Color(sky.r * .56f, sky.g * .77f, sky.b * 1.12f));
             look.SetColor(Cloud, Color.Lerp(sky * 1.7f, light * .98f, Mathf.Clamp01(day * 1.3f)));
-            look.SetFloat(Night, 1 - Mathf.Clamp01((sky.grayscale - .05f) / .13f));
+            look.SetFloat(Night, (1 - Mathf.Clamp01((sky.grayscale - .05f) / .13f)) * (1 - cover));
+            look.SetFloat(Gap, Mathf.Lerp(.52f, .06f, cover));
         }
 
         void OnEnable() => RenderPipelineManager.beginCameraRendering += Follow;

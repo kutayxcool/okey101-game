@@ -46,6 +46,7 @@ namespace Okey.EditorTools
             urp.FindProperty("m_SupportsLightLayers").boolValue = true;
             urp.ApplyModifiedPropertiesWithoutUndo();
             LightLayers();
+            FogVariants();
             pipeline.msaaSampleCount = 4;
             pipeline.shadowDistance = 12;
             pipeline.additionalLightsShadowmapResolution = 1024;
@@ -115,6 +116,19 @@ namespace Okey.EditorTools
             data.SetDirty();
             EditorUtility.SetDirty(data);
             return data;
+        }
+
+        /// <summary>
+        /// Sahne sissiz kaydedildiği için derleme sis kodunu ayıklıyordu; kariyerin doğrusal sisi elle tutulur. Üstel sis tutulmaz:
+        /// kahvehane masaları sissiz ayarlandı.
+        /// </summary>
+        internal static void FogVariants()
+        {
+            var graphics = new SerializedObject(GraphicsSettings.GetGraphicsSettings());
+            graphics.FindProperty("m_FogStripping").intValue = 1;
+            graphics.FindProperty("m_FogKeepLinear").boolValue = true;
+            graphics.FindProperty("m_FogKeepExp").boolValue = graphics.FindProperty("m_FogKeepExp2").boolValue = false;
+            graphics.ApplyModifiedPropertiesWithoutUndo();
         }
 
         /// <summary>Lambaların kime çalışacağını ayıran çizim katmanları; sırası LightMask ile aynıdır.</summary>
@@ -318,6 +332,7 @@ namespace Okey.EditorTools
         public static void BuildWindows()
         {
             PlayerSettings.bundleVersion = "1.27.0";
+            ProjectSetup.FogVariants();
             AssetDatabase.SaveAssets();
             // Oyun açıkken de derlenebilsin: OKEY_BUILD_DIR verilirse çıktı oraya yazılır.
             string dir = System.Environment.GetEnvironmentVariable("OKEY_BUILD_DIR");

@@ -60,6 +60,7 @@ namespace Okey.Core.Career
         public StoryData story;                            // Cemal Dayı'nın hikâyesi
         public NeighbourData door;                         // komşular
         public CellData cell;                              // nezarethane geceleri
+        public PoliceData police;                          // trafik cezaları ve kaçışlar
         public TitleData city;                             // şehir şampiyonası
         public RivalData rival;                            // mahalledeki rakip patron
         public TvData tv;                                  // televizyon: son kanal ve bilgi yarışması
@@ -371,6 +372,7 @@ namespace Okey.Core.Career
             RivalMorning();
             OpenMorning();
             NeedsMorning();
+            PoliceMorning();
             Data.faced = null;
             Data.diceToday = Data.casinoToday = 0;
             AtCasino = false;

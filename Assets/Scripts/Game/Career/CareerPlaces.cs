@@ -228,6 +228,15 @@ namespace Okey.Game
             scene.Entered?.Invoke();
         }
 
+        /// <summary>Bağlı semtlerden birinde, verilen yerde gözünü açar.</summary>
+        internal void WakeAt(CareerPlace place, Vector3 at, float yaw)
+        {
+            Enter(place, true);
+            HouseMode.Walker.TeleportView(at + Vector3.up * 1.62f, new Vector3(6, yaw, 0));
+            Physics.SyncTransforms();
+            Stream(true);
+        }
+
         // Evin parçaları kökün doğrudan çocuklarıdır; oyuncu dışında açık olanlar gizlenir ve dönüşte açılır.
         void HideHome()
         {

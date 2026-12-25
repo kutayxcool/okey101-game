@@ -52,11 +52,15 @@ namespace Okey.Game
 
         static float Hash(int x, int y) => Mathf.Repeat(Mathf.Sin(x * 127.1f + y * 311.7f) * 43758.5453f, 1);
 
+        /// <summary>Açık havadaki zeminler: yağmurda ıslanıp parlayan malzemeler.</summary>
+        internal static readonly System.Collections.Generic.List<Material> Grounds = new();
+        internal static Material Open(Material m) { Grounds.RemoveAll(g => !g); Grounds.Add(m); return m; }
+
         internal static void Materials()
         {
             if (Asphalt) return;
             // Asfalt: çatlaklı, yamalı, yer yer aşınmış.
-            Asphalt = Lit(Tex(256, (x, y) =>
+            Asphalt = Open(Lit(Tex(256, (x, y) =>
             {
                 float u = x / 256f, v = y / 256f;
                 float g = .2f + .05f * Mathf.PerlinNoise(9 * u, 9 * v) + .06f * Hash(x, y);
@@ -64,9 +68,9 @@ namespace Okey.Game
                 float crack = Mathf.Abs(Mathf.PerlinNoise(4 * u + 11, 4 * v + 7) - .5f);
                 if (crack < .008f) g *= .45f;
                 return new Color(g, g, g * 1.04f);
-            }), .2f);
+            }), .2f));
             // Kaldırım: kilit parke taşı.
-            Pavers = Lit(Tex(256, (x, y) =>
+            Pavers = Open(Lit(Tex(256, (x, y) =>
             {
                 int row = y / 32, col = (x + (row % 2) * 32) / 64;
                 bool joint = y % 32 < 2 || (x + (row % 2) * 32) % 64 < 2;
@@ -75,7 +79,7 @@ namespace Okey.Game
                 c *= .82f + .18f * Mathf.PerlinNoise(x * .05f, y * .05f);
                 if (Mathf.PerlinNoise(x * .02f + 4, y * .02f) > .72f) c *= .78f;
                 return joint ? c * .45f : c;
-            }));
+            })));
             Dirt = Lit(Tex(256, (x, y) =>
             {
                 float u = x / 256f, v = y / 256f;

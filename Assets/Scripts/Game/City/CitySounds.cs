@@ -132,5 +132,29 @@ namespace Okey.Game
             while (g < 3 && a > gears[g + 1]) g++;
             return Mathf.Lerp(g == 0 ? .12f : .42f, 1, Mathf.InverseLerp(gears[g], gears[g + 1], a)) * (gas ? 1 : .82f);
         }
+
+        /// <summary>Polis sireni: iki sesin arasında kayan tiz ses.</summary>
+        internal static AudioClip Siren => Make("Siren", 2, (t, i) =>
+        {
+            // Frekans düzgün iner çıkar; faz toplanır ki döngüde çıt sesi olmasın.
+            float f = 880 + 330 * Mathf.Sin(2 * Mathf.PI * t / 2);
+            wail = i == 0 ? 0 : wail + 2 * Mathf.PI * f / Rate;
+            return Mathf.Sin(wail) * .42f + Mathf.Sin(wail * 2) * .16f + Mathf.Sin(wail * 3) * .07f;
+        });
+        static float wail;
+
+        static float near1, near2, far1;
+        /// <summary>Yağmur: uğultu ve yakına düşen damlalar.</summary>
+        internal static AudioClip Shower => Make("Yağmur", 3, (t, i) =>
+        {
+            float raw = (float)dice.NextDouble() * 2 - 1;
+            near1 = Mathf.Lerp(near1, raw, .55f);
+            near2 = Mathf.Lerp(near2, near1, .30f);
+            far1 = Mathf.Lerp(far1, raw, .03f);
+            float drop = dice.NextDouble() < .0011 ? raw * .9f : 0;
+            // Döngünün iki ucu birbirine karışır.
+            float seam = Mathf.Clamp01(Mathf.Min(t, 3 - t) * 30);
+            return ((near1 - near2) * .55f + far1 * 1.4f + drop) * (.85f + .15f * seam);
+        });
     }
 }

@@ -129,7 +129,7 @@ namespace Okey.Game
         // Boş bırakılan arsalar: buralara RichCity'nin yeni yerleri gelecek. (yolun yanı, baştan, sona, başlık, alt yazı)
         static readonly (int side, float from, float to, string title, string line)[] Plots =
         {
-            (-1, RichCity.StationFrom, RichCity.StationTo, null, null), (1, -44, -8, "ŞEHİR HASTANESİ", "Yakında hizmetinizde"), (-1, RichCity.WorksFrom, RichCity.WorksTo, null, null)
+            (-1, RichCity.StationFrom, RichCity.StationTo, null, null), (1, RichCity.ClinicFrom, RichCity.ClinicTo, null, null), (-1, RichCity.WorksFrom, RichCity.WorksTo, null, null)
         };
 
         static void Houses2(Transform s, System.Random r)

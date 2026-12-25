@@ -76,14 +76,14 @@ namespace Okey.Game
             return r <= .14f && v > .06f ? gold * .92f : ivory;
         }), .34f);
 
-        static Material Plaza => plazaStone ? plazaStone : plazaStone = Lit(Tex(512, (x, y) =>
+        static Material Plaza => plazaStone ? plazaStone : plazaStone = Open(Lit(Tex(512, (x, y) =>
         {
             int cx = x / 128, cy = y / 128;
             float edge = Mathf.Min(Mathf.Min(x % 128, 127 - x % 128), Mathf.Min(y % 128, 127 - y % 128));
             var c = (cx + cy) % 2 == 0 ? new Color(.56f, .53f, .49f) : new Color(.30f, .29f, .30f);
             c *= .84f + .18f * Mathf.PerlinNoise(x * .045f + cx * 7, y * .045f + cy * 3) + .05f * Hash(x, y);
             return edge < 1.5f ? c * .5f : c;
-        }), .42f);
+        }), .42f));
 
         static float Hash(int x, int y) => Mathf.Repeat(Mathf.Sin(x * 127.1f + y * 311.7f) * 43758.5453f, 1);
 

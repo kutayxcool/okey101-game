@@ -311,7 +311,7 @@ namespace Okey.Game
 
         // ---------- Harita ----------
 
-        static readonly string[] cityNotes = { "Üçüncü kat. Uyku, dolap, televizyon", "Sekiz top, üç bant ve dart", "Okey, pişti, batak, tavla ve zar", "İkinci el motor, tamir ve yedek parça", "Ulu çınar, şadırvan ve kahvehaneler", "Boğaz kıyısında satranç, dama ve müdavimler", "Kapıda takım elbise aranır", "Kordon, fener kulesi ve burundaki saray", "Depo doldurma, market, hava ve su", "Tamir, boya, plaka, neon ve garaj" };
+        static readonly string[] cityNotes = { "Üçüncü kat. Uyku, dolap, televizyon", "Sekiz top, üç bant ve dart", "Okey, pişti, batak, tavla ve zar", "İkinci el motor, tamir ve yedek parça", "Ulu çınar, şadırvan ve kahvehaneler", "Boğaz kıyısında satranç, dama ve müdavimler", "Kapıda takım elbise aranır", "Kordon, fener kulesi ve burundaki saray", "Depo doldurma, market, hava ve su", "Tamir, boya, plaka, neon ve garaj", "Muayene, eczane, bayılanların uyandığı yer" };
 
         // Yerin altındaki durum satırı: açık mı, satılık mı.
         (string text, bool good) CityState(int pick)
@@ -322,7 +322,7 @@ namespace Okey.Game
             {
                 0 => ("Kapın hep açık", true), 1 => Hours(CareerVenue.Salon), 2 => Hours(CareerVenue.Cicek), 5 => Hours(CareerVenue.Beylerbeyi), 6 => Hours(CareerVenue.RiskRich),
                 4 => (Own(VenueKind.Kahvehane, "Satılık bir kahvehane var"), true), 7 => (Own(VenueKind.Kumarhane, "Terk edilmiş bir saray satılık"), true),
-                8 => ($"24 saat açık   ·   litresi {ScreenKit.Cash(CareerState.LitrePrice)}", true), 9 => ("Hep açık   ·   garaj bedava", true), _ => ("Kapısı hep açık", true)
+                8 => ($"24 saat açık   ·   litresi {ScreenKit.Cash(CareerState.LitrePrice)}", true), 9 => ("Hep açık   ·   garaj bedava", true), 10 => ($"Hep açık   ·   muayene {ScreenKit.Cash(CareerState.ExamFee)}", true), _ => ("Kapısı hep açık", true)
             };
         }
 
@@ -503,8 +503,16 @@ namespace Okey.Game
             else yield return ("Kumarhane", "C8941A", $"Risk - Rich'in kulesinde {ScreenKit.Cash(s.JackpotNow)}", "Büyük ikramiye her gece büyüyor. Kapıda takım elbise aranıyor; içeriden çıkanların yüzü her zaman gülmüyor.", "w7");
             // Hava
             int warm = 9 + pick.Next(17);
-            string[] sky = { "açık", "parçalı bulutlu", "yağmurlu", "rüzgârlı", "sisli" };
-            yield return ("Hava", "1A8ACA", $"Bugün {warm} derece ve {sky[pick.Next(sky.Length)]}", $"Gece {warm - 5 - pick.Next(4)} dereceye düşecek. Annelerin sözü dinlensin, üst giyilsin.", null);
+            var (from, to) = CitySkies.Span(d);
+            static string Hour(float minute) => $"{(int)(minute / 60) % 24:00}.{(int)(minute % 60) / 10 * 10:00}";
+            var (sky, tip) = CitySkies.Of(d) switch
+            {
+                CitySkies.Kind.Rain => ("yağmurlu", $"Yağmur {Hour(from)} gibi başlayıp {Hour(to)} sularında dinecek. Yollar kaygan, motorcular dikkat."),
+                CitySkies.Kind.Fog => ("sisli", $"Sis {Hour(to)} sularında dağılacak. Sahil Yolu'nda göz gözü görmüyor."),
+                CitySkies.Kind.Cloudy => ("bulutlu", $"Gece {warm - 5 - pick.Next(4)} dereceye düşecek. Annelerin sözü dinlensin, üst giyilsin."),
+                _ => ("açık", $"Gece {warm - 5 - pick.Next(4)} dereceye düşecek. Annelerin sözü dinlensin, üst giyilsin.")
+            };
+            yield return ("Hava", "1A8ACA", $"Bugün {warm} derece ve {sky}", tip, null);
             if (!s.Free && s.DaysLeft <= 2) yield return ("Ekonomi", "8A5AE0", "Pazartesi borçluların kâbusu", "Ödemesini yapamayanın evine haciz geliyor. Uzmanlar borcun gün gelmeden bankadan ödenmesini öneriyor.", null);
             int a = pick.Next(local.Length), b = (a + 1 + pick.Next(local.Length - 1)) % local.Length;
             yield return (local[a].tag, local[a].hue, local[a].title, local[a].body, null);

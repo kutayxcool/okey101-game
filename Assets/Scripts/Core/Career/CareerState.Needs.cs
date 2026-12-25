@@ -52,6 +52,8 @@ namespace Okey.Core.Career
         public static readonly int[] Bar = { Beer, Water, Soda, Coffee, Tost, Cigarettes };
         /// <summary>Benzinliğin marketi: alınan çantaya girer.</summary>
         public static readonly int[] Market = { Water, Ayran, Energy, Simit, Beer, Cigarettes, Pill };
+        /// <summary>Hastanenin eczanesi.</summary>
+        public static readonly int[] Chemist = { Pill, Water, Soda, Energy };
 
         public static readonly string[] Fortunes =
         {
@@ -327,7 +329,7 @@ namespace Okey.Core.Career
             Data.money -= cost;
             Note(t == Trouble.Faint ? "Acil servis" : "Sızınca eksilen");
             Spent(180);
-            Data.place = (int)CareerPlace.Home;
+            Data.place = (int)(t == Trouble.Faint ? CareerPlace.Fener : CareerPlace.Home); // bayılan hastanede uyanır
             n.day = Data.day;
             n.minute = Data.minute;
             n.empty = 0;

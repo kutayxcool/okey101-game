@@ -140,7 +140,7 @@ namespace Okey.Game
                 Row(home + 15.4f, RichCity.RichX - 9 + k, so + 5.5f, so + 15.5f, 3, true);
                 Row(RichCity.RichX + 49.5f + k, x2 - 15.5f, so + 5.5f, so + 15.5f, 2, true);
                 Row(home + 3.5f, x2 + 15.5f, so - 15.4f, so - 6.4f, 11, true);
-                // Sanayi: beton avlu, üç gözün sac damı. Benzinlik: sundurma, market ve pompalar. Karşıda hastanenin arsası.
+                // Sanayi: beton avlu, üç gözün sac damı. Benzinlik: sundurma, market ve pompalar. Karşıda hastane.
                 Fill(x2 - 23.5f, x2 - 5.5f, RichCity.WorksFrom, RichCity.WorksTo, 0x8d8a84);
                 for (int j = 0; j < 3; j++) Fill(x2 - 23.5f, x2 - 15.1f, RichCity.WorksFrom + .3f + j * 9.2f, RichCity.WorksFrom + 9.1f + j * 9.2f, j == 1 ? 0x6a4a9a : j == 0 ? 0x5a5e64 : 0x2a4a72);
                 Fill(x2 - 22.5f, x2 - 5.5f, RichCity.StationFrom, RichCity.StationTo, 0x8d8a84);
@@ -148,7 +148,11 @@ namespace Okey.Game
                 Fill(x2 - 17.5f, x2 - 7, -14.4f, .4f, 0xc8281e);
                 Fill(x2 - 17.0f, x2 - 7.5f, -13.9f, -.1f, 0xf0efea);
                 foreach (float z in new[] { -9.0f, -5.0f }) foreach (float x in new[] { 10.1f, 14.5f }) Dot(x2 - x, z, .9f, 0x16284e);
-                Fill(x2 + 5.5f, x2 + 15.5f, -44, -8, 0x8a7458);
+                Fill(x2 + 5.5f, x2 + 23.5f, RichCity.ClinicFrom, RichCity.ClinicTo, 0x6f9a58);
+                Fill(x2 + 11.9f, x2 + 22.9f, -42, -18.4f, 0xeceeea);
+                Fill(x2 + 5.5f, x2 + 19.5f, -17, -11, 0x9a9c98);
+                Fill(x2 + 16.6f, x2 + 18.2f, -33.2f, -27.2f, 0x1f9a98);
+                Fill(x2 + 14.4f, x2 + 20.4f, -31, -29.4f, 0xd63545);
                 for (float z = so + 22; z < cz - 12; z += 18.5f) { if (z is not (> RichCity.StationFrom and < RichCity.StationTo or > RichCity.WorksFrom and < RichCity.WorksTo)) Dot(x2 - 4.4f, z, 1.6f, 0x4e7a44); Dot(x2 + 4.4f, z + 13, 1.6f, 0x4e7a44); }
             }
             // Veysel Usta'nın arsası, meydandaki şadırvan ve çınar.

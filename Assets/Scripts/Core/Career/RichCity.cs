@@ -35,6 +35,7 @@ namespace Okey.Core.Career
         public const float Border = -148;                                               // bunun güneyi Çınaraltı
         public const float WestEnd = KahveX - 22;                                       // sahil yolunun batı ucu
         public const float StationFrom = -20, StationTo = 6, WorksFrom = -98, WorksTo = -70; // Fener Yolu'nun batısındaki benzinlik ve sanayi, z
+        public const float ClinicFrom = -44, ClinicTo = -8;                             // doğusundaki hastane
 
         public static readonly (float x, float z)[] Nodes =
         {
@@ -51,7 +52,7 @@ namespace Okey.Core.Career
             new(11, 12, 0, "Fener Burnu")
         };
 
-        public enum Place { Home, Salon, Cicek, Dealer, Square, Beylerbeyi, Rich, Fener, Station, Works }
+        public enum Place { Home, Salon, Cicek, Dealer, Square, Beylerbeyi, Rich, Fener, Station, Works, Clinic }
 
         /// <summary>Yol tarifi istenebilen yerler: kapılarının önündeki nokta.</summary>
         public static readonly Spot[] Spots =
@@ -66,6 +67,7 @@ namespace Okey.Core.Career
             new("Fener Burnu", FenerX, Coast - 5.4f, 0xE0507A, CareerPlace.Fener),
             new("Benzinlik", East - 7, (StationFrom + StationTo) / 2, 0xD83A2E, CareerPlace.Fener, false),
             new("Sanayi", East - 7, (WorksFrom + WorksTo) / 2, 0x8A94A0, CareerPlace.RiskRich, false),
+            new("Hastane", East + 7, (ClinicFrom + ClinicTo) / 2 - 3, 0x2AA0A0, CareerPlace.Fener, false),
         };
 
         /// <summary>Bütün semtler aynı şehirdedir: aralarında yürünür, ekran kararmaz. Yalnız nezarethane ayrı durur.</summary>

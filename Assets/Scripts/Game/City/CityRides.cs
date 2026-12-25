@@ -307,14 +307,16 @@ namespace Okey.Game
         {
             var m = CareerState.RideModels[on.model];
             float top = CareerState.TopSpeed(on), was = v, drunk = HouseWalker.Stagger;
+            // Islak yolda fren uzar, dönüş açılır.
+            float grip = 1 - .3f * CityWeather.Wet;
             // Sarhoşken gidon kendi kendine oynar.
             if (drunk > .02f && Mathf.Abs(v) > 1) turn = Mathf.Clamp(turn + (Mathf.Sin(Time.time * 1.3f) * .7f + Mathf.Sin(Time.time * .53f + 2) * .5f) * drunk * .8f, -1, 1);
             if (gas > 0) v = v < 0 ? v + 9 * dt : v > top ? Mathf.MoveTowards(v, top, 4 * dt) : Mathf.MoveTowards(v, top, m.Pull * (1 - .72f * (v / top) * (v / top)) * dt);
-            else if (gas < 0) v = v > .15f ? Mathf.Max(0, v - 8.5f * dt) : Mathf.Max(-1.8f, v - 2.4f * dt);
+            else if (gas < 0) v = v > .15f ? Mathf.Max(0, v - 8.5f * grip * dt) : Mathf.Max(-1.8f, v - 2.4f * dt);
             else v = Mathf.MoveTowards(v, 0, (.8f + .045f * Mathf.Abs(v)) * dt);
-            if (hand) v = Mathf.MoveTowards(v, 0, 11 * dt);
+            if (hand) v = Mathf.MoveTowards(v, 0, 11 * grip * dt);
             handle = Mathf.MoveTowards(handle, turn, dt * (turn == 0 ? 5.5f : 3.8f));
-            float a = Mathf.Abs(v), rate = handle * Mathf.Min(1.75f, Mathf.Min(a / 2.2f, 9.8f / Mathf.Max(a, .01f))) * Mathf.Sign(v);
+            float a = Mathf.Abs(v), rate = handle * Mathf.Min(1.75f, Mathf.Min(a / 2.2f, 9.8f * (.4f + .6f * grip) / Mathf.Max(a, .01f))) * Mathf.Sign(v);
             if (hand && a > 4) rate *= 1.35f;
             yaw += rate * Mathf.Rad2Deg * dt;
             var ahead = Quaternion.Euler(0, yaw, 0) * Vector3.forward;
@@ -353,7 +355,7 @@ namespace Okey.Game
             // Yandan sıkışınca hız düşer; bir binanın içine girilmez, boşluğa düşülmez.
             if (v > 1.5f && step > 0 && moved.magnitude < step * .35f) v *= Mathf.Exp(-dt * 7);
             var local = bike.Root.localPosition + StreetBuilder.Offset;
-            if (runner.Sky.Home.Zone(local + Vector3.up) != SkyZone.Outside || runner.Places.Scene.Sky.Zone(local + Vector3.up) != SkyZone.Outside || CityStation.Indoors(local) || CityWorks.Indoors(local) || local.y < Apartman.StreetY - 1.2f)
+            if (runner.Sky.Home.Zone(local + Vector3.up) != SkyZone.Outside || runner.Places.Scene.Sky.Zone(local + Vector3.up) != SkyZone.Outside || CityStation.Indoors(local) || CityWorks.Indoors(local) || CityHospital.Indoors(local) || local.y < Apartman.StreetY - 1.2f)
             {
                 body.enabled = false;
                 bike.Root.localPosition = safe;

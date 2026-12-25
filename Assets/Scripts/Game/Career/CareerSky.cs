@@ -12,27 +12,27 @@ namespace Okey.Game
     {
         struct Key
         {
-            public float Hour, Sun, Far;
+            public float Hour, Sun;
             public Color Sky, Outdoor, Indoor, Light;
-            public Key(float hour, Color sky, Color outdoor, Color indoor, float sun, Color light, float far)
+            public Key(float hour, Color sky, Color outdoor, Color indoor, float sun, Color light)
             {
-                Hour = hour; Sky = sky; Outdoor = outdoor; Indoor = indoor; Sun = sun; Light = light; Far = far;
+                Hour = hour; Sky = sky; Outdoor = outdoor; Indoor = indoor; Sun = sun; Light = light;
             }
         }
 
         static readonly Color NightSky = new(.05f, .06f, .08f), NightRoom = new(.15f, .14f, .13f), Moon = new(.58f, .66f, .86f);
         static readonly Key[] Keys =
         {
-            new(0, NightSky, NightRoom, NightRoom, .42f, Moon, 95),
-            new(6.2f, NightSky, NightRoom, NightRoom, .42f, Moon, 95),
-            new(7.2f, new(.36f, .34f, .40f), new(.25f, .24f, .26f), new(.22f, .21f, .20f), .45f, new(1, .74f, .58f), 105),
-            new(8.2f, new(.58f, .61f, .66f), new(.36f, .37f, .39f), new(.32f, .31f, .295f), .80f, new(1, .90f, .78f), 125),
-            new(11, new(.64f, .70f, .76f), new(.42f, .43f, .45f), new(.36f, .355f, .335f), 1.0f, new(1, .96f, .90f), 135),
-            new(15.5f, new(.62f, .66f, .71f), new(.40f, .40f, .41f), new(.34f, .33f, .31f), .92f, new(1, .92f, .82f), 135),
-            new(17.2f, new(.60f, .49f, .45f), new(.33f, .30f, .30f), new(.24f, .22f, .205f), .60f, new(1, .76f, .58f), 115),
-            new(18.4f, new(.19f, .18f, .25f), new(.21f, .20f, .23f), new(.175f, .165f, .155f), .42f, new(.70f, .66f, .80f), 100),
-            new(19.8f, NightSky, NightRoom, NightRoom, .42f, Moon, 95),
-            new(24, NightSky, NightRoom, NightRoom, .42f, Moon, 95),
+            new(0, NightSky, NightRoom, NightRoom, .42f, Moon),
+            new(6.2f, NightSky, NightRoom, NightRoom, .42f, Moon),
+            new(7.2f, new(.36f, .34f, .40f), new(.25f, .24f, .26f), new(.22f, .21f, .20f), .45f, new(1, .74f, .58f)),
+            new(8.2f, new(.58f, .61f, .66f), new(.36f, .37f, .39f), new(.32f, .31f, .295f), .80f, new(1, .90f, .78f)),
+            new(11, new(.64f, .70f, .76f), new(.42f, .43f, .45f), new(.36f, .355f, .335f), 1.0f, new(1, .96f, .90f)),
+            new(15.5f, new(.62f, .66f, .71f), new(.40f, .40f, .41f), new(.34f, .33f, .31f), .92f, new(1, .92f, .82f)),
+            new(17.2f, new(.60f, .49f, .45f), new(.33f, .30f, .30f), new(.24f, .22f, .205f), .60f, new(1, .76f, .58f)),
+            new(18.4f, new(.19f, .18f, .25f), new(.21f, .20f, .23f), new(.175f, .165f, .155f), .42f, new(.70f, .66f, .80f)),
+            new(19.8f, NightSky, NightRoom, NightRoom, .42f, Moon),
+            new(24, NightSky, NightRoom, NightRoom, .42f, Moon),
         };
 
         SkyPlan home, plan;
@@ -97,7 +97,6 @@ namespace Okey.Game
             {
                 if (Mathf.Abs(clear - value) < .004f) return;
                 clear = value;
-                RenderSettings.fogStartDistance = 30 * clear;
                 HouseMode.Far = eye.farClipPlane = 140 * clear;
             }
         }
@@ -131,6 +130,8 @@ namespace Okey.Game
 
         SkyZone zone = SkyZone.Inside;
         // Masadayken ev kökü kaydırılmıştır; oturulan mekânın bölgesi geçerli kalır.
+        /// <summary>Oyuncu açık havada mı?</summary>
+        internal bool Outside => zone == SkyZone.Outside && !CareerMode.AtTable;
         SkyZone Zone() => CareerMode.AtTable ? zone == SkyZone.Outside ? SkyZone.Inside : zone : zone = plan.Zone(eye.transform.position);
 
         void Settle()
@@ -157,14 +158,24 @@ namespace Okey.Game
             float day = dark ? 0 : Mathf.InverseLerp(.42f, 1, sun), fair = 0;
             foreach (var p in plans) fair += p.Share * p.Fair * day;
             var sky = Color.Lerp(a.Sky, b.Sky, t) * (1 + .12f * fair);
+            // Bulut güneşi keser, göğü griye çeker; sis ufku yaklaştırır.
+            float cloud = CityWeather.Cloud, fog = CityWeather.Fog, rain = CityWeather.Rain;
+            float grey = sky.grayscale;
+            sky = Color.Lerp(sky, new Color(grey * .86f, grey * .91f, grey * .98f) * (1 - .22f * rain), cloud * .85f);
+            sky = Color.Lerp(sky, new Color(grey * 1.02f, grey * 1.04f, grey * 1.06f), fog * .8f);
+            sun *= 1 - .62f * cloud * (dark ? .5f : 1);
             eye.backgroundColor = Color.Lerp(sky, plan.Buried * .5f, deep);
             RenderSettings.fogColor = eye.backgroundColor;
-            RenderSettings.fogEndDistance = Mathf.Lerp(a.Far, b.Far, t) * clear;
+            // Açık havada yalnız görüşün son kısmı göğe karışır; yağmurda daha yakından başlar, siste göz gözü görmez.
+            float far = eye.farClipPlane;
+            RenderSettings.fogStartDistance = Mathf.Lerp(Mathf.Lerp(.80f, .30f, rain) * far, 2, fog);
+            RenderSettings.fogEndDistance = Mathf.Lerp(Mathf.Lerp(1, .86f, rain) * far, 50, fog);
             var room = Color.Lerp(a.Indoor, b.Indoor, t) * plan.Room;
-            RenderSettings.ambientLight = Color.Lerp(Color.Lerp(Color.Lerp(a.Outdoor, b.Outdoor, t) * (1 + .30f * fair), room, inside), plan.Buried, deep);
+            // Kapalı havada ışık her yandan gelir: güneş kısılırken gölgeler açılır.
+            RenderSettings.ambientLight = Color.Lerp(Color.Lerp(Color.Lerp(a.Outdoor, b.Outdoor, t) * (1 + .30f * fair + .45f * cloud * day), room, inside), plan.Buried, deep);
 
             var tint = Color.Lerp(a.Light, b.Light, t);
-            if (dome) dome.Paint(sky, tint, day, deep > .5f);
+            if (dome) dome.Paint(sky, Color.Lerp(tint, new Color(.60f, .63f, .68f), cloud * .8f), day, deep > .5f, Mathf.Max(cloud, fog));
             foreach (var p in plans) Shine(p, p.Share);
             if (CityCoast.Sea) CityCoast.Sea.Tone(sky, day);
             void Shine(SkyPlan p, float part)

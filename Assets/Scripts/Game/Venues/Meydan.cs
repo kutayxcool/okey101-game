@@ -74,7 +74,7 @@ namespace Okey.Game
         static Material setts, flags, kiremit;
 
         // Arnavut kaldırımı: sıra sıra küp granit, her taşın tonu ve kenarı ayrı.
-        static Material Setts => setts ? setts : setts = Lit(Tex(1024, (x, y) =>
+        static Material Setts => setts ? setts : setts = Open(Lit(Tex(1024, (x, y) =>
         {
             const int Rows = 14;
             float v = y * Rows / 1024f;
@@ -87,10 +87,10 @@ namespace Okey.Game
             float joint = Mathf.SmoothStep(.03f, .11f, rim + .02f * Mathf.PerlinNoise(x * .07f, y * .07f));
             float k = tone * Mathf.Lerp(.42f, 1, joint) * (1 + .10f * (fy - .5f));
             return new Color(k * 1.02f, k * .985f, k * .92f);
-        }), .16f);
+        }), .16f));
 
         // Küfeki levhalar: geniş, açık renkli, ince derzli.
-        static Material Flags => flags ? flags : flags = Lit(Tex(512, (x, y) =>
+        static Material Flags => flags ? flags : flags = Open(Lit(Tex(512, (x, y) =>
         {
             float v = y / 128f;
             int row = (int)v;
@@ -100,7 +100,7 @@ namespace Okey.Game
             float tone = .70f + .08f * Mathf.PerlinNoise((int)u % 2 * 7 + row * 3.3f, row * 9.1f) + .07f * Mathf.PerlinNoise(x * .05f, y * .05f) + .04f * Mathf.PerlinNoise(x * .3f, y * .3f);
             float k = tone * (rim < .022f ? .62f : 1);
             return new Color(k, k * .955f, k * .86f);
-        }), .22f);
+        }), .22f));
 
         // Alaturka kiremit.
         static Material Kiremit => kiremit ? kiremit : kiremit = Lit(Tex(512, (x, y) =>

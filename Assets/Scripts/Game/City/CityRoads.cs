@@ -37,6 +37,7 @@ namespace Okey.Game
             CityYard.Build(root, s, lamps, runner);
             CityStation.Build(root, s, lamps, runner);
             CityWorks.Build(root, s, lamps, runner);
+            CityHospital.Build(root, s, lamps, runner);
             foreach (var lamp in lamps.GetComponentsInChildren<Light>()) lamp.Only(lamp.cullingMask & ~(1 << Apartman.Inside));
 
             StreetBuilder.SetLayer(s, StreetBuilder.Outside);
@@ -44,6 +45,8 @@ namespace Okey.Game
             Weld(s, 26);
             CityRides.Begin(root, runner);
             CityTraffic.Begin(root);
+            CityPolice.Begin(root, runner);
+            CityWeather.Begin(root, runner);
             return root;
         }
 

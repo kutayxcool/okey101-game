@@ -1117,7 +1117,8 @@ namespace Okey.Game
             yield return ui.CareerFade(1, 1.4f, t == Trouble.Faint ? "Gözlerin karardı, dizlerin çözüldü…\nAcilde serum takıyorlar." : "Son yudum fazla geldi…\nGerisini hatırlamıyorsun.");
             int cost = S.Recover(t);
             if (Visiting) TownLife.Current.VisitOver();
-            places.Enter(CareerPlace.Home, true);
+            if (t == Trouble.Faint) places.WakeAt(CareerPlace.Fener, CityHospital.Bed.at, CityHospital.Bed.yaw);
+            else places.Enter(CareerPlace.Home, true);
             CareerMode.Save();
             sky.Snap(S.Data.minute);
             Refresh();
@@ -1125,7 +1126,7 @@ namespace Okey.Game
             yield return new WaitForSecondsRealtime(1.6f);
             yield return ui.CareerFade(0, 1.2f);
             busy = false;
-            ui.Toast(t == Trouble.Faint ? $"Evindesin, saat {S.Clock}. Acil servis {Interface.Cash(cost)} tuttu. Bir şeyler ye." : $"Yatağında uyandın, saat {S.Clock}. Cebinden {Interface.Cash(cost)} eksilmiş.");
+            ui.Toast(t == Trouble.Faint ? $"Şehir Hastanesi'ndesin, saat {S.Clock}. Serum {Interface.Cash(cost)} tuttu. Bir şeyler ye." : $"Yatağında uyandın, saat {S.Clock}. Cebinden {Interface.Cash(cost)} eksilmiş.");
         }
 
         IEnumerator Open()

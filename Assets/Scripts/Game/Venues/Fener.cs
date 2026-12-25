@@ -77,7 +77,7 @@ namespace Okey.Game
         static Material slabs, waves, lawn;
 
         // Açık mermer levhalar: ince derz, damarlı.
-        static Material Slabs => slabs ? slabs : slabs = Lit(Tex(512, (x, y) =>
+        static Material Slabs => slabs ? slabs : slabs = Open(Lit(Tex(512, (x, y) =>
         {
             float u = x / 256f, v = y / 256f;
             float fx = u - Mathf.Floor(u), fy = v - Mathf.Floor(v);
@@ -86,10 +86,10 @@ namespace Okey.Game
             float tone = .80f + .05f * Mathf.PerlinNoise((int)u * 7.3f + 2, (int)v * 4.7f + 1) - .10f * Mathf.Exp(-vein * 38) + .03f * Mathf.PerlinNoise(x * .2f, y * .2f);
             float k = tone * (rim < .010f ? .58f : 1);
             return new Color(k, k * .965f, k * .91f);
-        }), .42f);
+        }), .42f));
 
         // Kordonun dalga mozaiği: beyaz ve gece mavisi küçük taşlar.
-        static Material Waves => waves ? waves : waves = Lit(Tex(1024, (x, y) =>
+        static Material Waves => waves ? waves : waves = Open(Lit(Tex(1024, (x, y) =>
         {
             float u = x / 1024f, v = y / 1024f;
             float wave = Mathf.Repeat(v * 4 + .34f * Mathf.Sin(u * 4 * Mathf.PI), 1);
@@ -100,7 +100,7 @@ namespace Okey.Game
             float rim = Mathf.Min(Mathf.Min(fx, 1 - fx), Mathf.Min(fy, 1 - fy));
             float k = (.88f + .16f * Mathf.PerlinNoise(Mathf.Floor(a) * 1.7f, Mathf.Floor(b) * 2.3f)) * (rim < .10f ? .66f : 1);
             return dark ? new Color(.15f * k, .20f * k, .36f * k) : new Color(.86f * k, .83f * k, .77f * k);
-        }), .34f);
+        }), .34f));
 
         static Material Lawn => lawn ? lawn : lawn = Lit(Tex(256, (x, y) =>
         {
