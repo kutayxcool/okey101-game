@@ -39,6 +39,20 @@ namespace Okey.Game
         internal float Heading => yaw;
         internal bool FirstPerson { get => first; set => first = value; }
         internal Vehicle Machine => bike;
+        internal Folk Driver => rider;
+        /// <summary>Durağın taksisi: kayda girmez, mesai bitince kalkar.</summary>
+        internal RideData Loan { get; private set; }
+        /// <summary>Çalışırken çarpınca: çarpma hızı, m/sn.</summary>
+        internal event System.Action<float> Hit;
+
+        internal void Lend(RideData d)
+        {
+            if (d == null && on != null && on == Loan) Dismount();
+            Loan = d;
+            Refresh();
+        }
+        internal Vehicle MachineOf(RideData d) => bikes.Find(b => b.D == d)?.M;
+        IEnumerable<RideData> All { get { foreach (var d in S.Rides) yield return d; if (Loan != null) yield return Loan; } }
 
         internal static CityRides Begin(Transform root, CareerRunner owner)
         {
@@ -59,8 +73,8 @@ namespace Okey.Game
         internal void Refresh()
         {
             for (int i = bikes.Count - 1; i >= 0; i--)
-                if (!S.Rides.Contains(bikes[i].D)) { Destroy(bikes[i].M.Root.gameObject); bikes.RemoveAt(i); }
-            foreach (var d in S.Rides)
+                if (!S.Rides.Contains(bikes[i].D) && bikes[i].D != Loan) { Destroy(bikes[i].M.Root.gameObject); bikes.RemoveAt(i); }
+            foreach (var d in All)
             {
                 var b = bikes.Find(x => x.D == d);
                 var look = new RideLook(d);
@@ -159,7 +173,7 @@ namespace Okey.Game
         /// <summary>Bu yere bu model sığar mı: öbür araçlara değmez. Yerler evin kökünün uzayındadır.</summary>
         internal static bool Free(int model, float x, float z, float yaw, RideData self = null)
         {
-            foreach (var o in CareerMode.State.Rides)
+            foreach (var o in Current ? Current.All : CareerMode.State.Rides)
             {
                 if (o == self) continue;
                 foreach (var (a, ra) in Rounds(model, x, z, yaw))
@@ -513,6 +527,7 @@ namespace Okey.Game
         {
             if (Time.time < hurtAt) return;
             hurtAt = Time.time + .5f;
+            Hit?.Invoke(speed);
             float hurt = CareerState.Crash(on, speed);
             if (hurt <= 0) return;
             Crashes++;

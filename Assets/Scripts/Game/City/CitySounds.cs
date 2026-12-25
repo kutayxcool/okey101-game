@@ -152,6 +152,32 @@ namespace Okey.Game
             return gate * (Mathf.Sin(2 * Mathf.PI * 610 * t) * Mathf.Exp(-9 * tick) * .42f + Mathf.Sin(2 * Mathf.PI * 1270 * t) * Mathf.Exp(-13 * tick) * .22f + ((float)dice.NextDouble() * 2 - 1) * .12f);
         });
 
+        // Balık tutma: savrulan olta, suya düşen mantar, dalış, makara tıkırtısı ve kopan misina.
+        static float spray1, spray2;
+        internal static AudioClip Splash => Make("Su sıçraması", .7f, (t, i) =>
+        {
+            float raw = (float)dice.NextDouble() * 2 - 1;
+            spray1 = Mathf.Lerp(spray1, raw, .32f);
+            spray2 = Mathf.Lerp(spray2, spray1, .10f);
+            return ((spray1 - spray2) * 1.5f * Mathf.Exp(-7 * t) + spray2 * 2.2f * Mathf.Exp(-11 * t)) * Mathf.Min(1, t * 160);
+        });
+        internal static AudioClip Plop => Make("Mantar", .24f, (t, i) => Mathf.Sin(2 * Mathf.PI * (260 + 620 * t) * t) * Mathf.Exp(-19 * t) * Mathf.Min(1, t * 300) * .8f);
+        static float air;
+        internal static AudioClip Swish => Make("Olta savruluşu", .42f, (t, i) =>
+        {
+            air = Mathf.Lerp(air, (float)dice.NextDouble() * 2 - 1, .10f + .5f * Mathf.Sin(Mathf.PI * t / .42f));
+            return air * Mathf.Pow(Mathf.Sin(Mathf.PI * t / .42f), 2) * .9f;
+        });
+        internal static AudioClip Ratchet => Make("Makara", .035f, (t, i) => (Mathf.Sin(2 * Mathf.PI * 2300 * t) * .5f + ((float)dice.NextDouble() - .5f) * .5f) * Mathf.Exp(-150 * t));
+        internal static AudioClip Snap => Make("Misina kopması", .5f, (t, i) =>
+            (Mathf.Sin(2 * Mathf.PI * (1900 - 2600 * t) * t) * Mathf.Exp(-16 * t) * .6f + ((float)dice.NextDouble() * 2 - 1) * Mathf.Exp(-70 * t)) * .9f);
+        /// <summary>Kapı zili: tırtıklı iki kısa vuruş.</summary>
+        internal static AudioClip Doorbell => Make("Kapı zili", .75f, (t, i) =>
+        {
+            float gate = t < .30f || t is > .40f and < .72f ? 1 : 0, hit = Mathf.Repeat(t * 26, 1);
+            return gate * (Mathf.Sin(2 * Mathf.PI * 1240 * t) + .6f * Mathf.Sin(2 * Mathf.PI * 1870 * t)) * .32f * Mathf.Exp(-3.2f * hit);
+        });
+
         internal static AudioSource Loop(GameObject at, AudioClip clip, float range)
         {
             var s = KiraathanePeople.Source(at, range);

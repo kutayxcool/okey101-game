@@ -172,7 +172,7 @@ namespace Okey.Game
         internal (string prompt, System.Action go)? Serve(RideData d)
         {
             var p = Local(d.x, d.z);
-            if (mending != null || p.y < Front || p.y > -2.6f) return null;
+            if (mending != null || p.y < Front || p.y > -2.6f || !S.Rides.Contains(d)) return null;
             if (Mathf.Abs(p.x) < 2.4f) return (CareerState.RideModels[d.model].Plated ? "Atölyeye gir: boya, plaka, neon" : "Atölyeye gir: boya, şerit, neon", () => CityGarage.Open(d, runner));
             if (Mathf.Abs(p.x - MendX) > 2.4f) return null;
             int price = CareerState.RepairPrice(d);

@@ -61,6 +61,7 @@ namespace Okey.Core.Career
         public NeighbourData door;                         // komşular
         public CellData cell;                              // nezarethane geceleri
         public PoliceData police;                          // trafik cezaları ve kaçışlar
+        public JobsData jobs;                              // paket servis, taksicilik ve balıkçılık
         public TitleData city;                             // şehir şampiyonası
         public RivalData rival;                            // mahalledeki rakip patron
         public TvData tv;                                  // televizyon: son kanal ve bilgi yarışması

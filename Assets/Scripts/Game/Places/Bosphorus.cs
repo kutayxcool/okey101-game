@@ -249,6 +249,14 @@ namespace Okey.Game
             water.SetColor("_BaseColor", Color.Lerp(c, sky, .34f));
         }
 
+        /// <summary>Verilen noktada suyun yüksekliği, dünyada.</summary>
+        internal float Surface(Vector3 world)
+        {
+            var p = transform.InverseTransformPoint(world);
+            float near = Mathf.Exp(-(p.z - Bosphorus.Shore) / 42 - Mathf.Max(0, Mathf.Abs(p.x - middle) - 30) / 45);
+            return transform.TransformPoint(new Vector3(p.x, Bosphorus.Level + Height(p.x, p.z, Time.time, out _, out _) * near, p.z)).y;
+        }
+
         internal void Float(Transform t) => afloat.Add((t, t.localPosition));
 
         // Dört dalga: yönü (x, z), genliği, hızı.

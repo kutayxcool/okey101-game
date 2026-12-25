@@ -158,6 +158,17 @@ namespace Okey.Game
                 Fill(x2 + 5.5f, x2 + 19.5f, -17, -11, 0x9a9c98);
                 Fill(x2 + 16.6f, x2 + 18.2f, -33.2f, -27.2f, 0x1f9a98);
                 Fill(x2 + 14.4f, x2 + 20.4f, -31, -29.4f, 0xd63545);
+                // Taksi durağı: beton avlu, sarı saçak ve iki taksi.
+                Fill(x2 + 5.5f, x2 + 18.5f, RichCity.CabsFrom, RichCity.CabsTo, 0x8d8a84);
+                Fill(x2 + 13.5f, x2 + 18.2f, RichCity.CabsFrom + .8f, RichCity.CabsTo - .8f, 0xe0a81c);
+                Fill(x2 + 14.2f, x2 + 17.5f, RichCity.CabsFrom + 1.5f, RichCity.CabsTo - 1.5f, 0x2a2c30);
+                foreach (float z in new[] { -.3f, -6.2f }) Fill(x2 + 8.4f, x2 + 12.6f, (RichCity.CabsFrom + RichCity.CabsTo) / 2 + z - 1, (RichCity.CabsFrom + RichCity.CabsTo) / 2 + z + 1, 0xf0b41c);
+                // Balıkçı limanı: rıhtım, kollu iskele ve üç taka.
+                float lx = RichCity.HarbourX + k, lz = cz + 9;
+                Fill(lx - 13.5f, lx + 13.5f, lz, lz + 9, 0xb8b0a0);
+                Fill(lx + 9.5f, lx + 13.5f, lz + 9, lz + 17.5f, 0xb8b0a0);
+                Fill(lx - 6, lx + 13.5f, lz + 17.5f, lz + 21, 0xb8b0a0);
+                foreach (var (bx, bz, c) in new[] { (-9.4f, 10.7f, 0xd8502c), (-1.6f, 10.7f, 0x2e6fa8), (2.6f, 15.0f, 0xe8e2d0) }) Fill(lx + bx - 2.4f, lx + bx + 2.4f, lz + bz - .9f, lz + bz + .9f, c);
                 for (float z = so + 22; z < cz - 12; z += 18.5f) { if (z is not (> RichCity.StationFrom and < RichCity.StationTo or > RichCity.WorksFrom and < RichCity.WorksTo)) Dot(x2 - 4.4f, z, 1.6f, 0x4e7a44); Dot(x2 + 4.4f, z + 13, 1.6f, 0x4e7a44); }
             }
             // Veysel Usta'nın arsası, meydandaki şadırvan ve çınar.
@@ -208,7 +219,6 @@ namespace Okey.Game
     /// <summary>Aracın küçük fotoğrafı: ayrı bir stüdyoda bir kez çekilir.</summary>
     internal static class MotorArt
     {
-        const int Layer = 31;
         static readonly Texture2D[] shots = new Texture2D[CareerState.RideModels.Length], own = new Texture2D[CareerState.RideModels.Length];
         static readonly RideLook[] looks = new RideLook[CareerState.RideModels.Length];
 
@@ -226,13 +236,26 @@ namespace Okey.Game
 
         internal static Texture2D Of(int model) => shots[model] ? shots[model] : shots[model] = Shoot(model, default);
 
+        // Araba iki buçuk kat uzundur: kamera burundan bakar, geriden çeker.
         static Texture2D Shoot(int model, RideLook look)
         {
+            bool car = CareerState.RideModels[model].Car;
+            return Studio.Shot(CareerState.RideModels[model].Name, root => Vehicle.Make(root, model, look).Down(true),
+                car ? new Vector3(8.2f, 2.7f, 7.4f) : new Vector3(4.3f, 1.55f, 1.9f), new Vector3(0, car ? .56f : .60f, 0), 24, new Color(.80f, .72f, .56f));
+        }
+    }
+
+    /// <summary>Küçük fotoğraf stüdyosu: verilen modeli sahnenin çok uzağında kurar, bir kez çeker, kaldırır.</summary>
+    internal static class Studio
+    {
+        const int Layer = 31;
+
+        internal static Texture2D Shot(string name, System.Action<Transform> build, Vector3 eye, Vector3 focus, float fov, Color back)
+        {
             const int W = 420, H = 280;
-            var root = new GameObject("Motor stüdyosu").transform;
+            var root = new GameObject("Stüdyo").transform;
             root.position = new Vector3(400, -330, 60);
-            var m = Vehicle.Make(root, model, look);
-            m.Down(true);
+            build(root);
             foreach (var t in root.GetComponentsInChildren<Transform>(true)) t.gameObject.Layer(Layer);
             void Sun(float x, float y, float power, Color c)
             {
@@ -250,16 +273,15 @@ namespace Okey.Game
             cam.transform.SetParent(root, false);
             cam.enabled = false;
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(.80f, .72f, .56f);
+            cam.backgroundColor = back;
             cam.cullingMask = 1 << Layer;
-            cam.fieldOfView = 24;
+            cam.fieldOfView = fov;
             cam.nearClipPlane = .05f;
             cam.farClipPlane = 20;
             cam.allowHDR = false;
             cam.aspect = (float)W / H;
-            // Araba iki buçuk kat uzundur: kamera burundan bakar, geriden çeker.
-            cam.transform.localPosition = m.Car ? new Vector3(8.2f, 2.7f, 7.4f) : new Vector3(4.3f, 1.55f, 1.9f);
-            cam.transform.LookAt(root.position + new Vector3(0, m.Car ? .56f : .60f, 0));
+            cam.transform.localPosition = eye;
+            cam.transform.LookAt(root.position + focus);
             var target = RenderTexture.GetTemporary(W * 2, H * 2, 24, RenderTextureFormat.ARGB32);
             cam.targetTexture = target;
             var ambient = RenderSettings.ambientLight;
@@ -274,7 +296,7 @@ namespace Okey.Game
             Graphics.Blit(target, small);
             var was = RenderTexture.active;
             RenderTexture.active = small;
-            var tex = new Texture2D(W, H, TextureFormat.RGBA32, true) { name = m.Root.name, wrapMode = TextureWrapMode.Clamp, anisoLevel = 4 };
+            var tex = new Texture2D(W, H, TextureFormat.RGBA32, true) { name = name, wrapMode = TextureWrapMode.Clamp, anisoLevel = 4 };
             tex.ReadPixels(new Rect(0, 0, W, H), 0, 0);
             tex.Apply(true, true);
             RenderTexture.active = was;

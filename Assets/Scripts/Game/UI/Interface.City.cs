@@ -12,7 +12,12 @@ namespace Okey.Game
         CityHud cityHud;
         internal CityHud City => cityHud;
 
-        void BuildCity() => cityHud = CityHud.Create(this, careerRoot, careerRunner);
+        void BuildCity()
+        {
+            cityHud = CityHud.Create(this, careerRoot, careerRunner);
+            JobCard = JobHud.Create(this, careerRoot);
+        }
+        internal JobHud JobCard { get; private set; }
 
         internal static RectTransform CityRect(Transform p, float x, float y, float w, float h) => Rect(p, x, y, w, h);
         internal static RectTransform CitySurface(Transform p, float x, float y, float w, float h, string color, int radius, string rim) => Surface(p, x, y, w, h, color, radius, rim, gradient: .04f);
@@ -348,7 +353,7 @@ namespace Okey.Game
             var here = Px(p.x, p.z);
             picture.sizeDelta = new Vector2(CityMap.Wide, CityMap.Tall) * zoom;
             picture.anchoredPosition = picture.sizeDelta / 2 - here;
-            if (CityMap.Track(p))
+            if (CityMap.Track(p) && !CityJobs.Owns)
             {
                 ui.Toast($"Geldin: {CityMap.GoalName}");
                 CityMap.Forget();
@@ -358,7 +363,7 @@ namespace Okey.Game
             if (Time.unscaledTime > nameAt)
             {
                 nameAt = Time.unscaledTime + .25f;
-                street.text = CityStation.Over(p) ? "Benzinlik" : CityWorks.Over(p) ? "Sanayi Sitesi" : CityHospital.Over(p) ? "Hastane" : CityGallery.Over(p) ? "Altın Galeri" : RichCity.NameAt(p.x, p.z) ?? runner.Places.Current switch { CareerPlace.Meydan => "Çınaraltı Meydanı", CareerPlace.Beylerbeyi => "Beylerbeyi", CareerPlace.RiskRich => "Risk - Rich", CareerPlace.Fener => "Fener Burnu", _ => "Bizim Sokak" };
+                street.text = CityStation.Over(p) ? "Benzinlik" : CityWorks.Over(p) ? "Sanayi Sitesi" : CityHospital.Over(p) ? "Hastane" : CityGallery.Over(p) ? "Altın Galeri" : CityHarbour.Over(p) ? "Balıkçı Limanı" : CityTaxi.Over(p) ? "Fener Taksi" : RichCity.NameAt(p.x, p.z) ?? runner.Places.Current switch { CareerPlace.Meydan => "Çınaraltı Meydanı", CareerPlace.Beylerbeyi => "Beylerbeyi", CareerPlace.RiskRich => "Risk - Rich", CareerPlace.Fener => "Fener Burnu", _ => "Bizim Sokak" };
                 way.text = CityMap.GoalName == null ? "" : CityMap.Left >= 1000 ? $"{CityMap.Left / 1000:N1} km" : $"{Mathf.RoundToInt(CityMap.Left / 10) * 10} m";
             }
             if (!riding) return;
@@ -418,7 +423,7 @@ namespace Okey.Game
             }
         }
 
-        static readonly string[] letters = { "E", "B", "Ç", "V", "M", "K", "R", "F", "Y", "S", "H", "A" };
+        static readonly string[] letters = { "E", "B", "Ç", "V", "M", "K", "R", "F", "Y", "S", "H", "A", "L", "T" };
 
         void Pins(Vector2 here, float heading)
         {

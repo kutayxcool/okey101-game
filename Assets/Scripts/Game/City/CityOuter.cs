@@ -129,7 +129,8 @@ namespace Okey.Game
         // Boş bırakılan arsalar: buralara RichCity'nin yeni yerleri gelecek. (yolun yanı, baştan, sona, başlık, alt yazı)
         static readonly (int side, float from, float to, string title, string line)[] Plots =
         {
-            (-1, RichCity.StationFrom, RichCity.StationTo, null, null), (1, RichCity.ClinicFrom, RichCity.ClinicTo, null, null), (-1, RichCity.WorksFrom, RichCity.WorksTo, null, null)
+            (-1, RichCity.StationFrom, RichCity.StationTo, null, null), (1, RichCity.ClinicFrom, RichCity.ClinicTo, null, null), (-1, RichCity.WorksFrom, RichCity.WorksTo, null, null),
+            (1, RichCity.CabsFrom, RichCity.CabsTo, null, null)
         };
 
         static void Houses2(Transform s, System.Random r)
@@ -215,7 +216,6 @@ namespace Okey.Game
             }
             Rail(W(YaliEast + .1f, .16f, Bank - .1f), W(Park - .1f, .16f, Bank - .1f));
             Rail(W(Park - .1f, .16f, Bank - .1f), W(Park - .1f, .16f, Quay - .1f));
-            Rail(W(Park - .1f, .16f, Quay - .1f), W(FenerWest, .16f, Quay - .1f));
             Rail(W(FenerEast, .16f, Quay - .1f), W(Ex + 5.6f, .16f, Quay - .1f));
             // Sahil parkı: çimen, ortasından geçen taş yol, çınarlar ve denize dönük banklar.
             float x0 = YaliEast, mid = (x0 + Park) / 2;
@@ -225,7 +225,7 @@ namespace Okey.Game
             Area(s, x0 + .4f, Park - .4f, Bank - 2.6f, Bank - .3f, .13f, .1f, Pavers, 1.2f, "Park yolu");
             foreach (var (x, z) in new[] { (x0 + 2.6f, Quay + 1.2f), (Park - 2.8f, Quay + 2.4f), (x0 + 3.0f, Cz + 7.2f) }) Meydan.Linden(s, W(x, .1f, z), r);
             foreach (float x in new[] { mid - 5, mid + 5 }) Meydan.Bench(s, W(x, .13f, Bank - 1.7f), 0);
-            foreach (float x in new[] { -17f, -9.5f, -1.5f }) Meydan.Bench(s, W(x, Walk, Quay - 1.9f), 0);
+            foreach (float x in new[] { -9.5f, 3.6f }) Meydan.Bench(s, W(x, Walk, Quay - 1.9f), 0);
             Meydan.Bench(s, W(Ex + 1, Walk, Quay - 1.9f), 0);
             var sign = Group(s, "Park levhası", W(mid + 2.2f, Walk, Quay - .5f));
             foreach (int k in new[] { -1, 1 }) Disc(sign, P(k * .8f, .8f, 0), .08f, 1.6f, 0x5a4632);
@@ -295,7 +295,8 @@ namespace Okey.Game
             {
                 // Benzinliğin ve sanayinin ağzı açık kalır.
                 if (z is not (> RichCity.StationFrom and < RichCity.StationTo or > RichCity.WorksFrom and < RichCity.WorksTo)) Tree(s, W(Ex - 4.4f, Walk, z), r);
-                Tree(s, W(Ex + 4.4f, Walk, z + 13), r); // doğudaki lambaların arasına düşer
+                // Doğudaki lambaların arasına düşer; durağın ağzı açık kalır.
+                if (z + 13 is not (> RichCity.CabsFrom and < RichCity.CabsTo)) Tree(s, W(Ex + 4.4f, Walk, z + 13), r);
             }
             foreach (float x in new[] { 3f, 16f }) Tree(s, W(x, Walk, Sz - 5.0f), r);
             // Köprünün altındaki yamaç.
@@ -309,7 +310,7 @@ namespace Okey.Game
                 hit.size = P(4.3f, 1.4f, 1.8f);
             }
             foreach (float z in new[] { 31f, 57f, 74f }) Parked(Hx + 2.5f, z, 90);
-            foreach (float z in new[] { 70f, 52f, 21f, -8f, -34f, -58f, -84f, -112f, -138f }) Parked(Ex + 2.5f, z, 90);
+            foreach (float z in new[] { 70f, 52f, 38f, -8f, -34f, -58f, -84f, -112f, -138f }) Parked(Ex + 2.5f, z, 90);
             foreach (float x in new[] { 9f, 17f }) Parked(x, Sz - 2.7f, 180);
             Container(s, W(Hx - 2.8f, 0, 44), 90, r);
             Container(s, W(Ex + 2.8f, 0, -98), -90, r);

@@ -311,7 +311,7 @@ namespace Okey.Game
 
         // ---------- Harita ----------
 
-        static readonly string[] cityNotes = { "Üçüncü kat. Uyku, dolap, televizyon", "Sekiz top, üç bant ve dart", "Okey, pişti, batak, tavla ve zar", "İkinci el motor, bisiklet ve araba", "Ulu çınar, şadırvan ve kahvehaneler", "Boğaz kıyısında satranç, dama ve müdavimler", "Kapıda takım elbise aranır", "Kordon, fener kulesi ve burundaki saray", "Depo doldurma, market, hava ve su", "Tamir, boya, plaka, neon ve garaj", "Muayene, eczane, bayılanların uyandığı yer", "Sıfır kilometre lüks arabalar" };
+        static readonly string[] cityNotes = { "Üçüncü kat. Uyku, dolap, televizyon", "Sekiz top, üç bant ve dart", "Okey, pişti, batak, tavla ve zar", "İkinci el motor, bisiklet ve araba", "Ulu çınar, şadırvan ve kahvehaneler", "Boğaz kıyısında satranç, dama ve müdavimler", "Kapıda takım elbise aranır", "Kordon, fener kulesi ve burundaki saray", "Depo doldurma, market, hava ve su", "Tamir, boya, plaka, neon ve garaj", "Muayene, eczane, bayılanların uyandığı yer", "Sıfır kilometre lüks arabalar", "İskelede olta, Hacer'de taze balık", "Sarı taksiyle mesai, yolcu taşı" };
 
         // Yerin altındaki durum satırı: açık mı, satılık mı.
         (string text, bool good) CityState(int pick)
@@ -322,7 +322,7 @@ namespace Okey.Game
             {
                 0 => ("Kapın hep açık", true), 1 => Hours(CareerVenue.Salon), 2 => Hours(CareerVenue.Cicek), 5 => Hours(CareerVenue.Beylerbeyi), 6 => Hours(CareerVenue.RiskRich),
                 4 => (Own(VenueKind.Kahvehane, "Satılık bir kahvehane var"), true), 7 => (Own(VenueKind.Kumarhane, "Terk edilmiş bir saray satılık"), true),
-                8 => ($"24 saat açık   ·   litresi {ScreenKit.Cash(CareerState.LitrePrice)}", true), 9 => ("Hep açık   ·   garaj bedava", true), 11 => ("Hep açık   ·   anahtar teslim", true), 10 => ($"Hep açık   ·   muayene {ScreenKit.Cash(CareerState.ExamFee)}", true), _ => ("Kapısı hep açık", true)
+                8 => ($"24 saat açık   ·   litresi {ScreenKit.Cash(CareerState.LitrePrice)}", true), 9 => ("Hep açık   ·   garaj bedava", true), 11 => ("Hep açık   ·   anahtar teslim", true), 10 => ($"Hep açık   ·   muayene {ScreenKit.Cash(CareerState.ExamFee)}", true), 12 => ("Hep açık   ·   balık günün her saati vurur", true), 13 => ("Gece gündüz   ·   araban yoksa taksi durağın", true), _ => ("Kapısı hep açık", true)
             };
         }
 

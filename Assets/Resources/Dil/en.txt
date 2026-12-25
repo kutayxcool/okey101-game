@@ -7474,3 +7474,261 @@ Hasar %{0}  ·  Pil %{1}  ·  {2} km	{0}% damage  ·  {1}% battery  ·  {2} km
 Aracın sanayiye çekildi. Ayılınca garajdan alırsın.	Your vehicle was towed to the workshop yard. Collect it from the garage when you sober up.
 [W] Pedal   ·   [S] Fren   ·   [Boşluk] El freni   ·   [V] Kamera   ·   [F] Korna   ·   [E] İn	[W] Pedal   ·   [S] Brake   ·   [Space] Handbrake   ·   [V] Camera   ·   [F] Horn   ·   [E] Get off
 “Temiz. Evraklar da tamam, iyi yolculuklar.”	“Clean. Papers are in order too, safe travels.”
+Acelesi var	In a hurry
+Midesi hassas	Easily carsick
+Sohbet sever	Loves to chat
+Kumara gidiyor	Off to gamble
+Şehre yeni gelmiş	New in town
+Allah kaza vermesin	May he drive safely
+Anlat hele	Go on, tell me
+Aynadaki boncuk	The bead on the mirror
+Az kaldı, dayan	Nearly there, hang on
+Aç, ben susarım	Take it, I'll be quiet
+Açtım bile	Already open
+Ağırdır ama kırılmaz.	Heavy, but it won't break.
+Baklava tepsisi	Tray of baklava
+Balıkçılık	Fishing
+Taksicilik	Taxi driving
+Barbun	Red mullet
+Belliydi	Saw that coming
+Ben de işkembe içtim	I had tripe soup too
+Ben yeni taşındım	I only just moved in
+Benzinlikte simit var	The petrol station has simit
+Beylerbeyi'nde yalılar	The mansions at Beylerbeyi
+Bir imza alacaksın, o kadar.	Just get a signature, that's all.
+Bir çay markası	A brand of tea
+Bugün başka gün	Today is another day
+Bugünlük bu kadar, çırak da yoruldu. Yarın yine yollarsın.	That's enough for today, the lad is tired too. Send him again tomorrow.
+Buzlu balık kasası	Crate of fish on ice
+Buzu erimeden yetişsin.	Get it there before the ice melts.
+Doğruyu söyle	Tell the truth
+Eczane poşeti	Pharmacy bag
+Erken çıksaydın	Should have left earlier
+Eski bir pehlivan	An old wrestler
+Eski çizme	Old boot
+Eve dönelim abi	Let's go home, brother
+Geçmiş olsun	Get well soon
+Hallederiz, tutun	We'll manage, hold on
+Hasta bekliyor, oyalanma.	The patient is waiting, don't dawdle.
+Hayırlı olsun	Good luck to him
+Hep çift	Always pairs
+Kahve, orta şekerli	Coffee, medium sweet
+Kapat gitsin	Just switch it off
+Karagöz	Sea bream
+Kefal	Grey mullet
+Kestirme biliyorum	I know a shortcut
+Keşke hiç oynamasan	You should never play at all
+Klima var	There's air con
+Kural kuraldır	Rules are rules
+Köprü, karşıya gider	The bridge, it goes across
+Kırarsan ikimiz de yanarız.	Break it and we're both done for.
+Levrek	Sea bass
+Limandan al, evde pişir	Buy at the harbour, cook at home
+Lüfer	Bluefish
+Market siparişi	Grocery order
+Mezgit	Whiting
+Nane şekeri vereyim	Have a mint
+Noter evrakı	Notary papers
+Okey bilmem	I don't know Okey
+Orkinos	Tuna
+Palamut	Bonito
+Paslı teneke	Rusty can
+Porselen çay takımı	Porcelain tea set
+Poşet arkada	Bag's in the back
+Pulları dağılmasın.	Don't scatter the pieces.
+Radyoyu açayım mı	Shall I put the radio on
+Sardalya	Sardine
+Su içerim	I drink water
+Tavla takımı	Backgammon set
+Taşına bakar	Depends on your tiles
+Trafik de, inanırlar	Say traffic, they'll buy it
+Trafiğe bir kişi daha	One more on the road
+Usta başı	Head master
+Uğura inanmam	I don't believe in luck
+Uğurum sensin	You're my lucky charm
+Vapur iskelesi	The ferry pier
+Yavaş alırım	I'll take it slowly
+Yedek parça kolisi	Box of spare parts
+Çay, demli olsun	Tea, nice and strong
+Çinekop	Young bluefish
+Çipura	Gilthead bream
+Çınar ağacının altı	Under the plane tree
+Öyle mi	Is that so
+Üşütürsün	You'll catch a cold
+İstavrit	Horse mackerel
+İzmarit	Picarel
+İçinde yumurta var, kasislere dikkat.	There are eggs in it, mind the bumps.
+Şerbeti kenara akarsa almazlar.	If the syrup runs, they won't take it.
+“Bizim oğlan da ehliyet alacak.”	“My boy is getting his licence too.”
+“Bu gece uğurlu gecem, hissediyorum.”	“Tonight is my lucky night, I can feel it.”
+“Bu mahalle eskiden bambaşkaydı.”	“This neighbourhood used to be so different.”
+“Cam açılıyor mu, bir hava alayım?”	“Does the window open? I need some air.”
+“Daha hızlı gidemez miyiz?”	“Can't we go any faster?”
+“Denizin üstündeki şu ışıklı şey ne?”	“What's that thing with lights over the sea?”
+“Dün gece hepsini kaybettim.”	“I lost it all last night.”
+“Kırmızı mı siyah mı, sen söyle?”	“Red or black, you tell me?”
+“Merhaba! Buralar ne güzelmiş, ilk gelişim.”	“Hello! It's lovely here, my first visit.”
+“Okeyde çifte gitmek mi, seri mi?”	“In Okey, go for pairs or runs?”
+“Sabah ağır yemişim galiba.”	“I think I ate too much this morning.”
+“Selamün aleyküm kaptan, nasıl gidiyor işler?”	“Good day captain, how's business?”
+“Toplantı başladı bile, ne desem?”	“The meeting has already started, what do I say?”
+“Uğurun var mı kaptan?”	“Got a lucky charm, captain?”
+“Viraj çok mu ileride?”	“Are there many bends ahead?”
+“Yavaş gidelim olur mu, midem kalkıyor.”	“Can we go slowly? My stomach is turning.”
+“Yetişmem lazım, bas gaza!”	“I'm late, step on it!”
+“Çay mı kahve mi kaptan?”	“Tea or coffee, captain?”
+“Çınaraltı ne demek?”	“What does Çınaraltı mean?”
+“İyi bir balık nerede yenir?”	“Where can you eat good fish?”
+“Şu telefon da susmuyor!”	“This phone never shuts up!”
+Balıkçı Limanı	Fishing Harbour
+BALIKÇI LİMANI	FISHING HARBOUR
+Fener Taksi	Fener Taxi
+Fener Taksi durağı	Fener Taxi stand
+Erken çektin, daha yokluyordu.	Too soon, it was only nibbling.
+Geç kaldın, yemi alıp gitti.	Too late, it took the bait and left.
+Kovan doldu. Balıkçı Hacer hepsini alır.	Your bucket is full. Hacer the fishwife buys it all.
+Misina koptu, {0} gitti. Asılınca bırak.	The line snapped, the {0} is gone. Let go when it pulls.
+İğneden kurtuldu: {0}. Misinayı gevşek bırakma.	Off the hook: {0}. Don't leave the line slack.
+Bu türde en iri balığın, deftere yazıldı!	Your biggest of this kind, it's in the book!
+Denizden çöp çıktı, Hacer yine de iki dolar verir	Rubbish from the sea, Hacer still gives two dollars
+En irisi {0}	Biggest {0}
+Kova boş   ·   Defterde {0}/14 tür	Bucket empty   ·   {0}/14 kinds in the book
+Kova {0}/{1}   ·   {2}   ·   Defterde {3}/14 tür	Bucket {0}/{1}   ·   {2}   ·   {3}/14 kinds in the book
+Mantarı izle: oynarken bekle, suya dalınca [Boşluk]	Watch the float: wait while it twitches, [Space] when it dives
+Savurma gücü	Cast power
+Uzağa düşen oltaya iri balık gelir	Big fish bite further out
+Yine de iyi asıldın	Good pull anyway
+[Boşluk] Kovaya koy	[Space] Put it in the bucket
+[Boşluk] basılı tut, güç dolunca bırak: olta savrulur   ·   [Esc] Bırak	Hold [Space], release at full power to cast   ·   [Esc] Leave
+[Boşluk] basılı: sar   ·   Bırak: gevşet   ·   Kırmızıda kopar, mavide iğne çıkar	Hold [Space]: reel   ·   Release: slacken   ·   Red snaps the line, blue loses the hook
+{0}   ·   Hacer {1} verir	{0}   ·   Hacer pays {1}
+ŞİMDİ!   [Boşluk]	NOW!   [Space]
+Açlıktan elin titriyor, önce bir şeyler ye	Your hands shake with hunger, eat something first
+Balıkçı Hacer'le konuş	Talk to Hacer the fishwife
+Dursun Reis'e ne vurduğunu sor	Ask Skipper Dursun what's biting
+Dursun Reis: “Bu saatte {0} ile {1} vurur. Uzağa at, iri gelir.”	Skipper Dursun: “At this hour {0} and {1} bite. Cast far for big ones.”
+Dursun Reis: “Yağmurda balık kudurur. Şimdi {0} ile {1} vurur, uzağa at.”	Skipper Dursun: “Fish go wild in the rain. Now {0} and {1} bite, cast far.”
+Hacer {0} balığa {1} verdi. Balıkçılıkta ustalığın: {2}	Hacer paid {1} for {0} fish. Your fishing rank: {2}
+Hacer {0} balığa {1} verdi: “Ellerine sağlık, yarın da getir.”	Hacer paid {1} for {0} fish: “Well done, bring more tomorrow.”
+Hacer: “Kovan boş. İskelenin ucunda olta hazır, tut da gel, hepsini alırım.”	Hacer: “Your bucket is empty. There's a rod at the end of the pier, I'll buy all you catch.”
+Kovadaki {0} balığı sat  ·  {1}	Sell the {0} fish in the bucket  ·  {1}
+Kovan doldu, Balıkçı Hacer'e sat	Bucket full, sell it to Hacer the fishwife
+Oltayı al, balık tut	Take the rod and fish
+Oltayı al, balık tut  ·  kova {0}/{1}	Take the rod and fish  ·  bucket {0}/{1}
+Çırak paketi götürdü	The lad delivered the parcel
+Dursun Reis senin yerine tuttu	Skipper Dursun fished for you
+Rıza'nın oğlu direksiyona geçti	Rıza's son took the wheel
+Bugün {0} hakkın kaldı.	{0} left for today.
+Paket sende. {0}	You have the parcel. {0}
+Paket teslim	Parcel delivered
+Paketi al: {0}	Take the parcel: {0}
+Süre doldu: yine de götür, ama bahşiş yok, ücretin üçte biri kesilir.	Time's up: deliver it anyway, but no tip and a third of the pay is cut.
+Zile bas	Ring the bell
+{0}   Para yok.	{0}   No pay.
+{0}   {1}, bahşiş {2}	{0}   {1}, tip {2}
+{0} paramparça. Götürsen de para etmez.	{0} smashed to bits. No use delivering it now.
+İş senin: {0}, {1} önünden alınacak.	The job is yours: {0}, pick up at {1}.
+“Al paranı, bir daha seni göndermesinler.”	“Take your money, and don't let them send you again.”
+“Bir daha basarsan aşağı inerim.”	“Ring again and I'm coming down.”
+“Bunun içi şangırdıyor.”	“This rattles inside.”
+“Buyur, üstü kalsın.”	“Here, keep the change.”
+“Eline sağlık, tam vaktinde.”	“Well done, right on time.”
+“Kargo mu? Ben bir şey ısmarlamadım.”	“A parcel? I didn't order anything.”
+“Kim o?”   “Kargo!”	“Who is it?”   “Delivery!”
+“Mahallenin en hızlı kuryesi sensin.”	“You're the fastest courier around.”
+“Nerede kaldın? Ağaç olduk.”	“Where were you? We grew roots waiting.”
+“O üst katta oturur, ben değilim.”	“That's the flat upstairs, not me.”
+“Oh be, gözüm yoldaydı.”	“At last, I've been watching the road.”
+“Sağ ol evladım, bir çay içer misin?”	“Thank you dear, will you have a tea?”
+“Yanlış zil! Bebek yeni uyumuştu.”	“Wrong bell! The baby had just fallen asleep.”
+“Zile basıp kaçan sen misin?”	“Are you the one who rings and runs?”
+Bu kafayla yolcu taşınmaz, mesai bitti.	You can't drive people in this state, shift over.
+Mesai bitti. Bugün siftah olmadı.	Shift over. Not a single fare today.
+Mesai bitti: {0} yolcu, {1}.	Shift over: {0} fares, {1}.
+Mesai bitti: {0} yolcu, {1}. Kaporta için {2} kesildi.	Shift over: {0} fares, {1}. {2} was taken for the bodywork.
+Yolcu	Passenger
+Yolcu başını salladı.	The passenger nodded.
+Yolcu beklemekten sıkıldı, dolmuşa bindi.	The passenger got tired of waiting and took a minibus.
+Yolcu bozuldu, sustu.	The passenger took offence and went quiet.
+Yolcu camdan dışarı bakmaya başladı.	The passenger started looking out of the window.
+Yolcu güldü, çok hoşuna gitti.	The passenger laughed, that went down well.
+Yolcu indi	Passenger dropped off
+Yolcu yüzünü buruşturdu.	The passenger pulled a face.
+Zaten mesaidesin.	You're already on shift.
+Önce elindeki paketi bitir.	Finish the parcel you're carrying first.
+“Beni arabada unuttun!” Yolcu para vermeden indi.	“You forgot me in the car!” The passenger left without paying.
+“Bir daha bu taksiye binmem.”	“I'm never taking this taxi again.”
+“Bu nefesle direksiyona geçemezsin, önce ayıl.”	“You can't drive with that breath, sober up first.”
+“Ellerine sağlık kaptan.”	“Nicely driven, captain.”
+“Hayırlı işler.”	“Have a good day.”
+“Tura geldi, kısmet değilmiş.”	“Tails, it wasn't meant to be.”
+“Yazı geldi! Bahşişin iki katı.”	“Heads! Double tip for you.”
+Ustalık arttı: {0}. Artık her iş yüzde sekiz fazla kazandırır.	Rank up: {0}. Every job now pays eight percent more.
+Kâhya Rıza	Rıza the steward
+Kâhya Rıza'dan mesai iste	Ask Rıza the steward for a shift
+Kâhya Rıza: mesaiyi bitir	Rıza the steward: end the shift
+Daha yolcu taşımadın	No passengers yet
+Dolaşmaya devam et, telsiz çalınca bak.	Keep cruising, look when the radio rings.
+Doğru zile bir kerede basarsan bahşiş tam gelir.	Ring the right bell first time for the full tip.
+Durağın sarı taksisi senin. Bin, yolcu telsizden düşer.	The stand's yellow cab is yours. Get in, fares come over the radio.
+Durağın taksisiyle çalış, ücretin %{0}'i durağın	Drive the stand's cab, {0}% of the fare goes to the stand
+Kaldırımda el sallıyor. Yanında dur, binsin.	Waving on the pavement. Stop alongside to pick them up.
+Kapıya git, zil panosunda bu ada bas.	Go to the door and ring this name on the panel.
+Levha takıldı. Arabana bin, yolcu telsizden düşer.	The sign is on. Get in your car, fares come over the radio.
+MESAİDESİN	ON SHIFT
+Mesaidesin	You're on shift
+Memnuniyet	Mood
+Mesaiyi bitir	End the shift
+Mesaiyi durakta ya da telefondan bitirirsin.	End the shift at the stand or on your phone.
+PAKET SERVİS	DELIVERY
+PAKET	PARCEL
+Paket	Parcel
+Pakette yazan ad: {0}	Name on the parcel: {0}
+Sabrı	Patience
+Sert fren yapma, savurma, bir yere çarpma.	No hard braking, no swerving, no crashing.
+Sıradakini bekle	Wait for the next one
+Taksine bin	Get in your cab
+Ustalık: {0}	Rank: {0}
+Ustalık: {0}  ·  sonrakine {1} iş	Rank: {0}  ·  {1} jobs to the next
+YENİ YOLCU	NEW FARE
+YOLCUYA GİT	PICK UP
+Yolcu bekleniyor	Waiting for a fare
+Yolcu biniyor.	The passenger is getting in.
+Yolcu teklifini 1 ile al, 2 ile geç. Sorularına 1, 2, 3 ile cevap ver.	Take a fare with 1, pass with 2. Answer questions with 1, 2, 3.
+Yolcuyu al	Take the fare
+Zil panosu	Doorbell panel
+geç kaldın	you're late
+{0}  +  bahşiş {1}	{0}  +  tip {1}
+{0} ile çalış, kazancın hepsi senin	Work with the {0}, keep all you earn
+{0} yolcu  ·  {1}	{0} fares  ·  {1}
+{0} yolcu  ·  {1}  ·  yıldız {2}	{0} fares  ·  {1}  ·  rating {2}
+{0} önünden al.	Pick it up at {0}.
+“Direksiyon burada, yolcu orada. Sarsma, güler yüz göster, gerisi gelir.”	“Here's the wheel, there are the fares. Drive smoothly, smile, the rest follows.”
+“Hoş geldin kaptan, müşteri seni soruyor.”	“Welcome captain, customers are asking for you.”
+“Kolay gelsin kaptan. Yoruldun mu?”	“How's it going, captain? Tired?”
+Balık	Fish
+Balık albümü  {0} / {1}	Fish album  {0} / {1}
+Bugün geçme hakkı: {0}	Skips left today: {0}
+Dursun Reis senin yerine bir saat olta atar.	Skipper Dursun fishes an hour for you.
+Elindeki iş	Current job
+Geç, {0} al	Skip, get {0}
+Kovada {0} balık, {1} eder.	{0} fish in the bucket, worth {1}.
+Kovan boş. İskelede olta seni bekliyor.	Your bucket is empty. A rod is waiting on the pier.
+Mesaiyi Kâhya Rıza verir. Araban yoksa durağınki var.	Rıza the steward gives shifts. No car? Use the stand's.
+Vaktin yoksa Rıza'nın oğlu senin yerine çıkar.	Short on time? Rıza's son drives for you.
+{0}  ›  {1} kapı	{0}  ›  {1} doors
+{0} iş  ·  toplam {1}	{0} jobs  ·  total {1}
+{0}, {1}. kapı	{0}, door {1}
+Önce taksi mesaisini bitir.	End your taxi shift first.
+Üç kapılık iş kalfaya verilir.	Three-door jobs go to journeymen.
+İşi bırak	Drop the job
+İşi bıraktın. Paketi başkası götürecek.	You dropped the job. Someone else will deliver it.
+İşler	Jobs
+Gece gündüz   ·   araban yoksa taksi durağın	Day and night   ·   no car? use the stand's cab
+Hep açık   ·   balık günün her saati vurur	Always open   ·   fish bite at any hour
+Sarı taksiyle mesai, yolcu taşı	Drive a yellow cab, carry passengers
+İskelede olta, Hacer'de taze balık	A rod on the pier, fresh fish at Hacer's
+Kalan süre	Time left
+[E] Paketi al: {0}	[E] Pick up: {0}
+Misina	Line
+İşi al	Take the job

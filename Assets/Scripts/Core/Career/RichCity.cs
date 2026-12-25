@@ -36,6 +36,8 @@ namespace Okey.Core.Career
         public const float WestEnd = KahveX - 22;                                       // sahil yolunun batı ucu
         public const float StationFrom = -20, StationTo = 6, WorksFrom = -98, WorksTo = -70; // Fener Yolu'nun batısındaki benzinlik ve sanayi, z
         public const float ClinicFrom = -44, ClinicTo = -8;                             // doğusundaki hastane
+        public const float CabsFrom = 14, CabsTo = 32;                                  // hastanenin kuzeyindeki taksi durağı
+        public const float HarbourX = -8, HarbourHalf = 14;                             // evin sokağının ucundaki balıkçı limanı
         public const float GalleryFrom = RichX + 56, GalleryTo = GalleryFrom + 28;      // Altın Cadde'nin güneyindeki araba galerisi, x
 
         public static readonly (float x, float z)[] Nodes =
@@ -53,7 +55,7 @@ namespace Okey.Core.Career
             new(11, 12, 0, "Fener Burnu")
         };
 
-        public enum Place { Home, Salon, Cicek, Dealer, Square, Beylerbeyi, Rich, Fener, Station, Works, Clinic, Gallery }
+        public enum Place { Home, Salon, Cicek, Dealer, Square, Beylerbeyi, Rich, Fener, Station, Works, Clinic, Gallery, Harbour, Cabs }
 
         /// <summary>Yol tarifi istenebilen yerler: kapılarının önündeki nokta.</summary>
         public static readonly Spot[] Spots =
@@ -70,6 +72,8 @@ namespace Okey.Core.Career
             new("Sanayi", East - 7, (WorksFrom + WorksTo) / 2, 0x8A94A0, CareerPlace.RiskRich, false),
             new("Hastane", East + 7, (ClinicFrom + ClinicTo) / 2 - 3, 0x2AA0A0, CareerPlace.Fener, false),
             new("Altın Galeri", (GalleryFrom + GalleryTo) / 2, South - 5.4f, 0xB8763A, CareerPlace.RiskRich, false),
+            new("Balıkçı Limanı", HarbourX + 3.9f, Coast + 6, 0x2E6FA8, CareerPlace.Home, false),
+            new("Taksi Durağı", East + 7, (CabsFrom + CabsTo) / 2 - 3, 0xE0A81C, CareerPlace.Fener, false),
         };
 
         /// <summary>Bütün semtler aynı şehirdedir: aralarında yürünür, ekran kararmaz. Yalnız nezarethane ayrı durur.</summary>
@@ -155,6 +159,9 @@ namespace Okey.Core.Career
             int i = Nearest(x, z, out var px, out var pz);
             return Dist(x, z, px, pz) < Math.Max(9, Roads[i].Half + 4) ? Roads[i].Name : null;
         }
+
+        /// <summary>İki nokta arasındaki yolun boyu, metre.</summary>
+        public static float Along(float x0, float z0, float x1, float z1) => Length(Route(x0, z0, x1, z1));
 
         /// <summary>
         /// İki nokta arasında yollardan giden en kısa yol; ilk ve son nokta verilen yerlerdir.

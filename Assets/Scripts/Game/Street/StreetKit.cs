@@ -371,8 +371,12 @@ namespace Okey.Game
                 Box(b, c + new Vector3(i * .24f, 0, .14f), new(.025f, 1.35f, .025f), Iron);
         }
 
+        /// <summary>Kurulan apartman kapıları, dünyada: paket servis adreslerini, taksi yolcularını buradan seçer (CityJobs).</summary>
+        internal static readonly List<(Vector3 at, Vector3 face)> Doors = new();
+
         internal static void Entrance(Transform b, Vector3 c, int color, System.Random r, bool narrow = false)
         {
+            Doors.Add((b.TransformPoint(c), b.forward));
             float w = narrow ? .9f : 1.2f;
             Box(b, c + new Vector3(0, 1.15f, .02f), new(w + .2f, 2.4f, .06f), Darker(color, .6f));
             Box(b, c + new Vector3(0, 1.1f, .05f), new(w, 2.2f, .05f), narrow ? 0x4a4a48 : 0x5b3a24);
