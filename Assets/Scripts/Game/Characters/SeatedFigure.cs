@@ -309,6 +309,49 @@ namespace Okey.Game
             }
         }
 
+        // Istaka (z ≈ -1.055, üst kenar + taşlar y ≈ 1.07, |x| ≤ 0.65) üstünden kol ve elin çarpmadan geçmesi için
+        // hem el hedefini hem de dirsek ipucunu (hint) yükselterek temiz bir kavis hesaplar.
+        internal static Vector3 ClearRackTarget(Vector3 goal, Vector3 target, int sign)
+        {
+            if (sign <= 0) return goal;
+            bool crossesRackZ = (goal.z > -1.38f && goal.z < -0.62f) ||
+                (target.z > -1.04f && goal.z < -0.62f) ||
+                (goal.z > -1.04f && target.z < -1.12f);
+            bool overRackX = Mathf.Abs(goal.x) < 0.78f || Mathf.Abs(target.x) < 0.78f;
+            if (!crossesRackZ || !overRackX) return goal;
+            float u = Mathf.Clamp01(Mathf.InverseLerp(-1.38f, -0.62f, goal.z));
+            float arc = Mathf.Sin(u * Mathf.PI);
+            float minClearY = 1.14f + arc * .11f;
+            if (goal.y < minClearY)
+                goal.y = Mathf.Lerp(goal.y, minClearY, Mathf.Max(arc, .45f));
+            return goal;
+        }
+
+        internal static bool SegmentHitsRack(Vector3 a, Vector3 b, out float deficit)
+        {
+            deficit = 0f;
+            const float rackMinZ = -1.18f, rackMaxZ = -0.90f, rackHalfX = 0.70f, rackTopY = 1.13f;
+            float dz = b.z - a.z;
+            for (int step = 0; step <= 6; step++)
+            {
+                float t = step / 6f;
+                Vector3 p = Vector3.Lerp(a, b, t);
+                if (p.z >= rackMinZ && p.z <= rackMaxZ && Mathf.Abs(p.x) <= rackHalfX && p.y < rackTopY)
+                    deficit = Mathf.Max(deficit, rackTopY - p.y);
+            }
+            if (Mathf.Abs(dz) > 1e-4f)
+            {
+                float tz = (-1.04f - a.z) / dz;
+                if (tz >= 0f && tz <= 1f)
+                {
+                    Vector3 p = Vector3.Lerp(a, b, tz);
+                    if (Mathf.Abs(p.x) <= rackHalfX && p.y < rackTopY)
+                        deficit = Mathf.Max(deficit, rackTopY - p.y);
+                }
+            }
+            return deficit > 0f;
+        }
+
         sealed class Arm
         {
             readonly Transform seat, upper, lower, hand;
@@ -352,16 +395,8 @@ namespace Okey.Game
                 if (target.z < shoulder.z + .09f) target.z = shoulder.z + .09f;
                 goal = Vector3.Lerp(goal, target, blend);
 
-                // Keep reaching hand/forearm cleanly OVER the wooden Okey rack (z ≈ -1.16, top y ≈ 0.98)
-                // instead of clipping straight through it while reaching toward the draw stack or table.
-                var solvedGoal = goal;
-                bool reachingOverRack = sign > 0 && target.z > -1.02f && goal.z > -1.34f && goal.z < -0.78f;
-                if (reachingOverRack)
-                {
-                    float overFactor = Mathf.Sin(Mathf.InverseLerp(-1.34f, -0.78f, goal.z) * Mathf.PI);
-                    float minClearY = 1.07f + overFactor * .08f;
-                    if (solvedGoal.y < minClearY) solvedGoal.y = Mathf.Lerp(solvedGoal.y, minClearY, overFactor);
-                }
+                // Keep reaching hand/forearm cleanly OVER the wooden Okey rack (both reaching out and pulling back).
+                var solvedGoal = ClearRackTarget(goal, target, sign);
 
                 float dist = Vector3.Distance(shoulder, solvedGoal);
                 float natural = (upperLength + lowerLength + palm) * .98f;
@@ -370,11 +405,21 @@ namespace Okey.Game
                 lower.localPosition = lowerRestPos * stretch;
                 hand.localPosition = handRestPos * stretch;
 
-                // Raise the elbow hint slightly when reaching past the rack so the forearm clears the top edge.
-                var activeHint = sign > 0 && solvedGoal.z > -1.15f
-                    ? new Vector3(sign * .78f, -.38f, -.32f)
-                    : hint;
+                // Raise the elbow hint smoothly whenever reaching forward past the rack so upper/lower arm clear the top.
+                float reachOut = sign > 0 ? Mathf.Clamp01(Mathf.InverseLerp(-1.28f, -0.72f, solvedGoal.z)) : 0f;
+                var activeHint = Vector3.Lerp(hint, new Vector3(sign * .68f, .52f, -.15f), reachOut);
                 var elbow = TwoBoneIK.Solve(shoulder, solvedGoal, activeHint, upperLength * stretch, (lowerLength + palm) * stretch, out var grip);
+
+                // Final geometric clearance check: if forearm or elbow would still intersect the rack, lift elbow/hand above it.
+                if (sign > 0 && (SegmentHitsRack(shoulder, elbow, out float d1) || SegmentHitsRack(elbow, grip, out float d2)))
+                {
+                    float lift = Mathf.Max(SegmentHitsRack(shoulder, elbow, out d1) ? d1 : 0f,
+                        SegmentHitsRack(elbow, grip, out d2) ? d2 : 0f);
+                    var highHint = new Vector3(sign * .55f, 1.1f, -.05f);
+                    var liftedGoal = solvedGoal + Vector3.up * Mathf.Clamp(lift * .85f, .04f, .24f);
+                    elbow = TwoBoneIK.Solve(shoulder, liftedGoal, highHint, upperLength * stretch, (lowerLength + palm) * stretch, out grip);
+                }
+
                 var forearm = grip - elbow;
                 var foreDir = forearm.normalized;
                 ForearmWorld = seat.TransformDirection(foreDir);

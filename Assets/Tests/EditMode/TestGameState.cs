@@ -112,7 +112,7 @@ namespace Okey.Tests
         }
 
         [Test]
-        public void CannotReturnAfterLayoffEvenWithoutPenalties()
+        public void MustUseTakenBeforeOtherLayoffs()
         {
             var runs = Runs(20, 46, 72);
             var game = Room(new RoomRules { Penalties = false }, new[] { 100, 18 },
@@ -127,9 +127,10 @@ namespace Okey.Tests
             Ok(game.Discard(0, 18));
             Assert.AreEqual(0, game.View(0).Seats[0].Penalties);
             Ok(game.TakeDiscard(1));
-            Ok(game.AddToMeld(1, 1, 44));
-            Reject(game.Discard(1, 18, 0));
+            // Önce soldan alınan taş (18) kullanılmalı; başka taş (44) önce işlenemez.
+            Reject(game.AddToMeld(1, 1, 44));
             Ok(game.AddToMeld(1, 0, 18));
+            Ok(game.AddToMeld(1, 1, 44));
             Assert.AreEqual(0, game.View(0).Seats[0].Penalties);
         }
 
@@ -171,16 +172,21 @@ namespace Okey.Tests
         }
 
         [Test]
-        public void NoPenaltiesStillWarns()
+        public void UnusedTakenOkeyAutoReturnsToLeftPileWithoutPenalty()
         {
             var game = Room(new RoomRules { Penalties = false }, new[] { 78 }, new[] { 79, 104 });
             Ok(game.Discard(0, 78));
             Ok(game.TakeDiscard(1));
             CollectionAssert.AreEquivalent(new[] { 78, 79 }, BotPlayer.TilesToFlip(game.View(1)));
+            // Soldan alınan okeyi kullanmadan normal atış yapınca hata döner ve taş otomatik sol yığına geri bırakılır.
             Reject(game.Discard(1, 78));
-            Ok(game.Discard(1, 78));
-            Assert.True(game.View(1).Seats.All(s => s.Penalties == 0));
-            while (game.TryDequeue(out var e)) Assert.AreNotEqual(EventKind.Penalty, e.Kind);
+            var v = game.View(1);
+            Assert.Null(v.Taken);
+            Assert.AreEqual(1, v.Turn);
+            Assert.AreEqual(Phase.MustDraw, v.Phase);
+            Assert.True(v.MustDrawStack);
+            Assert.AreEqual(78, v.Seats[0].Discards.Last().Id);
+            Assert.True(v.Seats.All(s => s.Penalties == 0));
         }
 
         [TestCase(false, true, 101)]
@@ -325,7 +331,7 @@ namespace Okey.Tests
         }
 
         [Test]
-        public void TakenMustBeUsedOnce()
+        public void TakenMustBeUsedOrAutoReturned()
         {
             var runs = Runs(20, 46, 72);
             var game = Deal(Flatten(runs), 90);
@@ -334,13 +340,47 @@ namespace Okey.Tests
             Assert.AreEqual(90, v.Taken.Value.Id);
             Assert.IsEmpty(v.Seats[0].Discards);
             Reject(game.OpenMelds(1, runs));
-            Reject(game.Discard(1, 90));
-            Assert.AreEqual(101, game.View(1).Seats[1].Penalties);
-            Assert.AreEqual(22, game.View(1).Hand.Count());
-            // İkinci denemede ceza tekrar yazılmaz, atışa izin verilir (kilitlenme olmaz).
-            Ok(game.Discard(1, 20));
-            Assert.AreEqual(101, game.View(1).Seats[1].Penalties);
-            Assert.AreEqual(21, game.View(1).Hand.Count());
+            // Kullanmadan atmaya çalışınca hata verir ve taşı otomatik olarak sol yığına geri bırakır.
+            Reject(game.Discard(1, 20));
+            v = game.View(1);
+            Assert.Null(v.Taken);
+            Assert.AreEqual(1, v.Turn);
+            Assert.AreEqual(Phase.MustDraw, v.Phase);
+            Assert.True(v.MustDrawStack);
+            Assert.AreEqual(90, v.Seats[0].Discards.Last().Id);
+            Assert.AreEqual(21, v.Hand.Count());
+            // Geri konan taşı aynı turda tekrar alamaz, ortadan çekebilir.
+            Reject(game.TakeDiscard(1));
+            Ok(game.DrawFromStack(1));
+            Assert.AreEqual(Phase.MustDiscard, game.Phase);
+        }
+
+        [Test]
+        public void BotNeverTakesLeftOkeyUnlessItCanOpenOrLayoffImmediately()
+        {
+            // Seat 1 el açamayan (seri/grup/çift kuramayan) zayıf taşlara sahip; solundan gerçek Okey (78) atılsa bile açamadığı için almamalı.
+            // Kırmızı: 1,2,5,9,13 | Sarı: 2,4,6,8,10 | Mavi: 3,7,11,12 | Siyah: 3,4,6,8,10,12 + Sahte Okey (104)
+            int[] weakHand = { 0, 2, 8, 16, 24, 28, 32, 36, 40, 44, 56, 64, 72, 74, 82, 84, 88, 92, 96, 100, 104 };
+            var game = Deal(weakHand, 78);
+            foreach (var diff in new[] { Difficulty.Easy, Difficulty.Normal, Difficulty.Hard })
+            {
+                var bot = new BotPlayer(diff);
+                Assert.False(bot.ShouldTakeDiscard(game.View(1)), $"Bot ({diff}) açamadığı halde soldan okey aldı!");
+                Assert.AreEqual(ActionKind.Draw, bot.DecideAction(game.View(1)).Kind);
+            }
+
+            // Eğer bot soldan aldığı okeyle hemen 101 açabiliyorsa almalı ve hemen açılışta kullanmalı.
+            var runs = Runs(20, 46, 72);
+            var openable = Flatten(runs).Skip(1).ToArray(); // 20 yerine soldaki okey (78) gelince 101+ açar
+            var game2 = Deal(openable, 78);
+            var hardBot = new BotPlayer(Difficulty.Hard);
+            Assert.True(hardBot.ShouldTakeDiscard(game2.View(1)));
+            Ok(game2.TakeDiscard(1));
+            var nextAction = hardBot.DecideAction(game2.View(1));
+            Assert.AreEqual(ActionKind.Open, nextAction.Kind);
+            CollectionAssert.Contains(nextAction.Groups.SelectMany(g => g), 78);
+            Ok(nextAction.Execute(game2));
+            Assert.Null(game2.View(1).Taken);
         }
 
         [Test]
@@ -519,14 +559,14 @@ namespace Okey.Tests
             Ok(game.DrawFromStack(0));
             Ok(game.Discard(0, 18));
             Ok(game.TakeDiscard(1));
-            Reject(game.Discard(1, 18));
+            // Açmış oyuncu soldan aldığı taşı işlerse turunu normal atışla bitirebilir.
             Ok(game.AddToMeld(1, 0, 18));
             NextTurn(game);
             Assert.AreEqual(2, game.Turn);
         }
 
         [Test]
-        public void UnusableTakenTileIsChargedOnceThenDiscardAllowed()
+        public void UnusableTakenTileAutoReturnsToLeftPileInsteadOfEndingTurn()
         {
             var runs = Runs(20, 46, 72);
             var game = Deal(Flatten(runs), 100, RuleMode.Strict, 0);
@@ -536,10 +576,15 @@ namespace Okey.Tests
             Ok(game.DrawFromStack(0));
             Ok(game.Discard(0, 0));
             Ok(game.TakeDiscard(1));
+            // Soldan alınan taş kullanılmadan normal atış denenirse hata döner ve taş otomatik sol yığına geri bırakılır.
             Reject(game.Discard(1, 0));
-            Assert.AreEqual(101, game.View(1).Seats[1].Penalties);
-            Ok(game.Discard(1, 0));
-            Assert.AreEqual(101, game.View(1).Seats[1].Penalties);
+            Assert.AreEqual(1, game.Turn);
+            Assert.AreEqual(Phase.MustDraw, game.Phase);
+            Assert.True(game.View(1).MustDrawStack);
+            Assert.AreEqual(0, game.View(1).Seats[0].Discards.Last().Id);
+            // Oyuncu ortadan çekip kendi atışıyla turu bitirebilir.
+            Ok(game.DrawFromStack(1));
+            NextTurn(game);
             Assert.AreEqual(2, game.Turn);
         }
 

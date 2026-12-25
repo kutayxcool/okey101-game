@@ -848,10 +848,22 @@ namespace Okey.Game
         public void ReachTo(int s, float roomX, float roomZ)
         {
             if ((uint)s >= 4 || people[s] == null) return;
-            var worldTarget = room.TransformPoint(new Vector3(roomX, .83f, roomZ));
+            var worldTarget = room.TransformPoint(new Vector3(roomX, .89f, roomZ));
             people[s].Reach = seats[s].InverseTransformPoint(worldTarget);
             people[s].Until = Time.time + .95f;
         }
+
+        public Vector3 StackWorld => room ? room.TransformPoint(stackTop) : Vector3.zero;
+
+        public Vector3 DiscardWorld(int seat)
+        {
+            if ((uint)seat >= 4 || !seats[seat]) return Vector3.zero;
+            int count = old?.chairs != null && seat < old.chairs.Length && old.chairs[seat].discards != null
+                ? Math.Max(0, old.chairs[seat].discards.Length - 1) : 0;
+            return seats[seat].TransformPoint(DiscardStackedPos(count));
+        }
+
+        public bool IsTileAnimating => dealing || flights.Count > 0;
 
         public void Animate(EventKind kind, int s, int meld)
         {

@@ -331,8 +331,8 @@ namespace Okey.Core
                 return Error(seat, "Taş eksik veya birden fazla seçilmiş.");
             if (!Free && ids.Length >= p.Count) return Error(seat, "Atmak için bir taş bırakın.");
             bool first = p.Opening == Opening.None;
-            if (first && taken.HasValue && !ids.Contains(taken.Value.Id) && !Free)
-                return Error(seat, "Soldan alınan taşı açılışta kullanın.");
+            if (taken.HasValue && !ids.Contains(taken.Value.Id) && !Free)
+                return Error(seat, "Soldan alınan taşı bu açılışta kullanmalısınız.");
 
             var posList = positions?.ToArray();
             var melds = sets.Select((g, idx) =>
@@ -382,6 +382,8 @@ namespace Okey.Core
             if (!Free && !CanPlay(seat)) return Error(seat, "Şu anda bu pere işlenemez.");
             var p = players[seat];
             if (!Free && p.Opening == Opening.None) return Error(seat, "Önce el açın.");
+            if (!Free && taken.HasValue && id != taken.Value.Id)
+                return Error(seat, "Önce soldan aldığınız taşı kullanmalısınız.");
             var meld = table[index];
             var tile = new Tile(id);
             bool autoSwap = !swap && meld.SwapIndex(tile, Okey) >= 0;
@@ -474,17 +476,21 @@ namespace Okey.Core
                 return Error(seat, "Yalnızca soldan aldığınız taşı işlem yapmadan geri koyabilirsiniz.");
             if (myTurn && !returnedLeft && taken.HasValue)
             {
-                const string reason = "Soldan alınan taş aynı turda kullanılmalı.";
+                const string reason = "Soldan alınan taş aynı turda açılışta veya işlemede kullanılmalı.";
                 if (!Free)
                 {
-                    // İlk denemede uyar, ikinci denemede oyunun kilitlenmesini önle.
-                    if (!misuseWarned)
+                    if (!playedMeld)
                     {
-                        Charge(seat, 101, reason);
-                        misuseWarned = true;
-                        return Error(seat, reason + (rules.Penalties ? " (+101 ceza)" : "") +
-                            " Kullanamıyorsanız tekrar atın.");
+                        var takenTile = taken.Value;
+                        int leftSeat = (seat + 3) % 4;
+                        Remove(p, takenTile.Id);
+                        players[leftSeat].Discards.Add(takenTile);
+                        returned = true;
+                        Phase = Phase.MustDraw;
+                        Emit(EventKind.Discard, seat, takenTile.Id, leftSeat);
+                        return Error(seat, reason + " Taş sol yığına geri bırakıldı; ortadan taş çekin.");
                     }
+                    return Error(seat, reason);
                 }
                 result = Warn(seat, reason);
             }

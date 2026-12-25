@@ -57,6 +57,7 @@ namespace Okey.Game
 
         readonly List<Item> items = new();
         Item footer, nameItem, backItem;
+        RectTransform musicRoot;
         Text balanceLabel, musicIconLabel;
         Image musicIconRing, musicSlash;
         RectTransform canvasRect, pencilShadow;
@@ -66,7 +67,9 @@ namespace Okey.Game
         AudioSource audioSource;
         Vector3 pencilPos;
         float pencilYaw;
+        float musicHover;
         int hover = -1, keyIndex = -1;
+        const int MusicHoverId = -2;
         bool busy;
         float age, revealStart;
         int revealRow = -1;
@@ -153,6 +156,7 @@ namespace Okey.Game
         {
             if (!canvasRect) return;
             var root = Rect(canvasRect, "MuzikDugmesi", 304f, 412f, 68f, 68f);
+            musicRoot = root;
             var hit = root.gameObject.AddComponent<Image>();
             hit.color = new Color(1, 1, 1, 0);
             hit.raycastTarget = true;
@@ -173,6 +177,17 @@ namespace Okey.Game
                 if (musicIconLabel) musicIconLabel.color = now ? InkGreen : Pencil;
                 if (musicSlash) musicSlash.gameObject.SetActive(!now);
             });
+            var relay = root.gameObject.AddComponent<NotebookHoverTarget>();
+            relay.OnEnter = () =>
+            {
+                if (busy || revealing) return;
+                if (hover != MusicHoverId) Play(tap, .18f);
+                hover = MusicHoverId;
+            };
+            relay.OnExit = () =>
+            {
+                if (hover == MusicHoverId) hover = -1;
+            };
         }
 
         void BuildPage(string titleText, string balanceText, Action onBack)
@@ -337,8 +352,23 @@ namespace Okey.Game
 
         Vector3 TipFor(Item item)
         {
-            float w = Mathf.Min(560f, item.Label.preferredWidth);
-            return CanvasToWorld(new Vector2(TextLeft + w + item.Extra + 112f + item.Hover * 6f, item.Baseline + 12f));
+            float w = Mathf.Min(item.HalfW * 2f - 40f, item.Label.preferredWidth);
+            float visualCenterY = item.Baseline + item.Label.fontSize * .28f;
+            if (item.Right)
+            {
+                float rightEdge = item.Root.anchoredPosition.x + item.HalfW;
+                return CanvasToWorld(new Vector2(rightEdge + 12f - item.Hover * 4f, visualCenterY));
+            }
+            float leftEdge = item.Root.anchoredPosition.x - item.HalfW;
+            float arrowSpan = item.Arrow ? Mathf.Max(item.Label.fontSize * .82f, item.Arrow.preferredWidth) + 28f : 14f;
+            float tipX = leftEdge + w + item.Extra + arrowSpan + item.Hover * 8f;
+            return CanvasToWorld(new Vector2(tipX, visualCenterY));
+        }
+
+        Vector3 TipForMusic()
+        {
+            var pos = musicRoot ? musicRoot.anchoredPosition : new Vector2(304f, 412f);
+            return CanvasToWorld(new Vector2(pos.x + 28f, pos.y - 2f));
         }
 
         void PosePencil(float dt)
@@ -349,11 +379,18 @@ namespace Okey.Game
             {
                 var it = items[revealRow];
                 float w = string.IsNullOrEmpty(it.Label.text) ? 0f : it.Label.preferredWidth;
-                target = CanvasToWorld(new Vector2(TextLeft + w + 6f, it.Baseline + 6f + Mathf.Sin(age * 46f) * 6f));
+                target = CanvasToWorld(new Vector2(TextLeft + w + 6f, it.Baseline + it.Label.fontSize * .20f + Mathf.Sin(age * 46f) * 5f));
                 targetYaw = 38f;
             }
+            else if (hover == MusicHoverId && musicRoot)
+            {
+                target = TipForMusic();
+                targetYaw = 24f;
+            }
             else if (hover >= 0 && hover < items.Count) target = TipFor(items[hover]);
-            else if (hover == items.Count && footer.Act != null) target = TipFor(footer);
+            else if (hover == items.Count && footer != null && footer.Act != null) target = TipFor(footer);
+            else if (hover == items.Count + 1 && nameItem != null && nameItem.Act != null) { target = TipFor(nameItem); targetYaw = 26f; }
+            else if (hover == items.Count + 2 && backItem != null && backItem.Act != null) { target = TipFor(backItem); targetYaw = 26f; }
             else target = RestTip();
 
             float k = dt <= 0f ? 1f : 1f - Mathf.Exp(-14f * dt);
@@ -384,6 +421,13 @@ namespace Okey.Game
             if (footer != null && footer.Act != null) Tint(footer, dt);
             if (nameItem != null && nameItem.Act != null) Tint(nameItem, dt);
             if (backItem != null && backItem.Act != null) Tint(backItem, dt);
+            if (musicRoot)
+            {
+                float mk = dt <= 0f ? 1f : 1f - Mathf.Exp(-16f * dt);
+                musicHover = Mathf.Lerp(musicHover, hover == MusicHoverId && !revealing ? 1f : 0f, mk);
+                float ms = 1f + .09f * musicHover;
+                musicRoot.localScale = new Vector3(ms, ms, 1f);
+            }
             PosePencil(dt);
         }
 
@@ -792,6 +836,13 @@ namespace Okey.Game
             {
                 if (Book && e.button == PointerEventData.InputButton.Left) Book.Click(Target as Item);
             }
+        }
+
+        internal sealed class NotebookHoverTarget : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+        {
+            public Action OnEnter, OnExit;
+            public void OnPointerEnter(PointerEventData e) => OnEnter?.Invoke();
+            public void OnPointerExit(PointerEventData e) => OnExit?.Invoke();
         }
     }
 }

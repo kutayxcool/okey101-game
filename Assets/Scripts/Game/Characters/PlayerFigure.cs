@@ -415,12 +415,14 @@ namespace Okey.Game
             public void Move(Vector3 target, float t)
             {
                 var shoulder = new Vector3(side * .252f, 1.265f, -1.82f);
-                var wrist = Vector3.Lerp(palm.localPosition, target, t);
+                var wrist = SeatedFigure.ClearRackTarget(Vector3.Lerp(palm.localPosition, target, t), target, side);
                 var dir = wrist - shoulder;
-                // Stretch equally for the far side of the board. Bend elbows down and out.
+                // Stretch equally for the far side of the board. Bend elbows up over the rack when reaching out.
                 float len = Mathf.Max(.365f, dir.magnitude * .51f);
                 float height = Mathf.Sqrt(Mathf.Max(0, len * len - dir.sqrMagnitude * .25f));
-                var normal = Vector3.ProjectOnPlane(new Vector3(side * .68f, -1, -.32f), dir).normalized;
+                float reachOut = side > 0 ? Mathf.Clamp01(Mathf.InverseLerp(-1.28f, -0.72f, wrist.z)) : 0f;
+                var hintDir = Vector3.Lerp(new Vector3(side * .68f, -1, -.32f), new Vector3(side * .65f, .55f, -.12f), reachOut);
+                var normal = Vector3.ProjectOnPlane(hintDir, dir).normalized;
                 var elbow = parent.TransformPoint(shoulder + dir * .5f + normal * height);
                 palm.localPosition = wrist;
                 Link(upper, parent.TransformPoint(shoulder), elbow, .15f);
