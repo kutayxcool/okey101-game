@@ -37,7 +37,7 @@ namespace Okey.Game.Updating
 
     public sealed class GitHubReleaseClient : IReleaseClient
     {
-        const string UserAgent = "Okey101-Kahvehane-Updater/1.0";
+        const string UserAgent = "Kiraathane-Updater/1.0";
         const string ApiVersion = "2022-11-28";
 
         readonly RepositoryCoordinates repository;

@@ -46,7 +46,7 @@ namespace Okey.Game
                 if (!File.Exists(readme))
                 {
                     File.WriteAllText(readme,
-                        "Okey 101 Kahvehane — Radyo Müzik Klasörü\r\n" +
+                        "Kıraathane — Radyo Müzik Klasörü\r\n" +
                         "-----------------------------------------\r\n" +
                         "Bu klasöre .mp3, .wav veya .ogg uzantılı müzik dosyalarınızı kopyalayabilirsiniz.\r\n" +
                         "Oyun içinde Y tuşuna basarak (veya 3B radyonun KANAL düğmesini çevirerek) şarkılarınızı dinleyebilirsiniz.\r\n");

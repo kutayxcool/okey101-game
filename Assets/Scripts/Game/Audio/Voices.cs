@@ -8,10 +8,15 @@ namespace Okey.Game
     public static class Voices
     {
         public const int Count = 4;
+        public const int GencAvatar = 2;
+        public const int GencVoice = 4;
         static readonly Dictionary<string, AudioClip> cache = new();
 
         // Karakter → ses. Yeni karakterler eklendikçe burada eşlenir.
         public static int VoiceFor(int avatar) => ((avatar % Count) + Count) % Count;
+
+        // Sözler (T paneli / Cemal Dayı cevapları): Genç karakteri kendi özel kayıtlarını (v4) kullanır.
+        public static int EmoteVoiceFor(int avatar) => avatar == GencAvatar ? GencVoice : VoiceFor(avatar);
 
         // Kumar masası sözleri: Voices/v{n}/kumar_{anahtar}. Anahtarlar Tools/Voices/make_voices_voxcpm.py CASINO listesinde.
         public static AudioClip Casino(int voice, string key) =>
@@ -50,9 +55,12 @@ namespace Okey.Game
         public static AudioClip Emote(int voice, int index)
         {
             if ((uint)index >= Emotes.Lines.Length) return null;
-            string path = $"Voices/v{VoiceFor(voice)}/emote_{index:00}";
+            int slot = voice == GencVoice ? GencVoice : VoiceFor(voice);
+            string path = $"Voices/v{slot}/emote_{index:00}";
             if (!cache.TryGetValue(path, out var clip))
                 cache[path] = clip = Resources.Load<AudioClip>(path);
+            if (!clip && slot == GencVoice)
+                return Emote(VoiceFor(GencAvatar), index);
             return clip;
         }
     }

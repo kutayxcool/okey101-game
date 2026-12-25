@@ -19,7 +19,8 @@ namespace Okey.Game.Updating
     /// </summary>
     public sealed class WindowsZipUpdateInstaller : IUpdateInstaller
     {
-        const string DefaultExeName = "Okey101.exe";
+        const string DefaultExeName = "Kiraathane.exe";
+        const string LegacyExeName = "Okey101.exe";
 
         public bool CanSelfInstall =>
             !Application.isEditor && Application.platform == RuntimePlatform.WindowsPlayer;
@@ -41,7 +42,7 @@ namespace Okey.Game.Updating
             try
             {
                 string stagingRoot = Path.GetDirectoryName(archivePath)
-                    ?? Path.Combine(Path.GetTempPath(), "Okey101_Update");
+                    ?? Path.Combine(Path.GetTempPath(), "Kiraathane_Update");
                 string extractDir = Path.Combine(stagingRoot, "extracted");
 
                 if (!TryExtractAndLocatePayload(archivePath, extractDir, DefaultExeName, out string payloadDir, out message))
@@ -62,8 +63,10 @@ namespace Okey.Game.Updating
                 }
 
                 string targetExe = Path.Combine(installDir, exeFileName);
-                if (!File.Exists(Path.Combine(payloadDir, exeFileName)) && File.Exists(Path.Combine(payloadDir, DefaultExeName)))
+                if (File.Exists(Path.Combine(payloadDir, DefaultExeName)))
                     targetExe = Path.Combine(installDir, DefaultExeName);
+                else if (!File.Exists(Path.Combine(payloadDir, exeFileName)) && File.Exists(Path.Combine(payloadDir, LegacyExeName)))
+                    targetExe = Path.Combine(installDir, LegacyExeName);
 
                 string scriptPath = Path.Combine(stagingRoot, "apply_update.ps1");
                 string script = BuildPowerShellUpdaterScript(
@@ -136,7 +139,8 @@ namespace Okey.Game.Updating
         {
             if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory)) return false;
             bool hasExe = File.Exists(Path.Combine(directory, expectedExeName)) ||
-                          File.Exists(Path.Combine(directory, DefaultExeName));
+                          File.Exists(Path.Combine(directory, DefaultExeName)) ||
+                          File.Exists(Path.Combine(directory, LegacyExeName));
             bool hasPlayerDll = File.Exists(Path.Combine(directory, "UnityPlayer.dll"));
             return hasExe && hasPlayerDll;
         }

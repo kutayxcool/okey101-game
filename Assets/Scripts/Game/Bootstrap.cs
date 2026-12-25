@@ -492,7 +492,7 @@ namespace Okey.Game
             board?.PlayChatPop();
             ui?.ShowBubble(seat, phraseIndex);
             if (View != null && (uint)seat < View.chairs.Length && (uint)phraseIndex < Emotes.Lines.Length)
-                board?.Speak(seat, Voices.Emote(Voices.VoiceFor(View.chairs[seat].avatar), phraseIndex));
+                board?.Speak(seat, Voices.Emote(Voices.EmoteVoiceFor(View.chairs[seat].avatar), phraseIndex));
         }
 
         public void SendChat(string text)

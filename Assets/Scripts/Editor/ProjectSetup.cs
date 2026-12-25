@@ -60,8 +60,8 @@ namespace Okey.EditorTools
                 QualitySettings.renderPipeline = pipeline;
             }
             QualitySettings.SetQualityLevel(current, false);
-            PlayerSettings.companyName = PlayerSettings.productName = "Okey 101 Kahvehane";
-            PlayerSettings.bundleVersion = "1.29.0";
+            PlayerSettings.companyName = PlayerSettings.productName = "Kıraathane";
+            PlayerSettings.bundleVersion = "1.30.0";
             PlayerSettings.runInBackground = true;
             AssignApplicationIcon();
             var settings = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0]);
@@ -331,14 +331,15 @@ namespace Okey.EditorTools
         [MenuItem("Okey/Windows Derle")]
         public static void BuildWindows()
         {
-            PlayerSettings.bundleVersion = "1.29.0";
+            PlayerSettings.companyName = PlayerSettings.productName = "Kıraathane";
+            PlayerSettings.bundleVersion = "1.30.0";
             ProjectSetup.FogVariants();
             AssetDatabase.SaveAssets();
             // Oyun açıkken de derlenebilsin: OKEY_BUILD_DIR verilirse çıktı oraya yazılır.
             string dir = System.Environment.GetEnvironmentVariable("OKEY_BUILD_DIR");
             if (string.IsNullOrEmpty(dir)) dir = "Builds/Windows";
             Directory.CreateDirectory(dir);
-            var report = BuildPipeline.BuildPlayer(new[] { ProjectSetup.Main }, Path.Combine(dir, "Okey101.exe"),
+            var report = BuildPipeline.BuildPlayer(new[] { ProjectSetup.Main }, Path.Combine(dir, "Kiraathane.exe"),
                 BuildTarget.StandaloneWindows64, BuildOptions.None);
             Debug.Log($"OKEY Windows {report.summary.result} errors={report.summary.totalErrors}");
             if (report.summary.result != BuildResult.Succeeded) throw new System.Exception("Derleme başarısız");
@@ -348,11 +349,11 @@ namespace Okey.EditorTools
         public static string PackageWindowsRelease()
         {
             const string buildDir = "Builds/Windows";
-            if (!File.Exists(Path.Combine(buildDir, "Okey101.exe"))) BuildWindows();
+            if (!File.Exists(Path.Combine(buildDir, "Kiraathane.exe"))) BuildWindows();
 
             string version = string.IsNullOrWhiteSpace(PlayerSettings.bundleVersion) ? "1.0.0" : PlayerSettings.bundleVersion.Trim();
             Directory.CreateDirectory("Builds/Releases");
-            string zipPath = Path.GetFullPath($"Builds/Releases/Okey101-v{version}-win64.zip");
+            string zipPath = Path.GetFullPath($"Builds/Releases/Kiraathane-v{version}-win64.zip");
             string stageDir = Path.GetFullPath($"Builds/Stage_v{version}");
 
             if (Directory.Exists(stageDir)) Directory.Delete(stageDir, true);

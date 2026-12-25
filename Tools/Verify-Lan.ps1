@@ -28,7 +28,7 @@ Write-Host "EditMode passed=$($result.passed) failed=$($result.failed)"
 if ($result.result -ne 'Passed') { throw 'EditMode tests failed' }
 Invoke-OkeyEditor 'build' '-quit -executeMethod Okey.EditorTools.BuildTools.BuildWindows'
 
-$exe = "$root\Builds\Windows\Okey101.exe"
+$exe = "$root\Builds\Windows\Kiraathane.exe"
 $players = @()
 try {
     foreach ($role in 'host','client') {
