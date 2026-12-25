@@ -138,6 +138,8 @@ namespace Okey.Game
             if (Pick(14)) yield return RealEstate();
             if (Pick(15)) yield return Racing();
             if (Pick(16)) yield return BazaarTour();
+            if (Pick(18)) yield return HillTour();
+            if (Pick(19)) yield return QuayTour();
             if (picks != null && Pick(17)) yield return Wander();
             if (picks != null && Pick(6)) yield return CityCost();
             Application.targetFrameRate = -1;

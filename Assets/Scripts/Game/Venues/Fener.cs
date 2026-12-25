@@ -388,7 +388,7 @@ namespace Okey.Game
                 if (x is > 20 and < 26) continue;           // yat iskelesinin kapısı
                 Soft(k, P(x, .56f, Quay - .1f), P(.36f, 1.12f, .36f), .03f, stone);
                 Ball(k, P(x, 1.24f, Quay - .1f), Vector3.one * .28f, Palace.Rose).GetComponent<Renderer>().sharedMaterial = Palace.RoseGold;
-                if (x > 53 || x is > 16 and < 20.5f) continue;
+                if (x > 53 || x is > 16 and < 20.5f || x == -52) continue; // -52: balık ekmek teknesinin önü açık
                 foreach (float y in new[] { .98f, .60f, .24f }) Put(k, "Kordon borusu", Tube(new[] { P(x + .16f, y, Quay - .1f), P(x + 3.84f, y, Quay - .1f) }, y > .9f ? .034f : .020f, 7), iron);
                 for (int i = 0; i < 3; i++) Put(k, "Kıvrım", Tube(Smooth(6, P(x + .7f + i * 1.3f - .4f, .26f, Quay - .1f), P(x + .7f + i * 1.3f - .1f, .58f, Quay - .1f), P(x + .7f + i * 1.3f + .1f, .30f, Quay - .1f), P(x + .7f + i * 1.3f + .4f, .58f, Quay - .1f)), .012f, 5), iron);
             }
@@ -647,7 +647,7 @@ namespace Okey.Game
             splash = KiraathanePeople.Source(Shapes.Root(live, "Fıskiye sesi", Fener.Pond + Vector3.up).gameObject, 18);
             splash.loop = true;
             splash.clip = MeydanLife.Stream();
-            passers = new Passers(Shapes.Root(live, "Yayalar"), routes, hour => hour is > 9 and < 18 ? 4 : hour is > 18 or < 2.5f ? 7 : 1, 88);
+            passers = new Passers(Shapes.Root(live, "Yayalar"), routes, hour => hour is > 9 and < 18 ? 6 : hour is > 18 or < 2.5f ? 7 : 1, 88);
         }
 
         // Kıyıya vuran dalga: birkaç saniyede bir kabarıp çekilen köpük.

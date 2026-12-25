@@ -226,6 +226,13 @@ namespace Okey.Game
                 foreach (var (bx, bz, c) in new[] { (-9.4f, 10.7f, 0xd8502c), (-1.6f, 10.7f, 0x2e6fa8), (2.6f, 15.0f, 0xe8e2d0) }) Fill(lx + bx - 2.4f, lx + bx + 2.4f, lz + bz - .9f, lz + bz + .9f, c);
                 for (float z = so + 22; z < cz - 12; z += 18.5f) { if (z is not (> RichCity.StationFrom and < RichCity.StationTo or > RichCity.WorksFrom and < RichCity.WorksTo)) Dot(x2 - 4.4f, z, 1.6f, 0x4e7a44); Dot(x2 + 4.4f, z + 13, 1.6f, 0x4e7a44); }
             }
+            // Eski Yokuş: yükselti çizgileri, yokuşlar ve evlerin damları.
+            for (int y = Mathf.RoundToInt((RichCity.HillZ - 53 - Z0) * Scale); y < (RichCity.HillZ + 43 - Z0) * Scale; y++)
+                for (int x = Mathf.RoundToInt((RichCity.HillX - 55 - X0) * Scale); x < (RichCity.HillX + 57 - X0) * Scale; x++)
+                {
+                    int c = CityHill.Tint(x / (float)Scale + X0, y / (float)Scale + Z0);
+                    if (c >= 0) px[y * w + x] = C(c);
+                }
             // Veysel Usta'nın arsası, meydandaki şadırvan ve çınar.
             Fill(e - 19.5f, e - 5.5f, CityYard.South, CityYard.North, 0x8a7458);
             Fill(e - 19.5f, e - 13, CityYard.South, CityYard.North, 0xa04a34);

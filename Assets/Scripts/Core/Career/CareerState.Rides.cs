@@ -118,12 +118,12 @@ namespace Okey.Core.Career
         }
 
         /// <summary>Kat edilen yol aracı ağır ağır yıpratır (elli kilometrede yirmi puan) ve depoyu ya da pili boşaltır.</summary>
-        public static void Roll(RideData r, float metres)
+        public static void Roll(RideData r, float metres, float thirst = 1)
         {
             r.metres += metres;
             r.wear = Math.Min(100, r.wear + metres * .0004f);
             float range = RideModels[r.model].Range;
-            if (range > 0) r.burnt = Math.Min(100, r.burnt + metres / (range * 10));
+            if (range > 0) r.burnt = Math.Min(100, r.burnt + metres / (range * 10) * thirst);
         }
 
         // Gece olunca scooter'ların pili dolar.

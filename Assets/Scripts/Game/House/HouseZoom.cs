@@ -14,7 +14,7 @@ namespace Okey.Game
 
         void LateUpdate()
         {
-            if (!view || HouseMode.Walker && !HouseMode.Walker.enabled) return; // ekran görüntüsü çekimi kendi açısını kurar
+            if (!view || CityScope.Looking || HouseMode.Walker && !HouseMode.Walker.enabled) return; // ekran görüntüsü çekimi kendi açısını kurar
             var k = Keyboard.current;
             bool walking = k != null && (k.wKey.isPressed || k.aKey.isPressed || k.sKey.isPressed || k.dKey.isPressed);
             bool zoom = !HouseHud.Paused && k != null && k.shiftKey.isPressed && !walking;

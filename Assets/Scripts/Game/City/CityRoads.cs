@@ -45,6 +45,9 @@ namespace Okey.Game
             CityHomes.Build(root, s, lamps, runner);
             CityBazaar.Build(root, s, lamps, runner);
             CityDepots.Build(root, s, lamps, runner);
+            CityHill.Build(root, s, lamps, runner);
+            CityQuay.Build(root, s, lamps, runner);
+            Behind(s);
             foreach (var lamp in lamps.GetComponentsInChildren<Light>()) lamp.Only(lamp.cullingMask & ~(1 << Apartman.Inside));
 
             StreetBuilder.SetLayer(s, StreetBuilder.Outside);
@@ -58,6 +61,8 @@ namespace Okey.Game
             CityRace.Begin(root, runner);
             CityStones.Begin(root, runner);
             CityBottles.Begin(root, runner);
+            CityPets.Begin(root, runner);
+            CityCrowd.Begin(root);
             CityWeather.Begin(root, runner);
             return root;
         }
@@ -151,29 +156,34 @@ namespace Okey.Game
         static void Rows(Transform s, System.Random r)
         {
             // Bir cephe çizgisi: (sabit eksen, yön, başlangıç, bitiş, ev sayısı). Yön 90: +x'e, -90: -x'e, 0: +z'ye, 180: -z'ye bakar.
-            void Row(float line, float yaw, float from, float to, int n, float depth = 10)
+            void Row(float line, float yaw, float from, float to, int n, float depth = 10, int most = 5)
             {
                 float step = (to - from) / n;
                 for (int i = 0; i < n; i++)
                 {
                     float mid = from + step * (i + .5f);
-                    int floors = 2 + r.Next(4);
+                    int floors = Mathf.Min(most, 2 + r.Next(4));
                     bool shop = r.Next(3) == 0;
                     Building(s, "Ev", yaw is 90 or -90 ? P(line, 0, mid) : P(mid, 0, line), yaw, Mathf.Abs(step), depth, floors, Skin(r), r, shop ? Ground.Shop : Ground.Door);
                 }
             }
             float e = East, w = West;
             // Bizim Sokak'ın güneyi: batı sırasında Veysel Usta'nın arsası (CityYard) boş bırakılır.
-            Row(e - 5.5f, 90, -82, CityYard.North, 2);
+            // Eski Yokuş'un iki ağzı (z -105…-101) açık kalır; doğudakinin yanı duvarlı bir bahçedir.
+            Row(e - 5.5f, 90, -82, -101, 2);
+            Wall3(s, e - 5.8f, e - 5.8f, CityYard.North, -105.1f, r);
+            Gatelet(s, P(e - 5.5f, Walk, -107.6f), 90, 0x8a4a2c);
+            Tree(s, P(e - 9.5f, 0, -107.6f), r);
             Row(e - 5.5f, 90, CityYard.South, South + 15.5f, 2);
             Row(e + 5.4f, -90, -82, RichCity.PassTo, 1);         // arası Kervan Geçidi
             Row(e + 5.4f, -90, RichCity.PassFrom, South + 19, 4);
             // Bahçe Sokağı.
-            Row(w + 5.5f, -90, North - 15, South + 15.5f, 6);
+            Row(w + 5.5f, -90, North - 15, -101, 3);
+            Row(w + 5.5f, -90, -105, South + 15.5f, 4);
             Row(w - 5.5f, 90, South - 5.7f, North + 5, 9);
-            // Çiçek Sokağı.
-            Row(North + 5, 180, w - 5.5f, -50, 6);
-            Row(North - 5, 0, w + 15.5f, -45, 5);
+            // Çiçek Sokağı: tepeden Boğaz görünsün diye alçaktır.
+            Row(North + 5, 180, w - 5.5f, -50, 6, most: 3);
+            Row(North - 5, 0, w + 15.5f, -45, 5, most: 3);
             // Caddenin güney kaldırımı.
             Row(South - 5.7f, 0, -36.5f, e + 3.5f, 2, 9);
             Row(South - 5.7f, 0, w - 5.5f, -108.6f, 2, 9);
@@ -203,17 +213,17 @@ namespace Okey.Game
         static void Furniture(Transform s, Transform lamps, System.Random r)
         {
             float e = East, w = West;
-            for (int i = 0; i < 5; i++) StreetLamp(s, lamps, i % 2 == 0 ? P(e + 3.95f, Walk, -88 - i * 17) : P(e - 3.95f, Walk, -88 - i * 17), i % 2 == 0 ? 180 : 0, false);
+            for (int i = 0; i < 5; i++) StreetLamp(s, lamps, i % 2 == 0 ? P(e + 3.95f, Walk, -88 - i * 17) : P(e - 3.95f, Walk, i == 1 ? -109.5f : -88 - i * 17), i % 2 == 0 ? 180 : 0, false);
             for (int i = 0; i < 7; i++) StreetLamp(s, lamps, i % 2 == 0 ? P(w + 3.95f, Walk, -62 - i * 15.5f) : P(w - 3.95f, Walk, -62 - i * 15.5f), i % 2 == 0 ? 180 : 0, false);
             for (int i = 0; i < 5; i++) StreetLamp(s, lamps, i % 2 == 0 ? P(-58 - i * 17, Walk, North + 3.45f) : P(-58 - i * 17, Walk, North - 3.45f), i % 2 == 0 ? 90 : 270, false);
             StreetLamp(s, lamps, P(w - 3.95f, Walk, North + 1), 0, false);
             StreetLamp(s, lamps, P(w - 3.95f, Walk, South + 1), 0, false);
             StreetLamp(s, lamps, P(e + 3.0f, Walk, South - 4), 270, false);
             foreach (float z in new[] { -100f, -138f, -149f }) Tree(s, P(e + 4.3f, Walk, z), r);
-            foreach (float z in new[] { -90f, -104f, -133f, -145f }) Tree(s, P(e - 4.3f, Walk, z), r);
+            foreach (float z in new[] { -90f, -98f, -133f, -145f }) Tree(s, P(e - 4.3f, Walk, z), r);
             // Bahçe Sokağı ağaçlıktır.
             for (float z = -58; z > South + 14; z -= 11) Tree(s, P(w - 4.4f, Walk, z), r);
-            for (float z = -70; z > South + 14; z -= 15.5f) Tree(s, P(w + 4.4f, Walk, z), r);
+            for (float z = -66; z > South + 14; z -= 15.5f) Tree(s, P(w + 4.4f, Walk, z), r);
             foreach (float x in new[] { -66f, -82f, -100f, -116f }) Tree(s, P(x, Walk, North + 4), r);
             int[] paint = { 0x9c3a32, 0xd8d6cc, 0x3b6390, 0xc9b48a, 0x4a6a4a, 0x777777, 0x2f3338, 0x7a4a7a };
             CarStyle Style() => r.Next(2) == 0 ? CarStyle.Sedan : CarStyle.Hatch;

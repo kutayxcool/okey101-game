@@ -38,7 +38,7 @@ namespace Okey.Game
             var c = StreetKit.Rgb(rgb);
             return paints[rgb] = StreetKit.Lit(StreetKit.Tex(128, (x, y) => c * (.965f + .035f * Hash(x, y))), .1f);
         }
-        static Material Tiles(int a, int b)
+        internal static Material Tiles(int a, int b)
         {
             long key = (long)a << 24 | (uint)b | 1L << 60;
             if (paints.TryGetValue(key, out var m) && m) return m;

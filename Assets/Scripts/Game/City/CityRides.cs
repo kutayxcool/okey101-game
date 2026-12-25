@@ -516,7 +516,7 @@ namespace Okey.Game
         }
 
         // Araçla girilmeyen yer: binaların içi ve şehrin dışı.
-        bool Shut(Vector3 local) => runner.Sky.Home.Zone(local + Vector3.up) != SkyZone.Outside || runner.Places.Scene.Sky.Zone(local + Vector3.up) != SkyZone.Outside || CityBazaar.Indoors(local) || CityStation.Indoors(local) || CityHomes.Indoors(local) || CityEstate.Indoors(local) || CityWorks.Indoors(local) || CityHospital.Indoors(local) || CityGallery.Indoors(local) || local.y < Apartman.StreetY - 1.2f;
+        bool Shut(Vector3 local) => runner.Sky.Home.Zone(local + Vector3.up) != SkyZone.Outside || runner.Places.Scene.Sky.Zone(local + Vector3.up) != SkyZone.Outside || CityBazaar.Indoors(local) || CityHill.Over(local) || CityStation.Indoors(local) || CityHomes.Indoors(local) || CityEstate.Indoors(local) || CityWorks.Indoors(local) || CityHospital.Indoors(local) || CityGallery.Indoors(local) || local.y < Apartman.StreetY - 1.2f;
 
         // Tekerler, lambalar, binenin duruşu, sayaç ve taşınan gövde: her araçta aynı.
         void Rolled(float dt, float metres, float gas, bool hand)
@@ -536,7 +536,7 @@ namespace Okey.Game
                 rider.Bend = first && bike.Spec.Kind != RideKind.Motor ? 0 : Lying(on.model) + (bike.Spec.Kind == RideKind.Motor ? 7 * Mathf.InverseLerp(8, 26, a) : 0);
                 if (seen) rider.Tick(dt, 0);
             }
-            CareerState.Roll(on, metres);
+            CareerState.Roll(on, metres, S.RideThirst);
             Write();
             HouseMode.Walker.transform.SetPositionAndRotation(bike.Root.position, Quaternion.Euler(0, yaw, 0));
         }

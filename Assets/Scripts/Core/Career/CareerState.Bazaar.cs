@@ -95,12 +95,12 @@ namespace Okey.Core.Career
         {
             var b = Bazaar;
             if (b.hint >= 0 && !HasStone(b.hint)) return b.hint;
-            if (!Running || Data.money < HintPrice) return -1;
+            if (!Running || Data.money < HintCost) return -1;
             int best = -1;
             for (int i = 0; i < StoneCount; i++) if (!HasStone(i) && (best < 0 || far(i) < far(best))) best = i;
             if (best < 0) return -1;
             Note("Nakit");
-            Data.money -= HintPrice;
+            Data.money -= HintCost;
             Note("İpucu");
             (b.hint, b.hintDay) = (best, Data.day);
             return best;

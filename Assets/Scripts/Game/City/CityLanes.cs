@@ -317,7 +317,7 @@ namespace Okey.Game
         }
 
         // İki duvar arasında çamaşır ipi.
-        static void Washing(Transform s, Vector3 at, float wide, System.Random r)
+        internal static void Washing(Transform s, Vector3 at, float wide, System.Random r)
         {
             var g = Group(s, "Çamaşır ipi", at);
             foreach (float x in new[] { 0, wide }) Line(g, P(x, 2.3f, 0), P(x, 3.5f, 0), .05f, 0x5a5e60);

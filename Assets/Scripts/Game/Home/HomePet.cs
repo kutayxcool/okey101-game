@@ -7,8 +7,6 @@ namespace Okey.Game
     // Evdeki kedi ya da köpek: dolaşır, oturur, uyur; köpek oyuncuyu izler ve kapıda karşılar. E ile sevilir.
     internal sealed class HomePet : MonoBehaviour
     {
-        enum Mood { Stand, Walk, Sit, Sleep, Jump }
-
         // Odalar arasında eşyalara çarpmadan geçilen noktalar (evin uzayı) ve aralarındaki yollar.
         internal static readonly Vector2[] Nodes =
         {
@@ -20,15 +18,13 @@ namespace Okey.Game
 
         CareerHome home;
         Creature body;
+        PetRig rig;
         bool dog, met;
-        Mood mood = Mood.Stand;
-        readonly Vector3[] pose = new Vector3[20], shown = new Vector3[20];
-        float drop, shownDrop, until, phase, speed, happy, blinkAt, turn;
+        float until, speed, turn;
         readonly Queue<Vector2> path = new();
         int node;
         bool onSofa;
         Vector3 jumpFrom, jumpTo;
-        float jump;
         AudioSource voice, hum;
         System.Random rand;
         float Next(float a, float b) => a + (float)rand.NextDouble() * (b - a);
@@ -41,6 +37,7 @@ namespace Okey.Game
             pet.dog = dog;
             pet.rand = new System.Random(dog ? 12 : 31);
             pet.body = new Creature(t, dog);
+            pet.rig = new PetRig(pet.body, dog, pet.rand);
             pet.voice = HouseSounds.Source(t);
             pet.hum = HouseSounds.Source(t);
             pet.hum.maxDistance = 4;
@@ -49,13 +46,13 @@ namespace Okey.Game
             hit.center = dog ? new(0, .40f, .05f) : new(0, .19f, 0);
             hit.size = dog ? new(.42f, .78f, 1.0f) : new(.30f, .40f, .56f);
             var act = t.gameObject.AddComponent<HouseInteractable>();
-            act.DynamicPrompt = () => dog ? "Köpeği sev" : pet.mood == Mood.Sleep ? "Uyuyan kediyi okşa" : "Kediyi sev";
-            act.Available = () => pet.mood != Mood.Jump;
+            act.DynamicPrompt = () => dog ? "Köpeği sev" : pet.rig.Mood == PetMood.Sleep ? "Uyuyan kediyi okşa" : "Kediyi sev";
+            act.Available = () => pet.rig.Mood != PetMood.Jump;
             act.Use = pet.Stroke;
             pet.node = dog ? 5 : 1;
             t.localPosition = new(Nodes[pet.node].x, 0, Nodes[pet.node].y);
-            pet.Settle(Mood.Sit, 5);
-            pet.Snap();
+            pet.Settle(PetMood.Sit, 5);
+            pet.rig.Snap(t);
             return pet;
         }
 
@@ -64,7 +61,7 @@ namespace Okey.Game
 
         internal void Stroke()
         {
-            happy = 4.2f;
+            rig.Happy = 4.2f;
             if (dog) Speak(Voice.Bark, .16f, 1.12f);
             else
             {
@@ -72,9 +69,9 @@ namespace Okey.Game
                 hum.loop = false;
                 hum.volume = .5f * Bootstrap.Current.settings.sfxVolume;
                 hum.Play();
-                if (mood != Mood.Sleep) Speak(Voice.Meow, .16f, 1.05f);
+                if (rig.Mood != PetMood.Sleep) Speak(Voice.Meow, .16f, 1.05f);
             }
-            if (mood == Mood.Walk) { path.Clear(); Settle(Mood.Sit, 5); }
+            if (rig.Mood == PetMood.Walk) { path.Clear(); Settle(PetMood.Sit, 5); }
             home.Stroked(dog);
         }
 
@@ -84,7 +81,7 @@ namespace Okey.Game
             voice.PlayOneShot(PetSounds.Clip(what), gain * Bootstrap.Current.settings.sfxVolume);
         }
 
-        void Settle(Mood next, float seconds) { mood = next; until = Time.time + seconds; }
+        void Settle(PetMood next, float seconds) { rig.Mood = next; until = Time.time + seconds; }
 
         void Go(int to)
         {
@@ -110,14 +107,14 @@ namespace Okey.Game
             steps.Reverse();
             foreach (var s in steps) path.Enqueue(s);
             node = to;
-            if (path.Count > 0) mood = Mood.Walk;
+            if (path.Count > 0) rig.Mood = PetMood.Walk;
         }
 
         /// <summary>Ev yeniden düzenlendi: kanepedeki kedi kanepeyle gider, eşyanın altında kalan boş yere geçer.</summary>
         internal void Rearranged()
         {
             path.Clear();
-            if (mood == Mood.Walk || mood == Mood.Jump) Settle(Mood.Stand, 2);
+            if (rig.Mood == PetMood.Walk || rig.Mood == PetMood.Jump) Settle(PetMood.Stand, 2);
             if (onSofa) { transform.localPosition = home.Decor.Carry(HomePieces.Sofa, new Vector3(-1.60f, home.SofaTop, -2.2f)); return; }
             var p = transform.localPosition;
             int best = -1;
@@ -143,22 +140,23 @@ namespace Okey.Game
             var me = Player;
             bool here = AtHome(me);
             float far = Vector3.Distance(me, transform.localPosition);
-            happy = Mathf.Max(0, happy - Time.deltaTime);
+            rig.Happy = Mathf.Max(0, rig.Happy - Time.deltaTime);
             if (!here) met = false;
             else if (!met && far < 6)
             {
                 // Eve dönen oyuncuyu karşılar.
                 met = true;
-                if (dog) { Speak(Voice.Bark, .30f); Invoke(nameof(SecondBark), .42f); happy = 5; if (mood == Mood.Sleep) Settle(Mood.Stand, .5f); }
-                else if (mood != Mood.Sleep) Speak(Voice.Meow, .24f);
+                if (dog) { Speak(Voice.Bark, .30f); Invoke(nameof(SecondBark), .42f); rig.Happy = 5; if (rig.Mood == PetMood.Sleep) Settle(PetMood.Stand, .5f); }
+                else if (rig.Mood != PetMood.Sleep) Speak(Voice.Meow, .24f);
             }
-            switch (mood)
+            switch (rig.Mood)
             {
-                case Mood.Walk: Walk(far); break;
-                case Mood.Jump: Leap(); break;
+                case PetMood.Walk: Walk(far); break;
+                case PetMood.Jump: Leap(); break;
                 default: if (Time.time > until || dog && here && far > 2.6f) Decide(me, here, far); break;
             }
-            Pose(me, here && far < 3.2f);
+            if (onSofa && rig.Mood == PetMood.Sleep) transform.localRotation = Quaternion.Euler(0, Mathf.LerpAngle(transform.localEulerAngles.y, turn, Time.deltaTime * 3), 0);
+            rig.Pose(transform, me, here && far < 3.2f, Time.deltaTime);
         }
 
         void SecondBark() => Speak(Voice.Bark, .26f, 1.06f);
@@ -172,15 +170,15 @@ namespace Okey.Game
                     int to = Nearest(me);
                     if (to != node) { Go(to); return; }
                 }
-                Settle(here && far < 3 ? Mood.Sit : Mood.Sleep, Next(6, 12));
+                Settle(here && far < 3 ? PetMood.Sit : PetMood.Sleep, Next(6, 12));
                 if (!here && node != 5) Go(5); // kapıda bekler
                 return;
             }
             if (onSofa) { Jump(false); return; }
             int couch = Couch();
-            if (mood == Mood.Sit && node == couch && rand.NextDouble() < .6) { Jump(true); return; }
-            if (mood == Mood.Sit || mood == Mood.Sleep) Go(rand.NextDouble() < .45 && couch >= 0 ? couch : rand.Next(Nodes.Length));
-            if (mood != Mood.Walk) Settle(Mood.Sit, Next(7, 14));
+            if (rig.Mood == PetMood.Sit && node == couch && rand.NextDouble() < .6) { Jump(true); return; }
+            if (rig.Mood == PetMood.Sit || rig.Mood == PetMood.Sleep) Go(rand.NextDouble() < .45 && couch >= 0 ? couch : rand.Next(Nodes.Length));
+            if (rig.Mood != PetMood.Walk) Settle(PetMood.Sit, Next(7, 14));
         }
 
         // Kediye kanepeye sıçranacak en yakın durak; kanepe uzağa taşındıysa -1.
@@ -207,19 +205,19 @@ namespace Okey.Game
             jumpFrom = transform.localPosition;
             jumpTo = up ? seat : new Vector3(Nodes[node].x, 0, Nodes[node].y);
             onSofa = up;
-            jump = 0;
-            mood = Mood.Jump;
+            rig.Jump = 0;
+            rig.Mood = PetMood.Jump;
         }
 
         void Leap()
         {
-            jump = Mathf.Min(1, jump + Time.deltaTime / .62f);
-            var at = Vector3.Lerp(jumpFrom, jumpTo, jump);
-            at.y += Mathf.Sin(jump * Mathf.PI) * .42f + (onSofa ? 0 : .12f * Mathf.Sin(jump * Mathf.PI));
+            rig.Jump = Mathf.Min(1, rig.Jump + Time.deltaTime / .62f);
+            var at = Vector3.Lerp(jumpFrom, jumpTo, rig.Jump);
+            at.y += Mathf.Sin(rig.Jump * Mathf.PI) * .42f + (onSofa ? 0 : .12f * Mathf.Sin(rig.Jump * Mathf.PI));
             transform.localPosition = at;
             Face(jumpTo - jumpFrom, 14);
-            if (jump < 1) return;
-            Settle(onSofa ? Mood.Sleep : Mood.Sit, onSofa ? Next(45, 90) : Next(4, 8));
+            if (rig.Jump < 1) return;
+            Settle(onSofa ? PetMood.Sleep : PetMood.Sit, onSofa ? Next(45, 90) : Next(4, 8));
             if (onSofa) turn = home.Decor.Anchor(HomePieces.Sofa).localEulerAngles.y; // televizyona doğru kıvrılır
         }
 
@@ -239,121 +237,19 @@ namespace Okey.Game
             speed = Mathf.MoveTowards(speed, top, Time.deltaTime * 3);
             float step = speed * Time.deltaTime;
             Face(new(to.x, 0, to.y), 7);
-            phase += step * (dog ? 7.2f : 15.5f);
+            rig.Phase += step * (dog ? 7.2f : 15.5f);
             if (to.magnitude <= step + .06f)
             {
                 path.Dequeue();
                 if (path.Count > 0) return;
                 speed = 0;
-                Settle(Mood.Sit, dog ? Next(5, 10) : Next(6, 13));
+                Settle(PetMood.Sit, dog ? Next(5, 10) : Next(6, 13));
                 return;
             }
             at += to.normalized * step;
             // Oyuncunun ayağının dibine girmez.
-            if (dog && far < 1.0f) { path.Clear(); node = Nearest(transform.localPosition); speed = 0; Settle(Mood.Sit, 6); return; }
+            if (dog && far < 1.0f) { path.Clear(); node = Nearest(transform.localPosition); speed = 0; Settle(PetMood.Sit, 6); return; }
             transform.localPosition = new(at.x, 0, at.y);
-        }
-
-        // ---------- Duruşlar ----------
-
-        void Pose(Vector3 me, bool look)
-        {
-            for (int i = 0; i < 20; i++) pose[i] = Vector3.zero;
-            float t = Time.time, breath = Mathf.Sin(t * (mood == Mood.Sleep ? 1.5f : 2.4f));
-            drop = 0;
-            void Legs(float frontUp, float frontLow, float frontPaw, float thigh, float shank, float foot, float splay = 0)
-            {
-                for (int s = 0; s < 2; s++)
-                {
-                    int f = Creature.Front + s * 3, h = Creature.Hind + s * 3, k = s == 0 ? -1 : 1;
-                    pose[f] = new(frontUp, 0, 0); pose[f + 1] = new(frontLow, 0, 0); pose[f + 2] = new(frontPaw, 0, 0);
-                    pose[h] = new(thigh, k * splay, 0); pose[h + 1] = new(shank, 0, 0); pose[h + 2] = new(foot, 0, 0);
-                }
-            }
-            float scale = dog ? 2.15f : 1;
-            switch (mood)
-            {
-                case Mood.Walk:
-                    for (int s = 0; s < 2; s++)
-                    {
-                        // Çapraz ayaklar birlikte; öne giden ayak bükülür.
-                        float a = phase + s * Mathf.PI, b = phase + (1 - s) * Mathf.PI + .5f;
-                        int f = Creature.Front + s * 3, h = Creature.Hind + s * 3;
-                        float liftF = Mathf.Max(0, Mathf.Cos(a)), liftH = Mathf.Max(0, Mathf.Cos(b));
-                        pose[f] = new(-22 * Mathf.Sin(a) - 8 * liftF, 0, 0);
-                        pose[f + 1] = new(6 + 42 * liftF, 0, 0);
-                        pose[f + 2] = new(-6 + 26 * liftF, 0, 0);
-                        pose[h] = new(-20 * Mathf.Sin(b) - 14 * liftH, 0, 0);
-                        pose[h + 1] = new(30 * liftH, 0, 0);
-                        pose[h + 2] = new(-18 * liftH, 0, 0);
-                    }
-                    drop = -.004f * scale + .005f * scale * Mathf.Sin(phase * 2);
-                    pose[Creature.Spine] = new(0, 3 * Mathf.Sin(phase), 0);
-                    pose[Creature.Chest] = new(0, -4 * Mathf.Sin(phase), 0);
-                    break;
-                case Mood.Sit:
-                    drop = -.122f * scale * (dog ? 1.03f : 1);
-                    pose[Creature.Hips] = new(-37, 0, 0);
-                    pose[Creature.Spine] = new(-9, 0, 0);
-                    pose[Creature.Chest] = new(3, 0, 0);
-                    pose[Creature.Neck] = new(8, 0, 0);
-                    pose[Creature.Head] = new(32, 0, 0);
-                    Legs(43, 2, -2, -38, 68, -32, 14);
-                    break;
-                case Mood.Sleep:
-                    drop = -.142f * scale * (dog ? 1.02f : 1);
-                    // Kedi kıvrılır, köpek başını patilerine koyar.
-                    pose[Creature.Spine] = new(0, dog ? 6 : 26, 0);
-                    pose[Creature.Chest] = new(2, dog ? 6 : 30, 0);
-                    pose[Creature.Neck] = new(dog ? 26 : 30, dog ? 4 : 32, 0);
-                    pose[Creature.Head] = new(dog ? -14 : 2, dog ? 0 : 22, dog ? 0 : 14);
-                    Legs(-72, -8, -4, -62, 128, -62, 10);
-                    pose[Creature.Tail] = new(dog ? 40 : 24, dog ? 20 : -62, 0);
-                    pose[Creature.Tail + 1] = new(dog ? 20 : 10, dog ? 10 : -44, 0);
-                    pose[Creature.Tail + 2] = new(dog ? 10 : 22, -40, 0);
-                    break;
-                case Mood.Jump:
-                    float air = Mathf.Sin(jump * Mathf.PI);
-                    Legs(-38 * air, 20 * air, 0, 34 * air, -10 * air, 14 * air);
-                    pose[Creature.Hips] = new(Mathf.Lerp(-26, 24, jump) * air, 0, 0);
-                    break;
-            }
-            pose[Creature.Spine].x += breath * .7f;
-            float wag = dog ? happy > 0 ? 34 * Mathf.Sin(t * 17) : mood == Mood.Sleep ? 0 : 9 * Mathf.Sin(t * 5) : mood == Mood.Sleep ? 3 * Mathf.Sin(t * .8f) : 15 * Mathf.Sin(t * 1.3f);
-            if (dog || mood != Mood.Sit) { pose[Creature.Tail].y += wag; pose[Creature.Tail + 1].y += wag * .6f; pose[Creature.Tail + 2].y += wag * .5f; }
-            else { pose[Creature.Tail] = new(34, 30, 0); pose[Creature.Tail + 1] = new(-6, 42, 0); pose[Creature.Tail + 2] = new(-12, 40 + 14 * Mathf.Sin(t * 1.6f), 0); } // patilerine dolar
-            // Yakındaki oyuncuya bakar.
-            if (look && (mood is Mood.Sit or Mood.Stand || happy > 0 && mood == Mood.Sleep))
-            {
-                var eye = me + Vector3.up * 1.55f - transform.localPosition - Vector3.up * (dog ? .7f : .3f);
-                var local = Quaternion.Inverse(transform.localRotation) * eye;
-                float yaw = Mathf.Clamp(Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg, -72, 72), pitch = Mathf.Clamp(-Mathf.Atan2(local.y, new Vector2(local.x, local.z).magnitude) * Mathf.Rad2Deg, -42, 15);
-                pose[Creature.Neck] += new Vector3(pitch * .4f, yaw * .45f, 0);
-                pose[Creature.Head] += new Vector3(pitch * .5f, yaw * .5f, happy > 0 ? 9 * Mathf.Sin(t * 1.9f) : 0);
-            }
-            if (onSofa && mood == Mood.Sleep) transform.localRotation = Quaternion.Euler(0, Mathf.LerpAngle(transform.localEulerAngles.y, turn, Time.deltaTime * 3), 0);
-            Settle(Time.deltaTime);
-            bool shut = mood == Mood.Sleep && happy <= 0 || happy > 0 && !dog;
-            if (!shut)
-            {
-                if (t > blinkAt + .13f) blinkAt = t + Next(2, 6);
-                shut = t > blinkAt;
-            }
-            body.Blink(shut);
-        }
-
-        void Snap() { Pose(Vector3.one * 50, false); Settle(9); }
-
-        void Settle(float dt)
-        {
-            float k = 1 - Mathf.Exp(-dt * (mood == Mood.Walk ? 22 : 7));
-            shownDrop = Mathf.Lerp(shownDrop, drop, k);
-            body.Bones[Creature.Hips].localPosition = body.RestHips + Vector3.up * shownDrop;
-            for (int i = 0; i < 20; i++)
-            {
-                shown[i] = Vector3.Lerp(shown[i], pose[i], k);
-                body.Bones[i].localRotation = Quaternion.Euler(shown[i]);
-            }
         }
 
         // Denemeler için: verilen duruşta sabitler.
@@ -365,11 +261,11 @@ namespace Okey.Game
             transform.localRotation = Quaternion.Euler(0, yaw, 0);
             turn = yaw;
             onSofa = what == "uyku" && !dog;
-            mood = what switch { "uyku" => Mood.Sleep, "otur" => Mood.Sit, _ => Mood.Stand };
+            rig.Mood = what switch { "uyku" => PetMood.Sleep, "otur" => PetMood.Sit, _ => PetMood.Stand };
             until = Time.time + 60;
         }
 
-        internal bool Walking => mood == Mood.Walk;
+        internal bool Walking => rig.Mood == PetMood.Walk;
         internal void Send(int to)
         {
             // Kanepedeki hayvan önce yere iner; yoksa kanepenin içinden yürür.

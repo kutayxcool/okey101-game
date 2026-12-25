@@ -241,7 +241,7 @@ namespace Okey.Game
             for (int i = 0; i < at.Length; i++)
             {
                 var p = at[i].localPosition;
-                bool on = S.BottleAt(i) && new Vector2(p.x - me.x, p.z - me.z).magnitude < 42 && me.y < Apartman.StreetY + 8;
+                bool on = S.BottleAt(i) && new Vector2(p.x - me.x, p.z - me.z).magnitude < 42 && me.y < Apartman.StreetY + 22;
                 if (on && !set[i]) on = Settle(i);
                 if (at[i].gameObject.activeSelf != on) at[i].gameObject.SetActive(on);
             }
@@ -252,9 +252,11 @@ namespace Okey.Game
         {
             for (int turn = 0; turn < 10; turn++)
             {
-                var from = transform.TransformPoint(Pick(i, turn) + new Vector3(0, 2.2f, 0));
+                var spot = Pick(i, turn);
+                float high = CityHill.Over(spot + Vector3.up * Apartman.StreetY) ? CityHill.High(spot.x, spot.z) : 0; // yokuşun halkası ve meydanı
+                var from = transform.TransformPoint(spot + new Vector3(0, high + 2.2f, 0));
                 if (!Physics.Raycast(from, Vector3.down, out var hit, 3, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
-                float y = HouseMode.Root.InverseTransformPoint(hit.point).y - Apartman.StreetY;
+                float y = HouseMode.Root.InverseTransformPoint(hit.point).y - Apartman.StreetY - high;
                 if (y < -.1f || y > .3f || hit.normal.y < .95f || Physics.CheckSphere(hit.point + Vector3.up * .45f, .3f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
                 at[i].position = hit.point;
                 at[i].localRotation = Quaternion.Euler(0, i * 53 % 360, 0);

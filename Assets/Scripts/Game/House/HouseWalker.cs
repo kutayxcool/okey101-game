@@ -78,7 +78,7 @@ namespace Okey.Game
             if (keys != null && keys.escapeKey.wasPressedThisFrame) HouseHud.Toggle();
             if (HouseHud.Paused || !InputEnabled) return;
             Cursor.lockState = CursorLockMode.Locked;
-            var delta = (Mouse.current?.delta.ReadValue() ?? Vector2.zero) * Bootstrap.Current.settings.sensitivity;
+            var delta = (Mouse.current?.delta.ReadValue() ?? Vector2.zero) * Bootstrap.Current.settings.sensitivity * CityScope.Slow;
             transform.Rotate(0,delta.x,0);
             pitch = Mathf.Clamp(pitch - delta.y,-85,85);
             Vector3 move = default;

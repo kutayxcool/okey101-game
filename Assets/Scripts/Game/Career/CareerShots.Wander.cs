@@ -88,13 +88,14 @@ namespace Okey.Game
                 }
                 Check(bad == 0, $"{r.Name} {r.A}-{r.B} yürünüyor{where}");
             }
-            foreach (string who in new[] { "Kuyumcu Narin", "Halıcı Şevket", "Aktar Safiye", "Lokumcu Hamdi", "Antikacı Yakup", "Hurdacı Zeliha", "Bekçi Halit" })
+            foreach (var p in CityPets.List) Check(Closest(p.x, p.z, 3).far < 1, $"{p.name} yanına varılıyor ({Closest(p.x, p.z, 5).far:F1} m)");
+            foreach (string who in new[] { "Kuyumcu Narin", "Halıcı Şevket", "Aktar Safiye", "Lokumcu Hamdi", "Antikacı Yakup", "Hurdacı Zeliha", "Bekçi Halit", "Fırıncı Emine", "Berber Rıfat", "Turşucu Nuri", "Sahaf Münir", "Simitçi Hasan", "Reis İdris", "Midyeci Cabbar", "Dondurmacı Ferit", "Çaycı Nazlı" })
             {
                 var g = HouseMode.Root.GetComponentsInChildren<HouseInteractable>(true).FirstOrDefault(o => o.name == who);
                 Check(g, who + " yerinde");
                 if (!g) continue;
                 var p = HouseMode.Root.InverseTransformPoint(g.transform.position);
-                Check(Closest(p.x, p.z, 4).far < 2.1f, $"{who} yanına varılıyor ({Closest(p.x, p.z, 5).far:F1} m)");
+                Check(Closest(p.x, p.z, 4).far < (who == "Reis İdris" ? 2.9f : 2.1f), $"{who} yanına varılıyor ({Closest(p.x, p.z, 5).far:F1} m)");
             }
             for (int i = 0; i < CareerState.StoneCount; i++)
             {
@@ -108,8 +109,8 @@ namespace Okey.Game
                     var goal = HouseMode.Root.TransformPoint(p) + Vector3.up * .18f;
                     seen = (goal - eye).magnitude < 2.2f && !Physics.Raycast(eye, goal - eye, (goal - eye).magnitude - .1f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
                 }
-                // 17 numara villanın kapısının ardındadır; kapılar taramada açılmaz.
-                if (i != 17) Check(seen, $"taş {i} ({CityStones.Spots[i].Hint}) alınabiliyor {p.x:F1} {p.y - street:F2} {p.z:F1}");
+                // 17 numara villanın kapısının ardındadır, kapılar taramada açılmaz; 14 kulenin tepesindedir, tarama üst üste iki kat göremez (sehir:18 çıkar).
+                if (i != 17 && i != 14) Check(seen, $"taş {i} ({CityStones.Spots[i].Hint}) alınabiliyor {p.x:F1} {p.y - street:F2} {p.z:F1}");
             }
             // Kuytular: çevresinin çoğu kapalı, yolun ortasından uzak yürünen köşeler; bölge bölge en iyileri.
             var nooks = new List<(float score, Vector2Int c)>();

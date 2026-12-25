@@ -74,8 +74,8 @@ namespace Okey.Game
             var options = new List<TalkOption>();
             if (n < all)
             {
-                bool told = S.Bazaar.hint >= 0 && !S.HasStone(S.Bazaar.hint), pays = told || S.Money >= CareerState.HintPrice;
-                options.Add(new TalkOption(told ? "Söylediğin taş neredeydi?" : $"Birinin yerini söyle  ·  {Interface.Cash(CareerState.HintPrice)}", () =>
+                bool told = S.Bazaar.hint >= 0 && !S.HasStone(S.Bazaar.hint), pays = told || S.Money >= S.HintCost;
+                options.Add(new TalkOption(told ? "Söylediğin taş neredeydi?" : S.HintCost == 0 ? "Birinin yerini söyle  ·  bedava" : $"Birinin yerini söyle  ·  {Interface.Cash(S.HintCost)}", () =>
                 {
                     var me = HouseMode.Root.InverseTransformPoint(HouseMode.Walker.transform.position);
                     int i = S.BuyHint(k => CityStones.Off(k, me));

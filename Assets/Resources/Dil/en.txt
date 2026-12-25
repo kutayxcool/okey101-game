@@ -8069,3 +8069,96 @@ Balık ekmek	Fish sandwich
 Izgara uskumru, soğanlı	Grilled mackerel with onions
 Maraş dondurması	Maraş ice cream
 Külahı kapmak marifet ister	Catching the cone takes skill
+Az Uyku Çok İş	Less Sleep, More Work
+Beşte bir yavaş acıkır ve susarsın	You get hungry and thirsty a fifth slower
+Ekmeğini Taştan Çıkar	Bread from Stone
+Paket, taksi ve balık %10 fazla kazandırır	Parcels, taxi and fish pay 10% more
+Motorun Dili	The Language of Engines
+Araçların dörtte bir az yakar	Your vehicles burn a quarter less
+Çevik Adımlar	Nimble Steps
+Biraz daha hızlı yürürsün	You walk a little faster
+Kayıp Taşların Peşinde	Chasing the Lost Tiles
+Antikacı Yakup ipucuna para almaz	Yakup gives his hints for free
+Sahaf Münir	Münir's Old Books
+“Hepsini okudun. Artık sen anlat, ben dinleyeyim.”	"You have read them all. Now you talk, I'll listen."
+“Kitap bir kez okunur, izi ömür boyu kalır.”	"A book is read once, its mark lasts a lifetime."
+Okundu	Read
+Kitap okundu: {0}. {1}.	Book read: {0}. {1}.
+Fırıncı Emine'yle konuş	Talk to Emine the Baker
+Berber Rıfat'la konuş	Talk to Rıfat the Barber
+Turşucu Nuri'yle konuş	Talk to Nuri the Pickler
+Sahaf Münir'le konuş	Talk to Münir the Bookseller
+Taş Fırın	Stone Oven
+Taş fırın sabah dörtte yanar. Aldığın çantana girer.	The oven is lit at four in the morning. What you buy goes in your bag.
+Turşucu Nuri	Nuri's Pickles
+Limonla mı kurulur, sirkeyle mi? Önce tat, sonra karar ver.	Lemon or vinegar? Taste first, then decide.
+Berber Rıfat	Rıfat the Barber
+Yokuşun kırk yıllık berberi	The hill's barber for forty years
+Berber koltuğunda herkes konuşur, ben yalnız makası şakırdatırım.	Everyone talks in the barber's chair, I just snip the scissors.
+Kırk Merdiven'i sayanlar olmuş: otuz dokuz diyen de var, kırk bir diyen de.	People have counted the Forty Steps: some say thirty-nine, some say forty-one.
+Siyah İnci'nin adamı geçen gün tıraşa geldi. Bahşiş bırakmadı, iyiye işaret değil.	Black Pearl's man came for a shave the other day. No tip, not a good sign.
+Bu tepeden bütün mahalle görünür. Kim kime borçlu, o bile.	You can see the whole neighbourhood from this hill. Even who owes whom.
+Dizim sızlıyor: yarın yağmur var, şemsiyeni al.	My knee aches: rain tomorrow, take your umbrella.
+Yarın sabah sis çöker, motoru yavaş sür.	Fog tomorrow morning, ride slowly.
+Yarın hava kapalı ama yağmaz.	Cloudy tomorrow, but no rain.
+Yarın hava açık, keyfine bak.	Clear skies tomorrow, enjoy yourself.
+Bugünkü tıraşını oldun, aynaya bak: jilet gibi.	You had your shave today, look in the mirror: razor sharp.
+Buyur koltuğa! Temiz yüz yarım itibardır.	Take a seat! A clean face is half a reputation.
+Tıraş ol  ·  {0}	Get a shave  ·  {0}
+Şakır şukur… Bir de kolonya. Sıhhatler olsun! Sokakta seni gören bir daha bakar. (+1 ün)	Snip snip… And some cologne. Looking good! People will turn their heads. (+1 fame)
+Eline sağlık	Nicely done
+Sağ ol usta	Thanks, master
+Başka zaman	Another time
+Birinin yerini söyle  ·  bedava	Tell me where one is  ·  free
+Eski Yokuş	Old Hill
+Kırk Merdiven	Forty Steps
+Sahaf Yokuşu	Bookseller's Slope
+Halka Sokağı	Ring Lane
+Fırın, berber, turşucu, sahaf ve kuleden Boğaz manzarası	Bakery, barber, pickles, old books and the Bosphorus from the tower
+Hep açık   ·   bugün tıraş oldun	Always open   ·   you had your shave today
+Hep açık   ·   araçla çıkılmaz	Always open   ·   no vehicles
+Balık ekmek, midye, dondurma, çay bahçesi ve martılar	Fish sandwiches, mussels, ice cream, a tea garden and gulls
+Hep açık   ·   dürbünler bedava	Always open   ·   free telescopes
+Sahil Kordonu	Seaside Promenade
+Yangın çanını çal	Ring the fire bell
+Dürbünle bak	Look through the telescope
+E: dürbünü bırak	E: put the telescope down
+Simitçi Hasan'la konuş	Talk to Hasan the Simit Seller
+Simitçi Hasan	Hasan the Simit Seller
+Taze simit, martılar da sever! Aldığın çantana girer.	Fresh simit, the gulls love it too! What you buy goes in your bag.
+Reis İdris'ten balık ekmek al	Buy a fish sandwich from Captain İdris
+Reis İdris'in Teknesi	Captain İdris's Boat
+Balık bu sabahtan, ekmek yokuşun fırınından. Aldığın çantana girer.	The fish is from this morning, the bread from the hill's oven. What you buy goes in your bag.
+Midyeci Cabbar'la konuş	Talk to Cabbar the Mussel Man
+Midyeci Cabbar	Cabbar the Mussel Man
+Limonu bol sık, saymayı bana bırak. Aldığın çantana girer.	Squeeze plenty of lemon, leave the counting to me. What you buy goes in your bag.
+Dondurmacı Ferit'le konuş	Talk to Ferit the Ice Cream Man
+Dondurmacı Ferit	Ferit the Ice Cream Man
+Külahı tutabilirsen senin! Şaka, buyur al. Aldığın çantana girer.	If you can catch the cone, it's yours! Just kidding, here. What you buy goes in your bag.
+Çaycı Nazlı'yla konuş	Talk to Nazlı the Tea Lady
+Kordon Çay Bahçesi	Promenade Tea Garden
+Çayını al, martıya karşı iç. Aldığın çantana girer.	Take your tea and drink it facing the gulls. What you buy goes in your bag.
+{0}  ·  sev	{0}  ·  pet
+{0}  ·  besle ({1})	{0}  ·  feed ({1})
+{0} karnını doyurdu.	{0} ate it all up.
+{0} karnını doyurdu. (+1 ün)	{0} ate it all up. (+1 fame)
+{0} karnını doyurdu. Artık seni tanıyor.	{0} ate it all up and knows you now.
+{0} karnını doyurdu. Artık seni tanıyor. (+1 ün)	{0} ate it all up and knows you now. (+1 fame)
+Selam ver	Say hello
+Mahalle seni sevdi: +1 ün	The neighbourhood likes you: +1 fame
+Vay, kimleri görüyorum! Masada görüşürüz.	Well, look who it is! See you at the table.
+Selam! Adın bizim kahvede dilden düşmüyor.	Hi! Everyone at our coffeehouse talks about you.
+Selamlar üstat, bir gün bir el de bizimle oyna.	Greetings, master. Play a hand with us one day.
+Selam selam, kolay gelsin.	Hello, hello, take it easy.
+Selam! Hava da oyunluk hava.	Hi! Perfect weather for a game.
+Aleykümselam, hayırlı işler.	And hello to you, good business.
+Selam komşu, acelem var ama sevindim.	Hi neighbour, I'm in a hurry but glad to see you.
+Merhaba! Yokuşun fırınından geliyorum, ekmek sıcak.	Hello! I'm coming from the hill's bakery, the bread is hot.
+Selam! Kordonda martılar yine simidimi kaptı.	Hi! The gulls on the promenade stole my simit again.
+Merhaba, çarşıda kuyumcunun önü yine kalabalık.	Hello, the jeweller's is crowded again in the bazaar.
+Günaydın, hayırlı sabahlar!	Good morning to you!
+İyi akşamlar, iyi oyunlar!	Good evening, enjoy your games!
+İyi günler, sağ ol!	Good day, thank you!
+Eski Yokuş'taki Yangın Kulesi'nin en tepesinde.	At the very top of the Fire Tower on the Old Hill.
+Halka Sokağı'nın kuzeyinde, bahçe duvarının dibinde.	In the north of Ring Lane, at the foot of the garden wall.
+Sahil Parkı'nda, şehrin adını yazan büyük harflerin arkasında.	In the Seaside Park, behind the big letters of the city's name.

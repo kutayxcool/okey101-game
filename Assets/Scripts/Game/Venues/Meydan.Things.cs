@@ -778,7 +778,7 @@ namespace Okey.Game
     // Bir semtin yayaları: verilen yollarda gider gelir, oyuncunun içinden geçmez.
     internal sealed class Passers
     {
-        sealed class Walker { public Folk Folk; public int Route, Step; public bool Back; public float Speed; }
+        sealed class Walker { public Folk Folk; public int Route, Step; public bool Back; public float Speed; public Greeting Hello; }
         readonly List<Walker> walkers = new();
         readonly Transform root;
         readonly Vector3[][] routes;
@@ -820,7 +820,7 @@ namespace Okey.Game
                         f.Hands = FolkHands.Swing;
                         StreetBuilder.SetLayer(f.Frame, StreetBuilder.Outside);
                         f.Frame.localPosition = start;
-                        var w = new Walker { Folk = f, Route = route, Back = back, Step = back ? path.Length - 2 : 1, Speed = 1.05f + i % 5 * .08f };
+                        var w = new Walker { Folk = f, Route = route, Back = back, Step = back ? path.Length - 2 : 1, Speed = 1.05f + i % 5 * .08f, Hello = Greeting.Attach(f, i) };
                         f.Frame.localRotation = Quaternion.LookRotation(path[w.Step] - start);
                         walkers.Add(w);
                     }
@@ -832,7 +832,8 @@ namespace Okey.Game
                 var path = routes[w.Route];
                 var p = w.Folk.Frame.localPosition;
                 // Oyuncunun içinden geçilmez: önündeyken durup bakar.
-                bool blocked = (flat - p).sqrMagnitude < 1.1f && Vector3.Dot(w.Folk.Frame.localRotation * Vector3.forward, flat - p) > 0;
+                bool blocked = (flat - p).sqrMagnitude < 1.1f && Vector3.Dot(w.Folk.Frame.localRotation * Vector3.forward, flat - p) > 0 || w.Hello.Busy;
+                if (w.Hello.Busy && (flat - p) is { sqrMagnitude: > .01f } to) w.Folk.Frame.localRotation = Quaternion.RotateTowards(w.Folk.Frame.localRotation, Quaternion.LookRotation(new Vector3(to.x, 0, to.z)), Time.deltaTime * 210);
                 float speed = blocked ? 0 : w.Speed;
                 if (!blocked)
                 {
@@ -855,6 +856,7 @@ namespace Okey.Game
                     }
                 }
                 w.Folk.Look = (at - p).sqrMagnitude < 9 ? HouseMode.Eye.transform.position : null;
+                w.Hello.Wave();
                 w.Folk.Tick(Time.deltaTime, speed);
             }
         }

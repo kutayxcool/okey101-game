@@ -229,7 +229,7 @@ namespace Okey.Game
             foreach (float x in new[] { mid - 5, mid + 5 }) Meydan.Bench(s, W(x, .13f, Bank - 1.7f), 0);
             foreach (float x in new[] { -9.5f, 3.6f }) Meydan.Bench(s, W(x, Walk, Quay - 1.9f), 0);
             Meydan.Bench(s, W(Ex + 1, Walk, Quay - 1.9f), 0);
-            var sign = Group(s, "Park levhası", W(mid + 2.2f, Walk, Quay - .5f));
+            var sign = Group(s, "Park levhası", W(mid + 6.4f, Walk, Quay - .5f));
             foreach (int k in new[] { -1, 1 }) Disc(sign, P(k * .8f, .8f, 0), .08f, 1.6f, 0x5a4632);
             Soft(sign, P(0, 1.35f, 0), P(2.0f, .52f, .07f), .02f, Finish(0x24563a, .4f));
             Sign(sign, "SAHİL PARKI", P(0, 1.35f, -.042f), .24f, new Color(.95f, .92f, .82f), 0);
@@ -238,7 +238,7 @@ namespace Okey.Game
         }
 
         static Material lawn2;
-        static Material Lawn2 => lawn2 ? lawn2 : lawn2 = Lit(Tex(256, (x, y) =>
+        internal static Material Lawn2 => lawn2 ? lawn2 : lawn2 = Lit(Tex(256, (x, y) =>
         {
             float k = .70f + .30f * Mathf.PerlinNoise(x * .09f, y * .09f) + .18f * Mathf.PerlinNoise(x * .43f, y * .43f) - .10f;
             return new Color(.22f * k, .38f * k, .17f * k);

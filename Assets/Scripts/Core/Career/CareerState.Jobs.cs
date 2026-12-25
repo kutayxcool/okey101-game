@@ -55,7 +55,7 @@ namespace Okey.Core.Career
         public int JobsToRank(JobKind kind) { int r = JobRank(kind); return r == JobSteps.Length ? 0 : JobSteps[r] - Jobs.done[(int)kind]; }
 
         /// <summary>Ustalık payıyla ücret; beşin katına yuvarlanır.</summary>
-        public int JobPay(JobKind kind, double raw) => Math.Max(5, (int)Math.Round(raw * (1 + .08 * JobRank(kind)) / 5) * 5);
+        public int JobPay(JobKind kind, double raw) => Math.Max(5, (int)Math.Round(raw * (1 + .08 * JobRank(kind) + (HasBook(BookWork) ? .10 : 0)) / 5) * 5);
 
         /// <summary>Biten işin parası. Dönen: yeni basamağa çıkıldıysa adı, yoksa null.</summary>
         public string EarnJob(JobKind kind, int pay, int count = 1)

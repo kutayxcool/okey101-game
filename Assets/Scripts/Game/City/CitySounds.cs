@@ -214,6 +214,27 @@ namespace Okey.Game
         internal static AudioClip Static => Make("Cızırtı", 1.2f, (t, i) => ((float)dice.NextDouble() * 2 - 1) * (.35f + .3f * Mathf.Sin(2 * Mathf.PI * 3.1f * t)) + .12f * Mathf.Sin(2 * Mathf.PI * (700 + 420 * Mathf.Sin(2 * Mathf.PI * 1.7f * t)) * t));
         /// <summary>Yarışın geri sayımı ve kalkışı.</summary>
         /// <summary>Kayıp taşın çınlaması: üç küçük cam tınısı.</summary>
+        /// <summary>Makas şakırtısı: iki bıçağın sürtünmesi ve kapanışı, düzensiz aralıklarla altı kez.</summary>
+        internal static AudioClip Snip => Make("Makas", 2.2f, (t, i) =>
+        {
+            float sum = 0;
+            foreach (float at in new[] { .05f, .33f, .52f, .95f, 1.18f, 1.62f })
+            {
+                float u = t - at;
+                if (u < 0 || u > .2f) continue;
+                float hiss = Mathf.Sin(i * 12.9898f) * 43758.547f;
+                hiss = (hiss - Mathf.Floor(hiss)) * 2 - 1;
+                sum += hiss * .16f * Mathf.Clamp01(u * 60) * Mathf.Exp(-22 * Mathf.Abs(u - .05f));
+                if (u > .07f) sum += (Mathf.Sin(2 * Mathf.PI * 3900 * u) + .6f * Mathf.Sin(2 * Mathf.PI * 6100 * u)) * .22f * Mathf.Exp(-70 * (u - .07f));
+            }
+            return sum;
+        });
+        /// <summary>Kulenin yangın çanı: çanın kendi beş sesi, her biri ayrı hızda söner.</summary>
+        internal static AudioClip FireBell => Make("Yangın çanı", 4.5f, (t, i) =>
+        {
+            float Part(float f, float g, float k) => g * Mathf.Sin(2 * Mathf.PI * f * t) * Mathf.Exp(-k * t);
+            return (Part(220, .30f, .9f) + Part(440.8f, .34f, 1.3f) + Part(528, .26f, 1.8f) + Part(661, .16f, 2.6f) + Part(881, .20f, 3.4f) + Part(1330, .10f, 6)) * .62f * Mathf.Min(1, t * 700);
+        });
         internal static AudioClip Glint => Make("Taş çınlaması", 1.2f, (t, i) =>
         {
             float Ting(float u, float f) => u < 0 ? 0 : (Mathf.Sin(2 * Mathf.PI * f * u) + .35f * Mathf.Sin(2 * Mathf.PI * f * 2.76f * u)) * Mathf.Exp(-5.5f * u) * Mathf.Min(1, u * 400);

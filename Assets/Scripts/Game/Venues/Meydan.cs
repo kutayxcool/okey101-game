@@ -74,7 +74,7 @@ namespace Okey.Game
         static Material setts, flags, kiremit;
 
         // Arnavut kaldırımı: sıra sıra küp granit, her taşın tonu ve kenarı ayrı.
-        static Material Setts => setts ? setts : setts = Open(Lit(Tex(1024, (x, y) =>
+        internal static Material Setts => setts ? setts : setts = Open(Lit(Tex(1024, (x, y) =>
         {
             const int Rows = 14;
             float v = y * Rows / 1024f;
@@ -90,7 +90,7 @@ namespace Okey.Game
         }), .16f));
 
         // Küfeki levhalar: geniş, açık renkli, ince derzli.
-        static Material Flags => flags ? flags : flags = Open(Lit(Tex(512, (x, y) =>
+        internal static Material Flags => flags ? flags : flags = Open(Lit(Tex(512, (x, y) =>
         {
             float v = y / 128f;
             int row = (int)v;
@@ -218,13 +218,15 @@ namespace Okey.Game
             H(-End, 6, 90, 12, 8, 4, 0xd4c4a4, 0xf0e8d4, Skin.Stone);
             H(End, 6, -90, 12, 8, 4, 0xb8b0a4, 0xf0e8d4, Skin.Stone);
             // Caddenin karşısı.
+            // Ortada Eski Yokuş'un ağzı açıktır.
             float at = -46;
             int[] tones = { 0xc8b494, 0xa89a88, 0xd8c09a, 0xb0a498, 0xc09a80, 0xd0c8b0, 0xa8a08c, 0xcaa684, 0xb8b09c };
             for (int i = 0; i < 9; i++)
             {
-                float w = 9 + i * 7 % 3;
+                const float w = 10.6f;
+                if (i == 4) { at = 1.6f; continue; }
                 H(at + w / 2, Far, 180, w, 9, 4 + i * 5 % 2, tones[i], 0xe8dec8, Skin.Plain, new[] { "MARKET", null, "PASTANE", "TUHAFİYE", null, "KIRTASİYE", "BANKA", null, "NALBUR" }[i], new[] { 0x1f5a8a, 0, 0xb04a6a, 0x4a3a7a, 0, 0x2a6a5a, 0x24406a, 0, 0x8a5a1c }[i]);
-                at += w + .02f;
+                at += w;
             }
             // Köşedeki manavın ve çiçekçinin caddeye bakan yan cepheleri.
             Flank(k, lamps, P(-Edge - 5, 0, 33.6f), 10, 3, 0x6f8c98, 0xf2ecdc, r);

@@ -77,6 +77,7 @@ namespace Okey.Core.Career
         public static readonly int[] Bakery = { 29, 30, 31, Simit };
         public static readonly int[] Pickles = { 32, 33, Ayran };
         public static readonly int[] SimitCart = { Simit, 29, Tea };
+        public static readonly int[] QuayTea = { Tea, Coffee, 30, Water };
         public static readonly int[] Mussels = { 34 };
         public static readonly int[] FishBread = { 35, 32, Ayran };
         public static readonly int[] IceCream = { 36, Water };
@@ -138,7 +139,7 @@ namespace Okey.Core.Career
             get
             {
                 float worst = Math.Min(Food, Thirst);
-                return (worst < DireNeed ? .74f : worst < LowNeed ? .88f : 1) * (Needs.hangover ? .92f : 1) * (Needs.boost > 0 ? 1.25f : 1);
+                return (worst < DireNeed ? .74f : worst < LowNeed ? .88f : 1) * (Needs.hangover ? .92f : 1) * (Needs.boost > 0 ? 1.25f : 1) * (HasBook(BookSteps) ? 1.08f : 1);
             }
         }
 
@@ -151,10 +152,11 @@ namespace Okey.Core.Career
             if (m <= 0) return;
             n.minute = Data.minute;
             float floor = InCell ? 20 : 0; // koğuşta tas tas çorba dağıtılır
+            float calm = HasBook(BookCalm) ? .8f : 1, food = FoodPerMinute * calm, water = WaterPerMinute * calm;
             // Yalnız sıfırda geçen süre sayılır; uzun bir maçın ya da yolun tamamı değil.
-            float dry = InCell ? 0 : m - Math.Min(n.food / FoodPerMinute, n.water / WaterPerMinute);
-            n.food = Math.Max(Math.Min(floor, n.food), n.food - m * FoodPerMinute);
-            n.water = Math.Max(Math.Min(floor, n.water), n.water - m * WaterPerMinute);
+            float dry = InCell ? 0 : m - Math.Min(n.food / food, n.water / water);
+            n.food = Math.Max(Math.Min(floor, n.food), n.food - m * food);
+            n.water = Math.Max(Math.Min(floor, n.water), n.water - m * water);
             n.drunk = Math.Max(0, n.drunk - m * SoberPerMinute);
             n.boost = Math.Max(0, n.boost - m);
             if (n.hangover && Data.minute >= 12 * 60) n.hangover = false;

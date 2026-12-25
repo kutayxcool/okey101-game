@@ -185,7 +185,7 @@ namespace Okey.Tests
             Assert.AreEqual(Dishes.Menu.Length, new System.Collections.Generic.HashSet<int>(Dishes.Menu).Count);
             // Telefonda olmayan her yiyecek bir esnafın tezgâhındadır; çay ocaktadır.
             var sold = new System.Collections.Generic.HashSet<int>(Dishes.Menu) { Dishes.Tea };
-            foreach (var shop in new[] { Dishes.Herbs, Dishes.Sweets, Dishes.Bakery, Dishes.Pickles, Dishes.SimitCart, Dishes.Mussels, Dishes.FishBread, Dishes.IceCream }) sold.UnionWith(shop);
+            foreach (var shop in new[] { Dishes.Herbs, Dishes.Sweets, Dishes.Bakery, Dishes.Pickles, Dishes.SimitCart, Dishes.Mussels, Dishes.FishBread, Dishes.IceCream, Dishes.QuayTea }) sold.UnionWith(shop);
             Assert.AreEqual(Dishes.All.Length, sold.Count);
             foreach (var d in Dishes.All) Assert.Greater(d.Price, 0, d.Name);
             Assert.AreEqual(CareerState.DrunkNames.Length, 5);
