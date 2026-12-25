@@ -518,11 +518,11 @@ namespace Okey.Game
                 case Intent.Drop: game.Drop(s); break;
                 case Intent.DrawStack:
                     if (!c.bot && v.Held.HasValue) { NotifyHeld(s); return; }
-                    Draw(s, false);
+                    Draw(s, false, pick: cmd.value != 1);
                     break;
                 case Intent.TakeDiscard:
                     if (!c.bot && v.Held.HasValue) { NotifyHeld(s); return; }
-                    Draw(s, true, cmd.seat >= 0 ? cmd.seat : (s + 3) % 4, cmd.sub);
+                    Draw(s, true, cmd.seat >= 0 ? cmd.seat : (s + 3) % 4, cmd.sub, pick: cmd.value != 1);
                     break;
                 case Intent.Discard:
                 {
@@ -850,16 +850,19 @@ namespace Okey.Game
             session.Animate(new GameEvent(EventKind.Exhale, s, null, (int)Math.Round(intensity * 100), dizzy ? "dizzy" : ""));
         }
 
-        void Draw(int s, bool pile, int fromSeat = -1, int tileIndex = -1)
+        void Draw(int s, bool pile, int fromSeat = -1, int tileIndex = -1, bool pick = true)
         {
             var rack = game.View(s).Rack;
             var result = pile
                 ? game.TakeDiscard(s, fromSeat < 0 ? (s + 3) % 4 : fromSeat, tileIndex)
                 : game.DrawFromStack(s);
             if (!result.Ok) return;
-            int empty = Array.IndexOf(rack, null);
-            if (empty >= 0 && game.View(s).Rack[empty].HasValue)
-                game.Pick(s, game.View(s).Rack[empty].Value.Id);
+            if (pick)
+            {
+                int empty = Array.IndexOf(rack, null);
+                if (empty >= 0 && game.View(s).Rack[empty].HasValue)
+                    game.Pick(s, game.View(s).Rack[empty].Value.Id);
+            }
             seats[s].selected = 0;
         }
 
@@ -951,6 +954,7 @@ namespace Okey.Game
                             Draw(s, a.Kind == ActionKind.TakeDiscard);
                             break;
                         case ActionKind.Discard:
+                        case ActionKind.ReturnDiscard:
                         case ActionKind.Swap:
                         case ActionKind.Add:
                             game.Pick(s, a.TileId);

@@ -15,19 +15,50 @@ using UnityEngine;
 
 namespace Okey.Game
 {
-    // Arkadaşın durum bilgisi (Unity Friends "activity"): menüde mi, masada mı, online masa kodu ve kalp atışı zamanı.
+    // Arkadaşın durum ve canlı profil bilgisi (Unity Friends "activity"):
+    // menüde/masada durumu, online masa kodu, kalp atışı ve çevrimiçi canlı profil özeti.
     [Serializable]
     public class FriendActivity
     {
         public string status;
         public string code;
         public string at; // ISO-8601 UTC; her kalp atışında yenilenir
+        public bool hasProfile;
+        public int avatar;
+        public int totalMatches;
+        public int totalWins;
+        public int okeyMatches;
+        public int okeyWins;
+        public int bestOpen;
+        public int pistiMatches;
+        public int pistiWins;
+        public int pistiCount;
+        public int damaMatches;
+        public int damaWins;
+        public int damaDraws;
+        public long balance;
+        public int friendCount;
+    }
+
+    public struct FriendProfile
+    {
+        public bool available;
+        public int avatar;
+        public int totalMatches, totalWins;
+        public int okeyMatches, okeyWins, bestOpen;
+        public int pistiMatches, pistiWins, pistiCount;
+        public int damaMatches, damaWins, damaDraws;
+        public long balance;
+        public int friendCount;
+
+        public int WinRatePercent => totalMatches > 0 ? Mathf.RoundToInt(100f * totalWins / totalMatches) : 0;
     }
 
     public struct FriendView
     {
         public string id, name, status, code, lastSeen;
         public bool online;
+        public FriendProfile profile;
     }
 
     // Saf yardımcılar (test edilebilir): ad temizleme, çevrimiçi kararı, "son görülme" metni.
@@ -261,6 +292,28 @@ namespace Okey.Game
                 if (beat > last && beat <= now.AddMinutes(5)) last = beat;
             }
             bool online = FriendText.IsOnline(presence != null && presence.Availability == Availability.Online, last, now);
+            var profile = default(FriendProfile);
+            if (online && act != null && act.hasProfile)
+            {
+                profile = new FriendProfile
+                {
+                    available = true,
+                    avatar = act.avatar,
+                    totalMatches = Math.Max(0, act.totalMatches),
+                    totalWins = Math.Max(0, act.totalWins),
+                    okeyMatches = Math.Max(0, act.okeyMatches),
+                    okeyWins = Math.Max(0, act.okeyWins),
+                    bestOpen = Math.Max(0, act.bestOpen),
+                    pistiMatches = Math.Max(0, act.pistiMatches),
+                    pistiWins = Math.Max(0, act.pistiWins),
+                    pistiCount = Math.Max(0, act.pistiCount),
+                    damaMatches = Math.Max(0, act.damaMatches),
+                    damaWins = Math.Max(0, act.damaWins),
+                    damaDraws = Math.Max(0, act.damaDraws),
+                    balance = Math.Max(0L, act.balance),
+                    friendCount = Math.Max(0, act.friendCount),
+                };
+            }
             return new FriendView
             {
                 id = member?.Id,
@@ -269,6 +322,7 @@ namespace Okey.Game
                 status = online ? act?.status ?? "Çevrimiçi" : null,
                 code = online ? act?.code : null,
                 lastSeen = online ? "çevrimiçi" : FriendText.LastSeen(last, now),
+                profile = profile,
             };
         }
 
@@ -315,6 +369,42 @@ namespace Okey.Game
             catch (Exception e) { return Describe(e); }
         }
 
+        public FriendView? FindFriend(string memberId)
+        {
+            if (string.IsNullOrEmpty(memberId) || Status != State.Ready) return null;
+            var now = DateTime.UtcNow;
+            foreach (var r in List(s => s.Friends))
+                if (r.Member?.Id == memberId) return View(r, now);
+            return null;
+        }
+
+        FriendActivity BuildActivity(string status, string code)
+        {
+            var stats = app?.Stats;
+            var data = stats?.Data;
+            return new FriendActivity
+            {
+                status = status,
+                code = code,
+                at = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture),
+                hasProfile = true,
+                avatar = app?.settings?.avatar ?? 0,
+                totalMatches = stats?.TotalMatches ?? 0,
+                totalWins = stats?.TotalWins ?? 0,
+                okeyMatches = data?.okeyMatches ?? 0,
+                okeyWins = data?.okeyWins ?? 0,
+                bestOpen = data?.bestOpenPoints ?? 0,
+                pistiMatches = data?.pistiMatches ?? 0,
+                pistiWins = data?.pistiWins ?? 0,
+                pistiCount = (data?.pistiCount ?? 0) + (data?.jackPistiCount ?? 0),
+                damaMatches = data?.damaMatches ?? 0,
+                damaWins = data?.damaWins ?? 0,
+                damaDraws = data?.damaDraws ?? 0,
+                balance = stats?.CurrentBalance ?? Okey.Core.StakeLedger.DefaultStartingWallet,
+                friendCount = List(s => s.Friends).Count,
+            };
+        }
+
         (string status, string code) Current()
         {
             var nm = NetworkManager.Singleton;
@@ -327,7 +417,8 @@ namespace Okey.Game
         {
             if (Status != State.Ready || beating) return;
             var (status, code) = Current();
-            string key = status + "|" + code;
+            var stats = app?.Stats;
+            string key = $"{status}|{code}|{stats?.TotalMatches ?? 0}|{stats?.TotalWins ?? 0}|{stats?.CurrentBalance ?? 0}|{List(s => s.Friends).Count}|{app?.settings?.avatar ?? 0}";
             if (Time.unscaledTime < nextBeat && key == lastStatus) return;
             lastStatus = key;
             Beat(Availability.Online, status, code);
@@ -339,8 +430,7 @@ namespace Okey.Game
             nextBeat = Time.unscaledTime + 60f;
             try
             {
-                await FriendsService.Instance.SetPresenceAsync(availability,
-                    new FriendActivity { status = status, code = code, at = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture) });
+                await FriendsService.Instance.SetPresenceAsync(availability, BuildActivity(status, code));
                 await FriendsService.Instance.ForceRelationshipsRefreshAsync();
                 NotifyChanged();
             }

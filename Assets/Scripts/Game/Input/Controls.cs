@@ -15,7 +15,7 @@ namespace Okey.Game
         static readonly Vector2 Forward = new(0, -32);
         Vector2 look = Forward, target = Forward;
         const float FlipHoldSeconds = 2f;
-        float sendAt, pendingAt, holdStart, radioSyncAt;
+        float sendAt, pendingAt, holdStart, radioSyncAt, numpadLockUntil;
         Action pendingGrab, holdReleaseAction;
         int holdTileId = -1;
         // Sürükle-bırak: ıstakadaki taşa basılı tutup imleci/bakışı başka hedefe götürünce taş alınır, bırakınca oraya konur.
@@ -385,6 +385,54 @@ namespace Okey.Game
             {
                 AutoLayoff();
                 return;
+            }
+
+            // 101 Okey Numpad hızlı kontrolleri (yalnızca yerel oyuncunun sırasında, animasyon kilitliyken çift tetiklenmez):
+            // Numpad 4: soldaki atıktan çek ve ıstakaya koy | Numpad 5: ortadaki desteden çek | Numpad 6: eldeki/seçili taşı sağa at.
+            if (v.phase != Phase.HandEnd && v.turn == v.me && pendingGrab == null &&
+                Time.time >= numpadLockUntil && !app.board.IsTileAnimating)
+            {
+                if (k.numpad4Key.wasPressedThisFrame)
+                {
+                    if (v.phase != Phase.MustDraw) app.Toast("Şu anda taş çekme aşamasında değilsin.");
+                    else if (v.held >= 0) app.Toast("Önce elindeki taşı ıstakaya bırak.");
+                    else if (v.mustDrawStack) app.Toast("Geri koyduğun taşı tekrar alamazsın; ortadan çek.");
+                    else
+                    {
+                        int ls = (v.me + 3) % 4;
+                        if (v.chairs[ls].discards == null || v.chairs[ls].discards.Length == 0)
+                            app.Toast("Solda alınacak atık taş yok.");
+                        else
+                        {
+                            numpadLockUntil = Time.time + .55f;
+                            QueueGrab(app.board.DiscardWorld(ls), () => net.Send(Intent.TakeDiscard, value: 1, seat: ls, sub: -1));
+                        }
+                    }
+                    return;
+                }
+                if (k.numpad5Key.wasPressedThisFrame)
+                {
+                    if (v.phase != Phase.MustDraw) app.Toast("Şu anda taş çekme aşamasında değilsin.");
+                    else if (v.held >= 0) app.Toast("Önce elindeki taşı ıstakaya bırak.");
+                    else
+                    {
+                        numpadLockUntil = Time.time + .55f;
+                        QueueGrab(app.board.StackWorld, () => net.Send(Intent.DrawStack, value: 1));
+                    }
+                    return;
+                }
+                if (k.numpad6Key.wasPressedThisFrame)
+                {
+                    int discardId = v.held >= 0 ? v.held : (selected.Count == 1 ? selected[0] : -1);
+                    if (v.phase != Phase.MustDiscard) app.Toast("Önce bir taş çekmelisin.");
+                    else if (discardId < 0) app.Toast("Atmak istediğin taşı eline al veya seç.");
+                    else
+                    {
+                        numpadLockUntil = Time.time + .45f;
+                        net.Send(Intent.Discard, ids: new[] { discardId }, seat: v.me);
+                    }
+                    return;
+                }
             }
 
             // Dedicated F key: place moving meld, open selected tiles, or lay off onto hovered meld.

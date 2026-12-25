@@ -47,6 +47,7 @@ namespace Okey.Game
         readonly Transform[] takenStacks = new Transform[4];
         readonly int[] visualCaptured = new int[4];
         readonly List<Transform> shuffleCards = new();
+        readonly List<Transform> handHitSlots = new();
         int[] hand = new int[0];
         int hovered = -1;
         float topDownBlend;
@@ -385,7 +386,7 @@ namespace Okey.Game
 
         Vector3 SeatPoint(int s, Vector3 local) => seats[s].localRotation * local;
 
-        (Vector3, Quaternion) HandPose(int s, int k, int n)
+        (Vector3, Quaternion) HandBasePose(int s, int k, int n)
         {
             bool mine = s == me;
             float off = k - (n - 1) * .5f;
@@ -398,9 +399,49 @@ namespace Okey.Game
             var local = new Vector3(off * spacing, yPos, zPos);
             var rot = Quaternion.Euler(tilt, 0, 0) * Quaternion.Euler(0, off * (mine ? 2.5f : 5f), 0);
             if (!mine) rot *= Quaternion.Euler(0, 0, 180);
-            bool isHovered = mine && !IsDealing && hand.Length > k && hand[k] == hovered;
-            if (isHovered) local += rot * Vector3.forward * .032f + Vector3.up * .014f;
             return (SeatPoint(s, local), seats[s].localRotation * rot);
+        }
+
+        (Vector3, Quaternion) HandPose(int s, int k, int n)
+        {
+            var (pos, rot) = HandBasePose(s, k, n);
+            bool mine = s == me;
+            bool isHovered = mine && !IsDealing && hand.Length > k && hand[k] == hovered;
+            if (isHovered) pos += rot * Vector3.forward * .032f + Vector3.up * .014f;
+            return (pos, rot);
+        }
+
+        // Alt kenar hover titremesini önlemek için eldeki kartların tıklama/hover collider'ları taban yuvada sabit durur;
+        // yalnızca görsel kart nesnesi yukarı kayar.
+        void SyncHandHitSlots()
+        {
+            float baseScale = Mathf.Lerp(HandScale, 1.55f, topDownBlend);
+            while (handHitSlots.Count < hand.Length)
+            {
+                var slot = Root(root, "KartYuvaHit");
+                var col = slot.gameObject.AddComponent<BoxCollider>();
+                col.size = new Vector3(W, T * 8f, H * 1.18f);
+                col.center = new Vector3(0f, 0f, H * 0.08f);
+                var h = slot.gameObject.AddComponent<Hit>();
+                h.spot = Spot.Card;
+                h.index = -1;
+                handHitSlots.Add(slot);
+            }
+            for (int i = 0; i < handHitSlots.Count; i++)
+            {
+                var slot = handHitSlots[i];
+                if (!slot) continue;
+                bool active = !IsDealing && i < hand.Length &&
+                    faces.TryGetValue(hand[i], out var m) && m && !m.IsInFlight && !m.IsDelayed && !m.IsHidden;
+                slot.gameObject.SetActive(active);
+                if (!active) continue;
+                var (pos, rot) = HandBasePose(me, i, hand.Length);
+                slot.localPosition = pos;
+                slot.localRotation = rot;
+                slot.localScale = Vector3.one * baseScale;
+                var hit = slot.GetComponent<Hit>();
+                if (hit) hit.index = hand[i];
+            }
         }
 
         (Vector3, Quaternion) PilePose(int i, int id)
@@ -689,10 +730,11 @@ namespace Okey.Game
                     int id = hand[k];
                     var pose = HandPose(me, k, hand.Length);
                     var m = faces[id] = MakeCard(id, pose);
-                    SetHit(m, id, true);
+                    SetHit(m, id, false);
                     m.ShowFace(true);
                     m.Snap(pose.Item1, pose.Item2, Mathf.Lerp(HandScale, 1.55f, topDownBlend));
                 }
+                SyncHandHitSlots();
                 int down = 0;
                 for (int i = 0; i < pile.Length; i++)
                 {
@@ -767,7 +809,7 @@ namespace Okey.Game
             {
                 int id = hand[k];
                 var m = faces[id] = MakeCard(id, deckSpawnDown);
-                SetHit(m, id, true);
+                SetHit(m, id, false);
                 m.ShowFace(true);
                 m.HideUntilFlight();
                 myCards[k] = m;
@@ -815,6 +857,7 @@ namespace Okey.Game
         // El içi akış: kart atışı, toplama/pişti süpürmesi ve ara 4'er kart dağıtımı.
         void RefreshOngoing(bool isRoundDeal, bool wasPisti, bool animate)
         {
+            var prevHandSet = new HashSet<int>(hand ?? System.Array.Empty<int>());
             hand = info.hand ?? new int[0];
             var pile = info.pile ?? new int[0];
 
@@ -851,7 +894,7 @@ namespace Okey.Game
                 {
                     var spawn = isRoundDeal ? DeckTopFaceDown(prevDeckBeforeRound) : DeckTopFaceDown();
                     var m = faces[id] = MakeCard(id, spawn);
-                    SetHit(m, id, true);
+                    SetHit(m, id, false);
                     m.ShowFace(true);
                     if (isRoundDeal && animate)
                     {
@@ -866,7 +909,7 @@ namespace Okey.Game
                 }
                 else
                 {
-                    SetHit(faces[id], id, true);
+                    SetHit(faces[id], id, false);
                     faces[id].ShowFace(true);
                 }
             }
@@ -879,7 +922,7 @@ namespace Okey.Game
                 if (id < 0) { down++; continue; }
                 keep.Add(id);
                 bool isNew = !faces.TryGetValue(id, out var m);
-                bool justPlayedFromMyHand = !isNew && m.GetComponent<Hit>() != null;
+                bool justPlayedFromMyHand = !isNew && prevHandSet.Contains(id);
                 if (isNew)
                 {
                     (Vector3, Quaternion) from;
@@ -1359,6 +1402,7 @@ namespace Okey.Game
                 float s = (!IsDealing && id == hovered) ? baseScale * 1.07f : baseScale;
                 m.Set(HandPose(me, k, hand.Length), s);
             }
+            SyncHandHitSlots();
         }
 
         public void BurstPisti(bool jack)

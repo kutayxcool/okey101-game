@@ -95,5 +95,21 @@ namespace Okey.Tests
                 Assert.That(Mathf.Abs(Vector3.Dot(curled, across)), Is.LessThan(.001f));
             }
         }
+
+        [Test]
+        public void RackClearanceLiftsHandOverRackOnDrawAndRetract()
+        {
+            // Istakanın üstünden geçerken (hem uzanırken hem geri çekilirken) el yüksekliği ıstaka üstünün (1.07 m) üzerinde kalmalı.
+            var midReach = SeatedFigure.ClearRackTarget(new Vector3(.15f, .86f, -1.04f), new Vector3(0f, .86f, .05f), 1);
+            Assert.GreaterOrEqual(midReach.y, 1.14f);
+
+            var midRetract = SeatedFigure.ClearRackTarget(new Vector3(.20f, .88f, -1.04f), new Vector3(.45f, .84f, -1.37f), 1);
+            Assert.GreaterOrEqual(midRetract.y, 1.14f);
+
+            // Istakanın içinden geçen alçak segment tespit edilmeli, üstünden geçen temiz segment etmemeli.
+            Assert.True(SeatedFigure.SegmentHitsRack(new Vector3(.24f, 1.26f, -1.80f), new Vector3(0f, .82f, .05f), out float deficit));
+            Assert.Greater(deficit, 0f);
+            Assert.False(SeatedFigure.SegmentHitsRack(new Vector3(.24f, 1.28f, -1.80f), new Vector3(.10f, 1.22f, -0.75f), out _));
+        }
     }
 }

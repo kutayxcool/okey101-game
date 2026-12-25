@@ -5,7 +5,7 @@ using System.Linq;
 namespace Okey.Core.Bot
 {
     public enum Difficulty { Easy, Normal, Hard }
-    public enum ActionKind { Wait, Draw, TakeDiscard, Open, Add, Swap, Discard, Confirm }
+    public enum ActionKind { Wait, Draw, TakeDiscard, Open, Add, Swap, Discard, ReturnDiscard, Confirm }
 
     public sealed class BotAction
     {
@@ -32,6 +32,7 @@ namespace Okey.Core.Bot
             ActionKind.Add => game.AddToMeld(Seat, MeldIndex, TileId),
             ActionKind.Swap => game.AddToMeld(Seat, MeldIndex, TileId, swap: true),
             ActionKind.Discard => game.Discard(Seat, TileId),
+            ActionKind.ReturnDiscard => game.Discard(Seat, TileId, (Seat + 3) % 4),
             ActionKind.Confirm => game.ConfirmEnd(Seat),
             _ => new Result(false, "Hamle bekleniyor.")
         };
@@ -56,6 +57,8 @@ namespace Okey.Core.Bot
                 return new BotAction(ShouldTakeDiscard(view) ? ActionKind.TakeDiscard : ActionKind.Draw, seat);
             var play = Play(view, view.Hand.ToArray(), view.Taken);
             if (play != null) return play;
+            if (view.Taken.HasValue)
+                return new BotAction(ActionKind.ReturnDiscard, seat, view.Taken.Value.Id);
             return new BotAction(ActionKind.Discard, seat, ChooseDiscard(view).Id);
         }
 
@@ -64,7 +67,46 @@ namespace Okey.Core.Bot
             var pile = view.Seats[view.Previous].Discards;
             if (view.MustDrawStack || view.StackCount == 0 || pile.Length == 0) return false;
             var top = pile[pile.Length - 1];
-            return Play(view, view.Hand.Append(top).ToArray(), top) != null;
+            var nextHand = view.Hand.Append(top).ToArray();
+            var action = Play(view, nextHand, top);
+            return action != null && CanLegallyUseTaken(view, nextHand, top, action);
+        }
+
+        // Soldan alınan taşın aynı turda yasal olarak açılabileceğini veya işlenebileceğini kesin doğrular.
+        private static bool CanLegallyUseTaken(GameView v, Tile[] hand, Tile taken, BotAction action)
+        {
+            var opening = v.Seats[v.Seat].Opening;
+            switch (action.Kind)
+            {
+                case ActionKind.Open:
+                {
+                    if (action.Groups == null || action.Groups.Length == 0) return false;
+                    var ids = action.Groups.SelectMany(g => g).ToArray();
+                    if (!ids.Contains(taken.Id) || ids.Length >= hand.Length) return false;
+                    bool pairs = action.Groups.All(g => g.Length == 2);
+                    bool hasPair = action.Groups.Any(g => g.Length == 2);
+                    var melds = action.Groups
+                        .Select(g => Meld.Validate(g.Select(id => new Tile(id)).ToArray(), v.Okey, v.Seat))
+                        .ToArray();
+                    if (melds.Any(m => m == null)) return false;
+                    bool first = opening == Opening.None;
+                    if (first && hasPair && (!pairs || action.Groups.Length < 5)) return false;
+                    if (first && !pairs && melds.Sum(m => m.Points) < v.OpenThreshold) return false;
+                    if (opening == Opening.Pairs && !pairs) return false;
+                    if (!first && hasPair && !v.Seats.Any(s => s.Opening == Opening.Pairs)) return false;
+                    return true;
+                }
+                case ActionKind.Add:
+                    return opening != Opening.None && action.TileId == taken.Id && hand.Length >= 2 &&
+                        (uint)action.MeldIndex < v.Table.Length &&
+                        v.Table[action.MeldIndex].Extend(taken, v.Okey) != null;
+                case ActionKind.Swap:
+                    return opening != Opening.None && action.TileId == taken.Id &&
+                        (uint)action.MeldIndex < v.Table.Length &&
+                        v.Table[action.MeldIndex].SwapIndex(taken, v.Okey) >= 0;
+                default:
+                    return false;
+            }
         }
 
         // Preview and actual play share the same legality and discard-reservation checks.
