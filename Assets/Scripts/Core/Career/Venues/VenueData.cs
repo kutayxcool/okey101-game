@@ -36,6 +36,7 @@ namespace Okey.Core.Career
         public long den;                                   // gizli katın o geceki kazancı
         public long house, slots;                          // kumarhanede masaların ve makinelerin bıraktığı
         public int posts;                                  // evlere giden paket
+        public int crafts; public long crafted;            // vitrinden satılan el emeği ve getirdiği
     }
 
     [Serializable]
@@ -89,6 +90,7 @@ namespace Okey.Core.Career
         public int racketDay;                              // haraççıların bir daha gelemeyeceği gün
         public long earned;                                // açıldığından beri kazandırdığı
         public DecorData decor = new DecorData();
+        public List<Packs> showcase = new List<Packs>();   // el emeği vitrinindeki mal
         // Kahvehane: yayın hakları, turnuva, ünlü müdavimler ve gizli kat.
         public List<int> rights = new List<int>();         // alınan maç yayınları (MatchDay.Id)
         public CupData cup = new CupData();

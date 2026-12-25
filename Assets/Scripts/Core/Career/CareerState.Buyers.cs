@@ -138,7 +138,7 @@ namespace Okey.Core.Career
         public int Appetite(int buyer)
         {
             BuyerDay(buyer);
-            return Shoppers.tries[buyer] <= 0 || !Knows(buyer) ? 0 : Math.Max(0, Buyers[buyer].Most + Shoppers.favour[buyer] / 40 - Shoppers.bought[buyer]);
+            return Shoppers.tries[buyer] <= 0 || !Knows(buyer) ? 0 : Math.Max(0, Buyers[buyer].Most + Shoppers.favour[buyer] / 40 + (Sway(QuarterOf(buyer)) >= 50 ? 1 : 0) - Shoppers.bought[buyer]);
         }
 
         /// <summary>Malın müşteriye uygunluğu, 0–1: ailesi, bıraktığı hâller ve kalitesi.</summary>
@@ -154,7 +154,7 @@ namespace Okey.Core.Career
 
         /// <summary>Müşterinin gözünde paketin değeri.</summary>
         public int WorthTo(int buyer, Packs p) =>
-            Math.Max(5, (int)Math.Round(PackPrice(p) * (.85f + .45f * Match(buyer, p)) * (1 + Shoppers.favour[buyer] * .0015f) / 5) * 5);
+            Math.Max(5, (int)Math.Round(PackPrice(p) * (.85f + .45f * Match(buyer, p)) * (1 + Shoppers.favour[buyer] * .0015f) * SwayWorth(QuarterOf(buyer)) / 5) * 5);
 
         /// <summary>İstenen fiyata evet deme olasılığı.</summary>
         public float Chance(int buyer, Packs p, int count, int each)
@@ -175,6 +175,7 @@ namespace Okey.Core.Career
             if (roll >= .40f + m * .85f) { Shoppers.tries[buyer] = 0; return 0; }
             Shoppers.met |= 1 << buyer;
             Shoppers.favour[buyer] = 8 + (int)Math.Round(m * 24);
+            Spread(QuarterOf(buyer), 3);
             return 1;
         }
 
@@ -211,6 +212,7 @@ namespace Okey.Core.Career
             Note("El emeği");
             Shoppers.bought[buyer] += count;
             Shoppers.sold += count;
+            Spread(QuarterOf(buyer), Math.Min(3, count));
             Warm(buyer, each > worth * 1.2f ? 1 : 2 + (int)Math.Round(m * 5));
             return Sale.Done;
         }
@@ -282,6 +284,7 @@ namespace Okey.Core.Career
             TakeCarried(recipe, grade, o.count);
             Shoppers.orders.Remove(o);
             Shoppers.sold += o.count;
+            Spread(QuarterOf(o.buyer), OrderLate(o) ? 1 : 4);
             Note("Nakit");
             Data.money += pay;
             Note("El emeği");

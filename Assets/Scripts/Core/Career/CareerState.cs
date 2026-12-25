@@ -69,6 +69,7 @@ namespace Okey.Core.Career
         public StreetData street;
         public CraftData craft;
         public BuyerData buyers = new BuyerData();
+        public QuarterData quarters = new QuarterData();
         public int stones;                                 // bulunan kayıp okey taşları, bit bit
         public TitleData city;                             // şehir şampiyonası
         public RivalData rival;                            // mahalledeki rakip patron
@@ -367,6 +368,7 @@ namespace Okey.Core.Career
             EndRiskNight();
             CloseVenues(Data.day);
             if (InCell) slept = false; // koğuşun ranzası dinlendirmez
+            SellersNight();
             Data.place = (int)HomePlace; // nerede sabahlarsa sabahlasın evinde uyanır
             Data.day++;
             Data.minute = slept && (Living != HomeKind.Flat || Owns(CareerGoods.Bed)) ? RestedMinute : WakeMinute;
@@ -385,6 +387,7 @@ namespace Okey.Core.Career
             RidesMorning();
             EstateMorning();
             WorksMorning();
+            QuarterMorning();
             Data.faced = null;
             Data.diceToday = Data.casinoToday = 0;
             AtCasino = false;

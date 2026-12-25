@@ -142,6 +142,7 @@ namespace Okey.Game
             var body = DecorBody.Make(goods, item);
             Place(body);
             Sun(body.transform);
+            HandmadeCase.Begin(body, V);
             Bodies.Add(body);
             return body;
         }

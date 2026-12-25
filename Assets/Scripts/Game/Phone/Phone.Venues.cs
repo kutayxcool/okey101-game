@@ -173,6 +173,13 @@ namespace Okey.Game
                 Row("♠", "5A1420", "Gizli kat", !v.HasDen ? "Kitaplığın arkasında bir merdiven boşluğu var" : v.DenShut ? "Mühürlü" : v.DenRuns ? $"{v.DenGuests} oyuncu, {v.DenServed} masa dönüyor" : v.D.denOn ? "Akşam sekizde açılır" : "Kapalı", () => DenPage(v, again), v.DenRuns ? green : v.DenShut ? red : null);
             }
             Row("➤", "C8501E", "Paket servis", PostNote(v), () => PostPage(v, again), LatePosts(v) > 0 ? red : null);
+            Row("✤", "B0407A", "El emeği vitrini", !v.HasCase ? "Düzenle menüsünde, süslerin arasında" : v.D.today.crafts > 0 ? $"{v.CaseCount} paket var, bugün {v.D.today.crafts} satıldı" : v.CaseCount > 0 ? $"{v.CaseCount} paket var" : "Boş, çantandan mal koy", () =>
+            {
+                if (!v.HasCase) { Snack("Vitrini Düzenle menüsünden alıp dükkâna koy.", true); return; }
+                if (!v.Present) { Snack("Mal koymak için dükkânın içinde olmalısın.", true); return; }
+                Close(true);
+                Runner.Ui.CasePage(v);
+            }, v.HasCase && v.CaseCount == 0 ? amber : null);
             Row("₺", "2F9A4A", "Menü ve fiyatlar", PriceNote(v), () => MenuPage(v, again), v.PriceLevel > 1.25f ? red : null);
             Row("✉", "D89A1E", "Yorumlar", ReviewNote(v), () => ReviewsPage(v, again), v.FreshReviews > 0 ? amber : null);
             Row("☺", "C2557A", "İşçiler", d.staff.Count == 0 ? "Tek başınasın" : $"{d.staff.Count} / {v.MaxStaff} kişi, günlük {ScreenKit.Cash(v.DailyWages)}", () => StaffPage(v, again, false));

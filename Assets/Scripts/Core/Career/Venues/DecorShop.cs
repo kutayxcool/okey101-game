@@ -99,7 +99,7 @@ namespace Okey.Core.Career
         public static readonly string[] MusicNames = { "Radyo kapalı", "Eski plak", "Boğaz havası", "Yavaş caz", "Kına gecesi", "Gece yolu" };
 
         public const int CardTable = 0, FirstTables = 5, Blackjack = 35, Roulette = 36, Poker = 37, Barbut = 38, Signed = 39,
-            Slot = 45, Wheel = 46, Baccarat = 47, RaffleCar = 53;
+            Slot = 45, Wheel = 46, Baccarat = 47, RaffleCar = 53, Showcase = 55;
 
         public static readonly DecorGood[] Items =
         {
@@ -162,6 +162,8 @@ namespace Okey.Core.Career
             new DecorGood("Neon kartlar", DecorGroup.Light, DecorMount.Wall, 9000, 1.5f, 1.0f, 0xff4a7a, 0x4ad8ff, kind: 2),
             new DecorGood("Döner tablada araba", DecorGroup.Ornament, DecorMount.Floor, 220000, 5.2f, 5.2f, 0xb01828, 0xc89048, kind: 2),
             new DecorGood("Kadife loca koltuğu", DecorGroup.Seat, DecorMount.Floor, 9000, 2.6f, 1.2f, 0x1c2c6a, 0xc89048, kind: 2),
+            // Oyuncunun kendi malını satan vitrin.
+            new DecorGood("El emeği vitrini", DecorGroup.Ornament, DecorMount.Floor, 1800, 1.24f, .56f, 0x5a3018, 0xc89a48),
         };
 
         public static bool IsTable(int id) => (uint)id < Items.Length && Items[id].Group == DecorGroup.Table;

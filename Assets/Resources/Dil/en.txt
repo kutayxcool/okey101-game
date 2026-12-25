@@ -8577,3 +8577,64 @@ Zulada uygun mal yok	Nothing suitable in the stash
 Zulanda var, çantana al	In your stash, put it in your bag
 Elinde uygun mal yok	You have nothing suitable
 Yol tarifi  ·  önce zulaya uğra	Directions  ·  stop by the stash first
+Altın Cadde'de malı kâğıda değil, havaya sararsın. O hava bende var.	On Golden Avenue you don't wrap goods in paper, you wrap them in style. And I've got style.
+Bizim Mahalle	Our Neighborhood
+Bu sokakta kim ne içer, hepsini bilirim. Malı ver, gerisini bana bırak.	I know what everyone on this street drinks. Hand me the goods and leave the rest to me.
+Hoş geldin patron. Vitrini doldur, kapıdan boş çıkan olmaz.	Welcome, boss. Fill the counter and nobody leaves empty-handed.
+Mal bitti patron. Hesabın hazır: {0} dolar. Uğra, bir şeyler bırak.	We're sold out, boss. Your cut is ready: {0} dollars. Drop by and leave me some more.
+Martı Engin	Engin the Seagull
+Merdiven Rıfat	Rıfat of the Stairs
+Sahilde yürüyen acıkır, oturan susar. İkisine de satarım.	On the shore, walkers get hungry and sitters get thirsty. I sell to both.
+Semt senin	You run it
+Sözün geçiyor	Respected
+Tanınıyorsun	Getting known
+Tezgâhtar Orçun	Orçun the Hawker
+Tezgâhtar Zehra	Zehra the Shopkeeper
+Yeni yüz	New face
+Yokuşu günde kırk kere iner çıkarım. Tablayı boynuma astım mı satılmayan mal kalmaz.	I go up and down that hill forty times a day. Once the tray's around my neck, nothing stays unsold.
+Çarşı ve Depolar	Bazaar and the Depots
+Çarşıda bağırmadan mal satılmaz abi. Benim ses de maşallah.	You can't sell in the bazaar without shouting. Luckily I've got the voice.
+Çevik Sadık	Sadık the Nimble
+Çınaraltı ve Eski Yokuş	Çınaraltı and Old Hill
+Şık Volkan	Dapper Volkan
+Vitrinden bir {0} gitti: {1} dolar kasada.	One {0} sold from the case: {1} dollars in the till.
+El emeği vitrini	Handmade goods case
+Ama önce bu semtte adın duyulsun: nüfuzun {0} olsun, şimdi {1}. Müşterilere mal sat, sonra konuşalım.	But first make a name around here: you need {0} influence, you have {1}. Sell to the customers, then we'll talk.
+Başlamak için {0} isterim. Sattığımın yüzde {1} kadarı da benim.	I want {0} to start, and {1} percent of what I sell.
+Bugün millet {0} soruyor, elinde varsa getir.	People are asking for {0} today, bring some if you have it.
+Bugün {0} paket gitti, kasaya {1} girdi.	{0} packs sold today, {1} went into the till.
+Dükkân açıkken gelenler kendiliğinden alır, parası kasaya girer.	While the shop is open, guests buy on their own and the money goes into the till.
+El Emeği Vitrini	Handmade Goods Case
+Elimde mal yok patron. Bir şeyler bırak da boş durmayayım.	I've got nothing to sell, boss. Leave me something so I'm not standing idle.
+Elinde mal yok. Soldan ver.	Nothing to sell. Give some from the left.
+Elindeki  ·  {0} / {1}	Holding  ·  {0} / {1}
+Fiyatlar sana kalandır. Saatte ortalama {0} paket satar, {1}:00 – {2}:00 arası çalışır.	Prices are your share. Sells about {0} packs an hour and works {1}:00 – {2}:00.
+Hesabı al  ·  {0}	Collect  ·  {0}
+Hesabın hazır: {0}. Elimde {1} paket kaldı.	Your cut is ready: {0}. I have {1} packs left.
+Mal güzel olunca iş kendi yürüyor patron, sen pişirmeye bak.	Good goods sell themselves, boss. You just keep cooking.
+Mal ver ya da al	Give or take goods
+Ne var ne yok?	What's the word?
+Say istersen, kuruşu kuruşuna.	Count it if you like, it's all there.
+Tamamdır patron! Tablam hazır, malı ver yeter.	You got it, boss! My tray is ready, just hand me the goods.
+Ucuz malı herkes satar. Sen bana hâli çok olanından getir.	Anyone can sell cheap stuff. Bring me the kind with plenty of effects.
+Vitrin  ·  {0} / {1}	Case  ·  {0} / {1}
+Vitrin boş. Soldan mal koy.	The case is empty. Add goods from the left.
+Yanıma al  ·  {0}	Hire  ·  {0}
+Çantan  ·  {0} / {1}	Your bag  ·  {0} / {1}
+İş yolunda, {0} paket elimde. Bugün {1} sattım.	Business is good, {0} packs in hand. Sold {1} today.
+Şu köşede dururken üç kişi seni sordu. Adın dolaşıyor.	Three people asked about you while I stood on this corner. Word is getting around.
+{0}  ·  hesabın hazır	{0}  ·  your cut is ready
+{0}  ·  iş arıyor	{0}  ·  looking for work
+{0} artık senin semtin. +{1} ün	{0} is your turf now. +{1} fame
+El emeği vitrini  ·  {0} / {1} paket	Handmade goods case  ·  {0} / {1} packs
+Nüfuzun {0} olunca yanına gelir	Joins you at {0} influence
+Semtler	Districts
+{0} paket elinde  ·  hesabın {1}	Holding {0} packs  ·  your cut {1}
+Ün {0} olunca iş ister	Wants work at {0} fame
+İş arıyor  ·  {0}	Looking for work  ·  {0}
+Boş, çantandan mal koy	Empty, add goods from your bag
+Düzenle menüsünde, süslerin arasında	In the Decorate menu, under ornaments
+Mal koymak için dükkânın içinde olmalısın.	You must be inside the shop to add goods.
+Vitrini Düzenle menüsünden alıp dükkâna koy.	Buy the case in the Decorate menu and place it in the shop.
+{0} paket var	{0} packs
+{0} paket var, bugün {1} satıldı	{0} packs, {1} sold today

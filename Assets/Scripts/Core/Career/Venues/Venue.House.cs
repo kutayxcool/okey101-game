@@ -145,6 +145,7 @@ namespace Okey.Core.Career
             slots -= H.guests * compCost[H.comps];
             TakeHouse((long)tables, (long)slots);
             GiftStep();
+            if (!Ghost && CaseCount > 0 && HasCase && luck.NextDouble() < H.guests * .0007) SellCase();
             houseHour += 1;
             if (houseHour < 30) return;
             // Yarım saatte bir misafirlerin memnuniyeti puana yansır.

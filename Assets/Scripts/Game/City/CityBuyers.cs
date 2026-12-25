@@ -46,20 +46,19 @@ namespace Okey.Game
         Vector3 Place(int id)
         {
             if (seats[id] is { } known) return known;
-            var p = Settle(id);
+            var p = Settle(transform, CareerState.Buyers[id].X, CareerState.Buyers[id].Z);
             if (p.y > -.02f) seats[id] = p; else p.y = .12f;
             return p;
         }
 
         // Yazılı yer bir direğe ya da banka denk gelirse yanındaki ilk boş noktaya kayar.
-        Vector3 Settle(int id)
+        internal static Vector3 Settle(Transform transform, float x, float z)
         {
-            var b = CareerState.Buyers[id];
-            float from = CityHill.Over(new Vector3(b.X, Apartman.StreetY, b.Z)) ? CityHill.High(b.X, b.Z) : .12f;
+            float from = CityHill.Over(new Vector3(x, Apartman.StreetY, z)) ? CityHill.High(x, z) : .12f;
             for (int k = 0; k < 41; k++)
             {
                 float turn = k * 2.4f, r = .32f * Mathf.Sqrt(k);
-                var p = new Vector3(b.X + r * Mathf.Cos(turn), from, b.Z + r * Mathf.Sin(turn));
+                var p = new Vector3(x + r * Mathf.Cos(turn), from, z + r * Mathf.Sin(turn));
                 if (!Physics.Raycast(transform.TransformPoint(p + Vector3.up * 1.2f), Vector3.down, out var h, 2.6f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
                 p.y = transform.InverseTransformPoint(h.point).y;
                 // Ayakların bastığı yer düz olsun: eşik, basamak ve bordür kenarı atlanır.
@@ -73,7 +72,7 @@ namespace Okey.Game
                 if (Physics.CheckCapsule(transform.TransformPoint(p + Vector3.up * .5f), transform.TransformPoint(p + Vector3.up * 1.5f), .3f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
                 return p;
             }
-            return new Vector3(b.X, from, b.Z);
+            return new Vector3(x, from, z);
         }
 
         void Update()

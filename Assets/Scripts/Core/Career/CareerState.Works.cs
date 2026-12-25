@@ -101,6 +101,25 @@ namespace Okey.Core.Career
             return true;
         }
 
+        internal int Shelve(List<Packs> to, int room, int recipe, int grade, int count)
+        {
+            var p = Carried(recipe, grade);
+            count = p == null ? 0 : Math.Min(count, Math.Min(p.count, room));
+            if (!Running || count < 1) return 0;
+            Move(Craft.bag, recipe, grade, -count);
+            Move(to, recipe, grade, count);
+            return count;
+        }
+        internal int Unshelve(List<Packs> from, int recipe, int grade, int count)
+        {
+            var p = from.Find(o => o.recipe == recipe && o.grade == grade);
+            count = p == null ? 0 : Math.Min(count, Math.Min(p.count, CarryRoom - CarryCount));
+            if (!Running || count < 1) return 0;
+            Move(from, recipe, grade, -count);
+            Move(Craft.bag, recipe, grade, count);
+            return count;
+        }
+
         // Paket ekler ya da eksiltir; biten sıra silinir.
         static void Move(List<Packs> list, int recipe, int grade, int by)
         {

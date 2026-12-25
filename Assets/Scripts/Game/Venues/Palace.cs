@@ -123,6 +123,7 @@ namespace Okey.Game
             var body = DecorBody.Make(goods, item);
             body.transform.localPosition = P(item.x, item.level * Up + item.y, item.z);
             body.transform.localRotation = Quaternion.Euler(0, item.yaw, 0);
+            HandmadeCase.Begin(body, V);
             Bodies.Add(body);
             return body;
         }

@@ -64,6 +64,7 @@ namespace Okey.Game
             CityBottles.Begin(root, runner);
             CityPets.Begin(root, runner);
             CityBuyers.Begin(root, runner);
+            CitySellers.Begin(root, runner);
             CityCrowd.Begin(root);
             CityWeather.Begin(root, runner);
             return root;

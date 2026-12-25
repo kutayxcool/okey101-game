@@ -19,15 +19,54 @@ namespace Okey.Game
         {
             var c = App("Müşteriler", BuyerHue, Home, note: $"{S.KnownBuyers} / {CareerState.BuyerCount} tanıdık  ·  {S.HandSold} paket sattın");
             var tabs = c.Card(56, new Color(1, 1, 1, .05f));
-            string[] names = { "Siparişler", "Defter" };
-            for (int i = 0; i < 2; i++)
+            string[] names = { "Siparişler", "Defter", "Semtler" };
+            for (int i = 0; i < 3; i++)
             {
                 int to = i;
-                float w = (c.Wide - 24) / 2;
-                ScreenKit.Btn(tabs, (i - .5f) * (w + 4), 0, w - 4, 42, names[i], i == tab ? ScreenKit.Hex(BuyerHue) : new Color(1, 1, 1, .10f), () => BuyersApp(to), 18, 14);
+                float w = (c.Wide - 24) / 3;
+                ScreenKit.Btn(tabs, (i - 1) * (w + 4), 0, w - 4, 42, names[i], i == tab ? ScreenKit.Hex(BuyerHue) : new Color(1, 1, 1, .10f), () => BuyersApp(to), 17, 14);
             }
             if (tab == 0) Orders(c);
-            else Book(c);
+            else if (tab == 1) Book(c);
+            else Quarters(c);
+        }
+
+        // Semtler: adının ağırlığı ve oradaki adamın elindeki mal ile hesap.
+        void Quarters(Column c)
+        {
+            S.SellersRun();
+            for (int q = 0; q < CareerState.QuarterCount; q++)
+            {
+                var area = (Quarter)q;
+                var k = CareerState.Sellers[q];
+                var it = c.Card(186, card);
+                float w = c.Wide - 36, full = S.Sway(area) / 100f;
+                ScreenKit.Txt(it, CareerState.QuarterNames[q], -w * .16f, 68, w * .68f, 30, 20, Color.white, TextAnchor.MiddleLeft, true);
+                ScreenKit.Txt(it, S.SwayTitle(area), w * .34f, 68, w * .32f, 26, 15, S.Sway(area) >= 75 ? green : amber, TextAnchor.MiddleRight, true);
+                ScreenKit.Plate(it, 0, 42, w, 10, new Color(1, 1, 1, .12f), 5);
+                if (full > 0) ScreenKit.Plate(it, -w / 2 + w * full / 2, 42, Mathf.Max(10, w * full), 10, ScreenKit.Hex("E8B23A"), 5);
+                string state = S.Works(q) ? $"{S.SellerStock(q)} paket elinde  ·  hesabın {ScreenKit.Cash(S.Seller(q).owed)}"
+                    : !S.SellerOpen(q) ? $"Ün {k.Fame} olunca iş ister"
+                    : S.Sway(area) < CareerState.SellerSway ? $"Nüfuzun {CareerState.SellerSway} olunca yanına gelir" : $"İş arıyor  ·  {ScreenKit.Cash(k.Fee)}";
+                SellerRow(it, c, q, k.Name, state, S.Works(q) && (S.Seller(q).owed > 0 || S.SellerStock(q) == 0) ? green : soft, 6, -62);
+            }
+            if (!S.Works(CareerState.Counter)) return;
+            var shop = c.Card(142, card);
+            ScreenKit.Txt(shop, "Eski Şekerci", 0, 46, c.Wide - 36, 30, 20, Color.white, TextAnchor.MiddleLeft, true);
+            SellerRow(shop, c, CareerState.Counter, CareerState.Sellers[CareerState.Counter].Name, $"{S.SellerStock(CareerState.Counter)} paket elinde  ·  hesabın {ScreenKit.Cash(S.Seller(CareerState.Counter).owed)}", soft, 16, -42);
+        }
+
+        void SellerRow(Transform it, Column c, int i, string name, string state, Color hue, float y, float button)
+        {
+            ScreenKit.Txt(it, name, 0, y, c.Wide - 36, 26, 17, Color.white, TextAnchor.MiddleLeft, true);
+            ScreenKit.Txt(it, state, 0, y - 24, c.Wide - 36, 24, 15, hue, TextAnchor.MiddleLeft);
+            ScreenKit.Btn(it, 0, button, c.Wide - 28, 42, "Yol tarifi", ScreenKit.Hex("2A7AE0"), () =>
+            {
+                var (x, z) = CitySellers.Spot(i);
+                CityMap.Aim(name, x, z);
+                Close();
+                Runner.Ui.Toast($"Yol çizildi: {name}");
+            }, 18, 14).Enabled = RichCity.Joined(S.Place) && S.SellerOpen(i);
         }
 
         void Orders(Column c)

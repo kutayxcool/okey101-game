@@ -159,6 +159,7 @@ namespace Okey.Game
             var s = CareerMode.State;
             bool on = careerCard && careerCard.gameObject.activeSelf && !careerPage && !careerRunner.Phone.IsOpen && s.CarryCount > 0 && !HouseHud.Paused && CityRides.Riding == null && !careerRunner.AtWork;
             if (pouch && pouch.gameObject.activeSelf != on) pouch.gameObject.SetActive(on);
+            HouseHud.OverCells(on);
             if (!on) return;
             var carry = s.Carry;
             if (pouchPick >= Mathf.Min(PouchCells, carry.Count)) pouchPick = -1;

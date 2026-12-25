@@ -32,6 +32,7 @@ namespace Okey.Game
                 case 51: d.A = New("düz", a, .7f, .45f); BulbArch(g, d, b); break;
                 case 52: d.A = New("düz", a, glow: 2.0f); d.B = New("düz", b, glow: 2.0f); NeonCards(g, d); break;
                 case 53: d.B = New("düz", b, .62f, .4f); RaffleCar(g, d, a); break;
+                case DecorShop.Showcase: d.A = New("ahşap", a); d.B = New("düz", b, .7f, .5f); CraftGear.Showcase(g, d.A.M, d.B.M, d.Cells); break;
                 case 54: d.A = New("kadife", a); d.B = New("düz", b, .62f, .4f); Booth(g, d); break;
             }
         }

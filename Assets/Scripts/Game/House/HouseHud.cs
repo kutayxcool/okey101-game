@@ -78,7 +78,10 @@ namespace Okey.Game
 
         public static void SetPrompt(string value) { if (prompt) prompt.text = value; }
         /// <summary>Elde tepsi varken yazı tepsinin üstüne çıkar.</summary>
-        internal static void LiftPrompt(bool up) { if (prompt) prompt.rectTransform.anchoredPosition = new Vector2(0,up ? 232 : 62); }
+        internal static void LiftPrompt(bool up) { if (prompt) prompt.rectTransform.anchoredPosition = new Vector2(0,(lifted = up) ? 232 : cells ? 88 : 62); }
+        static bool lifted, cells;
+        /// <summary>Alt sırada mal gözleri varken yazı onların üstünde durur.</summary>
+        internal static void OverCells(bool on) { if (on == cells) return; cells = on; LiftPrompt(lifted); }
         public static void SetHint(string value)
         {
             if (!hint) return;

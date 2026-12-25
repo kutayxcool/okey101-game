@@ -17,6 +17,7 @@ namespace Okey.Game
         internal readonly List<Transform> Chairs = new();   // masanın sandalyeleri, Guest.Seat sırasıyla
         internal float Top = .76f;                          // masanın üst yüzü
         internal readonly List<Transform> Moving = new();   // birleştirilmeyen canlı parçalar
+        internal readonly List<Vector3> Cells = new();      // vitrinde paket yerleri
 
         /// <summary>Eşyayı kurar. show: vitrin görüntüsü içindir; ışık ve çarpışma kurulmaz.</summary>
         internal static DecorBody Make(Transform parent, DecorItem item, bool show = false)
@@ -29,6 +30,7 @@ namespace Okey.Game
             Weld(g, 0, body.Moving.ToArray());
             if (show)
             {
+                if (item.id == DecorShop.Showcase) for (int i = 0; i < body.Cells.Count; i++) PackArt.Put(g, body.Cells[i], i / 3 % 4, i % 5 == 0 ? 3 : 1);
                 foreach (var l in g.GetComponentsInChildren<Light>()) l.enabled = false;
                 foreach (var c in g.GetComponentsInChildren<Collider>()) c.enabled = false;
             }

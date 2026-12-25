@@ -279,6 +279,12 @@ namespace Okey.Game
                     case VenueNews.Cup:
                         if (v.Present || v.D.cup.joined) { ScreenSound.Play(amount == 3 && v.D.cup.wins[6] == 0 && v.D.cup.joined ? "kazan2" : "bildirim", .7f); Ui.Toast(text); }
                         break;
+                    case VenueNews.Craft:
+                        if (!v.Present) break;
+                        ScreenSound.Play("para", .3f);
+                        HandmadeCase.Sold(v);
+                        Ui.Toast(text);
+                        break;
                     case VenueNews.Star: if (v.Present) { ScreenSound.Play("kazan1", .5f); Ui.Toast(text); } break;
                     case VenueNews.Den: if (v.Present || amount == 3) Ui.Toast(text); break;
                     case VenueNews.Post:

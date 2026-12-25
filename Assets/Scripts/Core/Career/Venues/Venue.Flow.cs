@@ -5,7 +5,7 @@ namespace Okey.Core.Career
 {
     public enum GuestStep { Walking, Deciding, Waiting, Carried, Having, Done, Angry }
     public enum StaffTask { Idle, Brew, Make, Carry, Clear, Sweep, Calm, Pack, Ride }
-    public enum VenueNews { PartyIn, Asked, Served, Angry, Paid, PartyOut, Turned, Brewed, Supplies, LevelUp, Trouble, Over, Closed, Match, Goal, Cup, Star, Den, House, Post }
+    public enum VenueNews { PartyIn, Asked, Served, Angry, Paid, PartyOut, Turned, Brewed, Supplies, LevelUp, Trouble, Over, Closed, Match, Goal, Cup, Star, Den, House, Post, Craft }
 
     public sealed class Guest
     {
@@ -398,6 +398,7 @@ namespace Okey.Core.Career
             else p.Table.Cash += bill;
             D.today.sales += bill;
             Tell(VenueNews.PartyOut, p.Table, bill);
+            if (!Ghost && CaseCount > 0 && HasCase) for (int i = 0; i < p.Guests.Count && CaseCount > 0; i++) if (luck.NextDouble() < .16) SellCase();
         }
 
         // ---------- Oyuncunun eli ----------
