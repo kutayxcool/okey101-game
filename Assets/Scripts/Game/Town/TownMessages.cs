@@ -42,7 +42,7 @@ namespace Okey.Game
 
     internal static class TownMsg
     {
-        internal const int Version = 2; // 2: meydan mahallenin yanına taşındı, motordaki arkadaş görünür
+        internal const int Version = 3; // 2: meydan mahallenin yanına taşındı, motordaki arkadaş görünür; 3: on araç, model ayrı yazılır
 
         internal static byte[] Pack(TownTag tag, object body = null)
         {
@@ -64,13 +64,14 @@ namespace Okey.Game
     internal struct TownPose
     {
         internal const int Size = 16;
-        internal const byte Sitting = 1, Lying = 2, Talking = 4, Table = 8, Phone = 16, Riding = 32;   // son iki bit: bindiği motorun modeli
+        internal const byte Sitting = 1, Lying = 2, Talking = 4, Table = 8, Phone = 16, Riding = 32;
         public byte Member, Place, Flat, Flags;   // Flat: evin içindeyse sahibinin sırası + 1
+        public byte Mount;                        // sürdüğü aracın modeli; Flat ile aynı baytta gider
         public Vector3 At;                        // ayağın yeri, ev kökünün uzayında
         public float Yaw, Pitch;
 
         internal bool Has(byte flag) => (Flags & flag) != 0;
-        internal int Ride => Has(Riding) ? Mathf.Min(Flags >> 6, CareerState.RideModels.Length - 1) : -1;
+        internal int Ride => Has(Riding) ? Mathf.Min(Mount, CareerState.RideModels.Length - 1) : -1;
 
         static void Put(byte[] b, int i, float metres)
         {
@@ -90,7 +91,7 @@ namespace Okey.Game
 
         internal void Write(byte[] b, int i)
         {
-            (b[i], b[i + 1], b[i + 2], b[i + 3]) = (Member, Place, Flat, Flags);
+            (b[i], b[i + 1], b[i + 2], b[i + 3]) = (Member, Place, (byte)(Flat & 15 | Mount << 4), Flags);
             PutFar(b, i + 4, At.x);
             Put(b, i + 7, At.y);
             PutFar(b, i + 9, At.z);
@@ -100,7 +101,7 @@ namespace Okey.Game
 
         internal static TownPose Read(byte[] b, int i) => new()
         {
-            Member = b[i], Place = b[i + 1], Flat = b[i + 2], Flags = b[i + 3],
+            Member = b[i], Place = b[i + 1], Flat = (byte)(b[i + 2] & 15), Mount = (byte)(b[i + 2] >> 4), Flags = b[i + 3],
             At = new Vector3(GetFar(b, i + 4), Get(b, i + 7), GetFar(b, i + 9)), Yaw = Get(b, i + 12), Pitch = Get(b, i + 14)
         };
 

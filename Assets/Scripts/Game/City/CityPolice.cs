@@ -179,7 +179,7 @@ namespace Okey.Game
             }
         }
 
-        // Radar ve çevirme: önünden geçen motora bakar.
+        // Radar ve çevirme: önünden geçen araca bakar.
         void Watch(Vector3 me)
         {
             var off = me - At;
@@ -214,11 +214,11 @@ namespace Okey.Game
 
         void Chase(Vector3 me, RideData riding, float dt)
         {
-            if (riding == null) { Caught(); return; } // motordan inen de durmuş sayılır
+            if (riding == null) { Caught(); return; } // araçtan inen de durmuş sayılır
             if ((me - last).sqrMagnitude > 1.4f) { trail.Enqueue(me); last = me; }
             float gap = Vector3.Distance(new Vector3(me.x, 0, me.z), new Vector3(At.x, 0, At.z)), theirs = Mathf.Abs(CityRides.Current.Speed);
             // Uzaktayken yetişir, yaklaşınca aynı hızda arkada kalır.
-            float want = gap > 9 ? Mathf.Min(24, theirs + (gap - 7) * .55f) : gap < 5 ? 0 : theirs;
+            float want = gap > 9 ? Mathf.Min(34, theirs + (gap - 7) * .55f) : gap < 5 ? 0 : theirs;
             speed = Mathf.MoveTowards(speed, want, dt * (want > speed ? 7.5f : 11));
             float step = speed * dt, was = yaw;
             while (step > 0 && trail.Count > 0)

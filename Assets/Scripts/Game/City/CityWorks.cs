@@ -9,7 +9,7 @@ namespace Okey.Game
 {
     /// <summary>
     /// RichCity Sanayi Sitesi: Fener Yolu'nun batısında üç göz. Rıfat Usta tamir eder, Kadir Usta boyar, plaka ve neon takar,
-    /// garaja uzaktaki motorlar bedava çekilir. Motorla sarı çerçeveye yanaşıp R'ye basmak yeter.
+    /// garaja uzaktaki araçlar bedava çekilir. Araçla sarı çerçeveye yanaşıp R'ye basmak yeter.
     /// Yerel çerçeve: köken kaldırımın kenarı, +Z yola bakar, arsa -Z yönünde on sekiz metre derindir; +X güneydir.
     /// Durağan görünüm CityWorks.Site.cs'tedir.
     /// </summary>
@@ -31,8 +31,10 @@ namespace Okey.Game
         Transform live;
         AudioSource sound;
         Bystander rifat, kadir;
-        /// <summary>Boya kabininin döner tablası: atölye ekranı motoru buna koyar.</summary>
+        /// <summary>Boya kabininin döner tablası: atölye ekranı aracı buna koyar.</summary>
         internal Transform Table { get; private set; }
+        /// <summary>Araba tablaya sığsın diye tabla genişler; üstündeki aracın kökü ters ölçeklenir.</summary>
+        internal float Broad { get => Table.parent.localScale.x; set => Table.parent.localScale = P(value, 1, value); }
         internal Transform Bay => live;
         CareerState S => CareerMode.State;
 
@@ -85,7 +87,7 @@ namespace Okey.Game
                 {
                     rifat.Speak(3);
                     if (Worn() is { } d) { Mend(d); return; }
-                    runner.Ui.Toast(S.Rides.Count == 0 ? "Rıfat Usta: “Motorun yoksa Veysel'e uğra, ben burada tamir ederim.”" : "Rıfat Usta: “Yıpranınca sarı çizgiye çek, R'ye bas. Gerisi bende.”");
+                    runner.Ui.Toast(S.Rides.Count == 0 ? "Rıfat Usta: “Aracın yoksa Veysel'e uğra, ben burada tamir ederim.”" : "Rıfat Usta: “Yıpranınca sarı çizgiye çek, R'ye bas. Gerisi bende.”");
                 };
             }
             kadir = Stand(live, "Kadir Usta", P(3.35f, .12f, -10.8f), 0, 2, 5, 1, 2);
@@ -105,26 +107,26 @@ namespace Okey.Game
             hit.isTrigger = true;
             hit.size = P(.7f, .8f, .30f);
             var act = g.gameObject.AddComponent<HouseInteractable>();
-            act.Prompt = "Garaj: motorunu buraya getirt";
+            act.Prompt = "Garaj: aracını buraya getirt";
             act.Use = () => runner.Ui.GaragePage();
         }
 
         // ---------- Yerler ----------
 
-        /// <summary>Tamirhanenin ve boya kabininin içi: motorla girilmez, ustalar kapıda alır. Garaja sürerek girilir.</summary>
+        /// <summary>Tamirhanenin ve boya kabininin içi: araçla girilmez, ustalar kapıda alır. Garaja sürerek girilir.</summary>
         internal static bool Indoors(Vector3 at)
         {
             var p = Local(at.x, at.z);
             return p.x > -Half && p.x < 4.5f && p.y < Front + .35f && p.y > -Deep;
         }
 
-        /// <summary>Motor sanayinin arsasında mı duruyor?</summary>
+        /// <summary>Araç sanayinin arsasında mı duruyor?</summary>
         internal static bool Here(RideData d)
         {
             return Over(new Vector3(d.x, 0, d.z));
         }
 
-        // Arsadaki en yıpranmış motor.
+        // Arsadaki en yıpranmış araç.
         RideData Worn()
         {
             RideData worst = null;
@@ -132,44 +134,46 @@ namespace Okey.Game
             return worst;
         }
 
-        /// <summary>Garajdaki yeri: her modelin kendi gözü vardır, burnu yola bakar.</summary>
-        static (float x, float z, float yaw) Slot(int model)
+        /// <summary>Garajdaki yeri: üç gözden boş olanı, iki tekerlekliler yan yana da sığar; doluysa arsanın önündeki kaldırım. Burnu yola bakar.</summary>
+        static (float x, float z, float yaw) Slot(RideData d)
         {
-            var p = There(6.4f + model * 2.75f, 0, -13.4f);
-            return (p.x, p.z, 90);
+            bool car = CareerState.RideModels[d.model].Car;
+            System.Collections.Generic.IEnumerable<(float, float, float)> Places()
+            {
+                foreach (float x in car ? new[] { 6.4f, 9.15f, 11.9f } : new[] { 6.4f, 9.15f, 11.9f, 5.6f, 7.3f, 8.3f, 10.0f, 11.0f, 12.8f }) { var p = There(x, 0, -13.4f); yield return (p.x, p.z, 90); }
+                for (float x = 12; x > -13; x -= .5f) { var p = There(x, 0, 1.05f); yield return (p.x, p.z, 180); }
+            }
+            return CityRides.Spot(d.model, d, Places());
         }
 
-        /// <summary>Uzaktaki motoru garaja çeker; bedavadır.</summary>
+        /// <summary>Uzaktaki aracı garaja çeker; bedavadır.</summary>
         internal bool Bring(RideData d)
         {
-            var (x, z, yaw) = Slot(d.model);
-            if (Here(d) || !S.FetchRide(d, x, z, yaw, true)) return false;
+            if (Here(d)) return false;
+            var (x, z, yaw) = Slot(d);
+            if (!S.FetchRide(d, x, z, yaw, true)) return false;
             CityRides.Current.Refresh();
             runner.MoneyChanged();
             return true;
         }
 
-        /// <summary>Atölyeden çıkan motor sarı çerçevede bekler; orası doluysa yanında.</summary>
+        /// <summary>Atölyeden çıkan araç sarı çerçevede bekler; orası doluysa yanında.</summary>
         internal void Out(RideData d)
         {
-            float x = 0;
-            foreach (var o in S.Rides)
+            System.Collections.Generic.IEnumerable<(float, float, float)> Places()
             {
-                if (o == d) continue;
-                var p = Local(o.x, o.z);
-                if (Mathf.Abs(p.y - SpotZ) < 2 && Mathf.Abs(p.x - x) < 1) x = 1.5f;
+                foreach (float x in new[] { 0, 1.5f, -1.5f, 2.6f, -2.6f, 4 }) { var at = There(x, 0, SpotZ); yield return (at.x, at.z, 90); }
             }
-            var at = There(x, 0, SpotZ);
-            (d.x, d.z, d.yaw) = (at.x, at.z, 90);
+            (d.x, d.z, d.yaw) = CityRides.Spot(d.model, d, Places());
         }
 
-        // ---------- Motorun üstündeyken R ----------
+        // ---------- Araçtayken R ----------
 
         internal (string prompt, System.Action go)? Serve(RideData d)
         {
             var p = Local(d.x, d.z);
             if (mending != null || p.y < Front || p.y > -2.6f) return null;
-            if (Mathf.Abs(p.x) < 2.4f) return ("Atölyeye gir: boya, plaka, neon", () => CityGarage.Open(d, runner));
+            if (Mathf.Abs(p.x) < 2.4f) return (CareerState.RideModels[d.model].Plated ? "Atölyeye gir: boya, plaka, neon" : "Atölyeye gir: boya, şerit, neon", () => CityGarage.Open(d, runner));
             if (Mathf.Abs(p.x - MendX) > 2.4f) return null;
             int price = CareerState.RepairPrice(d);
             return price == 0 ? null : ($"Tamir ettir  {Interface.Cash(price)}", () => Mend(d));

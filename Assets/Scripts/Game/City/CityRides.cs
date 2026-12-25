@@ -6,23 +6,24 @@ using UnityEngine.InputSystem;
 namespace Okey.Game
 {
     /// <summary>
-    /// Oyuncunun motorları: park yerleri, binip inme ve sürüş. Sürüş kolaydır: W gaz, S fren, A/D dönüş, Boşluk el freni,
-    /// V kamera, F korna, R pompada depo doldurur ve sanayide atölyeye girer, E iner. Yürüyen gövde motorun üstünde taşınır; konumu okuyan her şey (ortak mahalle, sınır) aynı kalır.
+    /// Oyuncunun araçları: park yerleri, binip inme ve sürüş. Sürüş kolaydır: W gaz, S fren, A/D dönüş, Boşluk el freni,
+    /// V kamera, F korna, R pompada depo doldurur ve sanayide atölyeye girer, E iner. Yürüyen gövde aracın üstünde taşınır; konumu okuyan her şey (ortak mahalle, sınır) aynı kalır.
+    /// Arabanın kendi yol tutuşu CityRides.Car.cs'tedir.
     /// </summary>
-    internal sealed class CityRides : MonoBehaviour
+    internal sealed partial class CityRides : MonoBehaviour
     {
         internal static CityRides Current { get; private set; }
         internal static RideData Riding => Current ? Current.on : null;
 
-        sealed class Bike { public RideData D; public Motor M; }
+        sealed class Bike { public RideData D; public Vehicle M; public float Left = -99; }
 
         CareerRunner runner;
-        Transform yard;                 // motorların kökü, mahallenin uzayında
+        Transform yard;                 // araçların kökü, mahallenin uzayında
         readonly List<Bike> bikes = new();
         CareerState S => CareerMode.State;
 
         RideData on;
-        Motor bike;
+        Vehicle bike;
         Folk rider;
         readonly RiderHelmet helmet = new();
         CharacterController body;
@@ -37,13 +38,13 @@ namespace Okey.Game
         internal float Kmh => Mathf.Abs(v) * 3.6f;
         internal float Heading => yaw;
         internal bool FirstPerson { get => first; set => first = value; }
-        internal Motor Machine => bike;
+        internal Vehicle Machine => bike;
 
         internal static CityRides Begin(Transform root, CareerRunner owner)
         {
             var r = root.gameObject.AddComponent<CityRides>();
             r.runner = owner;
-            r.yard = Shapes.Root(root, "Motorlar");
+            r.yard = Shapes.Root(root, "Araçlar");
             r.Refresh();
             return Current = r;
         }
@@ -54,7 +55,7 @@ namespace Okey.Game
 
         static Vector3 World(float x, float y, float z) => HouseMode.Root.TransformPoint(new Vector3(x, y, z));
 
-        /// <summary>Kayıttaki motorları yerlerine koyar; satılan kalkar, alınan gelir.</summary>
+        /// <summary>Kayıttaki araçları yerlerine koyar; satılan kalkar, alınan gelir.</summary>
         internal void Refresh()
         {
             for (int i = bikes.Count - 1; i >= 0; i--)
@@ -63,20 +64,21 @@ namespace Okey.Game
             {
                 var b = bikes.Find(x => x.D == d);
                 var look = new RideLook(d);
-                // Boyası, plakası ya da neonu değişen motor yeniden kurulur; binili olan atölyede inilince değişir.
+                // Boyası, plakası ya da neonu değişen araç yeniden kurulur; binili olan atölyede inilince değişir.
                 if (b != null && d != on && !b.M.Look.Equals(look)) { Destroy(b.M.Root.gameObject); bikes.Remove(b); b = null; }
                 if (b == null)
                 {
-                    b = new Bike { D = d, M = new Motor(yard, d.model, look: look) };
+                    b = new Bike { D = d, M = Vehicle.Make(yard, d.model, look) };
                     bikes.Add(b);
                     var data = d;
                     var act = b.M.Root.gameObject.AddComponent<HouseInteractable>();
-                    act.DynamicPrompt = () => $"{CareerState.RideModels[data.model].Name} motoruna bin" + (data.wear >= 40 ? $"  ·  hasar %{Mathf.RoundToInt(data.wear)}" : "") + (CareerState.Fuel(data) <= CareerState.LowFuel ? $"  ·  yakıt %{Mathf.CeilToInt(CareerState.Fuel(data))}" : "");
+                    act.DynamicPrompt = () => Vehicle.Hop(CareerState.RideModels[data.model]) + (data.wear >= 40 ? $"  ·  hasar %{Mathf.RoundToInt(data.wear)}" : "") + (CareerState.Fuel(data) <= CareerState.LowFuel ? (CareerState.RideModels[data.model].Petrol ? $"  ·  yakıt %{Mathf.CeilToInt(CareerState.Fuel(data))}" : $"  ·  pil %{Mathf.CeilToInt(CareerState.Fuel(data))}") : "");
                     act.Use = () => Mount(data);
                 }
                 if (d != on) Park(b);
             }
             CityYard.Refresh();
+            if (CityGallery.Current) CityGallery.Current.Refresh();
         }
 
         void Park(Bike b)
@@ -89,20 +91,26 @@ namespace Okey.Game
             b.M.Neon(Motor.Dark);
         }
 
-        /// <summary>Motor atölyenin tablasındayken yerinde görünmez.</summary>
+        /// <summary>Araç atölyenin tablasındayken yerinde görünmez.</summary>
         internal void Show(RideData d, bool shown)
         {
             var b = bikes.Find(x => x.D == d);
             if (b != null) b.M.Root.gameObject.SetActive(shown);
         }
-        /// <summary>Depo dolarken motor kıpırdamaz.</summary>
+        /// <summary>Depo dolarken araç kıpırdamaz.</summary>
         internal void Still(RideData d) { if (d == on) v = 0; }
-        /// <summary>Deponun kapağı, dünya uzayında.</summary>
-        internal Vector3 Tank(RideData d) => bikes.Find(b => b.D == d).M.Root.TransformPoint(new Vector3(0, .95f, .17f));
+        /// <summary>Deponun kapağı, dünya uzayında; arabada pompaya bakan yandadır.</summary>
+        internal Vector3 Tank(RideData d, Vector3 pump)
+        {
+            var m = bikes.Find(b => b.D == d).M;
+            var cap = m.Cap;
+            if (m.Car && m.Root.InverseTransformPoint(pump).x < 0) cap.x = -cap.x;
+            return m.Root.TransformPoint(cap);
+        }
 
         // Noktanın zemini (ev kökünün yerelinde); kapalı semtin zemini bulunamazsa yol yüzeyi.
         static readonly RaycastHit[] under = new RaycastHit[12];
-        static float Ground(float x, float z, Motor self)
+        static float Ground(float x, float z, Vehicle self)
         {
             float best = Apartman.StreetY;
             int n = Physics.RaycastNonAlloc(World(x, Apartman.StreetY + 1.2f, z), Vector3.down, under, 2.2f, ~0, QueryTriggerInteraction.Ignore);
@@ -112,14 +120,93 @@ namespace Okey.Game
             return best;
         }
 
-        /// <summary>Yolun ortasına bırakılan motoru en yakın kaldırıma çeker.</summary>
+        /// <summary>Yolun ortasına bırakılan aracı kaldırar: küçüğü en yakın kaldırıma, arabayı sanayideki garaja.</summary>
         internal void Tow(RideData d, Vector3 aside)
         {
+            string name = CareerState.RideModels[d.model].Name;
+            if (CareerState.RideModels[d.model].Car && CityWorks.Current && CityWorks.Current.Bring(d)) { runner.Ui.Toast($"{name} yolu kapatıyordu, sanayideki garaja çekildi."); return; }
             (d.x, d.z) = (d.x + aside.x, d.z + aside.z);
             Park(bikes.Find(b => b.D == d));
-            runner.Ui.Toast("Motorun yolu kapatıyordu, esnaf kenara çekti.");
+            runner.Ui.Toast($"{name} yolu kapatıyordu, esnaf kenara çekti.");
         }
-        internal IEnumerable<(RideData d, Vector3 at)> Parked { get { foreach (var b in bikes) if (b.D != on) yield return (b.D, b.M.Root.localPosition); } }
+
+        /// <summary>Aracın sürücüsüz geçirdiği süre, saniye.</summary>
+        internal float Idle(RideData d) => bikes.Find(b => b.D == d) is { } b && d != on ? Time.time - b.Left : 0;
+
+        /// <summary>Park etmiş araçların yolu kapatan noktaları; arabanın burnu ve kuyruğu ayrı sayılır.</summary>
+        internal IEnumerable<(RideData d, Vector3 at)> Parked
+        {
+            get
+            {
+                foreach (var b in bikes)
+                    if (b.D != on && b.M.Root.gameObject.activeSelf)
+                        foreach (var p in Along(b.M)) yield return (b.D, p);
+            }
+        }
+        /// <summary>Sürülen aracın aynı noktaları.</summary>
+        internal IEnumerable<Vector3> Mine { get { if (bike != null) foreach (var p in Along(bike)) yield return p; } }
+
+        static IEnumerable<Vector3> Along(Vehicle m)
+        {
+            var at = m.Root.localPosition;
+            yield return at;
+            if (!m.Car) yield break;
+            var nose = m.Root.localRotation * Vector3.forward * (m.Nose - .5f);
+            yield return at + nose;
+            yield return at - nose;
+        }
+
+        /// <summary>Bu yere bu model sığar mı: öbür araçlara değmez. Yerler evin kökünün uzayındadır.</summary>
+        internal static bool Free(int model, float x, float z, float yaw, RideData self = null)
+        {
+            foreach (var o in CareerMode.State.Rides)
+            {
+                if (o == self) continue;
+                foreach (var (a, ra) in Rounds(model, x, z, yaw))
+                    foreach (var (b, rb) in Rounds(o.model, o.x, o.z, o.yaw))
+                        if ((a - b).sqrMagnitude < (ra + rb + .12f) * (ra + rb + .12f)) return false;
+            }
+            return true;
+
+            // Araç boyunca dizili daireler.
+            static IEnumerable<(Vector2 at, float r)> Rounds(int model, float x, float z, float yaw)
+            {
+                var (half, wide) = Vehicle.Size(model);
+                float a = yaw * Mathf.Deg2Rad;
+                int n = Mathf.CeilToInt(half / wide);
+                for (int i = 0; i < n; i++)
+                {
+                    float t = n == 1 ? 0 : Mathf.Lerp(-half + wide, half - wide, i / (n - 1f));
+                    yield return (new Vector2(x + Mathf.Sin(a) * t, z + Mathf.Cos(a) * t), wide);
+                }
+            }
+        }
+
+        /// <summary>Sırayla denenen yerlerden boş olan ilki; hepsi doluysa sonuncusu.</summary>
+        internal static (float x, float z, float yaw) Spot(int model, RideData self, IEnumerable<(float x, float z, float yaw)> places)
+        {
+            (float x, float z, float yaw) last = default;
+            foreach (var p in places) { last = p; if (Free(model, p.x, p.z, p.yaw, self) && Clear(model, p.x, p.z, p.yaw)) return p; }
+            return last;
+        }
+
+        // Direk, ağaç, park etmiş araba gibi yerinde duran bir şeye değiyor mu.
+        static bool Clear(int model, float x, float z, float yaw)
+        {
+            if (!Current) return true;
+            var (half, wide) = Vehicle.Size(model);
+            var at = HouseMode.Root.TransformPoint(new Vector3(x, Apartman.StreetY + .66f, z));
+            int n = Physics.OverlapBoxNonAlloc(at, new Vector3(wide, .36f, half), near4, Quaternion.Euler(0, yaw, 0), ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++) if (!near4[i].transform.IsChildOf(Current.yard) && !near4[i].transform.IsChildOf(HouseMode.Walker.transform)) return false;
+            return true;
+        }
+
+        /// <summary>Evin önündeki kaldırım kenarında, kapıya en yakın boş yer.</summary>
+        internal static (float x, float z, float yaw) Curb(RideData d)
+        {
+            IEnumerable<(float, float, float)> Places() { for (float z = CareerState.RideModels[d.model].Car ? 6.4f : 4.4f; z < 60; z += .5f) yield return (-11.75f, z, 180); }
+            return Spot(d.model, d, Places());
+        }
 
         // ---------- Binme ve inme ----------
 
@@ -130,7 +217,7 @@ namespace Okey.Game
             (on, bike) = (d, b.M);
             bike.Solid = false;
             body = bike.Root.GetComponent<CharacterController>();
-            if (!body)
+            if (!body && !bike.Car)
             {
                 body = bike.Root.gameObject.AddComponent<CharacterController>();
                 body.height = 1.45f;
@@ -139,38 +226,38 @@ namespace Okey.Game
                 body.skinWidth = .03f;
                 body.stepOffset = .24f;
                 body.slopeLimit = 50;
-                engine = CitySounds.Loop(bike.Root.gameObject, CitySounds.Engine(d.model), 60);
+            }
+            var all = bike.Root.GetComponents<AudioSource>();
+            if (all.Length < 3)
+            {
+                engine = CitySounds.Loop(bike.Root.gameObject, CitySounds.Drive(d.model), 60);
                 engine.spatialBlend = .5f;
                 skid = CitySounds.Loop(bike.Root.gameObject, CitySounds.Skid, 40);
                 horn = KiraathanePeople.Source(bike.Root.gameObject, 50);
                 horn.minDistance = 3;
             }
-            else
-            {
-                var all = bike.Root.GetComponents<AudioSource>();
-                (engine, skid, horn) = (all[0], all[1], all[2]);
-            }
-            body.enabled = true;
+            else (engine, skid, horn) = (all[0], all[1], all[2]);
+            if (body) body.enabled = true;
             engine.Play();
             skid.Play();
             v = handle = lean = squat = fall = lift = orbit = tilt = shake = 0;
             yaw = camYaw = d.yaw;
             near = 1;
+            settle = 0;
             safe = bike.Root.localPosition;
             var me = Bootstrap.Current.settings;
             rider = Folk.Create(bike.Lean, me.avatar, me.look, 5);
             if (rider != null)
             {
-                rider.Frame.localPosition = Motor.Seat;
-                rider.Sitting = true;
-                rider.Bend = d.model == 2 ? 15 : 8;
-                rider.Pegs = Motor.Peg - Motor.Seat;
-                (rider.LeftGoal, rider.RightGoal) = (bike.Hand(-1), bike.Hand(1));
+                rider.Frame.localPosition = bike.SeatAt;
+                rider.Sitting = !bike.Stands;
+                rider.Bend = Lying(d.model);
+                Hold1();
                 foreach (var c in rider.Frame.GetComponentsInChildren<Collider>(true)) Destroy(c);
                 StreetBuilder.SetLayer(rider.Frame, StreetBuilder.Outside);
-                // Boyatılan motorun kaskı da onun rengine uyar.
+                // Boyatılan motorun kaskı da onun rengine uyar; bisiklette ve arabada kask yoktur.
                 var look = new RideLook(d);
-                helmet.Wear(rider, true, look.PaintRgb ?? d.model switch { 0 => 0xe9dcbc, 1 => 0xc8ccd0, _ => 0x1a1c20 }, look.StripeRgb ?? d.model switch { 0 => 0x9c2c24, 1 => 0x1d5a66, _ => 0xe0601a });
+                if (bike.Spec.Kind == RideKind.Motor) helmet.Wear(rider, true, look.PaintRgb ?? d.model switch { 0 => 0xe9dcbc, 1 => 0xc8ccd0, _ => 0x1a1c20 }, look.StripeRgb ?? d.model switch { 0 => 0x9c2c24, 1 => 0x1d5a66, _ => 0xe0601a });
                 for (int i = 0; i < 4; i++) rider.Tick(.4f, 0);
             }
             bike.Down(false);
@@ -181,16 +268,26 @@ namespace Okey.Game
             Follow(1);
         }
 
-        /// <summary>İner: motorun yanındaki ilk boş yere basılır.</summary>
+        // Gidona ya da direksiyona uzanan eller, basamağa ya da pedala basan ayaklar.
+        void Hold1()
+        {
+            (rider.LeftGoal, rider.RightGoal) = (bike.Hand(-1), bike.Hand(1));
+            rider.Steps = bike.Steps;
+            rider.Pegs = rider.Steps == null ? bike.PegAt - bike.SeatAt : null;
+        }
+        // Öne eğilme: Doğan'da depoya, bisiklette gidona doğru.
+        static float Lying(int model) => CareerState.RideModels[model].Kind switch { RideKind.Bicycle => 21, RideKind.Scooter => 3, RideKind.Car => 0, _ => model == 2 ? 15 : 8 };
+
+        /// <summary>İner: aracın yanındaki ilk boş yere basılır.</summary>
         internal void Dismount()
         {
             if (on == null) return;
             var at = bike.Root.position;
-            float face = yaw;
+            float face = yaw, side1 = bike.Wide + .51f, back1 = bike.Nose + .55f;
             Drop();
             var turn = Quaternion.Euler(0, face, 0);
-            var spot = at + turn * Vector3.left * .85f;
-            foreach (var side in new[] { Vector3.left * .85f, Vector3.right * .85f, Vector3.back * 1.5f, Vector3.left * 1.3f, Vector3.right * 1.3f, Vector3.forward * 1.6f })
+            var spot = at + turn * Vector3.left * side1;
+            foreach (var side in new[] { Vector3.left * side1, Vector3.right * side1, Vector3.back * back1, Vector3.left * (side1 + .45f), Vector3.right * (side1 + .45f), Vector3.forward * (back1 + .1f) })
             {
                 var p = at + turn * side;
                 if (Physics.CheckCapsule(p + Vector3.up * .42f, p + Vector3.up * 1.45f, .27f, ~0, QueryTriggerInteraction.Ignore)) continue;
@@ -202,13 +299,13 @@ namespace Okey.Game
             CareerMode.Save();
         }
 
-        /// <summary>Motoru olduğu yerde bırakır; yürüyen gövde serbest kalır, yerini çağıran belirler (semt değişimi).</summary>
+        /// <summary>Aracı olduğu yerde bırakır; yürüyen gövde serbest kalır, yerini çağıran belirler (semt değişimi).</summary>
         internal void Drop()
         {
             if (on == null) return;
             var b = bikes.Find(x => x.D == on);
             Write();
-            body.enabled = false;
+            if (body) body.enabled = false;
             engine.Stop();
             skid.Stop();
             if (rider != null)
@@ -218,8 +315,10 @@ namespace Okey.Game
                 rider = null;
             }
             bike.Lean.localPosition = Vector3.zero;
+            bike.Lean.localRotation = Quaternion.identity;
             on = null;
             bike.Solid = true;
+            b.Left = Time.time;
             Park(b);
             bike = null;
             HouseHud.SetPrompt("");
@@ -240,7 +339,12 @@ namespace Okey.Game
 
         // Yakıt uyarısı: azalınca bir kez, bitince bir kez.
         int fuelTold;
-        void Thirsty() => runner.Ui.Toast(fuelTold > 1 ? "Yakıt bitti, motor tekleyerek gidiyor. Benzinlik Fener Yolu'nda." : $"Yakıt azaldı: %{Mathf.CeilToInt(CareerState.Fuel(on))}. Benzinlik Fener Yolu'nda.");
+        void Thirsty()
+        {
+            int left = Mathf.CeilToInt(CareerState.Fuel(on));
+            runner.Ui.Toast(bike.Spec.Petrol ? fuelTold > 1 ? "Yakıt bitti, motor tekleyerek gidiyor. Benzinlik Fener Yolu'nda." : $"Yakıt azaldı: %{left}. Benzinlik Fener Yolu'nda."
+                : fuelTold > 1 ? "Pil bitti, ayağınla itiyorsun. Gece kendiliğinden dolar." : $"Pil azaldı: %{left}. Gece kendiliğinden dolar.");
+        }
 
         /// <summary>Durulan yerdeki iş: pompada depo, sanayide atölye.</summary>
         (string prompt, System.Action go)? Service() => (CityStation.Current ? CityStation.Current.Serve(on) : null) ?? (CityWorks.Current ? CityWorks.Current.Serve(on) : null);
@@ -278,7 +382,7 @@ namespace Okey.Game
                 if (pumping) { gas = turn = v = 0; hand = true; }
                 Move(dt, gas, turn, hand);
                 bool still = Mathf.Abs(v) < 1;
-                HouseHud.SetPrompt(service == null && Time.time < noteUntil ? "[W] Gaz   ·   [S] Fren   ·   [Boşluk] El freni   ·   [V] Kamera   ·   [F] Korna   ·   [E] İn" : still ? (service is { } offer ? $"[R] {offer.prompt}   ·   " : "") + "[E] İn" : "");
+                HouseHud.SetPrompt(service == null && Time.time < noteUntil ? (bike.Spec.Kind == RideKind.Bicycle ? "[W] Pedal" : "[W] Gaz") + "   ·   [S] Fren   ·   [Boşluk] El freni   ·   [V] Kamera   ·   [F] Korna   ·   [E] İn" : still ? (service is { } offer ? $"[R] {offer.prompt}   ·   " : "") + "[E] İn" : "");
                 int thirst = CareerState.Dry(on) ? 2 : CareerState.Fuel(on) <= CareerState.LowFuel ? 1 : 0;
                 if (thirst > fuelTold) { fuelTold = thirst; Thirsty(); }
                 else fuelTold = thirst;
@@ -292,15 +396,15 @@ namespace Okey.Game
             var p = bike.Root.localPosition + StreetBuilder.Offset;
             var goal = Auto.Peek();
             var way = new Vector2(goal.x - p.x, goal.y - p.z);
-            if (way.magnitude < 3.2f) { Auto.Dequeue(); if (Auto.Count == 0) return; goal = Auto.Peek(); way = new Vector2(goal.x - p.x, goal.y - p.z); }
+            if (way.magnitude < (bike.Car ? 4.6f : 3.2f)) { Auto.Dequeue(); if (Auto.Count == 0) return; goal = Auto.Peek(); way = new Vector2(goal.x - p.x, goal.y - p.z); }
             float off = Mathf.DeltaAngle(yaw, Mathf.Atan2(way.x, way.y) * Mathf.Rad2Deg);
             turn = Mathf.Clamp(off / 14, -1, 1);
             float want = Mathf.Min(Mathf.Abs(off) > 25 ? 4.5f : 99, 4.5f + way.magnitude * .42f);
             gas = v < want ? 1 : v > want + 1.5f ? -1 : 0;
             // Önde giden arabanın arkasında bekler.
-            if (Physics.SphereCast(bike.Root.position + Vector3.up * .7f, .3f, bike.Root.forward, out var car, 4 + v * .5f + v * v / 14, ~0, QueryTriggerInteraction.Ignore) && car.rigidbody) gas = v > 1 ? -1 : 0;
+            if (Physics.SphereCast(bike.Root.position + Vector3.up * .7f + bike.Root.forward * (bike.Car ? bike.Nose + .32f : 0), .3f, bike.Root.forward, out var car, 4 + v * .5f + v * v / 14, ~0, QueryTriggerInteraction.Ignore) && car.rigidbody) gas = v > 1 ? -1 : 0;
         }
-        /// <summary>Sınama: kamerayı motorun çevresinde döndürür.</summary>
+        /// <summary>Sınama: kamerayı aracın çevresinde döndürür.</summary>
         internal void Turn(float around, float up) => (orbit, tilt, orbitAt) = (around, up, Time.time);
 
         void Move(float dt, float gas, float turn, bool hand)
@@ -316,6 +420,7 @@ namespace Okey.Game
             else v = Mathf.MoveTowards(v, 0, (.8f + .045f * Mathf.Abs(v)) * dt);
             if (hand) v = Mathf.MoveTowards(v, 0, 11 * grip * dt);
             handle = Mathf.MoveTowards(handle, turn, dt * (turn == 0 ? 5.5f : 3.8f));
+            if (bike.Car) { Drive(dt, was, gas, hand, grip); return; }
             float a = Mathf.Abs(v), rate = handle * Mathf.Min(1.75f, Mathf.Min(a / 2.2f, 9.8f * (.4f + .6f * grip) / Mathf.Max(a, .01f))) * Mathf.Sign(v);
             if (hand && a > 4) rate *= 1.35f;
             yaw += rate * Mathf.Rad2Deg * dt;
@@ -324,13 +429,13 @@ namespace Okey.Game
             float step = v * dt;
 
             // Burun: ön teker duvara girmeden durur. Dik vuruş çarpmadır, sıyırma yalnız yönü çevirir.
-            const float Nose = .78f;
-            if (step > 0 && Physics.SphereCast(before + Vector3.up * .62f, .22f, ahead, out var wall, Nose + step, ~0, QueryTriggerInteraction.Ignore) && !wall.transform.IsChildOf(bike.Root))
+            float nose = bike.Nose - .17f;
+            if (step > 0 && Physics.SphereCast(before + Vector3.up * .62f, .22f, ahead, out var wall, nose + step, ~0, QueryTriggerInteraction.Ignore) && !wall.transform.IsChildOf(bike.Root))
             {
                 var n = wall.normal;
                 n.y = 0;
                 n.Normalize();
-                float head = -Vector3.Dot(n, ahead), room = Mathf.Max(0, wall.distance - Nose);
+                float head = -Vector3.Dot(n, ahead), room = Mathf.Max(0, wall.distance - nose);
                 if (room < step && head > 0)
                 {
                     if (head > .42f)
@@ -355,7 +460,7 @@ namespace Okey.Game
             // Yandan sıkışınca hız düşer; bir binanın içine girilmez, boşluğa düşülmez.
             if (v > 1.5f && step > 0 && moved.magnitude < step * .35f) v *= Mathf.Exp(-dt * 7);
             var local = bike.Root.localPosition + StreetBuilder.Offset;
-            if (runner.Sky.Home.Zone(local + Vector3.up) != SkyZone.Outside || runner.Places.Scene.Sky.Zone(local + Vector3.up) != SkyZone.Outside || CityStation.Indoors(local) || CityWorks.Indoors(local) || CityHospital.Indoors(local) || local.y < Apartman.StreetY - 1.2f)
+            if (Shut(local))
             {
                 body.enabled = false;
                 bike.Root.localPosition = safe;
@@ -375,20 +480,33 @@ namespace Okey.Game
             bike.Pose(handle * Mathf.Lerp(30, 3.5f, Mathf.InverseLerp(0, 11, a)), lean, a / 33);
             bike.Lean.localRotation = Quaternion.Euler(squat, 0, lean);
             bike.Lean.localPosition = Vector3.up * lift;
-            bike.Roll(Mathf.Sign(v) * moved.magnitude);
+            Rolled(dt, moved.magnitude, gas, hand);
+        }
+
+        // Araçla girilmeyen yer: binaların içi ve şehrin dışı.
+        bool Shut(Vector3 local) => runner.Sky.Home.Zone(local + Vector3.up) != SkyZone.Outside || runner.Places.Scene.Sky.Zone(local + Vector3.up) != SkyZone.Outside || CityStation.Indoors(local) || CityWorks.Indoors(local) || CityHospital.Indoors(local) || CityGallery.Indoors(local) || local.y < Apartman.StreetY - 1.2f;
+
+        // Tekerler, lambalar, binenin duruşu, sayaç ve taşınan gövde: her araçta aynı.
+        void Rolled(float dt, float metres, float gas, bool hand)
+        {
+            float a = Mathf.Abs(v);
+            bike.Roll(Mathf.Sign(v) * metres);
             float hour = S.Data.minute / 60 % 24;
             bike.Lamp(hour is < 7.4f or > 17.1f);
             bike.Brake(gas < 0 || hand);
             if (rider != null)
             {
-                (rider.LeftGoal, rider.RightGoal) = (bike.Hand(-1), bike.Hand(1));
+                bool seen = first || !bike.Car;
+                if (rider.Frame.gameObject.activeSelf != seen) rider.Frame.gameObject.SetActive(seen);
+                Hold1();
                 rider.Look = rider.Frame.TransformPoint(new Vector3(handle * 3.2f, 1.15f, 6));
-                rider.Bend = (on.model == 2 ? 15 : 8) + 7 * Mathf.InverseLerp(8, 26, a);
-                rider.Tick(dt, 0);
+                // Bisiklette öne eğilen sırt kendi gözünden bakışı örtmesin.
+                rider.Bend = first && bike.Spec.Kind != RideKind.Motor ? 0 : Lying(on.model) + (bike.Spec.Kind == RideKind.Motor ? 7 * Mathf.InverseLerp(8, 26, a) : 0);
+                if (seen) rider.Tick(dt, 0);
             }
-            CareerState.Roll(on, moved.magnitude);
+            CareerState.Roll(on, metres);
             Write();
-            HouseMode.Walker.transform.SetPositionAndRotation(bike.Root.position, bike.Root.rotation);
+            HouseMode.Walker.transform.SetPositionAndRotation(bike.Root.position, Quaternion.Euler(0, yaw, 0));
         }
 
         void Bump(float speed, Vector3 at)
@@ -400,25 +518,27 @@ namespace Okey.Game
             Crashes++;
             shake = Mathf.Clamp01(speed / 14);
             horn.PlayOneShot(CitySounds.Crash, Mathf.Clamp(speed / 14, .2f, 1) * KiraathanePeople.Volume);
-            Debug.Log($"OKEY motor çarptı {speed:F1} m/sn hasar +{hurt:F0} toplam {on.wear:F0}");
+            Debug.Log($"OKEY araç çarptı {speed:F1} m/sn hasar +{hurt:F0} toplam {on.wear:F0}");
             if (Time.time > warnAt || on.wear >= 100)
             {
                 warnAt = Time.time + 6;
-                runner.Ui.Toast(on.wear >= 100 ? "Motor pert oldu, ancak sürünerek gider. Veysel Usta'ya götür." : $"Motor hasar aldı: %{Mathf.RoundToInt(on.wear)}. Tamiri şimdilik {Interface.Cash(CareerState.RepairPrice(on))}.");
+                runner.Ui.Toast(on.wear >= 100 ? $"{bike.Spec.Name} pert oldu, ancak sürünerek gider. Ustaya götür." : $"{bike.Spec.Name} hasar aldı: %{Mathf.RoundToInt(on.wear)}. Tamiri şimdilik {Interface.Cash(CareerState.RepairPrice(on))}.");
             }
         }
 
-        internal void Honk() => horn.PlayOneShot(CitySounds.Horn(on.model), .5f * KiraathanePeople.Volume);
+        internal void Honk() => horn.PlayOneShot(CitySounds.Toot(on.model), .5f * KiraathanePeople.Volume);
 
         void Sound(bool live, bool gas, bool hand)
         {
             bool quiet = KiraathanePeople.Quiet;
             float part = Mathf.Abs(v) / CareerState.RideModels[on.model].Top, revs = CitySounds.Revs(part, gas), ease = 1 - Mathf.Exp(-Time.deltaTime * 9);
             // Hurda motor da susuz kalan da tekler.
-            if ((on.wear > 70 || CareerState.Dry(on)) && Mathf.PerlinNoise(Time.time * 5, 3) > .62f) revs *= .5f;
-            engine.pitch = Mathf.Lerp(engine.pitch, .72f + revs * 1.75f, ease);
-            engine.volume = Mathf.Lerp(engine.volume, quiet || !live ? 0 : (.16f + .20f * revs + (gas ? .06f : 0)) * KiraathanePeople.Volume, ease);
-            bool slide = live && Mathf.Abs(v) > 4 && (hand || Mathf.Abs(lean) > 36);
+            if (bike.Spec.Petrol && (on.wear > 70 || CareerState.Dry(on)) && Mathf.PerlinNoise(Time.time * 5, 3) > .62f) revs *= .5f;
+            // Bisikletin zinciri ve scooter'ın elektrikli sesi yalnız giderken duyulur; vitesleri yoktur.
+            bool still = !bike.Spec.Petrol;
+            engine.pitch = Mathf.Lerp(engine.pitch, still ? .45f + 1.25f * part : .72f + revs * (bike.Car ? 1.45f : 1.75f), ease);
+            engine.volume = Mathf.Lerp(engine.volume, quiet || !live ? 0 : (still ? .26f * Mathf.Clamp01(part * 3) : .16f + .20f * revs + (gas ? .06f : 0)) * KiraathanePeople.Volume, ease);
+            bool slide = live && Mathf.Abs(v) > 4 && (hand || (bike.Car ? sliding : Mathf.Abs(lean) > 36));
             skid.volume = Mathf.Lerp(skid.volume, slide && !quiet ? .22f * KiraathanePeople.Volume : 0, ease);
             horn.mute = quiet;
         }
@@ -449,17 +569,18 @@ namespace Okey.Game
             var jolt = shake > 0 ? Random.insideUnitSphere * (.10f * shake) : Vector3.zero;
             var skull = rider?.Bone("Head");
             if (skull) skull.localScale = first ? Vector3.one * .001f : Vector3.one;
+            bike.Inside(first);
             if (first)
             {
                 camYaw = yaw;
-                var head = bike.Lean.TransformPoint(Motor.Seat + new Vector3(0, 1.245f, .10f + (on.model == 2 ? .07f : 0)));
-                eye.transform.SetPositionAndRotation(head + jolt, Quaternion.Euler(7 + tilt, yaw + orbit, lean * .55f));
-                eye.fieldOfView = Mathf.Lerp(eye.fieldOfView, 72 + 12 * part, 1 - Mathf.Exp(-dt * 5));
+                var head = bike.Lean.TransformPoint(bike.EyeAt);
+                eye.transform.SetPositionAndRotation(head + jolt * (bike.Car ? .4f : 1), Quaternion.Euler(bike.Gaze + tilt, yaw + orbit, lean * .55f));
+                eye.fieldOfView = Mathf.Lerp(eye.fieldOfView, bike.Lens + 12 * part, 1 - Mathf.Exp(-dt * 5));
                 return;
             }
             camYaw = Mathf.LerpAngle(camYaw, yaw, 1 - Mathf.Exp(-dt * (2.4f + 3 * part)));
-            var focus = bike.Root.position + Vector3.up * 1.28f;
-            float far = 3.7f + 1.5f * part;
+            var focus = bike.Root.position + Vector3.up * (bike.Car ? 1.42f : 1.28f);
+            float far = bike.Car ? 3.9f + bike.Nose + 1.7f * part : 3.7f + 1.5f * part;
             // Kamera duvarın arkasına düşmesin; arkada yer yoksa yukarı kalkıp tepeden bakar.
             float Room(float pitch) => Physics.SphereCast(focus, .22f, Quaternion.Euler(pitch, camYaw + orbit, 0) * Vector3.back, out var wall, far, ~0, QueryTriggerInteraction.Ignore) && !wall.transform.IsChildOf(bike.Root) ? wall.distance : far;
             float back = Room(13 + tilt);

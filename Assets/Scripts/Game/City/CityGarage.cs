@@ -11,8 +11,8 @@ using UnityEngine.UI;
 namespace Okey.Game
 {
     /// <summary>
-    /// Kadir Usta'nın atölye ekranı: motor döner tablada durur, sağda boya, şerit, plaka, neon ve tamir sayfaları vardır.
-    /// Her seçim motorda hemen görünür; "Yaptır" denince ödenir, vazgeçilince motor eski hâliyle çıkar.
+    /// Kadir Usta'nın atölye ekranı: araç döner tablada durur, sağda boya, şerit (arabada jant), plaka, neon ve tamir sayfaları vardır.
+    /// Her seçim araçta hemen görünür; "Yaptır" denince ödenir, vazgeçilince araç eski hâliyle çıkar.
     /// </summary>
     internal sealed class CityGarage : MonoBehaviour
     {
@@ -24,9 +24,9 @@ namespace Okey.Game
 
         CareerRunner runner;
         RideData ride;
-        bool back;                          // motorun üstünden girildi: çıkınca yine binilir
+        bool back;                          // araçla girildi: çıkınca yine binilir
         RideLook look;
-        Motor shown;
+        Vehicle shown;
         Transform lights;
         RectTransform canvas, page, body, foot;
         Text say;
@@ -37,7 +37,9 @@ namespace Okey.Game
 
         internal RideLook Look => look;
         internal bool Working => working;
-        internal Motor Shown => shown;
+        internal Vehicle Shown => shown;
+        RideModel Model => CareerState.RideModels[ride.model];
+        bool Car => Model.Car;
 
         internal static void Open(RideData d, CareerRunner runner)
         {
@@ -56,6 +58,8 @@ namespace Okey.Game
             HouseInteraction.Idle = true;
             HouseHud.OpenModal(g.Leave);
             CityRides.Current.Show(d, false);
+            CityWorks.Current.Broad = g.Car ? 1.56f : 1;
+            g.Rest();
             g.Lights();
             g.Build();
             g.BuildUi();
@@ -72,6 +76,7 @@ namespace Okey.Game
             if (canvas) Destroy(canvas.gameObject);
             if (shown != null) Destroy(shown.Root.gameObject);
             if (lights) Destroy(lights.gameObject);
+            CityWorks.Current.Broad = 1;
             CityWorks.Current.Out(ride);
             CityRides.Current.Refresh();
             CityRides.Current.Show(ride, true);
@@ -118,10 +123,19 @@ namespace Okey.Game
         {
             stale = false;
             if (shown != null) Destroy(shown.Root.gameObject);
-            shown = new Motor(CityWorks.Current.Table, ride.model, look: look);
+            shown = Vehicle.Make(CityWorks.Current.Table, ride.model, look);
             shown.Root.localPosition = new Vector3(0, .05f, 0);
+            float k = 1 / CityWorks.Current.Broad;
+            shown.Root.localScale = new Vector3(k, 1, k);
             shown.Neon(true);
             shown.Lamp(false);
+        }
+
+        // Bakışın dinlenme yeri. Arabanın çevresinde dolaşmaya kabin dar gelir: kamera kapıda durur, tabla döner.
+        void Rest()
+        {
+            if (Car) (turn, rise, far) = (-9, 9, 6.7f);
+            else (turn, rise, far) = (-52, 9, 3.3f);
         }
 
         void Aim()
@@ -129,8 +143,8 @@ namespace Okey.Game
             var table = CityWorks.Current.Table;
             var eye = HouseMode.Eye;
             var q = Quaternion.Euler(rise, 90 + 180 + turn, 0);
-            var focus = table.position + Vector3.up * .58f;
-            // Sayfa sağı örttüğü için motor kadrajın solunda durur.
+            var focus = table.position + Vector3.up * (Car ? .66f : .58f);
+            // Sayfa sağı örttüğü için araç kadrajın solunda durur.
             float side = far * Mathf.Tan(21 * Mathf.Deg2Rad) * eye.aspect * .27f;
             eye.fieldOfView = 42;
             eye.transform.SetPositionAndRotation(focus + q * new Vector3(side, .06f, -far), q);
@@ -150,12 +164,13 @@ namespace Okey.Game
                 if (mouse.leftButton.isPressed || mouse.rightButton.isPressed)
                 {
                     var d = mouse.delta.ReadValue();
-                    turn += d.x * .28f;
+                    if (Car) CityWorks.Current.Table.Rotate(0, d.x * -.28f, 0, Space.Self);
+                    else turn += d.x * .28f;
                     rise = Mathf.Clamp(rise - d.y * .16f, 1, 38);
                     handAt = Time.unscaledTime + 4;
                 }
                 float wheel = mouse.scroll.ReadValue().y;
-                if (wheel != 0) far = Mathf.Clamp(far - Mathf.Sign(wheel) * .25f, 2.2f, 3.6f);
+                if (wheel != 0) far = Mathf.Clamp(far - Mathf.Sign(wheel) * (Car ? .5f : .25f), Car ? 4.2f : 2.2f, Car ? 7.6f : 3.6f);
             }
             // Kendi hâline bırakılınca tabla ağır ağır döner.
             spin = Mathf.MoveTowards(spin, Time.unscaledTime > handAt && tab != 2 ? 9 : 0, Time.unscaledDeltaTime * 12);
@@ -200,9 +215,16 @@ namespace Okey.Game
         /// <summary>Sayfa değiştirir: 0 boya, 1 şerit, 2 plaka, 3 neon, 4 tamir.</summary>
         internal void Show(int to)
         {
+            int was = tab;
             tab = to;
-            if (tab == 2) { turn = 157; rise = 10; far = 2.35f; CityWorks.Current.Table.localRotation = Quaternion.identity; }
-            else if (far < 3) { turn = -52; rise = 9; far = 3.3f; }
+            if (tab == 2)
+            {
+                // Plakaya yakından bakılır; arabada tabla arkasını döner.
+                if (Car) (rise, far) = (7, 4.4f);
+                else (turn, rise, far) = (157, 10, 2.35f);
+                CityWorks.Current.Table.localRotation = Quaternion.Euler(0, Car ? 171 : 0, 0);
+            }
+            else if (was == 2) Rest();
             Draw();
         }
 
@@ -214,11 +236,14 @@ namespace Okey.Game
             for (int i = 0; i < tabs.Length; i++)
             {
                 int to = i;
-                ScreenKit.Btn(body, (i - 2) * (bw + 6), PageH / 2 - 134, bw, 50, tabs[i], i == tab ? chosen : tile, () => Show(to), 19, 14);
+                // Bisiklette ve scooter'da plaka yoktur.
+                if (i == 2 && !Model.Plated) continue;
+                float x = Model.Plated ? (i - 2) * (bw + 6) : ((i > 2 ? i - 1 : i) - 1.5f) * (bw + 6);
+                ScreenKit.Btn(body, x, PageH / 2 - 134, bw, 50, i == 1 && Car ? "Jant" : tabs[i], i == tab ? chosen : tile, () => Show(to), 19, 14);
             }
             float top = PageH / 2 - 190;
             if (tab == 0) Swatches(top, "Gövde boyası", CareerState.RidePaints, look.Paint, CareerState.PaintPrice(ride.model), Motor.PaintOf(ride.model, default), "Fabrika rengi", i => look.Paint = i);
-            else if (tab == 1) Swatches(top, "Şerit rengi", CareerState.RidePaints, look.Stripe, CareerState.StripePrice(ride.model), Motor.StripeOf(ride.model, default), "Fabrika şeridi", i => look.Stripe = i);
+            else if (tab == 1) Swatches(top, Car ? "Jant rengi" : "Şerit rengi", CareerState.RidePaints, look.Stripe, CareerState.StripePrice(ride.model), Motor.StripeOf(ride.model, default), Car ? "Fabrika jantı" : "Fabrika şeridi", i => look.Stripe = i);
             else if (tab == 2) PlatePage(top);
             else if (tab == 3) Swatches(top, "Alttan neon", CareerState.RideNeons, look.Neon, CareerState.NeonPrice(ride.model), 0x3A3F48, "Neon yok", i => look.Neon = i, "Gece yere renkli ışık vurur. Sökmesi bedava.");
             else MendPage(top);
@@ -264,7 +289,7 @@ namespace Okey.Game
             var blue = ScreenKit.Plate(plate.transform, -198, 0, 36, 100, ScreenKit.Hex("1D4AA8"), 6);
             ScreenKit.Txt(blue.transform, "RC", 0, -30, 34, 24, 17, Color.white, heavy: true);
             var big = ScreenKit.Txt(plate.transform, CareerState.CleanPlate(look.Plate) ?? factory, 18, 0, 376, 96, 62, new Color(.07f, .07f, .09f), heavy: true).Plain();
-            // Yazı alanı: harfler yazıldıkça levha ve motor değişir.
+            // Yazı alanı: harfler yazıldıkça levha ve araç değişir.
             var box = ScreenKit.Plate(body, 0, top - 212, 440, 60, tile, 14);
             box.raycastTarget = true;
             ScreenKit.Rim(box.transform, new Color(1, 1, 1, .3f), 14, 1.5f);
@@ -303,18 +328,18 @@ namespace Okey.Game
         {
             int price = CareerState.RepairPrice(ride);
             float whole = 1 - ride.wear / 100;
-            ScreenKit.Txt(body, "Motorun sağlamlığı", 0, top - 6, PageW - 70, 32, 24, Color.white, TextAnchor.MiddleLeft, true);
+            ScreenKit.Txt(body, $"{Model.Name}: sağlamlığı", 0, top - 6, PageW - 70, 32, 24, Color.white, TextAnchor.MiddleLeft, true);
             ScreenKit.Plate(body, 0, top - 56, 460, 30, new Color(1, 1, 1, .10f), 10);
             if (whole > .03f) ScreenKit.Plate(body, -230 + 230 * whole, top - 56, 460 * whole, 30, whole > .6f ? ScreenKit.Hex("5BC46B") : whole > .3f ? ScreenKit.Hex("E8B23A") : ScreenKit.Hex("E0523E"), 10);
             ScreenKit.Txt(body, $"%{Mathf.RoundToInt(whole * 100)}", 0, top - 56, 200, 28, 19, Color.white, heavy: true);
-            ScreenKit.Txt(body, $"Depo %{Mathf.RoundToInt(CareerState.Fuel(ride))}   ·   {ride.metres / 1000:N1} km yaptı", 0, top - 100, 460, 28, 19, soft);
+            ScreenKit.Txt(body, Model.Range == 0 ? $"{ride.metres / 1000:N1} km yaptı" : Model.Petrol ? $"Depo %{Mathf.RoundToInt(CareerState.Fuel(ride))}   ·   {ride.metres / 1000:N1} km yaptı" : $"Pil %{Mathf.RoundToInt(CareerState.Fuel(ride))}   ·   {ride.metres / 1000:N1} km yaptı", 0, top - 100, 460, 28, 19, soft);
             ScreenKit.Btn(body, 0, top - 164, 460, 62, price == 0 ? "Tamire gerek yok" : $"Tamir et   {ScreenKit.Cash(price)}", ScreenKit.Hex("2F7A4A"), () =>
             {
                 if (!S.RepairRide(ride)) { Tell("Paran tamire yetmiyor.", true); return; }
                 CityWorks.Current.Play(CitySounds.Wrench, .5f);
                 runner.MoneyChanged();
                 CareerMode.Save();
-                Tell("Motor yeni gibi oldu.");
+                Tell($"{Model.Name} yeni gibi oldu.");
                 Draw();
             }, 23, 16).Enabled = price > 0;
         }
@@ -327,7 +352,7 @@ namespace Okey.Game
             var was = new RideLook(ride);
             var jobs = new List<string>();
             if (look.Paint != was.Paint) jobs.Add("boya");
-            if (look.Stripe != was.Stripe) jobs.Add("şerit");
+            if (look.Stripe != was.Stripe) jobs.Add(Car ? "jant" : "şerit");
             if ((look.Plate ?? "") != (was.Plate ?? "")) jobs.Add("plaka");
             if (look.Neon != was.Neon) jobs.Add(look.Neon == 0 ? "neon sökme" : "neon");
             int price = CareerState.WorkshopPrice(ride, look);
@@ -342,7 +367,7 @@ namespace Okey.Game
             ScreenKit.Btn(foot, 158, -34, 160, 64, "Çık", ScreenKit.Hex("5A3038"), Leave, 23, 18);
         }
 
-        // Seçim değişti: motor yeniden kurulur. sheet: karelerin işareti de yenilenir (yazı yazılırken alan bozulmasın).
+        // Seçim değişti: araç yeniden kurulur. sheet: karelerin işareti de yenilenir (yazı yazılırken alan bozulmasın).
         void Changed(bool sheet = true)
         {
             stale = true;
@@ -376,7 +401,7 @@ namespace Okey.Game
             runner.MoneyChanged();
             var veil = canvas.gameObject.AddComponent<CanvasGroup>();
             veil.interactable = false;
-            // Boya: motor eski rengiyle görünür, sis içinde yenisi çıkar.
+            // Boya: araç eski rengiyle görünür, sis içinde yenisi çıkar.
             if (look.Paint != was.Paint || look.Stripe != was.Stripe)
             {
                 var now = look;
@@ -407,7 +432,7 @@ namespace Okey.Game
             Draw();
         }
 
-        // Motorun çevresinde boya sisi.
+        // Aracın çevresinde boya sisi.
         Transform Mist(int rgb)
         {
             var root = Shapes.Root(CityWorks.Current.Table.parent, "Boya sisi", new Vector3(0, .65f, 0));
@@ -421,12 +446,12 @@ namespace Okey.Game
             main.startSpeed = new ParticleSystem.MinMaxCurve(.1f, .5f);
             main.startSize = new ParticleSystem.MinMaxCurve(.45f, 1.0f);
             main.startColor = new Color(1, 1, 1, .55f);
-            main.maxParticles = 160;
+            main.maxParticles = Car ? 340 : 160;
             var emission = p.emission;
-            emission.rateOverTime = 85;
+            emission.rateOverTime = Car ? 200 : 85;
             var shape = p.shape;
             shape.shapeType = ParticleSystemShapeType.Box;
-            shape.scale = new Vector3(1.0f, .7f, 1.9f);
+            shape.scale = Car ? new Vector3(2.2f, 1.0f, 4.6f) : new Vector3(1.0f, .7f, 1.9f);
             var fade = p.colorOverLifetime;
             fade.enabled = true;
             var g = new Gradient();

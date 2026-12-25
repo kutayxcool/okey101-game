@@ -45,13 +45,15 @@ namespace Okey.Tests
         [TestCase(0)]
         [TestCase(1)]
         [TestCase(2)]
-        [TestCase(3)]
-        public void Motorun_modeli_bayraklarla_gider_bozuk_model_tasmaz(int model)
+        [TestCase(9)]
+        [TestCase(15)]
+        public void Aracin_modeli_ev_sirasiyla_ayni_baytta_gider_bozuk_model_tasmaz(int model)
         {
             var bytes = new byte[TownPose.Size];
-            new TownPose { Flags = (byte)(TownPose.Riding | TownPose.Talking | model << 6) }.Write(bytes, 0);
+            new TownPose { Flags = TownPose.Riding | TownPose.Talking, Mount = (byte)model, Flat = 4 }.Write(bytes, 0);
             var got = TownPose.Read(bytes, 0);
             Assert.That(got.Ride, Is.EqualTo(Mathf.Min(model, CareerState.RideModels.Length - 1)));
+            Assert.That(got.Flat, Is.EqualTo(4));
             Assert.That(got.Has(TownPose.Talking) && !got.Has(TownPose.Phone), Is.True);
             Assert.That(new TownPose { Flags = TownPose.Phone }.Ride, Is.EqualTo(-1));
         }

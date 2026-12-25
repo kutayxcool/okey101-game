@@ -72,7 +72,7 @@ namespace Okey.Game
         }
 
         readonly List<Car> cars = new();
-        readonly List<Vector3> stops = new();
+        readonly List<(Vector3 at, float r)> stops = new();   // yolda durabilecek kişi ve araçlar, yarıçaplarıyla
 
         internal IEnumerable<Vector3> Spots { get { foreach (var c in cars) yield return c.T.localPosition; } }
         internal float Slowest { get { float s = 99; foreach (var c in cars) s = Mathf.Min(s, c.V); return s; } }
@@ -88,7 +88,7 @@ namespace Okey.Game
             {
                 float own = 1 - Mathf.SmoothStep(0, 1, (Mathf.Abs(p.x - home) - 2) / 8), side = own * Mathf.Max(Free(p.z, 6, 200), Mathf.Max(Free(p.z, -71, -26), Free(p.z, -152, -82)));
                 if (p.z > coast - 3) side = Mathf.Max(side, Mathf.Max(Free(p.x, X(-60), X(24)), Free(p.x, X(43), X(118))));
-                if (p.z < south + 3 && p.x > home) side = Mathf.Max(side, Free(p.x, X(18), X(93)));
+                if (p.z < south + 3 && p.x > home) side = Mathf.Max(side, Free(p.x, X(20), X(118)));
                 return 1.3f * side;
             }
             t.Fill(new Ring(Keep, new(home, 0, north), new(home, 0, south), new(west, 0, south), new(west, 0, north)), .35f,
@@ -170,10 +170,20 @@ namespace Okey.Game
             bool dark = hour is < 7.4f or > 17.1f, quiet = KiraathanePeople.Quiet;
             stops.Clear();
             var me = HouseMode.Walker.transform.localPosition - StreetBuilder.Offset;
-            if (Mathf.Abs(me.y) < 1.5f) stops.Add(me);
-            if (TownLife.On) foreach (var (_, a) in TownLife.Current.Seen) stops.Add(a.Pose.At - StreetBuilder.Offset);
+            const float Slim = 1.45f, Broad = 1.9f;
+            if (Mathf.Abs(me.y) < 1.5f) stops.Add((me, Slim));
+            if (CityRides.Current) foreach (var at in CityRides.Current.Mine) stops.Add((at, CityRides.Current.Machine.Car ? Broad : Slim));
+            if (TownLife.On)
+                foreach (var (_, a) in TownLife.Current.Seen)
+                {
+                    var at = a.Pose.At - StreetBuilder.Offset;
+                    stops.Add((at, Slim));
+                    if (a.Pose.Ride < 0 || !CareerState.RideModels[a.Pose.Ride].Car) continue;
+                    var nose = Quaternion.Euler(0, a.Pose.Yaw, 0) * Vector3.forward * 1.8f;
+                    foreach (int s in new[] { -1, 0, 1 }) stops.Add((at + nose * s, Broad));
+                }
             int mine = stops.Count;
-            if (CityRides.Current) foreach (var (_, at) in CityRides.Current.Parked) stops.Add(at);
+            if (CityRides.Current) foreach (var (d, at) in CityRides.Current.Parked) stops.Add((at, CareerState.RideModels[d.model].Car ? 1.8f : Slim));
             foreach (var c in cars)
             {
                 float want = Fast;
@@ -187,16 +197,16 @@ namespace Okey.Game
                     float gap = Mathf.Repeat(o.S - c.S, c.R.Length) - (o.Length + c.Length) / 2 - 1.6f;
                     if (gap < 40) want = Mathf.Min(want, gap <= 0 ? 0 : Mathf.Sqrt(2 * 3.2f * gap));
                 }
-                // Yolun üstünde duran biri ya da motor.
+                // Yolun üstünde duran biri ya da araç.
                 int blocker = -1;
                 for (int i = 0; i < stops.Count; i++)
                 {
-                    if ((stops[i] - c.T.localPosition).sqrMagnitude > 20 * 20) continue;
+                    if ((stops[i].at - c.T.localPosition).sqrMagnitude > 20 * 20) continue;
                     for (float d = c.Length / 2; d < 16; d += .8f)
                     {
-                        var p = c.R.Sample(c.S + d, out _, out _) - stops[i];
+                        var p = c.R.Sample(c.S + d, out _, out _) - stops[i].at;
                         p.y = 0;
-                        if (p.sqrMagnitude > 1.45f * 1.45f) continue;
+                        if (p.sqrMagnitude > stops[i].r * stops[i].r) continue;
                         float gap = d - c.Length / 2 - 1.5f, limit = gap <= 0 ? 0 : Mathf.Sqrt(2 * 3.6f * gap);
                         if (limit < want) { want = limit; blocker = i; }
                         break;
@@ -213,8 +223,14 @@ namespace Okey.Game
                 {
                     int i = mine;
                     foreach (var (d, _) in CityRides.Current.Parked)
-                        if (i++ == blocker) { c.R.Sample(c.S + 3, out var dir, out _); CityRides.Current.Tow(d, Quaternion.Euler(0, 90, 0) * dir * 3.4f); break; }
-                    c.Waited = 0;
+                        if (i++ == blocker)
+                        {
+                            if (CityRides.Current.Idle(d) < 12) break; // sahibi daha yeni indi
+                            c.R.Sample(c.S + 3, out var dir, out _);
+                            CityRides.Current.Tow(d, Quaternion.Euler(0, 90, 0) * dir * 3.4f);
+                            c.Waited = 0;
+                            break;
+                        }
                 }
                 float step = c.V * dt;
                 c.S = Mathf.Repeat(c.S + step, c.R.Length);

@@ -59,16 +59,17 @@ namespace Okey.Game
 
         // ---------- Avlu ----------
 
-        internal static void Apron(Transform g, float x0, float x1)
+        /// <summary>edge: kaldırımın eni.</summary>
+        internal static void Apron(Transform g, float x0, float x1, float edge = 2)
         {
             // Kaldırımdan geçen giriş: boyalı asfalt şerit ve yola inen rampa.
             var tar = Finish(0x4c4d50, .18f);
-            Slab(g, P((x0 + x1) / 2, .118f, 1.0f), P(x1 - x0, .02f, 2.0f), Asphalt, 4, false, "Giriş");
-            Slant(g, x0, x1, 2.0f, .066f, 2.55f, -.054f, .06f, tar);
+            Slab(g, P((x0 + x1) / 2, .118f, edge / 2), P(x1 - x0, .02f, edge), Asphalt, 4, false, "Giriş");
+            Slant(g, x0, x1, edge, .066f, edge + .55f, -.054f, .06f, tar);
             foreach (float x in new[] { x0, x1 })
             {
-                Block(g, P(x, .15f, 1.0f), P(.14f, .07f, 2.0f), Finish(0xe8c23a, .3f), 0);
-                for (float z = .2f; z < 2; z += .8f) Box(g, P(x, .1865f, z + .2f), P(.141f, .004f, .4f), 0x1c1c1e);
+                Block(g, P(x, .15f, edge / 2), P(.14f, .07f, edge), Finish(0xe8c23a, .3f), 0);
+                for (float z = .2f; z < edge - .3f; z += .8f) Box(g, P(x, .1865f, z + .2f), P(.141f, .004f, .4f), 0x1c1c1e);
             }
         }
 
@@ -260,7 +261,7 @@ namespace Okey.Game
             hit.size = P(1.2f, 1.7f, .62f);
             var act = hit.gameObject.AddComponent<HouseInteractable>();
             act.DynamicPrompt = () => Near(n) is { } d ? $"{CareerState.RideModels[d.model].Name} deposunu doldur  ·  {Interface.Cash(CareerState.FillPrice(d))}" : "";
-            act.Blocked = () => filling != null ? "Depo doluyor" : S.Rides.Count == 0 ? "Benzin litresi " + Interface.Cash(CareerState.LitrePrice) : Near(n) is not { } d ? "Motorunu pompanın yanına çek" : CareerState.FillPrice(d) == 0 ? "Deposu dolu" : S.Money <= 0 ? "Yakıt parası yok" : null;
+            act.Blocked = () => filling != null ? "Depo doluyor" : !S.Rides.Exists(o => CareerState.RideModels[o.model].Petrol) ? "Benzin litresi " + Interface.Cash(CareerState.LitrePrice) : Near(n) is not { } d ? "Aracını pompanın yanına çek" : CareerState.FillPrice(d) == 0 ? "Deposu dolu" : S.Money <= 0 ? "Yakıt parası yok" : null;
             act.Use = () => { if (Near(n) is { } d) Begin(d, n); };
         }
 
@@ -509,7 +510,7 @@ namespace Okey.Game
                 {
                     attendant.Speak(3);
                     for (int n = 0; n < pumps.Length; n++) if (filling == null && Near(n) is { } d && CareerState.FillPrice(d) > 0 && S.Money > 0) { Begin(d, n); return; }
-                    runner.Ui.Toast(S.Rides.Count == 0 ? "Sefa: “Motorun yok mu? Bizim Sokak'ta Veysel Usta satıyor.”" : "Sefa: “Motoru pompaya yanaştır, R'ye bas, gerisi bende.”");
+                    runner.Ui.Toast(S.Rides.Exists(o => CareerState.RideModels[o.model].Petrol) ? "Sefa: “Pompaya yanaş, R'ye bas, gerisi bende.”" : "Sefa: “Benzin yakan aracın yok mu? Bizim Sokak'ta Veysel Usta satıyor.”");
                 };
             }
             clerk = Stand(live, "Kasiyer", P(-4.95f, .17f, -15.0f), 90, 3, 3, 2);
@@ -527,39 +528,46 @@ namespace Okey.Game
         internal static float Gauge(RideData d) => CareerState.Fuel(d) + (Current && Current.filling == d ? Current.poured / CareerState.RideModels[d.model].Tank * 100 : 0);
         internal float Poured => poured;
 
-        /// <summary>Marketin içi: motorla girilmez.</summary>
+        /// <summary>Marketin içi: araçla girilmez.</summary>
         internal static bool Indoors(Vector3 at)
         {
             var p = Local(at.x, at.z);
             return p.x > MarketWest - .2f && p.x < MarketEast + .2f && p.y < Front + .15f && p.y > -Deep;
         }
 
-        // Pompanın yanında duran motor.
+        // Aracın pompaya uzaklığı; araba boyunun yarısı kadar ileride ya da geride de durabilir.
+        static float Reach(RideData d, int n)
+        {
+            var p = Local(d.x, d.z);
+            return Mathf.Max(Mathf.Abs(p.x - pumps[n].x) - (CareerState.RideModels[d.model].Car ? 1.6f : .5f), 0) + Mathf.Abs(p.y - pumps[n].y) * .8f;
+        }
+
+        // Pompanın yanında duran, benzin yakan araç.
         RideData Near(int n)
         {
             RideData best = null;
             float far = 2.6f;
             foreach (var d in S.Rides)
             {
-                var p = Local(d.x, d.z);
-                float away = Mathf.Max(Mathf.Abs(p.x - pumps[n].x) - .5f, 0) + Mathf.Abs(p.y - pumps[n].y) * .8f;
+                if (!CareerState.RideModels[d.model].Petrol) continue;
+                float away = Reach(d, n);
                 if (away < far) (far, best) = (away, d);
             }
             return best;
         }
 
-        /// <summary>Motordaki oyuncunun yanındaki pompa: R'nin yapacağı iş.</summary>
+        /// <summary>Sürenin yanındaki pompa: R'nin yapacağı iş.</summary>
         internal (string prompt, System.Action go)? Serve(RideData d)
         {
             var p = Local(d.x, d.z);
-            if (Mathf.Abs(p.x) > Half || p.y > 1 || p.y < -Deep) return null;
+            if (!CareerState.RideModels[d.model].Petrol || Mathf.Abs(p.x) > Half || p.y > 1 || p.y < -Deep) return null;
             if (filling == d) return ("Tabancayı çek", () => Fill(true));
             if (filling != null) return null;
             int best = -1;
             float far = 2.4f;
             for (int n = 0; n < pumps.Length; n++)
             {
-                float away = Mathf.Max(Mathf.Abs(p.x - pumps[n].x) - .5f, 0) + Mathf.Abs(p.y - pumps[n].y) * .8f;
+                float away = Reach(d, n);
                 if (away < far) (far, best) = (away, n);
             }
             if (best < 0) return null;
@@ -579,7 +587,7 @@ namespace Okey.Game
             CityRides.Current.Still(d);
             // Hortum pompadan depoya uzanır.
             hose = Root(live, "Dolum hortumu");
-            var tank = live.InverseTransformPoint(CityRides.Current.Tank(d));
+            var tank = live.InverseTransformPoint(CityRides.Current.Tank(d, live.TransformPoint(P(pumps[n].x, 1, pumps[n].y))));
             float s = Mathf.Sign(tank.x - pumps[n].x), z = side == 0 ? 1 : -1;
             var a = P(pumps[n].x + s * .545f, 1.70f, pumps[n].y + z * .16f);
             var mid = Vector3.Lerp(a, tank, .5f);
@@ -626,7 +634,7 @@ namespace Okey.Game
                 if (showUntil > 0 && Time.time > showUntil) { showUntil = 0; for (int n = 0; n < 4; n++) for (int f = 0; f < 2; f++) Show(n, f, 0, 0); }
                 return;
             }
-            // Motor satıldı ya da kariyer bitti.
+            // Araç satıldı ya da kariyer bitti.
             if (!S.Rides.Contains(filling)) { filling = null; if (hose) Destroy(hose.gameObject); flow.Stop(); return; }
             poured = Mathf.Min(want, poured + rate * Time.deltaTime);
             for (int f = 0; f < 2; f++) Show(pump, f, poured, poured * CareerState.LitrePrice);

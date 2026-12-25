@@ -7404,3 +7404,73 @@ Hep açık   ·   muayene {0}	Always open   ·   exam {0}
 Yağmur {0} gibi başlayıp {1} sularında dinecek. Yollar kaygan, motorcular dikkat.	Rain starts around {0} and stops around {1}. Roads are slippery, riders beware.
 Sis {0} sularında dağılacak. Sahil Yolu'nda göz gözü görmüyor.	The fog lifts around {0}. You can't see a thing on the Coast Road.
 bulutlu	cloudy
+Kırlangıç	Swallow
+Çekirge	Cricket
+Leylek 1400	Stork 1400
+Turna 1600	Crane 1600
+Albatros 300	Albatross 300
+Atmaca GT	Hawk GT
+Anka V12	Phoenix V12
+Vitesli mahalle bisikleti. Benzin istemez, zili çalışır.	A geared street bicycle. Needs no petrol, and the bell works.
+Elektrikli scooter. Pili altı kilometre gider, gece dolar.	Electric scooter. Six kilometres on a charge, refills overnight.
+Küçük, eski, vefalı. Kaloriferi yazın da çalışır.	Small, old, loyal. The heater works in summer too.
+Aile arabası. Koltuğu geniş, bagajı pazar arabası gibi.	Family car. Wide seats, a boot like a market cart.
+Makam arabası. Yola oturur, içi salon gibi sessizdir.	An executive car. Glued to the road, quiet as a parlour.
+İki kapı, alçak tavan. Sokağa girince camlar titrer.	Two doors, low roof. Windows rattle when it turns in.
+Şehirde bir tane var. O da burada.	There is only one in the city. This is it.
+{0} arabasına bin	Get in the {0}
+{0} arabasına bin  ·  hasar %{1}	Get in the {0}  ·  {1}% damage
+{0} arabasına bin  ·  hasar %{1}  ·  yakıt %{2}	Get in the {0}  ·  {1}% damage  ·  {2}% fuel
+{0} arabasına bin  ·  yakıt %{1}	Get in the {0}  ·  {1}% fuel
+{0} bisikletine bin	Get on the {0} bicycle
+{0} bisikletine bin  ·  hasar %{1}	Get on the {0} bicycle  ·  {1}% damage
+{0} scooter'ına bin	Get on the {0} scooter
+{0} scooter'ına bin  ·  hasar %{1}	Get on the {0} scooter  ·  {1}% damage
+{0} scooter'ına bin  ·  hasar %{1}  ·  pil %{2}	Get on the {0} scooter  ·  {1}% damage  ·  {2}% battery
+{0} scooter'ına bin  ·  pil %{1}	Get on the {0} scooter  ·  {1}% battery
+{0} hasar aldı: %{1}. Tamiri şimdilik {2}.	The {0} took damage: {1}%. Repair is {2} for now.
+{0} pert oldu, ancak sürünerek gider. Ustaya götür.	The {0} is wrecked and can only crawl. Take it to a mechanic.
+{0} yolu kapatıyordu, esnaf kenara çekti.	The {0} was blocking the road, the shopkeepers pulled it aside.
+{0} yolu kapatıyordu, sanayideki garaja çekildi.	The {0} was blocking the road, it was towed to the workshop garage.
+Pil bitti, ayağınla itiyorsun. Gece kendiliğinden dolar.	Battery's flat, you're pushing with your foot. It recharges overnight.
+Pil azaldı: %{0}. Gece kendiliğinden dolar.	Battery low: {0}%. It recharges overnight.
+Pil	Charge
+Araç	Vehicle
+Araç satışı	Vehicle sale
+Araç getirtme	Vehicle delivery
+Araç süsleme	Vehicle styling
+Altın Galeri	Golden Gallery
+Sıfır kilometre lüks arabalar	Brand-new luxury cars
+Hep açık   ·   anahtar teslim	Always open   ·   drive it home today
+İkinci el motor, bisiklet ve araba	Used bikes, bicycles and cars
+Galerici Selin'le konuş	Talk to Selin, the dealer
+Motorlar	Motorbikes
+Bisiklet ve scooter	Bicycle and scooter
+Arabalar	Cars
+“Buyurun, kahveniz geliyor. Anahtarlar masada, dilediğinize oturun.”	“Welcome, your coffee is on its way. The keys are on the desk, sit in any you like.”
+Kapının önünde hazır bekler	Waits right outside the door
+{0} artık senin. Kapının önünde bekliyor, E ile bin.	The {0} is yours. It's waiting outside, press E to get in.
+Altın Galeri'de {0}	{0} at the Golden Gallery
+“Aracın nerede kaldıysa çırak çeker, buraya getirmesi bedava.”	“Wherever you left it, the apprentice tows it here for free.”
+Garaj: aracını buraya getirt	Garage: have your vehicle brought here
+Aracını pompanın yanına çek	Pull up next to the pump
+Benzin litresi {0}  ·  Aracını pompanın yanına çek	Petrol is {0} a litre  ·  Pull up next to the pump
+Sefa: “Pompaya yanaş, R'ye bas, gerisi bende.”	Sefa: “Pull up to the pump, press R and leave the rest to me.”
+Sefa: “Benzin yakan aracın yok mu? Bizim Sokak'ta Veysel Usta satıyor.”	Sefa: “Nothing that runs on petrol? Master Veysel sells them on Our Street.”
+Rıfat Usta: “Aracın yoksa Veysel'e uğra, ben burada tamir ederim.”	Master Rıfat: “No wheels? See Veysel, I only fix them here.”
+Atölyeye gir: boya, şerit, neon	Enter the workshop: paint, stripe, neon
+Jant	Rims
+jant	rims
+Jant rengi	Rim colour
+Fabrika jantı	Factory rims
+{0}: sağlamlığı	{0}: condition
+{0} km yaptı	{0} km driven
+Pil %{0}   ·   {1} km yaptı	{0}% battery   ·   {1} km driven
+Hasar %{0}	{0}% damage
+Hasar %{0}  ·  Pil %{1}	{0}% damage  ·  {1}% battery
+Hasar %{0}  ·  Pil %{1}  ·  {2} km	{0}% damage  ·  {1}% battery  ·  {2} km
+Çırak {0} anahtarını getirdi, evinin önünde.	The apprentice brought the keys, the {0} is in front of your home.
+“Bu hâlde yola çıkılmaz. Aracın sanayiye çekilecek.”	“You can't drive like this. Your vehicle goes to the workshop yard.”
+Aracın sanayiye çekildi. Ayılınca garajdan alırsın.	Your vehicle was towed to the workshop yard. Collect it from the garage when you sober up.
+[W] Pedal   ·   [S] Fren   ·   [Boşluk] El freni   ·   [V] Kamera   ·   [F] Korna   ·   [E] İn	[W] Pedal   ·   [S] Brake   ·   [Space] Handbrake   ·   [V] Camera   ·   [F] Horn   ·   [E] Get off
+“Temiz. Evraklar da tamam, iyi yolculuklar.”	“Clean. Papers are in order too, safe travels.”

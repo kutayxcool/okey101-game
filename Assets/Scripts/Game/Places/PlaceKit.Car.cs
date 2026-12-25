@@ -11,20 +11,28 @@ namespace Okey.Game
         internal enum CarStyle { Sport, Sedan, Hatch }
 
         /// <summary>Boylamasına kesitlerden kapalı yüzey: (x, yarım genişlik, alt, üst, köşe sertliği).</summary>
-        internal static Mesh Loft(params (float x, float w, float lo, float hi, float hard)[] rings)
+        internal static Mesh Loft(params (float x, float w, float lo, float hi, float hard)[] rings) => Loft(99, 99, rings);
+
+        /// <summary>open..shut: bu aralıkta sırtın ortası açık kalır. Arabanın gövdesinde kabinin altına düşer: dışarıdan camların altındadır, içeriden bakınca torpidoyu örtmez.</summary>
+        static Mesh Loft(float open, float shut, (float x, float w, float lo, float hi, float hard)[] rings)
         {
-            const int N = 28;
+            // Açıklığın iki kıyısına birer ek köşe düşer.
+            var angles = new List<float>();
+            for (int i = 0; i < 28; i++) angles.Add(i * 360f / 28);
+            if (open < shut) { angles.Add(70.7f); angles.Add(109.3f); angles.Sort(); }
+            int N = angles.Count;
             var v = new List<Vector3>();
             var t = new List<int>();
             foreach (var (x, w, lo, hi, hard) in rings)
                 for (int i = 0; i < N; i++)
                 {
-                    float a = i * 2 * Mathf.PI / N, c = Mathf.Cos(a), s = Mathf.Sin(a), e = 2 / hard;
+                    float a = angles[i] * Mathf.Deg2Rad, c = Mathf.Cos(a), s = Mathf.Sin(a), e = 2 / hard;
                     v.Add(new(x, (lo + hi) / 2 + (hi - lo) / 2 * Mathf.Sign(s) * Mathf.Pow(Mathf.Abs(s), e), w * Mathf.Sign(c) * Mathf.Pow(Mathf.Abs(c), e)));
                 }
             for (int r = 0; r + 1 < rings.Length; r++)
                 for (int i = 0; i < N; i++)
                 {
+                    if (rings[r].x >= open && rings[r + 1].x <= shut && angles[i] > 70 && angles[i] < 109) continue;
                     int a = r * N + i, b = r * N + (i + 1) % N, c = a + N, d = b + N;
                     t.AddRange(new[] { a, b, d, a, d, c });
                 }
@@ -113,7 +121,7 @@ namespace Okey.Game
         static readonly Dictionary<CarStyle, (Mesh body, Mesh cabin, Mesh roof)> cars = new();
         static Mesh tyre, rim;
 
-        internal static Transform Automobile(Transform p, Vector3 at, float yaw, int paint, CarStyle style, bool taxi = false)
+        internal static Transform Automobile(Transform p, Vector3 at, float yaw, int paint, CarStyle style, bool taxi = false, int? rims = null)
         {
             var g = Group(p, "Otomobil", at, yaw);
             bool sport = style == CarStyle.Sport, hatch = style == CarStyle.Hatch;
@@ -131,7 +139,7 @@ namespace Okey.Game
                         Fine(5, (-1.92f, .66f, .40f, .92f, 3.6f), (-1.85f, .79f, .28f, .98f, 4.4f), (-1.3f, .82f, .22f, .97f, 5), (.2f, .83f, .20f, .94f, 5), (1.1f, .82f, .20f, .92f, 4.6f), (1.75f, .79f, .24f, .84f, 4), (1.95f, .66f, .34f, .74f, 3.4f)),
                         Fine(8, (-1.80f, .60f, .90f, 1.06f, 3.6f), (-1.55f, .68f, .88f, 1.36f, 4), (-.8f, .71f, .88f, 1.44f, 4), (.0f, .71f, .88f, 1.42f, 4), (.45f, .67f, .88f, 1.28f, 3.6f), (.98f, .58f, .86f, .94f, 3)), -1.62f, .36f, -.46f)
                 };
-                parts = (Loft(hull), Loft(glassed), Roof(glassed, from, to, pillar));
+                parts = (Loft(glassed[0].x + .45f, glassed[^1].x - .12f, hull), Loft(glassed), Roof(glassed, from, to, pillar));
                 cars[style] = parts;
             }
             var skin = Finish(paint, .94f, .12f);
@@ -180,7 +188,7 @@ namespace Okey.Game
                     w.localRotation = Quaternion.Euler(s * 90, 0, 0);
                     w.localScale = Vector3.one * radius;
                     Put(w, "Lastik", tyre, Finish(0x101012, .25f));
-                    Put(w, "Jant", rim, sport ? Gold : chrome);
+                    Put(w, "Jant", rim, rims is { } metal ? Finish(metal, .82f, .6f) : sport ? Gold : chrome);
                     Disc(w, new(0, .01f, 0), 1.2f, .02f, 0x1a1b1e);
                 }
             // Farlar, stoplar, ızgara, plaka, tamponlar, aynalar.

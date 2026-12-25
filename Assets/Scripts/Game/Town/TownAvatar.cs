@@ -55,9 +55,9 @@ namespace Okey.Game
 
         internal void Aim(TownPose p) => now = p;
 
-        // ---------- Motorda ----------
+        // ---------- Araçta ----------
 
-        Motor bike;
+        Vehicle bike;
         AudioSource engine;
         readonly RiderHelmet helmet = new();
         float lean;
@@ -74,37 +74,53 @@ namespace Okey.Game
                 Object.Destroy(bike.Root.gameObject);
                 bike = null;
                 body.Pegs = body.LeftGoal = body.RightGoal = null;
+                body.Steps = null;
+                Seen(true);
                 body.Bend = 0;
                 Lit();
             }
             if (model < 0) return;
-            bike = new Motor(home, model, look: coat);
+            bike = Vehicle.Make(home, model, coat);
             bike.Solid = false;
             bike.Down(false);
             body.Frame.SetParent(bike.Lean, false);
-            body.Frame.localPosition = Motor.Seat;
+            body.Frame.localPosition = bike.SeatAt;
             body.Frame.localRotation = Quaternion.identity;
-            body.Pegs = Motor.Peg - Motor.Seat;
-            helmet.Wear(body, true, Motor.StripeOf(model, coat), Motor.PaintOf(model, coat));
-            engine = CitySounds.Loop(bike.Root.gameObject, CitySounds.Engine(model), 45);
+            Limbs();
+            // Arabanın camları koyudur, süren dışarıdan görünmez.
+            Seen(!bike.Car);
+            if (bike.Spec.Kind == RideKind.Motor) helmet.Wear(body, true, Motor.StripeOf(model, coat), Motor.PaintOf(model, coat));
+            engine = CitySounds.Loop(bike.Root.gameObject, CitySounds.Drive(model), 45);
             engine.Play();
+        }
+
+        void Seen(bool on) { foreach (var r in body.Frame.GetComponentsInChildren<Renderer>(true)) r.enabled = on; }
+
+        void Limbs()
+        {
+            (body.LeftGoal, body.RightGoal) = (bike.Hand(-1), bike.Hand(1));
+            body.Steps = bike.Steps;
+            body.Pegs = body.Steps == null ? bike.PegAt - bike.SeatAt : null;
         }
 
         void Rolling(float dt, float turned)
         {
             bike.Root.localPosition = at;
             bike.Root.localRotation = Quaternion.Euler(0, yaw, 0);
-            lean = Mathf.Lerp(lean, -Mathf.Clamp(Mathf.Atan(speed * turned * Mathf.Deg2Rad / 9.81f) * Mathf.Rad2Deg, -36, 36), 1 - Mathf.Exp(-dt * 6));
+            float want = Mathf.Atan(speed * turned * Mathf.Deg2Rad / 9.81f) * Mathf.Rad2Deg;
+            lean = Mathf.Lerp(lean, bike.Car ? Mathf.Clamp(want * .1f, -2.4f, 2.4f) : -Mathf.Clamp(want, -36, 36), 1 - Mathf.Exp(-dt * 6));
             bike.Pose(Mathf.Clamp(turned * .3f, -24, 24), lean, speed / 33);
             bike.Roll(speed * dt);
             bike.Lamp(Motor.Dark);
             bike.Neon(Motor.Dark);
-            (body.LeftGoal, body.RightGoal) = (bike.Hand(-1), bike.Hand(1));
-            body.Bend = 9;
+            Limbs();
+            body.Bend = bike.Spec.Kind switch { RideKind.Bicycle => 21, RideKind.Scooter => 3, RideKind.Car => 0, _ => 9 };
             body.Look = null;
             float revs = CitySounds.Revs(speed / CareerState.RideModels[bike.Model].Top, speed > 1);
-            engine.pitch = Mathf.Lerp(engine.pitch, .72f + revs * 1.75f, 1 - Mathf.Exp(-dt * 8));
-            engine.volume = KiraathanePeople.Quiet ? 0 : (.22f + .22f * revs) * KiraathanePeople.Volume;
+            bool still = !bike.Spec.Petrol;
+            float part = speed / bike.Spec.Top;
+            engine.pitch = Mathf.Lerp(engine.pitch, still ? .45f + 1.25f * part : .72f + revs * (bike.Car ? 1.45f : 1.75f), 1 - Mathf.Exp(-dt * 8));
+            engine.volume = KiraathanePeople.Quiet ? 0 : (still ? .24f * Mathf.Clamp01(part * 3) : .22f + .22f * revs) * KiraathanePeople.Volume;
         }
 
         internal void Tick(float dt, bool visible, float voice)
@@ -131,7 +147,7 @@ namespace Okey.Game
             speed = Mathf.Lerp(speed, moved.magnitude / dt, 1 - Mathf.Exp(-dt * 10));
             float faced = yaw;
             yaw = Mathf.LerpAngle(yaw, now.Yaw, 1 - Mathf.Exp(-dt * 10));
-            if (bike != null) sitting = true;
+            if (bike != null) sitting = !bike.Stands;
             body.Sitting = sitting;
             body.Hands = sitting ? FolkHands.Table : now.Has(TownPose.Phone) ? FolkHands.Chin : FolkHands.Swing;
             talk = Mathf.MoveTowards(talk, voice, dt * 6);

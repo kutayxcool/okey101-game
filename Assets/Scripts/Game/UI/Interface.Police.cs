@@ -19,7 +19,7 @@ namespace Okey.Game
             {
                 var ok = CareerPaper(560, 300, "Polis çevirmesi", () => Done(0));
                 CareerLine(ok, $"Alkolmetre: {s.Drunk / 40f:0.00} promil", 44, 26, 480, NotebookInk, FontStyle.Bold);
-                CareerLine(ok, "“Temiz. Kaskın da başında, aferin. İyi yolculuklar.”", -4, 20, 480, NotebookInk, FontStyle.Italic);
+                CareerLine(ok, ride != null && CareerState.RideModels[ride.model].Kind == RideKind.Motor ? "“Temiz. Kaskın da başında, aferin. İyi yolculuklar.”" : "“Temiz. Evraklar da tamam, iyi yolculuklar.”", -4, 20, 480, NotebookInk, FontStyle.Italic);
                 Action(ok, "Sağ ol memur bey", -98, () => Done(0), x: 0, w: 260, bg: Pine, h: 48, fontSize: 19);
                 return;
             }
@@ -32,7 +32,7 @@ namespace Okey.Game
                 if (drunk)
                 {
                     CareerLine(p, $"Alkolmetre: {s.Drunk / 40f:0.00} promil", 116, 26, 560, NotebookRed, FontStyle.Bold);
-                    CareerLine(p, s.Drunk >= CareerState.CellDrunk ? "“Ayakta zor duruyorsun. Bu gece misafirimizsin.”" : "“Bu hâlde motora binilmez. Motorun sanayiye çekilecek.”", 72, 20, 560, NotebookInk, FontStyle.Italic);
+                    CareerLine(p, s.Drunk >= CareerState.CellDrunk ? "“Ayakta zor duruyorsun. Bu gece misafirimizsin.”" : "“Bu hâlde yola çıkılmaz. Aracın sanayiye çekilecek.”", 72, 20, 560, NotebookInk, FontStyle.Italic);
                 }
                 else
                 {
@@ -60,7 +60,7 @@ namespace Okey.Game
                 CityRides.Current.Dismount();
                 if (ride != null) CityWorks.Current.Bring(ride);
                 if (s.Drunk >= CareerState.CellDrunk) careerRunner.Arrest(now);
-                else Toast("Motorun sanayiye çekildi. Ayılınca garajdan alırsın.");
+                else Toast("Aracın sanayiye çekildi. Ayılınca garajdan alırsın.");
             }
 
             void Done(int paid)

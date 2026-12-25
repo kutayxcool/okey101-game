@@ -157,7 +157,7 @@ namespace Okey.Game
             Row(Sz + 5.5f, 180, RichEast + 11.6f, Ex - 15.5f, 1);
             Block(Ex - 15.5f, Ex - 5.5f, Sz + 5.5f, Sz + 19.5f, 4, 0xd9b1a3, south: true, east: true);
             Row(Sz - 6.4f, 0, Hx + 3.5f, RichCity.RichX - 16, 3, 9);
-            Row(Sz - 6.4f, 0, RichCity.RichX + 56, Ex + 15.5f, 4, 9);
+            Row(Sz - 6.4f, 0, RichCity.GalleryTo, Ex + 15.5f, 2, 9);
             // Fener Yolu: batı ve doğu sıra, arsaların arası.
             void Along(int side, float from, float to)
             {
@@ -297,7 +297,7 @@ namespace Okey.Game
                 if (z is not (> RichCity.StationFrom and < RichCity.StationTo or > RichCity.WorksFrom and < RichCity.WorksTo)) Tree(s, W(Ex - 4.4f, Walk, z), r);
                 Tree(s, W(Ex + 4.4f, Walk, z + 13), r); // doğudaki lambaların arasına düşer
             }
-            foreach (float x in new[] { 3f, 16f, 106f }) Tree(s, W(x, Walk, Sz - 5.0f), r);
+            foreach (float x in new[] { 3f, 16f }) Tree(s, W(x, Walk, Sz - 5.0f), r);
             // Köprünün altındaki yamaç.
             foreach (var (x, z) in new[] { (-108f, 88f), (-101f, 78f), (-111f, 66f), (-96f, 84f), (-104f, 56f), (-107f, 111f), (-116f, 113f), (-121f, 86f) }) Tree(s, W(x, 0, z), r);
             int[] paint = { 0x9c3a32, 0xd8d6cc, 0x3b6390, 0xc9b48a, 0x4a6a4a, 0x777777, 0x2f3338, 0x7a4a7a };
@@ -310,7 +310,7 @@ namespace Okey.Game
             }
             foreach (float z in new[] { 31f, 57f, 74f }) Parked(Hx + 2.5f, z, 90);
             foreach (float z in new[] { 70f, 52f, 21f, -8f, -34f, -58f, -84f, -112f, -138f }) Parked(Ex + 2.5f, z, 90);
-            foreach (float x in new[] { 9f, 100f, 111f }) Parked(x, Sz - 2.7f, 180);
+            foreach (float x in new[] { 9f, 17f }) Parked(x, Sz - 2.7f, 180);
             Container(s, W(Hx - 2.8f, 0, 44), 90, r);
             Container(s, W(Ex + 2.8f, 0, -98), -90, r);
             Litter(s, W(Hx - 4.5f, 0, 55), new(1.4f, 70), 26, r, Walk);

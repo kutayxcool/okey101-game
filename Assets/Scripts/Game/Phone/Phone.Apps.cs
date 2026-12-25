@@ -311,7 +311,7 @@ namespace Okey.Game
 
         // ---------- Harita ----------
 
-        static readonly string[] cityNotes = { "Üçüncü kat. Uyku, dolap, televizyon", "Sekiz top, üç bant ve dart", "Okey, pişti, batak, tavla ve zar", "İkinci el motor, tamir ve yedek parça", "Ulu çınar, şadırvan ve kahvehaneler", "Boğaz kıyısında satranç, dama ve müdavimler", "Kapıda takım elbise aranır", "Kordon, fener kulesi ve burundaki saray", "Depo doldurma, market, hava ve su", "Tamir, boya, plaka, neon ve garaj", "Muayene, eczane, bayılanların uyandığı yer" };
+        static readonly string[] cityNotes = { "Üçüncü kat. Uyku, dolap, televizyon", "Sekiz top, üç bant ve dart", "Okey, pişti, batak, tavla ve zar", "İkinci el motor, bisiklet ve araba", "Ulu çınar, şadırvan ve kahvehaneler", "Boğaz kıyısında satranç, dama ve müdavimler", "Kapıda takım elbise aranır", "Kordon, fener kulesi ve burundaki saray", "Depo doldurma, market, hava ve su", "Tamir, boya, plaka, neon ve garaj", "Muayene, eczane, bayılanların uyandığı yer", "Sıfır kilometre lüks arabalar" };
 
         // Yerin altındaki durum satırı: açık mı, satılık mı.
         (string text, bool good) CityState(int pick)
@@ -322,13 +322,13 @@ namespace Okey.Game
             {
                 0 => ("Kapın hep açık", true), 1 => Hours(CareerVenue.Salon), 2 => Hours(CareerVenue.Cicek), 5 => Hours(CareerVenue.Beylerbeyi), 6 => Hours(CareerVenue.RiskRich),
                 4 => (Own(VenueKind.Kahvehane, "Satılık bir kahvehane var"), true), 7 => (Own(VenueKind.Kumarhane, "Terk edilmiş bir saray satılık"), true),
-                8 => ($"24 saat açık   ·   litresi {ScreenKit.Cash(CareerState.LitrePrice)}", true), 9 => ("Hep açık   ·   garaj bedava", true), 10 => ($"Hep açık   ·   muayene {ScreenKit.Cash(CareerState.ExamFee)}", true), _ => ("Kapısı hep açık", true)
+                8 => ($"24 saat açık   ·   litresi {ScreenKit.Cash(CareerState.LitrePrice)}", true), 9 => ("Hep açık   ·   garaj bedava", true), 11 => ("Hep açık   ·   anahtar teslim", true), 10 => ($"Hep açık   ·   muayene {ScreenKit.Cash(CareerState.ExamFee)}", true), _ => ("Kapısı hep açık", true)
             };
         }
 
         /// <summary>
-        /// RichCity'nin haritası, bütün yerler tek sayfada: seçilen yerin durumu, yol tarifi ve taksi; bırakılan motoru getirtme.
-        /// pick yerin RichCity.Spots sırası, 100 ve üstü motorlardır.
+        /// RichCity'nin haritası, bütün yerler tek sayfada: seçilen yerin durumu, yol tarifi ve taksi; bırakılan aracı getirtme.
+        /// pick yerin RichCity.Spots sırası, 100 ve üstü araçlardır.
         /// </summary>
         internal void CityApp(int pick = -1)
         {
@@ -442,11 +442,12 @@ namespace Okey.Game
             ScreenKit.Btn(info.transform, wide / 2 + 5, goY, wide, high, $"Eve getirt   {ScreenKit.Cash(CareerState.FetchPrice)}", ScreenKit.Hex("D89A10"), () =>
             {
                 var ride = S.Rides[pick - 100];
-                if (!S.FetchRide(ride, -11.9f, 4.4f + ride.model * 1.5f, 180)) { Snack("Çırağa verecek paran çıkışmıyor.", true); return; }
+                var (fx, fz, fyaw) = CityRides.Curb(ride);
+                if (!S.FetchRide(ride, fx, fz, fyaw)) { Snack("Çırağa verecek paran çıkışmıyor.", true); return; }
                 CityRides.Current.Refresh();
                 Runner.MoneyChanged();
                 CityApp(pick);
-                Snack("Çırak motoru evinin önüne bıraktı.");
+                Snack($"Çırak {CareerState.RideModels[ride.model].Name} anahtarını getirdi, evinin önünde.");
             }, 20, 18).Enabled = can;
         }
 

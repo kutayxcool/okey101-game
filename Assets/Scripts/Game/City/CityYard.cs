@@ -7,7 +7,7 @@ using static Okey.Game.StreetKit;
 
 namespace Okey.Game
 {
-    // Veysel Usta'nın yeri: Bizim Sokak'ın güneyinde, iki evin arasındaki arsada ikinci el motor ve tamirhane.
+    // Veysel Usta'nın yeri: Bizim Sokak'ın güneyinde, iki evin arasındaki arsada ikinci el motor, bisiklet, araba ve tamirhane.
     // Yerel çerçeve: köken kaldırımın kenarı, +Z sokağa bakar, arsa -Z yönünde on dört metre derindir.
     internal static class CityYard
     {
@@ -15,12 +15,23 @@ namespace Okey.Game
         const float Half = (North - South) / 2, Deep = 14;
         static readonly Vector3 At = new(RichCity.Home - 5.5f + 2.4f, 0, (North + South) / 2);
         internal static Bystander Veysel { get; private set; }
-        static readonly Transform[] shown = new Transform[CareerState.RideModels.Length];
+        static readonly Transform[] shown = new Transform[CityGallery.First];
+        // Satılıkların yeri: üç motor sergide, bisiklet ve scooter arkasında, iki araba girişin yanında.
+        static readonly (float x, float y, float z, float yaw)[] stands =
+        {
+            (-6.4f, .30f, -2.7f, 28), (-4.05f, .30f, -2.7f, 28), (-1.7f, .30f, -2.7f, 28),
+            (-5.0f, .12f, -5.9f, 40), (-3.0f, .12f, -5.9f, 40), (3.55f, .12f, -3.2f, 0), (5.95f, .12f, -3.3f, 0)
+        };
 
         static Vector3 P(float x, float y, float z) => new(x, y, z);
 
-        /// <summary>Satın alınan motorun teslim yeri: girişin önü, burnu sokağa dönük (ev kökünün yerelinde x, z, yön).</summary>
-        internal static (float x, float z, float yaw) Handover(int i) => (At.x + StreetBuilder.Offset.x + 1.0f, At.z - 3.0f + i * 1.3f, 90);
+        /// <summary>Satın alınan aracın teslim yeri: girişin önündeki kaldırım; iki tekerlekliler burnu sokağa dönük, arabalar kaldırım boyunca (ev kökünün yerelinde x, z, yön).</summary>
+        internal static (float x, float z, float yaw) Handover(int model)
+        {
+            bool car = CareerState.RideModels[model].Car;
+            System.Collections.Generic.IEnumerable<(float, float, float)> Places() { for (float z = At.z - (car ? -4 : 3); car ? z > At.z - 40 : z < At.z + 20; z += car ? -.5f : .65f) yield return (At.x + StreetBuilder.Offset.x + 1.0f, z, car ? 180 : 90); }
+            return CityRides.Spot(model, null, Places());
+        }
 
         internal static void Build(Transform root, Transform statik, Transform lamps, CareerRunner runner)
         {
@@ -44,31 +55,51 @@ namespace Okey.Game
             }
             Shop(g, night, concrete, r);
             Yard(g, night, r);
-            Veysel = Stand(live, "Veysel Usta", P(2.4f, .12f, -5.0f), 0, 4, 2, 2);
+            Veysel = Stand(live, "Veysel Usta", P(1.0f, .12f, -5.6f), 0, 4, 2, 2);
             if (Veysel)
             {
                 var act = Veysel.gameObject.AddComponent<HouseInteractable>();
                 act.Prompt = "Veysel Usta'yla konuş";
                 act.Use = () => { Veysel.Speak(3); runner.Ui.YardPanel(); };
             }
-            // Satılık motorlar: her biri alınınca yerinden kalkar.
+            // Satılıklar: her biri alınınca yerinden kalkar.
             for (int i = 0; i < shown.Length; i++)
             {
                 int model = i;
                 var m = CareerState.RideModels[i];
-                var stand = Group(live, "Satılık motor", P(-6.4f + i * 2.35f, .30f, -2.7f), 28);
+                var (sx, sy, sz, yaw) = stands[i];
+                var stand = Group(live, "Satılık araç", P(sx, sy, sz), yaw);
                 shown[i] = stand;
-                new Motor(stand, i);
-                // Fiyat levhası.
-                var card = Group(stand, "Fiyat", P(.62f, 0, .5f), -28);
-                Line(card, P(0, 0, 0), P(0, .62f, 0), .025f, 0x2a2c30);
-                Soft(card, P(0, .80f, 0), P(.62f, .42f, .025f), .012f, Finish(0xf6ecd0, .3f)).localEulerAngles = P(-8, 0, 0);
-                Sign(card, m.Name, P(0, .89f, .022f), .085f, new Color(.55f, .08f, .06f), 180);
-                Sign(card, Interface.Cash(m.Price), P(0, .74f, .022f), .12f, new Color(.08f, .08f, .1f), 180);
+                var v = Vehicle.Make(stand, i);
+                v.Down(true);
+                if (v.Car)
+                {
+                    // Arabanın fiyatı tavanındaki levhada yazar; iki yüzünden de okunur.
+                    float roof = 0;
+                    foreach (var r1 in v.Root.GetComponentsInChildren<Renderer>()) roof = Mathf.Max(roof, r1.bounds.max.y - stand.position.y);
+                    var top = Group(stand, "Fiyat", P(0, roof, -.25f));
+                    foreach (int s in new[] { -1, 1 }) Box(top, P(s * .42f, .035f, 0), P(.05f, .07f, .20f), 0x2a2c30);
+                    Soft(top, P(0, .27f, 0), P(1.16f, .42f, .05f), .015f, Finish(0xf2b81c, .4f));
+                    foreach (int s in new[] { -1, 1 })
+                    {
+                        Sign(top, m.Name, P(0, .375f, s * .029f), .115f, new Color(.45f, .06f, .05f), s > 0 ? 180 : 0);
+                        Sign(top, Interface.Cash(m.Price), P(0, .195f, s * .029f), .20f, new Color(.08f, .08f, .1f), s > 0 ? 180 : 0);
+                    }
+                }
+                else
+                {
+                    // Fiyat levhası.
+                    var card = Group(stand, "Fiyat", P(.62f, 0, .5f), -yaw);
+                    Line(card, P(0, 0, 0), P(0, .62f, 0), .025f, 0x2a2c30);
+                    Soft(card, P(0, .80f, 0), P(.62f, .42f, .025f), .012f, Finish(0xf6ecd0, .3f)).localEulerAngles = P(-8, 0, 0);
+                    Sign(card, m.Name, P(0, .89f, .022f), .085f, new Color(.55f, .08f, .06f), 180);
+                    Sign(card, Interface.Cash(m.Price), P(0, .74f, .022f), .12f, new Color(.08f, .08f, .1f), 180);
+                }
                 var hit = stand.gameObject.AddComponent<BoxCollider>();
-                hit.isTrigger = true;
-                hit.center = P(0, .6f, .05f);
-                hit.size = P(.9f, 1.3f, 2.1f);
+                hit.isTrigger = !v.Car;
+                if (v.Car) foreach (var c in v.Root.GetComponentsInChildren<Collider>()) c.enabled = false;
+                hit.center = P(0, v.Car ? .72f : .6f, .05f);
+                hit.size = v.Car ? P(v.Wide * 2, 1.4f, v.Nose * 2) : P(.9f, 1.3f, 2.1f);
                 var act = stand.gameObject.AddComponent<HouseInteractable>();
                 act.DynamicPrompt = () => $"{m.Name}  ·  {Interface.Cash(m.Price)}";
                 act.Use = () => runner.Ui.YardPanel(model);
@@ -77,7 +108,7 @@ namespace Okey.Game
             Refresh();
         }
 
-        /// <summary>Oyuncunun aldığı motor satılıklar arasından kalkar.</summary>
+        /// <summary>Oyuncunun aldığı araç satılıklar arasından kalkar.</summary>
         internal static void Refresh()
         {
             for (int i = 0; i < shown.Length; i++) if (shown[i]) shown[i].gameObject.SetActive(CareerMode.State.RideOf(i) == null);
@@ -115,7 +146,7 @@ namespace Okey.Game
             Block(g, P(0, High + .62f, Front + .86f), P(2 * w + .2f, 1.15f, .12f), Finish(0x9a2418, .4f), 0);
             foreach (float y in new[] { High + .09f, High + 1.15f }) Block(g, P(0, y, Front + .90f), P(2 * w + .24f, .07f, .16f), Finish(0xf0e2b8, .4f), 0);
             Sign(g, "VEYSEL USTA", P(0, High + .74f, Front + .93f), .62f, new Color(1, .93f, .74f), 180);
-            Sign(g, "İKİNCİ EL MOTOR  ·  TAMİR  ·  YEDEK PARÇA", P(0, High + .29f, Front + .93f), .20f, new Color(1, .86f, .52f), 180);
+            Sign(g, "İKİNCİ EL MOTOR  ·  ARABA  ·  BİSİKLET", P(0, High + .29f, Front + .93f), .20f, new Color(1, .86f, .52f), 180);
             // Yarı açık kepenk kutuları.
             foreach (int s in new[] { -1, 1 })
             {
@@ -232,15 +263,15 @@ namespace Okey.Game
                     }
                 }
             }
-            foreach (int s in new[] { -1, 1 }) Flags(P(s * 7.4f, 3.9f, -.5f), P(s * .2f, 4.2f, -6.7f), .5f);
+            foreach (int s in new[] { -1, 1 }) Flags(P(s * 7.4f, 3.9f, -.5f), P(s * 7.1f, 4.87f, -6.66f), .5f); // tabelanın önünden geçmez
             Flags(P(-7.4f, 3.9f, -.5f), P(7.4f, 3.9f, -.5f), .7f);
             // Varil, kompresör, su bidonu.
-            foreach (var (x, z, c) in new[] { (7.1f, -4.6f, 0x2a5a8a), (7.15f, -5.4f, 0xa83020) })
+            foreach (var (x, z, c) in new[] { (-7.1f, -5.6f, 0x2a5a8a), (-7.15f, -6.4f, 0xa83020) })
             {
                 Disc(g, P(x, .56f, z), .58f, .88f, c);
                 foreach (float y in new[] { .14f, .42f, .70f, .98f }) Disc(g, P(x, y, z), .61f, .035f, Darker(c, .8f));
             }
-            Blocker(g, P(7.1f, .6f, -5.0f), P(.7f, 1.2f, 1.5f));
+            Blocker(g, P(-7.1f, .6f, -6.0f), P(.7f, 1.2f, 1.5f));
             var air = Group(g, "Kompresör", P(6.9f, .12f, -6.7f), 80);
             var tank = Disc(air, P(0, .34f, 0), .42f, .95f, 0xc03a20);
             tank.localEulerAngles = P(0, 0, 90);
@@ -254,7 +285,7 @@ namespace Okey.Game
             foreach (int s in new[] { -1, 1 }) { Line(post, P(s * .34f, 0, .20f), P(s * .30f, 1.12f, 0), .035f, 0x3a3c40); Line(post, P(s * .34f, 0, -.24f), P(s * .30f, 1.12f, -.02f), .035f, 0x3a3c40); }
             var face = Soft(post, P(0, .66f, .10f), P(.72f, .86f, .03f), .015f, Finish(0x1c2622, .2f));
             face.localEulerAngles = P(-10, 0, 0);
-            var chalk = Sign(post, "MOTOR\nALINIR\nSATILIR", P(0, .68f, .122f), .15f, new Color(.95f, .92f, .82f), 180);
+            var chalk = Sign(post, "ARAÇ\nALINIR\nSATILIR", P(0, .68f, .122f), .15f, new Color(.95f, .92f, .82f), 180);
             chalk.transform.localEulerAngles = P(10, 180, 0);
             Blocker(post, P(0, .5f, 0), P(.7f, 1.1f, .5f));
             Lamp(night, P(-4, 3.3f, -2.2f), 4.0f, new Color(1, .84f, .60f), 8);

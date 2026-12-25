@@ -11,12 +11,11 @@ namespace Okey.Game
     /// Oyuncunun motorları: Serçe 100 (bacak siperlikli eski mahalle motoru), Martı 125 (kromlu klasik), Doğan 250 (çıplak spor).
     /// Kökü yere değen noktadır, +Z önü. Lean virajda yatan gövde, Steer dönen ön takımdır.
     /// </summary>
-    internal sealed class Motor
+    internal sealed class Motor : Vehicle
     {
-        internal readonly Transform Root, Lean, Steer;
-        internal readonly int Model;
-        internal readonly RideLook Look;
-        static readonly int[] Paints = { 0x9c2c24, 0x1d5a66, 0x17191d }, Stripes = { 0xe9dcbc, 0xeadfc6, 0xe0601a };   // fabrika renkleri
+        // Fabrika renkleri, RideModels sırasıyla: gövde ve şerit (arabada jant).
+        static readonly int[] Paints = { 0x9c2c24, 0x1d5a66, 0x17191d, 0x1f8a7a, 0xe8e6df, 0xd8b04a, 0x7c8790, 0x14161c, 0xb5162a, 0x3a1478 },
+            Stripes = { 0xe9dcbc, 0xeadfc6, 0xe0601a, 0xf4e6c4, 0xe0601a, 0xc4c9cd, 0xc4c9cd, 0xd2a142, 0x1a1b1e, 0xd2a142 };
         internal static int PaintOf(int model, RideLook look) => look.PaintRgb ?? Paints[model];
         internal static int StripeOf(int model, RideLook look) => look.StripeRgb ?? Stripes[model];
         /// <summary>Farların ve neonun yandığı saatler.</summary>
@@ -36,10 +35,15 @@ namespace Okey.Game
 
         static Vector3 P(float x, float y, float z) => new(x, y, z);
 
-        internal Motor(Transform parent, int model, bool bare = false, RideLook look = default)
+        internal override Vector3 SeatAt => Seat;
+        internal override Vector3 PegAt => Peg;
+        internal override Vector3 EyeAt => Seat + P(0, 1.245f, Model == 2 ? .17f : .10f);
+        internal override Vector3 Cap => P(0, .95f, .17f);
+        internal override float Nose => .95f;
+        internal override float Wide => .34f;
+
+        internal Motor(Transform parent, int model, bool bare = false, RideLook look = default) : base(model, look)
         {
-            Model = model;
-            Look = look;
             int coat = PaintOf(model, look), band = StripeOf(model, look);
             Root = Shapes.Root(parent, CareerState.RideModels[model].Name);
             Lean = Shapes.Root(Root, "Gövde");
@@ -162,7 +166,7 @@ namespace Okey.Game
             Soft(mount, P(0, 0, .012f), P(.07f, .06f, .022f), .005f, black);
             Soft(mount, P(0, 0, 0), P(.175f, .115f, .010f), .004f, Finish(0xf0efe8, .4f), "Plaka");
             Plate(mount, string.IsNullOrEmpty(look.Plate) ? CareerState.RideModels[model].Plate : look.Plate, P(0, 0, -.008f), .036f, .162f, 0);
-            Neon();
+            Tubes();
             foreach (int s in new[] { -1, 1 })
             {
                 Line(Lean, P(s * .04f, high + .01f, back + .03f), P(s * .125f, high + .01f, back + .02f), .012f, 0x2a2b2e);
@@ -261,10 +265,8 @@ namespace Okey.Game
 
         // ---------- Neon ----------
 
-        GameObject under;
-
         // Karterin iki yanında ışıklı boru; altında renkli ışık ve yere vuran leke.
-        void Neon()
+        void Tubes()
         {
             if (Look.NeonRgb is not { } rgb) return;
             var tube = Paint(rgb, true);
@@ -273,30 +275,11 @@ namespace Okey.Game
                 Put(Lean, "Neon", Tube(Smooth(5, P(s * .118f, .262f, .30f), P(s * .135f, .200f, .16f), P(s * .135f, .200f, -.20f), P(s * .118f, .240f, -.36f)), .0085f, 8), tube);
                 Put(Lean, "Neon", Tube(new[] { P(s * .100f, .33f, -.40f), P(s * .108f, .318f, RearZ + .10f) }, .0065f, 8), tube);
             }
-            var glowing = Shapes.Root(Root, "Neon ışığı");
-            under = glowing.gameObject;
-            var c = StreetKit.Rgb(rgb);
-            var l = Shapes.Root(glowing, "Işık", P(0, .24f, -.02f)).gameObject.AddLight();
-            l.type = LightType.Point;
-            l.color = c;
-            l.intensity = 2.6f;
-            l.range = 2.1f;
-            l.shadows = LightShadows.None;
-            l.Only(1 << StreetBuilder.Outside | 1);
-            var pool = Shapes.Root(glowing, "Leke", P(0, .014f, 0));
-            pool.localEulerAngles = P(90, 0, 0);
-            pool.localScale = P(1.5f, 2.5f, 1);
-            pool.gameObject.AddComponent<MeshFilter>().sharedMesh = Quad;
-            var r = pool.gameObject.AddComponent<MeshRenderer>();
-            r.sharedMaterial = Pool(rgb);
-            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            Glow(1.5f, 2.5f, 2.6f);
         }
 
-        /// <summary>Neonun yere vuran ışığı; borular hep renklidir.</summary>
-        internal void Neon(bool on) { if (under && under.activeSelf != on) under.SetActive(on); }
-
         static Mesh quad;
-        static Mesh Quad
+        internal static Mesh Quad
         {
             get
             {
@@ -447,17 +430,16 @@ namespace Okey.Game
 
         // ---------- Hareket ----------
 
-        internal bool Solid { set { if (hit) hit.enabled = value; } }
+        internal override bool Solid { set { if (hit) hit.enabled = value; } }
 
-        internal void Roll(float metres)
+        internal override void Roll(float metres)
         {
             float turn = metres / R * Mathf.Rad2Deg;
             rear.Rotate(turn, 0, 0, Space.Self);
             if (front) front.Rotate(turn, 0, 0, Space.Self);
         }
 
-        /// <summary>Gidonun açısı (derece, sağ artı), yatış ve hız göstergesi (0–1).</summary>
-        internal void Pose(float handle, float lean, float speed)
+        internal override void Pose(float handle, float lean, float speed)
         {
             Steer.localRotation = Quaternion.AngleAxis(handle, Rake);
             Lean.localRotation = Quaternion.Euler(0, 0, lean);
@@ -465,9 +447,9 @@ namespace Okey.Game
         }
 
         /// <summary>Elin gidondaki yeri, binenin kökünün yerelinde.</summary>
-        internal Vector3 Hand(int side) => Pivot + Steer.localRotation * (Grip(side) - Pivot) - Seat;
+        internal override Vector3 Hand(int side) => Pivot + Steer.localRotation * (Grip(side) - Pivot) - Seat;
 
-        internal void Lamp(bool on)
+        internal override void Lamp(bool on)
         {
             if (!glow || glow.activeSelf == on) return;
             glow.SetActive(on);
@@ -475,10 +457,10 @@ namespace Okey.Game
             lens.GetComponent<Renderer>().sharedMaterial = on ? Paint(0xfff2cc, true) : lensOff;
         }
 
-        internal void Brake(bool on) { if (tail && glow) tail.SetActive(on || glow.activeSelf); }
+        internal override void Brake(bool on) { if (tail && glow) tail.SetActive(on || glow.activeSelf); }
 
         /// <summary>Yan ayak: park hâlinde motor sola hafifçe yatık durur, gidon kırıktır.</summary>
-        internal void Down(bool down)
+        internal override void Down(bool down)
         {
             stand.gameObject.SetActive(down);
             if (down) Pose(-24, 7, 0);

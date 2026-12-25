@@ -171,6 +171,7 @@ namespace Okey.Tests
         {
             for (int m = 0; m < CareerState.RideModels.Length; m++)
             {
+                if (CareerState.RideModels[m].Range == 0) continue; // bisiklet yakmaz
                 var r = new RideData { model = m };
                 Assert.AreEqual(100, CareerState.Fuel(r), "eski kayıttaki motorun deposu dolu sayılır");
                 CareerState.Roll(r, CareerState.RideModels[m].Range * 500);
@@ -180,6 +181,53 @@ namespace Okey.Tests
                 CareerState.Roll(r, CareerState.RideModels[m].Range * 600);
                 Assert.IsTrue(CareerState.Dry(r));
                 Assert.AreEqual(CareerState.ReserveSpeed, CareerState.TopSpeed(r));
+            }
+        }
+
+        [Test]
+        public void ABicycleNeverRunsDryAndTheScooterChargesOvernight()
+        {
+            var c = With(5000);
+            Assert.IsTrue(c.BuyRide(3, 0, 0, 0, out _));
+            Assert.IsTrue(c.BuyRide(4, 0, 0, 0, out _));
+            RideData bike = c.RideOf(3), scooter = c.RideOf(4);
+            CareerState.Roll(bike, 40000);
+            CareerState.Roll(scooter, 40000);
+            Assert.AreEqual(100, CareerState.Fuel(bike));
+            Assert.IsFalse(CareerState.Dry(bike));
+            Assert.IsTrue(CareerState.Dry(scooter));
+            Assert.AreEqual(0, CareerState.FillPrice(scooter), "pompa scooter'a yaramaz");
+            c.Morning();
+            Assert.AreEqual(100, CareerState.Fuel(scooter));
+            // Plakaları yoktur: yazılan plaka ne ödenir ne kalır.
+            var look = new RideLook(scooter) { Plate = "34 KAY 34" };
+            Assert.AreEqual(0, CareerState.WorkshopPrice(scooter, look));
+        }
+
+        [Test]
+        public void RidesGetDearerWithSpeedAndLuxuryCarsKeepSaneBills()
+        {
+            Assert.AreEqual(10, CareerState.RideModels.Length);
+            int lux = 0;
+            foreach (var kind in new[] { RideKind.Motor, RideKind.Car })
+            {
+                RideModel was = null;
+                foreach (var m in CareerState.RideModels)
+                {
+                    if (m.Kind != kind) continue;
+                    if (was != null) { Assert.Greater(m.Price, was.Price); Assert.Greater(m.Top, was.Top); }
+                    was = m;
+                    if (m.Lux) lux++;
+                    Assert.IsTrue(m.Petrol && m.Plated && m.Plate.Length > 0, m.Name);
+                }
+            }
+            Assert.AreEqual(3, lux, "galeride üç araba durur");
+            for (int i = 0; i < CareerState.RideModels.Length; i++)
+            {
+                var m = CareerState.RideModels[i];
+                int fix = CareerState.RepairPrice(new RideData { model = i, wear = 100 });
+                Assert.LessOrEqual(fix, m.Price * .2f + 50, m.Name);
+                Assert.Less(fix, 40000, m.Name);
             }
         }
 

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Okey.Core;
 using Okey.Core.Career;
 using UnityEngine;
 using UnityEngine.UI;
@@ -97,25 +98,51 @@ namespace Okey.Game
         }
         internal void CityLoadGone() { if (cityLoad) UnityEngine.Object.Destroy(cityLoad.gameObject); cityLoad = null; }
 
-        // ---------- Veysel Usta ----------
+        // ---------- Veysel Usta ve Altın Galeri ----------
 
-        /// <summary>Veysel Usta'nın defteri: üç motorun fiyatı, alınmışlarsa tamiri ve geri satışı. pick: önce gösterilecek motor.</summary>
-        internal void YardPanel(int pick = -1, int sure = -1)
+        static readonly int[][] shelves = { new[] { 0, 1, 2 }, new[] { 3, 4 }, new[] { 5, 6 }, new[] { 7, 8, 9 } };
+        static readonly string[] shelfNames = { "Motorlar", "Bisiklet ve scooter", "Arabalar" };
+
+        /// <summary>Aracın hâli tek satırda: hasar, depo ya da pil, istenirse yaptığı yol.</summary>
+        static string RideState(RideData own, bool road = false)
+        {
+            var m = CareerState.RideModels[own.model];
+            int hurt = Mathf.RoundToInt(own.wear), left = Mathf.RoundToInt(CareerState.Fuel(own));
+            string km = $"{own.metres / 1000:N1}";
+            if (m.Range == 0) return road ? $"Hasar %{hurt}  ·  {km} km" : $"Hasar %{hurt}";
+            if (m.Petrol) return road ? $"Hasar %{hurt}  ·  Depo %{left}  ·  {km} km" : $"Hasar %{hurt}  ·  Depo %{left}";
+            return road ? $"Hasar %{hurt}  ·  Pil %{left}  ·  {km} km" : $"Hasar %{hurt}  ·  Pil %{left}";
+        }
+
+        /// <summary>Satıcının defteri: araçların fiyatı, alınmışlarsa tamiri ve geri satışı. Veysel Usta'da motor, hafif araç ve ikinci el araba
+        /// sayfaları, Altın Galeri'de sıfır arabalar vardır. pick: önce gösterilecek araç; plain: yalnız sayfayı açar, işaretlemez.</summary>
+        internal void YardPanel(int pick = -1, int sure = -1, bool plain = false)
         {
             var s = CareerMode.State;
-            var p = CareerPaper(900, 650, "Veysel Usta", CloseCareerPage);
-            CareerLine(p, s.Rides.Count == 0 ? "“İlk motorun mu? Serçe'den şaşma, üstünde öğrenirsin.”" : "“Getir bir bakayım, sesi hoşuma gitmedi.”", 214, 20, 760, NotebookInk, FontStyle.Italic);
-            CareerLine(p, $"Cebinde {Cash(s.Money)}", 184, 19, 760, NotebookGreen, FontStyle.Bold);
-            for (int i = 0; i < CareerState.RideModels.Length; i++)
+            int shelf = pick < 0 ? 0 : System.Array.FindIndex(shelves, o => System.Array.IndexOf(o, pick) >= 0);
+            bool lux = shelf == 3;
+            if (plain) pick = -1;
+            float high = lux ? 650 : 710, mid = lux ? -52 : -78, top = high / 2;
+            var p = CareerPaper(900, high, lux ? "Altın Galeri" : "Veysel Usta", CloseCareerPage);
+            CareerLine(p, lux ? "“Buyurun, kahveniz geliyor. Anahtarlar masada, dilediğinize oturun.”" : s.Rides.Count == 0 ? "“İlk motorun mu? Serçe'den şaşma, üstünde öğrenirsin.”" : "“Getir bir bakayım, sesi hoşuma gitmedi.”", top - 111, 20, 760, NotebookInk, FontStyle.Italic);
+            CareerLine(p, $"Cebinde {Cash(s.Money)}", top - 141, 19, 760, NotebookGreen, FontStyle.Bold);
+            if (!lux)
+                for (int i = 0; i < shelfNames.Length; i++)
+                {
+                    int to = shelves[i][0];
+                    Action(p, shelfNames[i], top - 184, () => YardPanel(to, -1, true), x: 14 + (i - 1) * 250, w: 236, bg: i == shelf ? Crimson : Walnut, h: 38, fontSize: 17);
+                }
+            var shown = shelves[shelf];
+            for (int i = 0; i < shown.Length; i++)
             {
-                int model = i;
-                var m = CareerState.RideModels[i];
-                var own = s.RideOf(i);
-                float x = 14 + (i - 1) * 270;
-                var card = Surface(p, x, -52, 258, 424, i == pick ? "FFF3CF66" : "FFFFFF26", radius: 12, rimHex: i == pick ? "A8231B99" : "6B513866", gradient: .02f);
+                int model = shown[i];
+                var m = CareerState.RideModels[model];
+                var own = s.RideOf(model);
+                float x = 14 + (i - (shown.Length - 1) / 2f) * 270;
+                var card = Surface(p, x, mid, 258, 424, model == pick ? "FFF3CF66" : "FFFFFF26", radius: 12, rimHex: model == pick ? "A8231B99" : "6B513866", gradient: .02f);
                 var frame = Surface(card, 0, 134, 240, 142, "3A2716FF", radius: 8, rimHex: null, gradient: .06f);
                 var pic = Rect(frame, 0, 0, 232, 134).gameObject.AddComponent<RawImage>();
-                pic.texture = own == null ? MotorArt.Of(i) : MotorArt.Of(own);
+                pic.texture = own == null ? MotorArt.Of(model) : MotorArt.Of(own);
                 pic.uvRect = new UnityEngine.Rect(0, .065f, 1, .87f);
                 pic.raycastTarget = false;
                 NoteLabel(card, m.Name, 0, 46, 25, 236, NotebookRed, 34, FontStyle.Bold);
@@ -124,30 +151,31 @@ namespace Okey.Game
                 note.verticalOverflow = VerticalWrapMode.Overflow;
                 note.lineSpacing = .82f;
                 NoteLabel(card, $"En çok {m.Kmh} km/sa", 0, -40, 18, 232, NotebookDeep, 26, FontStyle.Bold);
-                // Hız çubuğu: üç motor aynı ölçekte.
+                // Hız çubuğu: bütün araçlar aynı ölçekte.
+                const float Fastest = 48;
                 Box(card, 0, -60, 200, 7, "6B513844");
-                var bar = Box(card, 0, -60, 200 * m.Top / 30f, 7, "A8231BCC");
-                bar.anchoredPosition = new Vector2(-100 + 100 * m.Top / 30f, -60);
+                var bar = Box(card, 0, -60, 200 * m.Top / Fastest, 7, "A8231BCC");
+                bar.anchoredPosition = new Vector2(-100 + 100 * m.Top / Fastest, -60);
                 if (own == null)
                 {
                     NoteLabel(card, Cash(m.Price), 0, -92, 28, 232, NotebookDeep, 36, FontStyle.Bold);
                     bool can = s.Money >= m.Price;
-                    NoteLabel(card, can ? "Kaldırımda hazır bekler" : $"{Cash(m.Price - s.Money)} daha lazım", 0, -124, 16, 232, can ? NotebookGreen : NotebookRed, 24);
+                    NoteLabel(card, !can ? $"{Cash(m.Price - s.Money)} daha lazım" : lux ? "Kapının önünde hazır bekler" : "Kaldırımda hazır bekler", 0, -124, 16, 232, can ? NotebookGreen : NotebookRed, 24);
                     var buy = Action(card, "Satın Al", -168, () =>
                     {
-                        var (hx, hz, yaw) = CityYard.Handover(model);
+                        var (hx, hz, yaw) = lux ? CityGallery.Handover(model) : CityYard.Handover(model);
                         if (!s.BuyRide(model, hx, hz, yaw, out var why)) { Toast(why); return; }
                         CityRides.Current.Refresh();
                         TownLife.Current?.LookChanged();
                         careerRunner.MoneyChanged();
                         CloseCareerPage();
-                        Toast($"{m.Name} artık senin. Kaldırımda bekliyor, E ile bin.");
+                        Toast(lux ? $"{m.Name} artık senin. Kapının önünde bekliyor, E ile bin." : $"{m.Name} artık senin. Kaldırımda bekliyor, E ile bin.");
                     }, x: 0, w: 200, bg: Pine, h: 44, fontSize: 18);
                     buy.interactable = can;
                     continue;
                 }
                 int fix = CareerState.RepairPrice(own), back = CareerState.ResalePrice(own);
-                NoteLabel(card, $"Hasar %{Mathf.RoundToInt(own.wear)}  ·  Depo %{Mathf.RoundToInt(CareerState.Fuel(own))}  ·  {own.metres / 1000:N1} km", 0, -88, 17, 236, own.wear >= 40 ? NotebookRed : NotebookGreen, 26, FontStyle.Bold);
+                NoteLabel(card, RideState(own, true), 0, -88, 17, 236, own.wear >= 40 ? NotebookRed : NotebookGreen, 26, FontStyle.Bold);
                 var mend = Action(card, fix == 0 ? "Tamire gerek yok" : $"Tamir et  {Cash(fix)}", -128, () =>
                 {
                     if (!s.RepairRide(own)) return;
@@ -166,7 +194,7 @@ namespace Okey.Game
                     YardPanel(model);
                 }, x: 0, w: 216, bg: sure == model ? Crimson : Walnut, h: 42, fontSize: 17);
             }
-            Action(p, "Kapat", -288, CloseCareerPage, x: 14, w: 180, bg: Crimson, h: 40, fontSize: 17);
+            Action(p, "Kapat", 37 - top, CloseCareerPage, x: 14, w: 180, bg: Crimson, h: 40, fontSize: 17);
         }
     }
 
@@ -176,7 +204,8 @@ namespace Okey.Game
         const float W = 236, H = 190;
         Interface ui;
         CareerRunner runner;
-        RectTransform panel, world, picture, me, goal, speed, wear, tank;
+        RectTransform panel, world, picture, me, goal, speed, wear, tank, tankBack;
+        Text tankName;
         Text street, kmh, way;
         readonly List<Image> lines = new();
         readonly Dictionary<object, RectTransform> pins = new();
@@ -238,7 +267,7 @@ namespace Okey.Game
             {
                 var t = ui.CityLabel(speed, name, -32, y, 11, 44, "D8D2C6", 16, FontStyle.Bold);
                 t.alignment = TextAnchor.MiddleLeft;
-                Bar(speed, y, "FFFFFF26");
+                (tankBack, tankName) = (Bar(speed, y, "FFFFFF26"), t); // son dönen yakıtın satırı
             }
             wear = Bar(speed, WearY, "5BC46B");
             tank = Bar(speed, TankY, "5BC46B");
@@ -329,12 +358,19 @@ namespace Okey.Game
             if (Time.unscaledTime > nameAt)
             {
                 nameAt = Time.unscaledTime + .25f;
-                street.text = CityStation.Over(p) ? "Benzinlik" : CityWorks.Over(p) ? "Sanayi Sitesi" : CityHospital.Over(p) ? "Hastane" : RichCity.NameAt(p.x, p.z) ?? runner.Places.Current switch { CareerPlace.Meydan => "Çınaraltı Meydanı", CareerPlace.Beylerbeyi => "Beylerbeyi", CareerPlace.RiskRich => "Risk - Rich", CareerPlace.Fener => "Fener Burnu", _ => "Bizim Sokak" };
+                street.text = CityStation.Over(p) ? "Benzinlik" : CityWorks.Over(p) ? "Sanayi Sitesi" : CityHospital.Over(p) ? "Hastane" : CityGallery.Over(p) ? "Altın Galeri" : RichCity.NameAt(p.x, p.z) ?? runner.Places.Current switch { CareerPlace.Meydan => "Çınaraltı Meydanı", CareerPlace.Beylerbeyi => "Beylerbeyi", CareerPlace.RiskRich => "Risk - Rich", CareerPlace.Fener => "Fener Burnu", _ => "Bizim Sokak" };
                 way.text = CityMap.GoalName == null ? "" : CityMap.Left >= 1000 ? $"{CityMap.Left / 1000:N1} km" : $"{Mathf.RoundToInt(CityMap.Left / 10) * 10} m";
             }
             if (!riding) return;
             kmh.text = Mathf.RoundToInt(CityRides.Current.Kmh).ToString();
             Level(wear, WearY, 1 - CityRides.Riding.wear / 100, .6f, .3f);
+            // Bisiklette yakıt satırı yoktur, scooter'da pil yazar.
+            var spec = CityRides.Current.Machine.Spec;
+            bool drinks = spec.Range > 0;
+            if (tank.gameObject.activeSelf != drinks) foreach (var o in new Component[] { tank, tankBack, tankName }) o.gameObject.SetActive(drinks);
+            if (!drinks) return;
+            string says = Lang.T(spec.Petrol ? "Yakıt" : "Pil");
+            if (tankName.text != says) tankName.text = says;
             Level(tank, TankY, CityStation.Gauge(CityRides.Riding) / 100, .3f, CareerState.LowFuel / 100);
         }
 
@@ -382,7 +418,7 @@ namespace Okey.Game
             }
         }
 
-        static readonly string[] letters = { "E", "B", "Ç", "V", "M", "K", "R", "F", "Y", "S", "H" };
+        static readonly string[] letters = { "E", "B", "Ç", "V", "M", "K", "R", "F", "Y", "S", "H", "A" };
 
         void Pins(Vector2 here, float heading)
         {

@@ -390,16 +390,18 @@ namespace Okey.Game
                 facing = turn;
                 flags |= TownPose.Table | TownPose.Sitting;
             }
+            byte mount = 0;
             if (CityRides.Riding is { } ride)
             {
-                flags |= (byte)(TownPose.Riding | ride.model << 6);
+                flags |= TownPose.Riding;
+                mount = (byte)ride.model;
                 facing = Quaternion.Euler(0, CityRides.Current.Heading, 0);
             }
             if (app.Voice.Sending) flags |= TownPose.Talking;
             if (Runner && Runner.Phone && Runner.Phone.IsOpen) flags |= TownPose.Phone;
             self = new TownPose
             {
-                Member = (byte)Me, Place = (byte)S.Data.place, Flat = (byte)(FlatNow + 1), Flags = flags, At = at,
+                Member = (byte)Me, Place = (byte)S.Data.place, Flat = (byte)(FlatNow + 1), Flags = flags, Mount = mount, At = at,
                 Yaw = facing.eulerAngles.y, Pitch = table ? 0 : Mathf.Clamp(Mathf.DeltaAngle(0, facing.eulerAngles.x), -50, 50)
             };
             mine[0] = (byte)TownTag.Pose;

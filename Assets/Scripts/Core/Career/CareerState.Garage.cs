@@ -52,9 +52,9 @@ namespace Okey.Core.Career
         public const int PlatePrice = 300, PlateLength = 9;
 
         static int Round50(double v) => Math.Max(50, (int)Math.Round(v / 50, MidpointRounding.AwayFromZero) * 50);
-        public static int PaintPrice(int model) => Round50(RideModels[model].Price * .06);
-        public static int StripePrice(int model) => Round50(RideModels[model].Price * .03);
-        public static int NeonPrice(int model) => Round50(RideModels[model].Price * .10);
+        public static int PaintPrice(int model) => Round50(RideModels[model].Worth * .06);
+        public static int StripePrice(int model) => Round50(RideModels[model].Worth * .03);
+        public static int NeonPrice(int model) => Round50(RideModels[model].Worth * .10);
 
         /// <summary>Plakanın düzgün hali: büyük harf, rakam ve tek boşluk. Boş ya da çok kısaysa null: fabrika plakası.</summary>
         public static string CleanPlate(string text)
@@ -83,7 +83,7 @@ namespace Okey.Core.Career
             if (to.Paint != r.paint) sum += PaintPrice(r.model);
             if (to.Stripe != r.stripe) sum += StripePrice(r.model);
             if (to.Neon != r.neon && to.Neon > 0) sum += NeonPrice(r.model);
-            if ((CleanPlate(to.Plate) ?? RideModels[r.model].Plate) != PlateOf(r)) sum += PlatePrice;
+            if (RideModels[r.model].Plated && (CleanPlate(to.Plate) ?? RideModels[r.model].Plate) != PlateOf(r)) sum += PlatePrice;
             return sum;
         }
 
@@ -95,10 +95,10 @@ namespace Okey.Core.Career
             {
                 Note("Nakit");
                 Data.money -= price;
-                Note("Motor süsleme");
+                Note("Araç süsleme");
             }
             (r.paint, r.stripe, r.neon) = (Pick(to.Paint, RidePaints.Length), Pick(to.Stripe, RidePaints.Length), Pick(to.Neon, RideNeons.Length));
-            string plate = CleanPlate(to.Plate);
+            string plate = RideModels[r.model].Plated ? CleanPlate(to.Plate) : null;
             r.plate = plate == RideModels[r.model].Plate ? null : plate;
             return true;
         }
@@ -106,7 +106,7 @@ namespace Okey.Core.Career
         static int Pick(int i, int count) => i < 0 || i > count ? 0 : i;
     }
 
-    /// <summary>Bir motorun görünüşü: 0 fabrika rengi ya da neonsuz, yoksa listedeki sırası + 1.</summary>
+    /// <summary>Bir aracın görünüşü: 0 fabrika rengi ya da neonsuz, yoksa listedeki sırası + 1.</summary>
     [Serializable]
     public struct RideLook : IEquatable<RideLook>
     {

@@ -19,13 +19,53 @@ namespace Okey.Game
             return clips[name] = c;
         }
 
-        /// <summary>Dönen motor sesi: 0 küçük ve tıkırtılı, 1 tok, 2 kalın ve hırçın, 3 otomobil.</summary>
+        /// <summary>Aracın sürüş sesi: motorlar 0–2, arabalar 4–8; bisiklette zincir, scooter'da elektrik ıslığı.</summary>
+        internal static AudioClip Drive(int model)
+        {
+            var m = Okey.Core.Career.CareerState.RideModels[model];
+            return m.Kind switch
+            {
+                Okey.Core.Career.RideKind.Motor => Engine(model), Okey.Core.Career.RideKind.Bicycle => Chain, Okey.Core.Career.RideKind.Scooter => Whine,
+                _ => Engine(m.Shape == 2 ? 4 : m.Shape == 1 ? m.Lux ? 6 : 5 : m.Price > 400000 ? 8 : 7)
+            };
+        }
+
+        /// <summary>Kornası: bisiklette zil, scooter'da bip, arabalarda çift düdük.</summary>
+        internal static AudioClip Toot(int model) => Okey.Core.Career.CareerState.RideModels[model].Kind switch
+        {
+            Okey.Core.Career.RideKind.Motor => Horn(model), Okey.Core.Career.RideKind.Bicycle => Bell, Okey.Core.Career.RideKind.Scooter => Beep, _ => Horn(3)
+        };
+
+        static float dust;
+        // Zincirin tıkırtısı ve lastiğin yere sürtünmesi; saniyede on altı diş.
+        static AudioClip Chain => Make("Zincir", 1, (t, i) =>
+        {
+            float u = t * 16 % 1 / 16, raw = (float)dice.NextDouble() * 2 - 1;
+            dust = Mathf.Lerp(dust, raw, .12f);
+            return dust * .55f + Mathf.Exp(-420 * u) * (raw * .35f + Mathf.Sin(2 * Mathf.PI * 2600 * u) * .30f);
+        });
+
+        static AudioClip Whine => Make("Elektrik", 1, (t, i) =>
+        {
+            dust = Mathf.Lerp(dust, (float)dice.NextDouble() * 2 - 1, .10f);
+            return (Mathf.Sin(2 * Mathf.PI * 310 * t) * .26f + Mathf.Sin(2 * Mathf.PI * 620 * t) * .13f + Mathf.Sin(2 * Mathf.PI * 1240 * t) * .05f) * (.92f + .08f * Mathf.Sin(2 * Mathf.PI * 11 * t)) + dust * .22f;
+        });
+
+        static AudioClip Bell => Make("Zil", 1.1f, (t, i) =>
+        {
+            float Ding(float u) => u < 0 ? 0 : (Mathf.Sin(2 * Mathf.PI * 2093 * u) * .5f + Mathf.Sin(2 * Mathf.PI * 3951 * u) * .24f + Mathf.Sin(2 * Mathf.PI * 5587 * u) * .12f) * Mathf.Exp(-6 * u) * Mathf.Min(1, u * 1500);
+            return (Ding(t) + Ding(t - .16f)) * .75f;
+        });
+
+        static AudioClip Beep => Make("Bip", .26f, (t, i) => Mathf.Sin(2 * Mathf.PI * 880 * t) * .6f * Mathf.Clamp01(Mathf.Min(t, .26f - t) * 90));
+
+        /// <summary>Dönen motor sesi: 0 küçük ve tıkırtılı, 1 tok, 2 kalın ve hırçın, 3 yoldaki otomobil; 4 küçük araba, 5 aile arabası, 6 makam arabası, 7 sekiz silindir, 8 on iki silindir.</summary>
         internal static AudioClip Engine(int kind)
         {
             // Bir saniyede tam sayıda patlama olur, döngünün eki duyulmaz.
-            int beats = kind switch { 0 => 15, 1 => 13, 2 => 18, _ => 30 };
-            float low = kind switch { 0 => 118, 1 => 84, 2 => 96, _ => 62 }, high = kind switch { 0 => 510, 1 => 300, 2 => 420, _ => 190 };
-            float fall = kind == 3 ? 26 : 34, rasp = kind switch { 0 => .26f, 1 => .14f, 2 => .24f, _ => .06f };
+            int beats = kind switch { 0 => 15, 1 => 13, 2 => 18, 4 => 24, 5 => 28, 6 => 38, 7 => 22, 8 => 46, _ => 30 };
+            float low = kind switch { 0 => 118, 1 => 84, 2 => 96, 4 => 78, 5 => 68, 6 => 54, 7 => 70, 8 => 112, _ => 62 }, high = kind switch { 0 => 510, 1 => 300, 2 => 420, 4 => 260, 5 => 210, 6 => 150, 7 => 240, 8 => 430, _ => 190 };
+            float fall = kind >= 3 ? 26 : 34, rasp = kind switch { 0 => .26f, 1 => .14f, 2 => .24f, 4 => .10f, 6 => .03f, 7 => .20f, 8 => .13f, _ => .06f };
             var rng = new System.Random(41 + kind);
             var noise = new float[Rate];
             float soft = 0;
@@ -38,7 +78,7 @@ namespace Okey.Game
                 {
                     float beat = Mathf.Floor(t * beats) - k, u = t - beat / beats;
                     int n = ((int)beat + beats * 3) % beats;
-                    float hard = kind == 3 ? 1 : n % 2 == 0 ? 1 : .72f;   // dört zamanlının tekdüze olmayan vuruşu
+                    float hard = kind is >= 3 and not 7 ? 1 : n % 2 == 0 ? 1 : .72f;   // dört zamanlının tekdüze olmayan vuruşu
                     float hit = Mathf.Exp(-fall * u) * Mathf.Min(1, u * 900) * hard;
                     sum += hit * (.62f * Mathf.Sin(2 * Mathf.PI * low * u) + .30f * Mathf.Sin(2 * Mathf.PI * high * u + 1) + rasp * noise[(int)(u * Rate * 1.0f + n * 977) % Rate] * 2.2f);
                 }

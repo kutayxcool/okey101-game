@@ -139,7 +139,12 @@ namespace Okey.Game
                 Row(x2 + 5.5f, x2 + 15.5f, -8, cz + 9, 9, false);
                 Row(home + 15.4f, RichCity.RichX - 9 + k, so + 5.5f, so + 15.5f, 3, true);
                 Row(RichCity.RichX + 49.5f + k, x2 - 15.5f, so + 5.5f, so + 15.5f, 2, true);
-                Row(home + 3.5f, x2 + 15.5f, so - 15.4f, so - 6.4f, 11, true);
+                Row(home + 3.5f, RichCity.GalleryFrom + k, so - 15.4f, so - 6.4f, 9, true);
+                Row(RichCity.GalleryTo + k, x2 + 15.5f, so - 15.4f, so - 6.4f, 2, true);
+                // Altın Galeri: taş avlu, siyah salon, altın saçak.
+                Fill(RichCity.GalleryFrom + k, RichCity.GalleryTo + k, so - 24.4f, so - 6.4f, 0x8d8a84);
+                Fill(RichCity.GalleryFrom + k + .6f, RichCity.GalleryTo + k - .6f, so - 23.8f, so - 11.1f, 0xc8963e);
+                Fill(RichCity.GalleryFrom + k + 1.4f, RichCity.GalleryTo + k - 1.4f, so - 23.0f, so - 11.9f, 0x1c2026);
                 // Sanayi: beton avlu, üç gözün sac damı. Benzinlik: sundurma, market ve pompalar. Karşıda hastane.
                 Fill(x2 - 23.5f, x2 - 5.5f, RichCity.WorksFrom, RichCity.WorksTo, 0x8d8a84);
                 for (int j = 0; j < 3; j++) Fill(x2 - 23.5f, x2 - 15.1f, RichCity.WorksFrom + .3f + j * 9.2f, RichCity.WorksFrom + 9.1f + j * 9.2f, j == 1 ? 0x6a4a9a : j == 0 ? 0x5a5e64 : 0x2a4a72);
@@ -200,14 +205,14 @@ namespace Okey.Game
         }
     }
 
-    /// <summary>Motorun küçük fotoğrafı: ayrı bir stüdyoda bir kez çekilir.</summary>
+    /// <summary>Aracın küçük fotoğrafı: ayrı bir stüdyoda bir kez çekilir.</summary>
     internal static class MotorArt
     {
         const int Layer = 31;
         static readonly Texture2D[] shots = new Texture2D[CareerState.RideModels.Length], own = new Texture2D[CareerState.RideModels.Length];
         static readonly RideLook[] looks = new RideLook[CareerState.RideModels.Length];
 
-        /// <summary>Oyuncunun kendi motoru: boyası ve plakası değiştikçe yeniden çekilir.</summary>
+        /// <summary>Oyuncunun kendi aracı: boyası ve plakası değiştikçe yeniden çekilir.</summary>
         internal static Texture2D Of(RideData ride)
         {
             var look = new RideLook(ride);
@@ -226,7 +231,8 @@ namespace Okey.Game
             const int W = 420, H = 280;
             var root = new GameObject("Motor stüdyosu").transform;
             root.position = new Vector3(400, -330, 60);
-            var m = new Motor(root, model, look: look);
+            var m = Vehicle.Make(root, model, look);
+            m.Down(true);
             foreach (var t in root.GetComponentsInChildren<Transform>(true)) t.gameObject.Layer(Layer);
             void Sun(float x, float y, float power, Color c)
             {
@@ -251,8 +257,9 @@ namespace Okey.Game
             cam.farClipPlane = 20;
             cam.allowHDR = false;
             cam.aspect = (float)W / H;
-            cam.transform.localPosition = new Vector3(4.3f, 1.55f, 1.9f);
-            cam.transform.LookAt(root.position + new Vector3(0, .60f, 0));
+            // Araba iki buçuk kat uzundur: kamera burundan bakar, geriden çeker.
+            cam.transform.localPosition = m.Car ? new Vector3(8.2f, 2.7f, 7.4f) : new Vector3(4.3f, 1.55f, 1.9f);
+            cam.transform.LookAt(root.position + new Vector3(0, m.Car ? .56f : .60f, 0));
             var target = RenderTexture.GetTemporary(W * 2, H * 2, 24, RenderTextureFormat.ARGB32);
             cam.targetTexture = target;
             var ambient = RenderSettings.ambientLight;

@@ -35,6 +35,7 @@ namespace Okey.Game
         internal float Bend;             // işe eğilme, derece
         internal float Mood;             // -1 üzgün, 1 neşeli
         internal Vector3? Pegs;          // motorda ayak basamağı (kökün yerelinde, x yana açıklık): dizler depoyu sarar
+        internal (Vector3 left, Vector3 right)? Steps;   // pedal ya da tahta: iki ayağın kendi yeri (kökün yerelinde)
         internal Vector3? RightGoal, LeftGoal; // elin özel yeri (kökün yerelinde): askılı tepsi, çay uzatma
         Vector3 rightHeld, leftHeld;
         float rightHold, leftHold;
@@ -285,6 +286,11 @@ namespace Okey.Game
             var foot = new Vector3(x, ankle + (lift + Mathf.Max(0, Mathf.Sin(pitch * Mathf.Deg2Rad)) * .12f * size) * walk, z * walk + (1 - walk) * leg.Side * .03f);
             var rest = new Vector3(leg.Side * .13f, ankle, footOut);
             var target = Vector3.Lerp(foot, rest, s);
+            if (Steps is { } steps)
+            {
+                leg.Reach((leg.Side < 0 ? steps.left : steps.right) + Vector3.up * ankle, new Vector3(leg.Side * .10f, .12f, 1), Quaternion.Euler(6, leg.Side * 5, 0));
+                return;
+            }
             if (Pegs is { } peg)
             {
                 leg.Reach(new Vector3(leg.Side * peg.x, peg.y + ankle, peg.z), new Vector3(leg.Side * .42f, .25f, 1), Quaternion.Euler(8, leg.Side * 9, 0));
