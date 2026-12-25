@@ -301,7 +301,6 @@ namespace Okey.Game
             Car(s, new(-9.0f, 0, -63), 90, 0xc9b48a, 1, r);
             Car(s, new(-14.0f, 0, -8), -90, 0x4a6a4a, 0, r);
             Car(s, new(-14.0f, 0, -22), -90, 0xd9b23a, 3, r);
-            Car(s, new(-14.0f, 0, -77), -90, 0x777777, 2, r);
             Container(s, new(-14.3f, 0, -33.2f), 90, r);
             Litter(s, new(-7.05f, 0, -32), new(1.5f, 98), 70, r, Walk);
             Litter(s, new(-16, 0, -30), new(1.5f, 96), 70, r, Walk);

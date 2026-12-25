@@ -64,13 +64,16 @@ namespace Okey.Game
     internal struct TownPose
     {
         internal const int Size = 16;
-        internal const byte Sitting = 1, Lying = 2, Talking = 4, Table = 8, Phone = 16, Riding = 32;
-        public byte Member, Place, Flat, Flags;   // Flat: evin içindeyse sahibinin sırası + 1
-        public byte Mount;                        // sürdüğü aracın modeli; Flat ile aynı baytta gider
+        internal const byte Sitting = 1, Lying = 2, Talking = 4, Table = 8, Phone = 16, Riding = 32, Lift = 64;
+        public byte Member, Place, Flat, Flags;   // Flat: evin içindeyse sahibinin sırası + 1; yolcuda sürenin sırası + 1
+        public byte Mount;                        // sürdüğü aracın modeli, yolcuda koltuğu; Flat ile aynı baytta gider
         public Vector3 At;                        // ayağın yeri, ev kökünün uzayında
         public float Yaw, Pitch;
 
         internal bool Has(byte flag) => (Flags & flag) != 0;
+        /// <summary>Yolcuysa sürenin sırası; değilse −1.</summary>
+        internal int Driver => Has(Lift) ? Flat - 1 : -1;
+        int House => Has(Lift) ? 0 : Flat;
         internal int Ride => Has(Riding) ? Mathf.Min(Mount, CareerState.RideModels.Length - 1) : -1;
 
         static void Put(byte[] b, int i, float metres)
@@ -106,6 +109,6 @@ namespace Okey.Game
         };
 
         /// <summary>İkisi birbirini görebilir mi: aynı semtte ya da birbirine bağlı sokaklarda, evdelerse aynı evde.</summary>
-        internal bool With(TownPose o) => Flat == o.Flat && (Place == o.Place || RichCity.Joined((CareerPlace)Place) && RichCity.Joined((CareerPlace)o.Place));
+        internal bool With(TownPose o) => House == o.House && (Place == o.Place || RichCity.Joined((CareerPlace)Place) && RichCity.Joined((CareerPlace)o.Place));
     }
 }

@@ -230,7 +230,7 @@ namespace Okey.Game
 
         internal void Mount(RideData d)
         {
-            if (on != null || runner.Busy || runner.Table >= 0 || HouseInteraction.Instance && HouseInteraction.Instance.Busy) return;
+            if (on != null || TownLift.On || runner.Busy || runner.Table >= 0 || HouseInteraction.Instance && HouseInteraction.Instance.Busy) return;
             var b = bikes.Find(x => x.D == d);
             (on, bike) = (d, b.M);
             bike.Solid = false;
@@ -353,6 +353,20 @@ namespace Okey.Game
 
         internal readonly Queue<Vector2> Auto = new();   // geliştirici sınaması: bu noktalardan (x, z) kendi gider
         internal bool Hold;                              // sınama: el freni çekili
+        internal bool Locked;                            // yarışın çizgisinde: gaz döner, araç kıpırdamaz
+        internal Vector3 At => bike.Root.localPosition + StreetBuilder.Offset;
+        /// <summary>Aracı verilen yere koyar (ev kökünün yerelinde); yarış çizgisine dizilirken.</summary>
+        internal void Put(Vector3 at, float turn)
+        {
+            if (on == null) return;
+            body.enabled = false;
+            bike.Root.localPosition = at - StreetBuilder.Offset;
+            body.enabled = true;
+            (yaw, v, fall, handle) = (turn, 0, 0, 0);
+            bike.Root.rotation = Quaternion.Euler(0, yaw, 0);
+            HouseMode.Walker.transform.SetPositionAndRotation(bike.Root.position, Quaternion.Euler(0, yaw, 0));
+            safe = bike.Root.localPosition;
+        }
         internal int Crashes { get; private set; }
 
         // Yakıt uyarısı: azalınca bir kez, bitince bir kez.
@@ -365,7 +379,7 @@ namespace Okey.Game
         }
 
         /// <summary>Durulan yerdeki iş: pompada depo, sanayide atölye.</summary>
-        (string prompt, System.Action go)? Service() => (CityStation.Current ? CityStation.Current.Serve(on) : null) ?? (CityWorks.Current ? CityWorks.Current.Serve(on) : null);
+        (string prompt, System.Action go)? Service() => (CityStation.Current ? CityStation.Current.Serve(on) : null) ?? (CityWorks.Current ? CityWorks.Current.Serve(on) : null) ?? (CityRace.Current ? CityRace.Current.Serve(on) : null);
 
         float neonAt;
         void Update()
@@ -397,10 +411,10 @@ namespace Okey.Game
                 }
                 hand |= Hold;
                 if (Auto.Count > 0) Steer(ref gas, ref turn);
-                if (pumping) { gas = turn = v = 0; hand = true; }
+                if (pumping || Locked) { turn = v = 0; hand = true; if (pumping) gas = 0; }
                 Move(dt, gas, turn, hand);
                 bool still = Mathf.Abs(v) < 1;
-                HouseHud.SetPrompt(service == null && Time.time < noteUntil ? (bike.Spec.Kind == RideKind.Bicycle ? "[W] Pedal" : "[W] Gaz") + "   ·   [S] Fren   ·   [Boşluk] El freni   ·   [V] Kamera   ·   [F] Korna   ·   [E] İn" : still ? (service is { } offer ? $"[R] {offer.prompt}   ·   " : "") + "[E] İn" : "");
+                HouseHud.SetPrompt(service == null && Time.time < noteUntil ? "[Boşluk] El freni   ·   [V] Kamera   ·   [F] Korna" + (bike.Spec.Kind == RideKind.Bicycle ? "" : "   ·   [Q] Radyo") + "   ·   [E] İn" : still ? (service is { } offer ? $"[R] {offer.prompt}   ·   " : "") + "[E] İn" : "");
                 int thirst = CareerState.Dry(on) ? 2 : CareerState.Fuel(on) <= CareerState.LowFuel ? 1 : 0;
                 if (thirst > fuelTold) { fuelTold = thirst; Thirsty(); }
                 else fuelTold = thirst;

@@ -106,6 +106,7 @@ namespace Okey.Game
             if (part is 0 or 5) yield return Night(host, friend);
             if (part == 6) yield return Abroad(host, friend);
             if (part == 7) yield return Bikes(host, friend);
+            if (part == 8) yield return Lift(host, friend);
 
             yield return Meet("bitti");
             if (host)
@@ -200,6 +201,67 @@ namespace Okey.Game
             Check(other?.Shown == true, "sınırın iki yanından görünüyorlar");
             if (!host) Check(!other.Rides, "inince motor görüntüsü kalktı");
             yield return Meet("motor_bitti");
+        }
+
+        // ---------- Arkadaşın aracında yolculuk ----------
+
+        // Kurucu önce motorla, sonra arabayla durur; arkadaşı biner, birlikte giderler, durunca iner.
+        static IEnumerator Lift(bool host, int friend)
+        {
+            var road = new Vector3(-13.9f, Apartman.StreetY, 0);
+            var rides = CityRides.Current;
+            foreach (int model in new[] { 1, 7 })
+            {
+                bool car = CareerState.RideModels[model].Car;
+                Stand(road + new Vector3(host ? -2 : 2.2f, 1.76f, -96), road + new Vector3(0, 1, -97));
+                if (host)
+                {
+                    S.Data.money = 900000;
+                    Check(S.BuyRide(model, road.x, -96, 180, out string no), "araç alındı " + no);
+                    rides.Refresh();
+                    rides.Mount(S.RideOf(model));
+                }
+                yield return Meet("binis" + model);
+                if (host)
+                {
+                    yield return Until(() => Town.Aboard == 1, "arkadaş araca bindi", 15);
+                    yield return new WaitForSecondsRealtime(1.2f);
+                    rides.Turn(150, 4);
+                    yield return Shot($"80_yolculu_{model}");
+                    rides.Turn(0, 0);
+                    yield return Meet("yola" + model);
+                    rides.Auto.Enqueue(new Vector2(road.x, -132));
+                    for (float until = Time.time + 14; rides.Auto.Count > 0 && Time.time < until;) yield return null;
+                    rides.Hold = true;
+                    yield return new WaitForSecondsRealtime(2.5f);
+                    yield return Meet("durdu" + model);
+                    yield return Until(() => Town.Aboard == 0, "arkadaş indi", 10);
+                    rides.Hold = false;
+                    rides.Dismount();
+                }
+                else
+                {
+                    yield return Until(() => Town.Person(friend)?.Machine != null, "arkadaşın aracı görünüyor");
+                    yield return new WaitForSecondsRealtime(1);
+                    Town.Meet(friend);
+                    Check(TownLift.On && TownLift.Current.Machine?.Model == model, "arkadaşın aracına binildi");
+                    if (!TownLift.On) Mark("binemedi");
+                    yield return new WaitForSecondsRealtime(1);
+                    yield return Shot($"81_yolcu_{model}");
+                    yield return Meet("yola" + model);
+                    var from = HouseMode.Walker.transform.position;
+                    yield return new WaitForSecondsRealtime(2.2f);
+                    yield return Shot($"82_giderken_{model}");
+                    Check((HouseMode.Walker.transform.position - from).magnitude > 6, "yolcu araçla gidiyor");
+                    Check(Town.WhereIs(friend).Length > 0 && Town.Self.Driver == friend, "yolcu olduğu bildiriliyor");
+                    yield return Meet("durdu" + model);
+                    if (TownLift.On) TownLift.Current.Leave();
+                    yield return new WaitForSecondsRealtime(.6f);
+                    Check(!TownLift.On && HouseMode.Walker.enabled, "araçtan inildi");
+                    yield return Shot($"83_inince_{model}");
+                }
+                yield return Meet("bitti" + model);
+            }
         }
 
         // ---------- Sokakta buluşma, defter, havale ----------

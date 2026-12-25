@@ -24,7 +24,7 @@ namespace Okey.Game
         }
 
         // Kapalı bir yol, mahallenin uzayında: köşeleri verilir, köşeler yayla yuvarlanır.
-        sealed class Ring
+        internal sealed class Ring
         {
             readonly List<Vector3> path = new();
             readonly List<float> along = new();
@@ -77,9 +77,14 @@ namespace Okey.Game
         internal IEnumerable<Vector3> Spots { get { foreach (var c in cars) yield return c.T.localPosition; } }
         internal float Slowest { get { float s = 99; foreach (var c in cars) s = Mathf.Min(s, c.V); return s; } }
 
+        internal static CityTraffic Current { get; private set; }
+        /// <summary>Yarışta yol trafiğe kapanır; açılınca arabalar oyuncunun görmediği yerde döner.</summary>
+        internal bool Open = true;
+        void OnDestroy() { if (Current == this) Current = null; }
+
         internal static CityTraffic Begin(Transform root)
         {
-            var t = Shapes.Root(root, "Trafik").gameObject.AddComponent<CityTraffic>();
+            var t = Current = Shapes.Root(root, "Trafik").gameObject.AddComponent<CityTraffic>();
             float X(float x) => x - StreetBuilder.Offset.x;
             float home = X(RichCity.Home), west = X(RichCity.West) + 1.75f, east = X(RichCity.East), north = RichCity.North - 1.4f, south = RichCity.South, coast = RichCity.Coast;
             // Sağ şerit: park etmiş arabanın olduğu yerde yolun ortasına kayılır, karşıdan gelen motora yer kalır.
@@ -136,6 +141,16 @@ namespace Okey.Game
             Place(cars[^1]);
         }
 
+        bool Seen(Car c, Vector3 me)
+        {
+            bool on = c.T.gameObject.activeSelf;
+            if (Open == on) return on;
+            if (Open && (c.T.localPosition - me).sqrMagnitude < 60 * 60) return false;
+            c.T.gameObject.SetActive(Open);
+            if (Open) { c.V = 0; c.Hum.Play(); }
+            return Open;
+        }
+
         void Place(Car c)
         {
             c.T.localPosition = c.R.Sample(c.S, out _, out _);
@@ -186,13 +201,14 @@ namespace Okey.Game
             if (CityRides.Current) foreach (var (d, at) in CityRides.Current.Parked) stops.Add((at, CareerState.RideModels[d.model].Car ? 1.8f : Slim));
             foreach (var c in cars)
             {
+                if (!Seen(c, me)) continue;
                 float want = Fast;
                 c.R.Sample(c.S + 3, out _, out c.Turning);
                 for (float d = 0; d < 9; d += 3) { c.R.Sample(c.S + 2 + d, out _, out bool bend); if (bend) want = Mathf.Min(want, Bend + d * .3f); }
                 // Öndeki araba.
                 foreach (var o in cars)
                 {
-                    if (o == c) continue;
+                    if (o == c || !o.T.gameObject.activeSelf) continue;
                     if (o.R != c.R) { want = Mathf.Min(want, Beside(c, o)); continue; }
                     float gap = Mathf.Repeat(o.S - c.S, c.R.Length) - (o.Length + c.Length) / 2 - 1.6f;
                     if (gap < 40) want = Mathf.Min(want, gap <= 0 ? 0 : Mathf.Sqrt(2 * 3.2f * gap));

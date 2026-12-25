@@ -36,7 +36,7 @@ namespace Okey.Game
         internal TownFolk[] Folk { get; private set; } = new TownFolk[0];
         internal bool Lost => lostAt >= 0;
         CareerState S => CareerMode.State;
-        CareerRunner Runner => HouseMode.Root ? HouseMode.Root.GetComponent<CareerRunner>() : null;
+        internal CareerRunner Runner => HouseMode.Root ? HouseMode.Root.GetComponent<CareerRunner>() : null;
         Interface Ui => app.ui;
 
         internal string NameOf(int m) => (uint)m < (uint)Folk.Length ? Folk[m].name : "";
@@ -397,11 +397,16 @@ namespace Okey.Game
                 mount = (byte)ride.model;
                 facing = Quaternion.Euler(0, CityRides.Current.Heading, 0);
             }
+            if (TownLift.On)
+            {
+                flags |= TownPose.Lift;
+                mount = (byte)TownLift.Current.Seat;
+            }
             if (app.Voice.Sending) flags |= TownPose.Talking;
             if (Runner && Runner.Phone && Runner.Phone.IsOpen) flags |= TownPose.Phone;
             self = new TownPose
             {
-                Member = (byte)Me, Place = (byte)S.Data.place, Flat = (byte)(FlatNow + 1), Flags = flags, Mount = mount, At = at,
+                Member = (byte)Me, Place = (byte)S.Data.place, Flat = (byte)(TownLift.On ? TownLift.Current.Driver + 1 : FlatNow + 1), Flags = flags, Mount = mount, At = at,
                 Yaw = facing.eulerAngles.y, Pitch = table ? 0 : Mathf.Clamp(Mathf.DeltaAngle(0, facing.eulerAngles.x), -50, 50)
             };
             mine[0] = (byte)TownTag.Pose;
@@ -427,6 +432,14 @@ namespace Okey.Game
             if (!crowd) return;
             if (!crowd.gameObject.activeSelf) crowd.gameObject.SetActive(true); // semt değişince evin parçalarıyla gizlenmiş olabilir
             foreach (var (m, a) in people)
+            {
+                if (a.Pose.Driver >= 0) continue;
+                Walk(m, a);
+            }
+            // Yolcu, sürenden sonra yerleşir.
+            foreach (var (m, a) in people) if (a.Pose.Driver >= 0) Walk(m, a);
+
+            void Walk(int m, TownAvatar a)
             {
                 bool seen = Here(m) && a.Pose.With(self) && (!CareerMode.AtTable || CareerMode.Waiting);
                 if (seen) a.Dress(Folk[m].avatar, Folk[m].look);
@@ -461,6 +474,17 @@ namespace Okey.Game
         /// <summary>Arkadaşın dünya uzayındaki yeri (görünmese de sesi oradan gelir).</summary>
         internal Vector3 Spot(int m) => HouseMode.Root && people.TryGetValue(m, out var a) ? HouseMode.Root.TransformPoint(a.Pose.At + Vector3.up * 1.6f) : Vector3.zero;
 
+        /// <summary>Koltukta başka yolcu var mı? before verilirse yalnız sırası ondan küçük olanlara bakılır.</summary>
+        internal bool Taken(int driver, int seat, int before = int.MaxValue)
+        {
+            foreach (var (m, a) in people) if (m < before && Here(m) && a.Pose.Driver == driver && a.Pose.Mount == seat) return true;
+            return false;
+        }
+        /// <summary>Bizim araçta oturan arkadaşlar.</summary>
+        internal int Aboard { get { int n = 0; foreach (var (m, a) in people) if (Here(m) && a.Pose.Driver == Me) n++; return n; } }
+        /// <summary>Üyenin sürdüğü araç; kendimiz sürüyorsak bizimki.</summary>
+        internal Vehicle Drives(int m) => m == Me ? CityRides.Riding != null ? CityRides.Current.Machine : null : Person(m)?.Machine;
+
         internal TownAvatar Person(int m) => people.TryGetValue(m, out var a) ? a : null;
         internal IEnumerable<(int member, TownAvatar body)> Seen { get { foreach (var (m, a) in people) if (a.Shown) yield return (m, a); } }
 
@@ -469,12 +493,23 @@ namespace Okey.Game
             if (Folk[m].asleep) return "Uyuyor";
             if (!people.TryGetValue(m, out var a)) return "Geliyor…";
             var p = a.Pose;
+            if (p.Driver >= 0) return p.Driver == Me ? "Aracında" : $"{NameOf(p.Driver)} ile yolda";
             string place = p.Flat > 0 ? p.Flat - 1 == m ? "Evinde" : p.Flat - 1 == Me ? "Senin evinde" : NameOf(p.Flat - 1) + " kişisinin evinde"
                 : p.Place == (int)CareerPlace.Home ? "Sokakta" : CareerState.PlaceNames[Mathf.Clamp(p.Place, 0, CareerState.PlaceNames.Length - 1)];
             return p.Has(TownPose.Table) ? place + ", masada" : place;
         }
 
         /// <summary>Arkadaşa bakıp E'ye basıldı.</summary>
-        internal void Meet(int m) { if (Runner && !Runner.Busy) Ui.TownFriend(m); }
+        internal void Meet(int m)
+        {
+            if (!Runner || Runner.Busy) return;
+            // Araçtaki arkadaşa basınca yanına binilir; olmazsa kartı açılır.
+            if (Person(m)?.Machine != null)
+            {
+                if (TownLift.Can(m, out string why)) { TownLift.Board(m); return; }
+                if (why != null && Person(m).Speed > 1.4f) { Ui.Toast(why); return; }
+            }
+            Ui.TownFriend(m);
+        }
     }
 }

@@ -146,7 +146,7 @@ namespace Okey.Game
             {
                 case Mode.Post:
                     Stand();
-                    if (riding != null && Time.time > calm && !runner.Busy) Watch(me);
+                    if (riding != null && Time.time > calm && !runner.Busy && !CityRace.On) Watch(me);
                     break;
                 case Mode.Chase: Chase(me, riding, dt); break;
                 case Mode.Return:

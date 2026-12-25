@@ -275,6 +275,31 @@ namespace Okey.Game
                 SavedTime = savedTimes.TryGetValue("__builtin__", out float bt) ? bt : 0f
             });
 
+            var found = Songs();
+            for (int i = 0; i < found.Count; i++)
+            {
+                channels.Add(new Channel
+                {
+                    Name = found[i].name,
+                    Path = found[i].path,
+                    Type = found[i].type,
+                    Freq = 91.8f + i * 2.8f,
+                    SavedTime = savedTimes.TryGetValue(found[i].path, out float st) ? st : 0f
+                });
+            }
+
+            if (wasBuiltIn) channelIndex = 0;
+            else if (!string.IsNullOrEmpty(activePath))
+                channelIndex = channels.FindIndex(c => string.Equals(c.Path, activePath, StringComparison.OrdinalIgnoreCase));
+            else if (channelIndex >= channels.Count)
+                channelIndex = -1;
+
+            Debug.Log($"OKEY radio channels={channels.Count} ({string.Join(", ", channels.Select(c => c.Name))})");
+        }
+
+        /// <summary>Oyuncunun klasöründeki şarkılar, ada göre sıralı.</summary>
+        internal static List<(string name, string path, AudioType type)> Songs()
+        {
             var dirs = new List<string> { EnsureMusicFolder() };
             string streamingRadio = Path.Combine(Application.streamingAssetsPath, "Radio");
             if (Directory.Exists(streamingRadio)) dirs.Add(streamingRadio);
@@ -304,25 +329,7 @@ namespace Okey.Game
             }
 
             found.Sort((a, b) => string.Compare(a.name, b.name, StringComparison.CurrentCultureIgnoreCase));
-            for (int i = 0; i < found.Count; i++)
-            {
-                channels.Add(new Channel
-                {
-                    Name = found[i].name,
-                    Path = found[i].path,
-                    Type = found[i].type,
-                    Freq = 91.8f + i * 2.8f,
-                    SavedTime = savedTimes.TryGetValue(found[i].path, out float st) ? st : 0f
-                });
-            }
-
-            if (wasBuiltIn) channelIndex = 0;
-            else if (!string.IsNullOrEmpty(activePath))
-                channelIndex = channels.FindIndex(c => string.Equals(c.Path, activePath, StringComparison.OrdinalIgnoreCase));
-            else if (channelIndex >= channels.Count)
-                channelIndex = -1;
-
-            Debug.Log($"OKEY radio channels={channels.Count} ({string.Join(", ", channels.Select(c => c.Name))})");
+            return found;
         }
 
         static string FormatChannelName(string raw)

@@ -210,6 +210,11 @@ namespace Okey.Game
         }
 
         /// <summary>Polis sireni: iki sesin arasında kayan tiz ses.</summary>
+        /// <summary>İstasyon ararken duyulan cızırtı.</summary>
+        internal static AudioClip Static => Make("Cızırtı", 1.2f, (t, i) => ((float)dice.NextDouble() * 2 - 1) * (.35f + .3f * Mathf.Sin(2 * Mathf.PI * 3.1f * t)) + .12f * Mathf.Sin(2 * Mathf.PI * (700 + 420 * Mathf.Sin(2 * Mathf.PI * 1.7f * t)) * t));
+        /// <summary>Yarışın geri sayımı ve kalkışı.</summary>
+        internal static AudioClip Ready => Make("Geri sayım", .22f, (t, i) => Mathf.Sin(2 * Mathf.PI * 620 * t) * .5f * Mathf.Clamp01(Mathf.Min(t, .22f - t) * 90));
+        internal static AudioClip Go => Make("Kalkış", .7f, (t, i) => (Mathf.Sin(2 * Mathf.PI * 1240 * t) + .4f * Mathf.Sin(2 * Mathf.PI * 1860 * t)) * .4f * Mathf.Clamp01(t * 90) * Mathf.Exp(-3.2f * t));
         internal static AudioClip Siren => Make("Siren", 2, (t, i) =>
         {
             // Frekans düzgün iner çıkar; faz toplanır ki döngüde çıt sesi olmasın.

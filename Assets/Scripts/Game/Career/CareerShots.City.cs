@@ -136,6 +136,7 @@ namespace Okey.Game
             if (Pick(12)) yield return CityCars();
             if (Pick(13)) yield return CityWork();
             if (Pick(14)) yield return RealEstate();
+            if (Pick(15)) yield return Racing();
             if (picks != null && Pick(6)) yield return CityCost();
             Application.targetFrameRate = -1;
         }

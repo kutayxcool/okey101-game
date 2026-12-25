@@ -203,6 +203,7 @@ namespace Okey.Game
         internal void Enter(CareerPlace place, bool wake = false)
         {
             CityRides.Current?.Drop();
+            if (TownLift.On) TownLift.Current.Leave();
             var scene = Construct(place);
             bool near = RichCity.Joined(place);
             if (Current != place)

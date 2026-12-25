@@ -63,6 +63,8 @@ namespace Okey.Core.Career
         public PoliceData police;                          // trafik cezaları ve kaçışlar
         public JobsData jobs;                              // paket servis, taksicilik ve balıkçılık
         public EstateData estate;                          // evler ve satılık işyerleri
+        public RaceData race;                              // sokak yarışları
+        public int stones;                                 // bulunan kayıp okey taşları, bit bit
         public TitleData city;                             // şehir şampiyonası
         public RivalData rival;                            // mahalledeki rakip patron
         public TvData tv;                                  // televizyon: son kanal ve bilgi yarışması

@@ -27,7 +27,7 @@ namespace Okey.Game
         {
             if (body != null && newStyle == style && newLook == look) return;
             if (body != null && newStyle == style) { body.Dress(newLook); look = newLook; Lit(); return; }
-            if (body != null) Ride(-1);
+            if (body != null) { Aboard(null); Ride(-1); }
             body?.Free();
             (style, look) = (newStyle, newLook);
             body = Folk.Create(home, style, look, 17 + member * 31);
@@ -40,7 +40,7 @@ namespace Okey.Game
             hit.height = 1.9f;
             hit.radius = .34f;
             var act = body.Frame.gameObject.AddComponent<HouseInteractable>();
-            act.DynamicPrompt = () => TownLife.On ? TownLife.Current.NameOf(member) : "";
+            act.DynamicPrompt = () => !TownLife.On ? "" : bike != null && TownLift.Can(member, out _) ? $"{TownLife.Current.NameOf(member)} ile git" : TownLife.Current.NameOf(member);
             act.Use = () => { if (TownLife.On) TownLife.Current.Meet(member); };
             Lit();
             placed = false;
@@ -62,6 +62,20 @@ namespace Okey.Game
         readonly RiderHelmet helmet = new();
         float lean;
         internal bool Rides => bike != null;
+        internal Vehicle Machine => bike;
+        Vehicle lift;           // yolcusu olduğu araç
+
+        // Yolcu: motorda sürenin arkasında oturur, arabada koyu camın ardında görünmez.
+        void Aboard(Vehicle v)
+        {
+            if (lift == v) return;
+            if (lift != null) { helmet.Wear(body, false, 0, 0); body.Pegs = body.LeftGoal = body.RightGoal = null; body.Bend = 0; Seen(true); Lit(); }
+            lift = v;
+            if (v == null) return;
+            Seen(!v.Car);
+            TownLift.Dress(helmet, body, true, v);
+            placed = false;
+        }
 
         void Ride(int model)
         {
@@ -127,10 +141,23 @@ namespace Okey.Game
         {
             if (body == null) return;
             // Tam üstümüzde duran arkadaşın içi görünmesin.
-            if (visible && HouseMode.Eye && (HouseMode.Eye.transform.position - home.TransformPoint(now.At + Vector3.up * 1.6f)).sqrMagnitude < .16f) visible = false;
+            if (visible && !now.Has(TownPose.Riding) && now.Driver < 0 && HouseMode.Eye && (HouseMode.Eye.transform.position - home.TransformPoint(now.At + Vector3.up * 1.6f)).sqrMagnitude < .16f) visible = false;
             Ride(visible ? now.Ride : -1);
+            var carried = visible && now.Driver >= 0 && TownLife.On ? TownLife.Current.Drives(now.Driver) : null;
+            Aboard(carried);
             if (body.Frame.gameObject.activeSelf != visible) { body.Frame.gameObject.SetActive(visible); placed = false; }
             if (!visible || dt <= 0) return;
+            if (carried != null)
+            {
+                body.Sitting = true;
+                body.Look = null;
+                talk = Mathf.MoveTowards(talk, voice, dt * 6);
+                body.Talking = talk > .05f;
+                if (!carried.Car) TownLift.Hold(body, carried);
+                body.Frame.SetPositionAndRotation(carried.Lean.TransformPoint(TownLift.Place(carried, now.Mount)), carried.Lean.rotation);
+                body.Tick(dt, 0);
+                return;
+            }
             bool lying = now.Has(TownPose.Lying), sitting = now.Has(TownPose.Sitting) && !lying;
             if (!placed || (now.At - at).sqrMagnitude > (bike != null ? 144 : 9))
             {
@@ -170,6 +197,6 @@ namespace Okey.Game
             body.Tick(dt, lying || sitting ? 0 : speed);
         }
 
-        internal void Free() { if (body != null) Ride(-1); body?.Free(); body = null; }
+        internal void Free() { if (body != null) { Aboard(null); Ride(-1); } body?.Free(); body = null; }
     }
 }

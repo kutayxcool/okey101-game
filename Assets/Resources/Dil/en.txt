@@ -7860,3 +7860,82 @@ Piyanoda Für Elise'yi çal	Play Für Elise on the piano
 Piyanoda Türk Marşı'nı çal	Play the Turkish March on the piano
 Çalmayı bırak	Stop playing
 bedava	free
+Bu kafayla çizgiye çıkılmaz. Ayıl da gel.	You can't line up in this state. Sober up first.
+Bugün zili sen çaldın.	Today you rang the bell.
+Bugünlük bu kadar. Yarın yine gel.	That's it for today. Come back tomorrow.
+Bütün gün paket taşır, sokakları ezbere bilir.	Carries parcels all day, knows the streets by heart.
+Demek böyle bir şeymiş. Kupa senin.	So that's what it feels like. The cup is yours.
+Depo boş, bu yakıtla ilk köşeyi dönemezsin.	The tank is empty, you won't make the first corner.
+Durakta inecek var, o da benmişim.	Someone's getting off at this stop, and it's me.
+Dış halka	Outer ring
+Gece Kuşu Selda	Night Owl Selda
+Gördün mü? Usta duymasın!	See that? Don't tell the boss!
+Helal abi, tozunu yuttum.	Well done, I ate your dust.
+Işığım gözünü mü aldı?	Did my lights blind you?
+Kaptan Rasim	Captain Rasim
+Kaybetmeyi hatırlamıyorum.	I don't remember how to lose.
+Kayıp taşlar	Lost tiles
+Kurye Aslı	Courier Aslı
+Neonları yanınca sokak susar.	When the neons light up, the street goes quiet.
+Otuz yıl dolmuş sürdü. Virajda gaz kesmez.	Drove a minibus for thirty years. Never lifts in a bend.
+Paketleri bıraktım, gerisi kolay.	I dropped off the parcels, the rest is easy.
+Siparişin teslim edildi.	Your order has been delivered.
+Son durak, inelim.	Last stop, everybody off.
+Tutunun, kalkıyoruz.	Hold on, we're leaving.
+Veysel Usta'nın çırağı. Frene erken basar.	Veysel's apprentice. Brakes too early.
+Yarış	Race
+Yarışa kendi aracınla gir: üstüne bin, çizgiye yanaş.	Race your own vehicle: get on it and pull up to the line.
+{0} önce {1} yenilsin diyor.	{0} says beat {1} first.
+Çırak Emre	Apprentice Emre
+Üç yıldır yenilmedi. Kupaları arabaya sığmıyor.	Unbeaten for three years. The cups don't fit in the car.
+İç halka	Inner ring
+Şampiyon Tuna	Champion Tuna
+Bayrakçı Sami	Flagman Sami
+Bayrakçı Sami'yle konuş	Talk to Flagman Sami
+Köşe	Corner
+Yarış sürüyor	The race is on
+Yarışı bıraktın, bahis yandı.	You quit the race, the bet is lost.
+Yarışı kazandın: {0}.	You won the race: {0}.
+{0} ilk kez yenildi: +{1} ün.	{0} beaten for the first time: +{1} fame.
+{0} önce geçti, bahis gitti.	{0} finished first, the bet is gone.
+Önce elindeki işi bitir, sonra yarışırsın.	Finish the job in hand first, then race.
+1. sıra	1st place
+2. sıra	2nd place
+Başla!	Go!
+Bir tur, önce geçen {0} alır. Yol kapalı, polis karışmaz.	One lap, first across takes {0}. The road is closed, the police stay out of it.
+Bu pistte en iyi derecen {0}	Your best time on this track is {0}
+Bu pistte henüz derecen yok	You have no time on this track yet
+Daha yarışmadınız	You haven't raced yet
+Kazandın!	You won!
+Pist	Track
+Pist rekorun!	Your track record!
+Piste dön	Back to the track
+RichCity Yarışı	RichCity Race
+{0} galibiyet  ·  {1} yenilgi	{0} wins  ·  {1} losses
+{0} gitti	{0} gone
+{0} m geride	{0} m behind
+{0} m önde	{0} m ahead
+{0}'dan başlar	From {0}
+Çizgiye çık	Line up
+Önce {0} yenilecek	Beat {0} first
+Boğaz FM	Bosphorus FM
+Caz Durağı	Jazz Stop
+Düğün FM	Wedding FM
+Gece Yayını	Night Broadcast
+Plak Radyo	Vinyl Radio
+Kendi şarkıların: {0}	Your own songs: {0}
+Radyo kapalı. Kendi şarkıların için RadioMusic klasörüne dosya koy.	Radio off. Put files in the RadioMusic folder to hear your own songs.
+Radyo: {0}	Radio: {0}
+Araç dursun, öyle bin.	Get on once the vehicle stops.
+Araçta boş yer yok.	There's no free seat.
+Bu araca yolcu binmez.	This one doesn't take passengers.
+Koltuk doluymuş, indin.	The seat was taken, you got off.
+Yolculuk bitti.	The ride is over.
+[E] Araç durunca in   ·   [V] Kamera   ·   [Q] Radyo	[E] Get off when it stops   ·   [V] Camera   ·   [Q] Radio
+{0} sürüyor, arkana yaslan.	{0} is driving, sit back.
+İnmek için aracın durmasını bekle.	Wait for the vehicle to stop before getting off.
+Aracında	In your vehicle
+{0} ile yolda	On the road with {0}
+{0} ile git	Ride with {0}
+[W] Gaz   ·   [S] Fren   ·   [Boşluk] El freni   ·   [V] Kamera   ·   [F] Korna   ·   [Q] Radyo   ·   [E] İn	[W] Throttle   ·   [S] Brake   ·   [Space] Hand brake   ·   [V] Camera   ·   [F] Horn   ·   [Q] Radio   ·   [E] Get off
+Yarışı bıraktın	You quit the race

@@ -50,8 +50,10 @@ namespace Okey.Game
             Weld(s, 26);
             CityRides.Begin(root, runner);
             CityTraffic.Begin(root);
+            CityRadio.Begin(root);
             CityJobs.Begin(root, runner);
             CityPolice.Begin(root, runner);
+            CityRace.Begin(root, runner);
             CityWeather.Begin(root, runner);
             return root;
         }

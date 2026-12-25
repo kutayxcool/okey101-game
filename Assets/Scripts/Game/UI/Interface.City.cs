@@ -16,6 +16,7 @@ namespace Okey.Game
         {
             cityHud = CityHud.Create(this, careerRoot, careerRunner);
             JobCard = JobHud.Create(this, careerRoot);
+            RaceHud.Create(this, careerRoot);
         }
         internal JobHud JobCard { get; private set; }
 
@@ -353,7 +354,7 @@ namespace Okey.Game
             var here = Px(p.x, p.z);
             picture.sizeDelta = new Vector2(CityMap.Wide, CityMap.Tall) * zoom;
             picture.anchoredPosition = picture.sizeDelta / 2 - here;
-            if (CityMap.Track(p) && !CityJobs.Owns)
+            if (CityMap.Track(p) && !CityJobs.Owns && !CityRace.On)
             {
                 ui.Toast($"Geldin: {CityMap.GoalName}");
                 CityMap.Forget();
