@@ -98,8 +98,8 @@ namespace Okey.Game
 
         // ---------- Tezgâh ----------
 
-        /// <summary>Çay ocağı ya da bar: alınan hemen yenir, içilir; bira ve sigara çantaya girer.</summary>
-        internal void CounterPage(string title, string hello, int[] menu, System.Action back = null, string note = null)
+        /// <summary>Çay ocağı ya da bar: alınan hemen yenir, içilir; bira ve sigara çantaya girer. pack: market, hepsi çantaya konur.</summary>
+        internal void CounterPage(string title, string hello, int[] menu, System.Action back = null, string note = null, bool pack = false)
         {
             var s = CareerMode.State;
             var p = CareerPaper(660, 230 + menu.Length * 62, title, CloseCareerPage);
@@ -115,13 +115,13 @@ namespace Okey.Game
                 NoteLabel(p, Effect(d), -58, y - 14, 16, 290, NotebookMuted, 22, FontStyle.Normal, TextAnchor.MiddleLeft);
                 var b = Action(p, Cash(d.Price), y, () =>
                 {
-                    string said = s.BuyDish(pick);
+                    string said = s.BuyDish(pick, pack);
                     if (said == null) return;
-                    careerRunner.Needs.Sound(pick);
+                    if (!pack) careerRunner.Needs.Sound(pick);
                     careerRunner.MoneyChanged();
-                    CounterPage(title, hello, menu, back, said);
+                    CounterPage(title, hello, menu, back, said, pack);
                 }, x: 212, w: 130, bg: Pine, h: 40, fontSize: 18);
-                b.interactable = s.CanBuyDish(dish, out _);
+                b.interactable = s.CanBuyDish(dish, out _, pack);
                 NoteRule(p, y - 32, 540, "A8231B22");
                 y -= 62;
             }

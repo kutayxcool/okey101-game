@@ -70,6 +70,48 @@ namespace Okey.Game
             return (grit * .5f + .28f * Mathf.Sin(2 * Mathf.PI * (820 * t + .8f * Mathf.Sin(2 * Mathf.PI * 9 * t)))) * .7f;
         });
 
+        // Akaryakıt pompası: alçak motor uğultusu ve hortumda akan sıvı.
+        static float rush;
+        internal static AudioClip Pump => Make("Pompa", 1, (t, i) =>
+        {
+            rush = Mathf.Lerp(rush, (float)dice.NextDouble() * 2 - 1, .18f);
+            float hum = Mathf.Sin(2 * Mathf.PI * 100 * t) * .16f + Mathf.Sin(2 * Mathf.PI * 50 * t) * .20f + Mathf.Sin(2 * Mathf.PI * 300 * t) * .05f;
+            return hum + rush * .75f * (.8f + .2f * Mathf.Sin(2 * Mathf.PI * 7 * t));
+        });
+
+        /// <summary>Tabancanın yuvaya oturması, şalterin atması.</summary>
+        internal static AudioClip Clunk => Make("Tak", .28f, (t, i) =>
+        {
+            float a = Mathf.Exp(-60 * t), b = t > .07f ? Mathf.Exp(-45 * (t - .07f)) : 0;
+            return (Mathf.Sin(2 * Mathf.PI * 240 * t) * a + Mathf.Sin(2 * Mathf.PI * 1430 * t) * a * .4f + Mathf.Sin(2 * Mathf.PI * 170 * t) * b * .9f + ((float)dice.NextDouble() * 2 - 1) * (a + b) * .35f) * .8f;
+        });
+
+        static float mist;
+        /// <summary>Boya tabancası: açılıp kapanan tiz hava.</summary>
+        internal static AudioClip Spray => Make("Boya tabancası", 1.7f, (t, i) =>
+        {
+            float raw = (float)dice.NextDouble() * 2 - 1;
+            mist = Mathf.Lerp(mist, raw, .25f);
+            float gate = Mathf.Clamp01(Mathf.Min(t, 1.7f - t) * 14) * (t % .58f < .47f ? 1 : .12f);
+            return (raw - mist) * .52f * gate;
+        });
+
+        /// <summary>Neonun yanması: cızırtı ve tutunan vızıltı.</summary>
+        internal static AudioClip Zap => Make("Neon", 1.1f, (t, i) =>
+        {
+            float on = t < .08f || t is > .17f and < .24f || t > .36f ? 1 : 0, fade = Mathf.Clamp01((1.1f - t) * 3);
+            float buzz = Mathf.Sin(2 * Mathf.PI * 100 * t) > 0 ? 1 : -1;
+            return (buzz * .13f + Mathf.Sin(2 * Mathf.PI * 2100 * t) * .05f + ((float)dice.NextDouble() * 2 - 1) * .32f * Mathf.Exp(-14 * (t % .18f))) * on * fade;
+        });
+
+        /// <summary>Somun sıkma: havalı tabancanın üç vuruşu.</summary>
+        internal static AudioClip Wrench => Make("Havalı anahtar", 1.5f, (t, i) =>
+        {
+            float u = t % .5f, gate = u < .36f ? Mathf.Clamp01(u * 40) : 0;
+            float tick = t * 34 % 1;
+            return gate * (Mathf.Sin(2 * Mathf.PI * 610 * t) * Mathf.Exp(-9 * tick) * .42f + Mathf.Sin(2 * Mathf.PI * 1270 * t) * Mathf.Exp(-13 * tick) * .22f + ((float)dice.NextDouble() * 2 - 1) * .12f);
+        });
+
         internal static AudioSource Loop(GameObject at, AudioClip clip, float range)
         {
             var s = KiraathanePeople.Source(at, range);

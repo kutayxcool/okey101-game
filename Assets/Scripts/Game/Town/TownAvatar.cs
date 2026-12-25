@@ -65,7 +65,8 @@ namespace Okey.Game
 
         void Ride(int model)
         {
-            if (bike != null && bike.Model == model || bike == null && model < 0) return;
+            var coat = model < 0 || !TownLife.On ? default : TownLife.Current.RideOf(member, model);
+            if (bike != null && bike.Model == model && bike.Look.Equals(coat) || bike == null && model < 0) return;
             if (bike != null)
             {
                 helmet.Wear(body, false, 0, 0);
@@ -77,14 +78,14 @@ namespace Okey.Game
                 Lit();
             }
             if (model < 0) return;
-            bike = new Motor(home, model);
+            bike = new Motor(home, model, look: coat);
             bike.Solid = false;
             bike.Down(false);
             body.Frame.SetParent(bike.Lean, false);
             body.Frame.localPosition = Motor.Seat;
             body.Frame.localRotation = Quaternion.identity;
             body.Pegs = Motor.Peg - Motor.Seat;
-            helmet.Wear(body, true, 0xe9dcbc, 0x9c2c24);
+            helmet.Wear(body, true, Motor.StripeOf(model, coat), Motor.PaintOf(model, coat));
             engine = CitySounds.Loop(bike.Root.gameObject, CitySounds.Engine(model), 45);
             engine.Play();
         }
@@ -96,8 +97,8 @@ namespace Okey.Game
             lean = Mathf.Lerp(lean, -Mathf.Clamp(Mathf.Atan(speed * turned * Mathf.Deg2Rad / 9.81f) * Mathf.Rad2Deg, -36, 36), 1 - Mathf.Exp(-dt * 6));
             bike.Pose(Mathf.Clamp(turned * .3f, -24, 24), lean, speed / 33);
             bike.Roll(speed * dt);
-            float hour = CareerMode.State.Data.minute / 60 % 24;
-            bike.Lamp(hour is < 7.4f or > 17.1f);
+            bike.Lamp(Motor.Dark);
+            bike.Neon(Motor.Dark);
             (body.LeftGoal, body.RightGoal) = (bike.Hand(-1), bike.Hand(1));
             body.Bend = 9;
             body.Look = null;

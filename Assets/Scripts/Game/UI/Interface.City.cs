@@ -17,7 +17,7 @@ namespace Okey.Game
         internal static RectTransform CitySurface(Transform p, float x, float y, float w, float h, string color, int radius, string rim) => Surface(p, x, y, w, h, color, radius, rim, gradient: .04f);
         internal Text CityLabel(Transform p, string text, float x, float y, int size, float w, string color, float h, FontStyle style = FontStyle.Normal) => Label(p, text, x, y, size, w, color, h, style);
         internal static Color CityColor(string hex) => ColorOf(hex);
-        internal bool CityHidden => CareerMode.AtTable || finale || DecorEditor.Current || !CareerMode.State.Running;
+        internal bool CityHidden => CareerMode.AtTable || finale || DecorEditor.Current || CityGarage.Current || !CareerMode.State.Running;
 
         // ---------- Açılış: şehir kurulurken ----------
 
@@ -115,7 +115,7 @@ namespace Okey.Game
                 var card = Surface(p, x, -52, 258, 424, i == pick ? "FFF3CF66" : "FFFFFF26", radius: 12, rimHex: i == pick ? "A8231B99" : "6B513866", gradient: .02f);
                 var frame = Surface(card, 0, 134, 240, 142, "3A2716FF", radius: 8, rimHex: null, gradient: .06f);
                 var pic = Rect(frame, 0, 0, 232, 134).gameObject.AddComponent<RawImage>();
-                pic.texture = MotorArt.Of(i);
+                pic.texture = own == null ? MotorArt.Of(i) : MotorArt.Of(own);
                 pic.uvRect = new UnityEngine.Rect(0, .065f, 1, .87f);
                 pic.raycastTarget = false;
                 NoteLabel(card, m.Name, 0, 46, 25, 236, NotebookRed, 34, FontStyle.Bold);
@@ -138,6 +138,7 @@ namespace Okey.Game
                         var (hx, hz, yaw) = CityYard.Handover(model);
                         if (!s.BuyRide(model, hx, hz, yaw, out var why)) { Toast(why); return; }
                         CityRides.Current.Refresh();
+                        TownLife.Current?.LookChanged();
                         careerRunner.MoneyChanged();
                         CloseCareerPage();
                         Toast($"{m.Name} artık senin. Kaldırımda bekliyor, E ile bin.");
@@ -146,7 +147,7 @@ namespace Okey.Game
                     continue;
                 }
                 int fix = CareerState.RepairPrice(own), back = CareerState.ResalePrice(own);
-                NoteLabel(card, $"Hasar %{Mathf.RoundToInt(own.wear)}  ·  {own.metres / 1000:N1} km", 0, -88, 17, 236, own.wear >= 40 ? NotebookRed : NotebookGreen, 26, FontStyle.Bold);
+                NoteLabel(card, $"Hasar %{Mathf.RoundToInt(own.wear)}  ·  Depo %{Mathf.RoundToInt(CareerState.Fuel(own))}  ·  {own.metres / 1000:N1} km", 0, -88, 17, 236, own.wear >= 40 ? NotebookRed : NotebookGreen, 26, FontStyle.Bold);
                 var mend = Action(card, fix == 0 ? "Tamire gerek yok" : $"Tamir et  {Cash(fix)}", -128, () =>
                 {
                     if (!s.RepairRide(own)) return;
@@ -160,6 +161,7 @@ namespace Okey.Game
                     if (sure != model) { YardPanel(model, model); return; }
                     if (!s.SellRide(own)) return;
                     CityRides.Current.Refresh();
+                    TownLife.Current?.LookChanged();
                     careerRunner.MoneyChanged();
                     YardPanel(model);
                 }, x: 0, w: 216, bg: sure == model ? Crimson : Walnut, h: 42, fontSize: 17);
@@ -168,13 +170,13 @@ namespace Okey.Game
         }
     }
 
-    /// <summary>Sol alttaki köşe haritası: yönümüze döner, hedefe giden yolu çizer; motordayken hızı ve hasarı gösterir.</summary>
+    /// <summary>Sol alttaki köşe haritası: yönümüze döner, hedefe giden yolu çizer; motordayken hızı, motorun sağlamlığını ve depoyu gösterir.</summary>
     internal sealed class CityHud : MonoBehaviour
     {
         const float W = 236, H = 190;
         Interface ui;
         CareerRunner runner;
-        RectTransform panel, world, picture, me, goal, speed, wear;
+        RectTransform panel, world, picture, me, goal, speed, wear, tank;
         Text street, kmh, way;
         readonly List<Image> lines = new();
         readonly Dictionary<object, RectTransform> pins = new();
@@ -227,19 +229,26 @@ namespace Okey.Game
             way = ui.CityLabel(strip, "", 0, 0, 13, W - 12, "F2C84A", 22, FontStyle.Bold);
             way.alignment = TextAnchor.MiddleRight;
             // Hız kartı haritanın üstünde; alttaki tuş yazısına değmez.
-            speed = Interface.CitySurface(holder, 14 + 52, 14 + 28 + H + 8 + 6 + 38, 104, 76, "0A0E0CD0", 12, "FFFFFF1C");
-            kmh = ui.CityLabel(speed, "0", 0, 12, 34, 96, "FFFFFF", 42, FontStyle.Bold);
+            speed = Interface.CitySurface(holder, 14 + 60, 14 + 28 + H + 8 + 6 + 50, 120, 100, "0A0E0CD0", 12, "FFFFFF1C");
+            kmh = ui.CityLabel(speed, "0", 0, 26, 34, 112, "FFFFFF", 42, FontStyle.Bold);
             kmh.alignment = TextAnchor.MiddleCenter;
-            var unit = ui.CityLabel(speed, "km/sa", 0, -13, 12, 96, "B5AEA2", 18);
+            var unit = ui.CityLabel(speed, "km/sa", 0, 2, 12, 112, "B5AEA2", 18);
             unit.alignment = TextAnchor.MiddleCenter;
-            Bar(speed, 84, "FFFFFF26");
-            wear = Bar(speed, 84, "5BC46B");
+            foreach (var (name, y) in new[] { ("Gövde", WearY), ("Yakıt", TankY) })
+            {
+                var t = ui.CityLabel(speed, name, -32, y, 11, 44, "D8D2C6", 16, FontStyle.Bold);
+                t.alignment = TextAnchor.MiddleLeft;
+                Bar(speed, y, "FFFFFF26");
+            }
+            wear = Bar(speed, WearY, "5BC46B");
+            tank = Bar(speed, TankY, "5BC46B");
             holder.SetAsFirstSibling();
         }
 
-        static RectTransform Bar(Transform p, float w, string color)
+        const float WearY = -19, TankY = -35, BarX = 23, BarW = 58;
+        static RectTransform Bar(Transform p, float y, string color)
         {
-            var r = Interface.CityRect(p, 0, -28, w, 5);
+            var r = Interface.CityRect(p, BarX, y, BarW, 6);
             var i = r.gameObject.AddComponent<Image>();
             i.color = Interface.CityColor(color);
             i.raycastTarget = false;
@@ -320,15 +329,21 @@ namespace Okey.Game
             if (Time.unscaledTime > nameAt)
             {
                 nameAt = Time.unscaledTime + .25f;
-                street.text = RichCity.NameAt(p.x, p.z) ?? runner.Places.Current switch { CareerPlace.Meydan => "Çınaraltı Meydanı", CareerPlace.Beylerbeyi => "Beylerbeyi", CareerPlace.RiskRich => "Risk - Rich", CareerPlace.Fener => "Fener Burnu", _ => "Bizim Sokak" };
+                street.text = CityStation.Over(p) ? "Benzinlik" : CityWorks.Over(p) ? "Sanayi Sitesi" : RichCity.NameAt(p.x, p.z) ?? runner.Places.Current switch { CareerPlace.Meydan => "Çınaraltı Meydanı", CareerPlace.Beylerbeyi => "Beylerbeyi", CareerPlace.RiskRich => "Risk - Rich", CareerPlace.Fener => "Fener Burnu", _ => "Bizim Sokak" };
                 way.text = CityMap.GoalName == null ? "" : CityMap.Left >= 1000 ? $"{CityMap.Left / 1000:N1} km" : $"{Mathf.RoundToInt(CityMap.Left / 10) * 10} m";
             }
             if (!riding) return;
             kmh.text = Mathf.RoundToInt(CityRides.Current.Kmh).ToString();
-            float whole = 1 - CityRides.Riding.wear / 100;
-            wear.sizeDelta = new Vector2(84 * whole, 5);
-            wear.anchoredPosition = new Vector2(-42 + 42 * whole, -28);
-            wear.GetComponent<Image>().color = whole > .6f ? Interface.CityColor("5BC46B") : whole > .3f ? Interface.CityColor("E8B23A") : Interface.CityColor("E0523E");
+            Level(wear, WearY, 1 - CityRides.Riding.wear / 100, .6f, .3f);
+            Level(tank, TankY, CityStation.Gauge(CityRides.Riding) / 100, .3f, CareerState.LowFuel / 100);
+        }
+
+        static void Level(RectTransform bar, float y, float part, float good, float low)
+        {
+            part = Mathf.Clamp01(part);
+            bar.sizeDelta = new Vector2(BarW * part, 6);
+            bar.anchoredPosition = new Vector2(BarX - BarW / 2 + BarW / 2 * part, y);
+            bar.GetComponent<Image>().color = Interface.CityColor(part > good ? "5BC46B" : part > low ? "E8B23A" : "E0523E");
         }
 
         float outAt;
@@ -367,7 +382,7 @@ namespace Okey.Game
             }
         }
 
-        static readonly string[] letters = { "E", "B", "Ç", "V", "M", "K", "R", "F" };
+        static readonly string[] letters = { "E", "B", "Ç", "V", "M", "K", "R", "F", "Y", "S" };
 
         void Pins(Vector2 here, float heading)
         {

@@ -12,11 +12,11 @@ namespace Okey.Game
         Bid, Bids, Answer, BidDone, CancelBid, Table, Tables, AskHome, GiveHome, Shop, Shops, DropShops, Say, Voice, Look
     }
 
-    [Serializable] internal sealed class TownHello { public string key, name; public int avatar, look, version; }
+    [Serializable] internal sealed class TownHello { public string key, name; public int avatar, look, version; public RideLook[] rides; }
     [Serializable] internal sealed class TownWelcome { public int me, day; public string id; public float minute; }
     [Serializable] internal sealed class TownText { public string text; public int from, number; }
     [Serializable] internal sealed class TownFlag { public bool on; }
-    [Serializable] internal sealed class TownFolk { public string name; public int avatar, look; public bool here, asleep, seated; }
+    [Serializable] internal sealed class TownFolk { public string name; public int avatar, look; public bool here, asleep, seated; public RideLook[] rides; }
     [Serializable] internal sealed class TownRoster { public TownFolk[] folk = new TownFolk[0]; }
     [Serializable] internal sealed class TownClock { public int day; public float minute; }
     [Serializable] internal sealed class TownPay { public int to, kind; public long amount; public string note; }

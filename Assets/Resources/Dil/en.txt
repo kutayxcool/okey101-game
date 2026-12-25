@@ -7009,7 +7009,6 @@ Koğuşa kurye giremez.	Couriers can't enter the cell.
 Sepetin boş.	Your basket is empty.
 Sepetin boş	Your basket is empty
 İki siparişin yolda, birini bekle.	Two orders are on the way, wait for one.
-Çantanda yer kalmadı.	There is no room left in your bag.
 Komşular bugünlük baklavasını yedi.	The neighbours have had their baklava for today.
 Kapıda siparişi	DoorStep order
 Acil servis	Emergency room
@@ -7236,7 +7235,6 @@ Yoldan {0} metre	{0} metres by road
 {0} üzerinde duruyor	Parked on {0}
 Meydanda duruyor	Parked on the square
 Hasar %{0}   ·   {1} km yaptı	{0}% damage   ·   {1} km driven
-Motor	Motorbike
 Motor satışı	Motorbike sale
 Motor getirtme	Motorbike delivery
 Sahil Yolu	Coast Road
@@ -7265,3 +7263,103 @@ Hazır	Ready
 Bütün semtler tek şehirde. Yürü, motora bin ya da durağa in; mekânlar arasında ekran kararmaz.	Every district is in one city. Walk, ride or take the bus; the screen never goes dark between places.
 Yol tarifi   {0} m	Directions   {0} m
 Kapısı hep açık	Always open
+Benzinlik	Gas Station
+Sanayi	Workshops
+{0} motoruna bin  ·  yakıt %{1}	Get on the {0}  ·  {1}% fuel
+{0} motoruna bin  ·  hasar %{1}  ·  yakıt %{2}	Get on the {0}  ·  {1}% damage  ·  {2}% fuel
+Yakıt bitti, motor tekleyerek gidiyor. Benzinlik Fener Yolu'nda.	Out of fuel, the engine is sputtering. The gas station is on Fener Road.
+Yakıt azaldı: %{0}. Benzinlik Fener Yolu'nda.	Fuel is low: {0}%. The gas station is on Fener Road.
+[R] {0}   ·   [E] İn	[R] {0}   ·   [E] Get off
+Depo doldurma, market, hava ve su	Fuel, a shop, air and water
+Tamir, boya, plaka, neon ve garaj	Repairs, paint, plates, neon and a garage
+24 saat açık   ·   litresi {0}	Open 24 hours   ·   {0} a litre
+Hep açık   ·   garaj bedava	Always open   ·   free garage
+Hasar %{0}   ·   Depo %{1}   ·   {2} km	{0}% damage   ·   {1}% fuel   ·   {2} km
+Hasar %{0}  ·  Depo %{1}  ·  {2} km	{0}% damage  ·  {1}% fuel  ·  {2} km
+Hasar %{0}  ·  Depo %{1}	{0}% damage  ·  {1}% fuel
+Yakıt	Fuel
+Vişne	Cherry red
+Ateş kırmızısı	Fire red
+Hardal	Mustard
+Fıstık	Pistachio
+Çam yeşili	Pine green
+Boğaz mavisi	Bosphorus blue
+Lacivert	Navy
+Eflatun	Violet
+Pembe	Pink
+Krem	Cream
+İnci beyazı	Pearl white
+Gece siyahı	Midnight black
+Buz mavisi	Ice blue
+Mavi	Blue
+Motor süsleme	Motorbike styling
+Boya	Paint
+Şerit	Stripe
+Plaka	Plate
+Fareyi basılı tutup çevir   ·   Tekerlek: yaklaş   ·   Esc: çık	Hold the mouse and turn   ·   Wheel: zoom   ·   Esc: leave
+Kadir Usta'nın atölyesi	Master Kadir's workshop
+Gövde boyası	Body paint
+Fabrika rengi	Factory colour
+Şerit rengi	Stripe colour
+Fabrika şeridi	Factory stripe
+Alttan neon	Underglow neon
+Neon yok	No neon
+Gece yere renkli ışık vurur. Sökmesi bedava.	Lights up the road at night. Removing it is free.
+Fabrika	Factory
+Plaka yazısı	Plate text
+Buraya yaz	Type here
+En az 2, en çok {0} harf ve rakam	2 to {0} letters and digits
+Fabrika plakası	Factory plate
+Motorun sağlamlığı	Condition of the bike
+Depo %{0}   ·   {1} km yaptı	{0}% fuel   ·   {1} km driven
+Tamir et   {0}	Repair   {0}
+Paran tamire yetmiyor.	You can't afford the repair.
+Motor yeni gibi oldu.	The bike is as good as new.
+boya	paint
+şerit	stripe
+plaka	plate
+neon sökme	neon removal
+Bir şey seçmedin	Nothing selected
+Paran yetmiyor	Not enough money
+Yaptır	Do it
+Çık	Leave
+Önce bir şey seç.	Pick something first.
+Kadir Usta: “Hayırlı olsun, tertemiz oldu.”	Master Kadir: “Enjoy it, it came out spotless.”
+{0} deposunu doldur  ·  {1}	Fill up the {0}  ·  {1}
+Depo doluyor	Filling up
+Benzin litresi {0}  ·  Motorunu pompanın yanına çek	Petrol is {0} a litre  ·  Bring your bike next to the pump
+Benzin litresi {0}  ·  Deposu dolu	Petrol is {0} a litre  ·  The tank is full
+Benzin litresi {0}  ·  Yakıt parası yok	Petrol is {0} a litre  ·  No money for fuel
+Motorunu pompanın yanına çek	Bring your bike next to the pump
+Deposu dolu	The tank is full
+Yakıt parası yok	No money for fuel
+Alışveriş yap	Go shopping
+Hoş geldin, aldığın doğruca çantana girer.	Welcome, whatever you buy goes straight into your bag.
+Pompacı Sefa'yla konuş	Talk to Sefa, the pump attendant
+Sefa: “Motorun yok mu? Bizim Sokak'ta Veysel Usta satıyor.”	Sefa: “No bike? Master Veysel sells them on Our Street.”
+Sefa: “Motoru pompaya yanaştır, R'ye bas, gerisi bende.”	Sefa: “Pull up to the pump, press R and leave the rest to me.”
+Tabancayı çek	Pull out the nozzle
+Depoyu doldur  {0}	Fill the tank  {0}
+Depo doldu: {0} litre, {1}	Tank full: {0} litres, {1}
+{0} litre alındı, {1}. Depo %{2}	Took {0} litres, {1}. Tank at {2}%
+Tamir ettir: {0}  ·  {1}	Get it repaired: {0}  ·  {1}
+Rıfat Usta'yla konuş	Talk to Master Rıfat
+Rıfat Usta: “Motorun yoksa Veysel'e uğra, ben burada tamir ederim.”	Master Rıfat: “No bike? See Veysel, I only fix them here.”
+Rıfat Usta: “Yıpranınca sarı çizgiye çek, R'ye bas. Gerisi bende.”	Master Rıfat: “When it wears out, stop on the yellow line and press R. I'll do the rest.”
+Kadir Usta'yla konuş: boya, plaka, neon	Talk to Master Kadir: paint, plate, neon
+Garaj: motorunu buraya getirt	Garage: have your bike brought here
+Atölyeye gir: boya, plaka, neon	Enter the workshop: paint, plate, neon
+Tamir ettir  {0}	Get it repaired  {0}
+Rıfat Usta: “Tamiri {0} tutar. Paran çıkışınca gel.”	Master Rıfat: “The repair is {0}. Come back when you have it.”
+Sanayi: garaj ve atölye	Workshops: garage and paint shop
+“Motorun nerede kaldıysa çırak çeker, buraya getirmesi bedava.”	“Wherever you left your bike, the apprentice tows it here for free.”
+Sende yok	You don't own it
+Veysel Usta'da {0}	{0} at Master Veysel's
+Sanayide duruyor	Parked at the workshops
+Burada	It's here
+Buraya getir  bedava	Bring it here  free
+{0} garajda.	The {0} is in the garage.
+Atölyeye al	Into the workshop
+Gövde	Body
+Benzin litresi {0}	Petrol is {0} a litre
+Sanayi Sitesi	Workshop Yard

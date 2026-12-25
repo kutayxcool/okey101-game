@@ -56,8 +56,17 @@ namespace Okey.Game
 
         TownHello Card() => new()
         {
-            key = Settings.SeatKey, name = app.settings.name.Trim(), avatar = app.settings.avatar, look = app.settings.look, version = TownMsg.Version
+            key = Settings.SeatKey, name = app.settings.name.Trim(), avatar = app.settings.avatar, look = app.settings.look, version = TownMsg.Version, rides = Garage()
         };
+
+        // Motorlarımızın boyası, plakası ve neonu, model sırasıyla.
+        static RideLook[] Garage()
+        {
+            var looks = new RideLook[CareerState.RideModels.Length];
+            if (CareerMode.State != null) foreach (var r in CareerMode.State.Rides) looks[r.model] = new RideLook(r);
+            return looks;
+        }
+        internal RideLook RideOf(int member, int model) => (uint)member < (uint)Folk.Length && Folk[member].rides is { } own && model < own.Length ? own[model] : default;
 
         /// <summary>Mahalleyi kurar ya da kayıtlı olanı yeniden açar. Hata olursa menüde söylenir.</summary>
         internal static async void Found(Bootstrap app, bool online, bool fresh, ushort port = TownWire.DefaultPort)
@@ -241,7 +250,7 @@ namespace Okey.Game
             (Day, Minute) = (c.day, c.minute);
         }
 
-        /// <summary>Yeni görünüş (avatar sayfası) arkadaşlara da yansır.</summary>
+        /// <summary>Yeni görünüş (avatar sayfası, boyanan motor) arkadaşlara da yansır.</summary>
         internal void LookChanged() => Send(TownTag.Look, Card());
 
         /// <summary>Kariyeri biten arkadaş aynı mahallede baştan başlar; mekânları kapanır.</summary>

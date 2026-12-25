@@ -85,7 +85,7 @@ namespace Okey.Game
 
         static Material lot;
         // Fırçalanmış, yer yer çatlak beton.
-        static Material Lot => lot ? lot : lot = Lit(Tex(256, (x, y) =>
+        internal static Material Lot => lot ? lot : lot = Lit(Tex(256, (x, y) =>
         {
             float u = x / 256f, v = y / 256f;
             float g = .50f + .06f * Mathf.PerlinNoise(8 * u, 8 * v) + .03f * Mathf.PerlinNoise(60 * u, 6 * v);

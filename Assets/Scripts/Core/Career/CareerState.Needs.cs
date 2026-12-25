@@ -50,6 +50,8 @@ namespace Okey.Core.Career
         public static readonly int[] Menu = { 0, 1, 2, 3, 4, 5, 6, 7, 16, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 20 };
         public static readonly int[] TeaHouse = { Tea, Coffee, Water, Soda, Simit, Tost };
         public static readonly int[] Bar = { Beer, Water, Soda, Coffee, Tost, Cigarettes };
+        /// <summary>Benzinliğin marketi: alınan çantaya girer.</summary>
+        public static readonly int[] Market = { Water, Ayran, Energy, Simit, Beer, Cigarettes, Pill };
 
         public static readonly string[] Fortunes =
         {
@@ -242,21 +244,21 @@ namespace Okey.Core.Career
 
         // ---------- Tezgâh: çay ocağı ve bar ----------
 
-        public bool CanBuyDish(int dish, out string reason)
+        public bool CanBuyDish(int dish, out string reason, bool pack = false)
         {
-            reason = Data.money < Dishes.All[dish].Price ? "Paran yetmiyor." : null;
+            reason = Data.money < Dishes.All[dish].Price ? "Paran yetmiyor." : pack && dish != Dishes.Cigarettes && BagTotal >= BagLimit ? "Çantanda yer kalmadı." : null;
             return reason == null;
         }
 
-        /// <summary>Tezgâhtan alınan hemen yenir, içilir; bira ve sigara cebe girer.</summary>
-        public string BuyDish(int dish)
+        /// <summary>Tezgâhtan alınan hemen yenir, içilir; bira ve sigara cebe girer. pack: hepsi çantaya konur (market).</summary>
+        public string BuyDish(int dish, bool pack = false)
         {
-            if (!CanBuyDish(dish, out _)) return null;
+            if (!CanBuyDish(dish, out _, pack)) return null;
             var d = Dishes.All[dish];
             Note("Nakit");
             Data.money -= d.Price;
             Note(d.Name);
-            if (dish is Dishes.Beer or Dishes.Cigarettes) { PutInBag(dish); return $"{d.Name} çantanda."; }
+            if (pack || dish is Dishes.Beer or Dishes.Cigarettes) { PutInBag(dish); return $"{d.Name} çantanda."; }
             return Consume(dish);
         }
 

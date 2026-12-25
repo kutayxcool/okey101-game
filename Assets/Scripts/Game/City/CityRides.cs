@@ -7,7 +7,7 @@ namespace Okey.Game
 {
     /// <summary>
     /// Oyuncunun motorları: park yerleri, binip inme ve sürüş. Sürüş kolaydır: W gaz, S fren, A/D dönüş, Boşluk el freni,
-    /// V kamera, F korna, E iner. Yürüyen gövde motorun üstünde taşınır; konumu okuyan her şey (ortak mahalle, sınır) aynı kalır.
+    /// V kamera, F korna, R pompada depo doldurur ve sanayide atölyeye girer, E iner. Yürüyen gövde motorun üstünde taşınır; konumu okuyan her şey (ortak mahalle, sınır) aynı kalır.
     /// </summary>
     internal sealed class CityRides : MonoBehaviour
     {
@@ -62,13 +62,16 @@ namespace Okey.Game
             foreach (var d in S.Rides)
             {
                 var b = bikes.Find(x => x.D == d);
+                var look = new RideLook(d);
+                // Boyası, plakası ya da neonu değişen motor yeniden kurulur; binili olan atölyede inilince değişir.
+                if (b != null && d != on && !b.M.Look.Equals(look)) { Destroy(b.M.Root.gameObject); bikes.Remove(b); b = null; }
                 if (b == null)
                 {
-                    b = new Bike { D = d, M = new Motor(yard, d.model) };
+                    b = new Bike { D = d, M = new Motor(yard, d.model, look: look) };
                     bikes.Add(b);
                     var data = d;
                     var act = b.M.Root.gameObject.AddComponent<HouseInteractable>();
-                    act.DynamicPrompt = () => $"{CareerState.RideModels[data.model].Name} motoruna bin" + (data.wear >= 40 ? $"  ·  hasar %{Mathf.RoundToInt(data.wear)}" : "");
+                    act.DynamicPrompt = () => $"{CareerState.RideModels[data.model].Name} motoruna bin" + (data.wear >= 40 ? $"  ·  hasar %{Mathf.RoundToInt(data.wear)}" : "") + (CareerState.Fuel(data) <= CareerState.LowFuel ? $"  ·  yakıt %{Mathf.CeilToInt(CareerState.Fuel(data))}" : "");
                     act.Use = () => Mount(data);
                 }
                 if (d != on) Park(b);
@@ -83,7 +86,19 @@ namespace Okey.Game
             b.M.Root.localRotation = Quaternion.Euler(0, d.yaw, 0);
             b.M.Down(true);
             b.M.Lamp(false);
+            b.M.Neon(Motor.Dark);
         }
+
+        /// <summary>Motor atölyenin tablasındayken yerinde görünmez.</summary>
+        internal void Show(RideData d, bool shown)
+        {
+            var b = bikes.Find(x => x.D == d);
+            if (b != null) b.M.Root.gameObject.SetActive(shown);
+        }
+        /// <summary>Depo dolarken motor kıpırdamaz.</summary>
+        internal void Still(RideData d) { if (d == on) v = 0; }
+        /// <summary>Deponun kapağı, dünya uzayında.</summary>
+        internal Vector3 Tank(RideData d) => bikes.Find(b => b.D == d).M.Root.TransformPoint(new Vector3(0, .95f, .17f));
 
         // Noktanın zemini (ev kökünün yerelinde); kapalı semtin zemini bulunamazsa yol yüzeyi.
         static readonly RaycastHit[] under = new RaycastHit[12];
@@ -153,12 +168,16 @@ namespace Okey.Game
                 (rider.LeftGoal, rider.RightGoal) = (bike.Hand(-1), bike.Hand(1));
                 foreach (var c in rider.Frame.GetComponentsInChildren<Collider>(true)) Destroy(c);
                 StreetBuilder.SetLayer(rider.Frame, StreetBuilder.Outside);
-                helmet.Wear(rider, true, d.model switch { 0 => 0xe9dcbc, 1 => 0xc8ccd0, _ => 0x1a1c20 }, d.model switch { 0 => 0x9c2c24, 1 => 0x1d5a66, _ => 0xe0601a });
+                // Boyatılan motorun kaskı da onun rengine uyar.
+                var look = new RideLook(d);
+                helmet.Wear(rider, true, look.PaintRgb ?? d.model switch { 0 => 0xe9dcbc, 1 => 0xc8ccd0, _ => 0x1a1c20 }, look.StripeRgb ?? d.model switch { 0 => 0x9c2c24, 1 => 0x1d5a66, _ => 0xe0601a });
                 for (int i = 0; i < 4; i++) rider.Tick(.4f, 0);
             }
             bike.Down(false);
             HouseMode.Mounted(true);
             noteUntil = Time.time + 8;
+            fuelTold = CareerState.Dry(d) ? 2 : CareerState.Fuel(d) <= CareerState.LowFuel ? 1 : 0;
+            if (fuelTold > 0) Thirsty();
             Follow(1);
         }
 
@@ -219,16 +238,26 @@ namespace Okey.Game
         internal bool Hold;                              // sınama: el freni çekili
         internal int Crashes { get; private set; }
 
+        // Yakıt uyarısı: azalınca bir kez, bitince bir kez.
+        int fuelTold;
+        void Thirsty() => runner.Ui.Toast(fuelTold > 1 ? "Yakıt bitti, motor tekleyerek gidiyor. Benzinlik Fener Yolu'nda." : $"Yakıt azaldı: %{Mathf.CeilToInt(CareerState.Fuel(on))}. Benzinlik Fener Yolu'nda.");
+
+        /// <summary>Durulan yerdeki iş: pompada depo, sanayide atölye.</summary>
+        (string prompt, System.Action go)? Service() => (CityStation.Current ? CityStation.Current.Serve(on) : null) ?? (CityWorks.Current ? CityWorks.Current.Serve(on) : null);
+
+        float neonAt;
         void Update()
         {
+            if (Time.time > neonAt) { neonAt = Time.time + 1; foreach (var b in bikes) b.M.Neon(Motor.Dark); }
             if (on == null) return;
             var keys = Keyboard.current;
             if (keys != null && keys.escapeKey.wasPressedThisFrame) HouseHud.Toggle();
             bool live = !HouseHud.Paused && !runner.Busy;
             float gas = 0, turn = 0, dt = Mathf.Min(Time.deltaTime, .05f);
-            bool hand = false;
+            bool hand = false, pumping = CityStation.Current && CityStation.Current.Filling(on) || CityWorks.Current && CityWorks.Current.Holding(on);
             if (live)
             {
+                var service = Mathf.Abs(v) < 1.2f ? Service() : null;
                 Cursor.lockState = CursorLockMode.Locked;
                 if (keys != null)
                 {
@@ -239,15 +268,20 @@ namespace Okey.Game
                     }
                     if (keys.vKey.wasPressedThisFrame) { first = !first; orbit = tilt = 0; }
                     if (keys.fKey.wasPressedThisFrame) Honk();
+                    if (keys.rKey.wasPressedThisFrame && service is { } job) { v = 0; job.go(); if (on == null) return; service = Service(); }
                     gas = (keys.wKey.isPressed || keys.upArrowKey.isPressed ? 1 : 0) - (keys.sKey.isPressed || keys.downArrowKey.isPressed ? 1 : 0);
                     turn = (keys.dKey.isPressed || keys.rightArrowKey.isPressed ? 1 : 0) - (keys.aKey.isPressed || keys.leftArrowKey.isPressed ? 1 : 0);
                     hand = keys.spaceKey.isPressed;
                 }
                 hand |= Hold;
                 if (Auto.Count > 0) Steer(ref gas, ref turn);
+                if (pumping) { gas = turn = v = 0; hand = true; }
                 Move(dt, gas, turn, hand);
                 bool still = Mathf.Abs(v) < 1;
-                HouseHud.SetPrompt(Time.time < noteUntil ? "[W] Gaz   ·   [S] Fren   ·   [Boşluk] El freni   ·   [V] Kamera   ·   [F] Korna   ·   [E] İn" : still ? "[E] İn" : "");
+                HouseHud.SetPrompt(service == null && Time.time < noteUntil ? "[W] Gaz   ·   [S] Fren   ·   [Boşluk] El freni   ·   [V] Kamera   ·   [F] Korna   ·   [E] İn" : still ? (service is { } offer ? $"[R] {offer.prompt}   ·   " : "") + "[E] İn" : "");
+                int thirst = CareerState.Dry(on) ? 2 : CareerState.Fuel(on) <= CareerState.LowFuel ? 1 : 0;
+                if (thirst > fuelTold) { fuelTold = thirst; Thirsty(); }
+                else fuelTold = thirst;
             }
             Sound(live, gas > 0, hand);
         }
@@ -319,7 +353,7 @@ namespace Okey.Game
             // Yandan sıkışınca hız düşer; bir binanın içine girilmez, boşluğa düşülmez.
             if (v > 1.5f && step > 0 && moved.magnitude < step * .35f) v *= Mathf.Exp(-dt * 7);
             var local = bike.Root.localPosition + StreetBuilder.Offset;
-            if (runner.Sky.Home.Zone(local + Vector3.up) != SkyZone.Outside || runner.Places.Scene.Sky.Zone(local + Vector3.up) != SkyZone.Outside || local.y < Apartman.StreetY - 1.2f)
+            if (runner.Sky.Home.Zone(local + Vector3.up) != SkyZone.Outside || runner.Places.Scene.Sky.Zone(local + Vector3.up) != SkyZone.Outside || CityStation.Indoors(local) || CityWorks.Indoors(local) || local.y < Apartman.StreetY - 1.2f)
             {
                 body.enabled = false;
                 bike.Root.localPosition = safe;
@@ -378,8 +412,8 @@ namespace Okey.Game
         {
             bool quiet = KiraathanePeople.Quiet;
             float part = Mathf.Abs(v) / CareerState.RideModels[on.model].Top, revs = CitySounds.Revs(part, gas), ease = 1 - Mathf.Exp(-Time.deltaTime * 9);
-            // Hurda motor tekler.
-            if (on.wear > 70 && Mathf.PerlinNoise(Time.time * 5, 3) > .62f) revs *= .5f;
+            // Hurda motor da susuz kalan da tekler.
+            if ((on.wear > 70 || CareerState.Dry(on)) && Mathf.PerlinNoise(Time.time * 5, 3) > .62f) revs *= .5f;
             engine.pitch = Mathf.Lerp(engine.pitch, .72f + revs * 1.75f, ease);
             engine.volume = Mathf.Lerp(engine.volume, quiet || !live ? 0 : (.16f + .20f * revs + (gas ? .06f : 0)) * KiraathanePeople.Volume, ease);
             bool slide = live && Mathf.Abs(v) > 4 && (hand || Mathf.Abs(lean) > 36);

@@ -35,6 +35,8 @@ namespace Okey.Game
             Plates(s);
             Outer(s, lamps, r);
             CityYard.Build(root, s, lamps, runner);
+            CityStation.Build(root, s, lamps, runner);
+            CityWorks.Build(root, s, lamps, runner);
             foreach (var lamp in lamps.GetComponentsInChildren<Light>()) lamp.Only(lamp.cullingMask & ~(1 << Apartman.Inside));
 
             StreetBuilder.SetLayer(s, StreetBuilder.Outside);

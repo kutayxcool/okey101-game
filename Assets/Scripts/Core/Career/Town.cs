@@ -21,6 +21,7 @@ namespace Okey.Core.Career
     {
         public string key = "", name = "";
         public int avatar, look;
+        public RideLook[] rides;    // motorlarının boyası, plakası ve neonu, model sırasıyla
     }
 
     /// <summary>Mahalledeki bir mekân ve sahibi. Kira, stok ve kasa sahibinin bilgisayarında yürür.</summary>

@@ -311,7 +311,7 @@ namespace Okey.Game
 
         // ---------- Harita ----------
 
-        static readonly string[] cityNotes = { "Üçüncü kat. Uyku, dolap, televizyon", "Sekiz top, üç bant ve dart", "Okey, pişti, batak, tavla ve zar", "İkinci el motor, tamir ve yedek parça", "Ulu çınar, şadırvan ve kahvehaneler", "Boğaz kıyısında satranç, dama ve müdavimler", "Kapıda takım elbise aranır", "Kordon, fener kulesi ve burundaki saray" };
+        static readonly string[] cityNotes = { "Üçüncü kat. Uyku, dolap, televizyon", "Sekiz top, üç bant ve dart", "Okey, pişti, batak, tavla ve zar", "İkinci el motor, tamir ve yedek parça", "Ulu çınar, şadırvan ve kahvehaneler", "Boğaz kıyısında satranç, dama ve müdavimler", "Kapıda takım elbise aranır", "Kordon, fener kulesi ve burundaki saray", "Depo doldurma, market, hava ve su", "Tamir, boya, plaka, neon ve garaj" };
 
         // Yerin altındaki durum satırı: açık mı, satılık mı.
         (string text, bool good) CityState(int pick)
@@ -321,7 +321,8 @@ namespace Okey.Game
             return pick switch
             {
                 0 => ("Kapın hep açık", true), 1 => Hours(CareerVenue.Salon), 2 => Hours(CareerVenue.Cicek), 5 => Hours(CareerVenue.Beylerbeyi), 6 => Hours(CareerVenue.RiskRich),
-                4 => (Own(VenueKind.Kahvehane, "Satılık bir kahvehane var"), true), 7 => (Own(VenueKind.Kumarhane, "Terk edilmiş bir saray satılık"), true), _ => ("Kapısı hep açık", true)
+                4 => (Own(VenueKind.Kahvehane, "Satılık bir kahvehane var"), true), 7 => (Own(VenueKind.Kumarhane, "Terk edilmiş bir saray satılık"), true),
+                8 => ($"24 saat açık   ·   litresi {ScreenKit.Cash(CareerState.LitrePrice)}", true), 9 => ("Hep açık   ·   garaj bedava", true), _ => ("Kapısı hep açık", true)
             };
         }
 
@@ -412,7 +413,7 @@ namespace Okey.Game
             {
                 var ride = S.Rides[pick - 100];
                 (x1, z1, goal) = (ride.x, ride.z, CareerState.RideModels[ride.model].Name);
-                Say(goal, RichCity.NameAt(x1, z1) is { } road ? $"{road} üzerinde duruyor" : "Meydanda duruyor", $"Hasar %{Mathf.RoundToInt(ride.wear)}   ·   {ride.metres / 1000:N1} km yaptı", ride.wear >= 40 ? red : green);
+                Say(goal, RichCity.NameAt(x1, z1) is { } road ? $"{road} üzerinde duruyor" : "Meydanda duruyor", $"Hasar %{Mathf.RoundToInt(ride.wear)}   ·   Depo %{Mathf.RoundToInt(CareerState.Fuel(ride))}   ·   {ride.metres / 1000:N1} km", ride.wear >= 40 || CareerState.Fuel(ride) <= CareerState.LowFuel ? red : green);
             }
             else
             {
@@ -420,7 +421,7 @@ namespace Okey.Game
                 (x1, z1, goal) = (s.X, s.Z, s.Name);
                 var (state, good) = CityState(pick);
                 Say(goal, cityNotes[pick], state, good ? green : red);
-                if (s.District != S.Place)
+                if (s.Cab && s.District != S.Place)
                 {
                     bool pays = S.Money >= S.CabPrice;
                     ScreenKit.Btn(info.transform, 0, cabY, W - 48, Mathf.Min(high, 54), $"Taksi çağır   {CareerState.RideMinutes(S.Place, s.District, true)} dk, {ScreenKit.Cash(S.CabPrice)}", ScreenKit.Hex("D89A10"), () => { if (pays) Ride(s.District); else Snack("Taksi parası çıkışmıyor.", true); }, 20, 18).Enabled = pays;

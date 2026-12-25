@@ -140,11 +140,16 @@ namespace Okey.Game
                 Row(home + 15.4f, RichCity.RichX - 9 + k, so + 5.5f, so + 15.5f, 3, true);
                 Row(RichCity.RichX + 49.5f + k, x2 - 15.5f, so + 5.5f, so + 15.5f, 2, true);
                 Row(home + 3.5f, x2 + 15.5f, so - 15.4f, so - 6.4f, 11, true);
-                // Yeni yerlerin arsaları.
-                Fill(x2 - 15.5f, x2 - 5.5f, -98, -70, 0x8a7458);
-                Fill(x2 - 15.5f, x2 - 5.5f, -20, 6, 0x8a7458);
+                // Sanayi: beton avlu, üç gözün sac damı. Benzinlik: sundurma, market ve pompalar. Karşıda hastanenin arsası.
+                Fill(x2 - 23.5f, x2 - 5.5f, RichCity.WorksFrom, RichCity.WorksTo, 0x8d8a84);
+                for (int j = 0; j < 3; j++) Fill(x2 - 23.5f, x2 - 15.1f, RichCity.WorksFrom + .3f + j * 9.2f, RichCity.WorksFrom + 9.1f + j * 9.2f, j == 1 ? 0x6a4a9a : j == 0 ? 0x5a5e64 : 0x2a4a72);
+                Fill(x2 - 22.5f, x2 - 5.5f, RichCity.StationFrom, RichCity.StationTo, 0x8d8a84);
+                Fill(x2 - 22.5f, x2 - 18.7f, -16, -1, 0xd8d4c6);
+                Fill(x2 - 17.5f, x2 - 7, -14.4f, .4f, 0xc8281e);
+                Fill(x2 - 17.0f, x2 - 7.5f, -13.9f, -.1f, 0xf0efea);
+                foreach (float z in new[] { -9.0f, -5.0f }) foreach (float x in new[] { 10.1f, 14.5f }) Dot(x2 - x, z, .9f, 0x16284e);
                 Fill(x2 + 5.5f, x2 + 15.5f, -44, -8, 0x8a7458);
-                for (float z = so + 22; z < cz - 12; z += 18.5f) { Dot(x2 - 4.4f, z, 1.6f, 0x4e7a44); Dot(x2 + 4.4f, z + 9, 1.6f, 0x4e7a44); }
+                for (float z = so + 22; z < cz - 12; z += 18.5f) { if (z is not (> RichCity.StationFrom and < RichCity.StationTo or > RichCity.WorksFrom and < RichCity.WorksTo)) Dot(x2 - 4.4f, z, 1.6f, 0x4e7a44); Dot(x2 + 4.4f, z + 13, 1.6f, 0x4e7a44); }
             }
             // Veysel Usta'nın arsası, meydandaki şadırvan ve çınar.
             Fill(e - 19.5f, e - 5.5f, CityYard.South, CityYard.North, 0x8a7458);
@@ -195,15 +200,29 @@ namespace Okey.Game
     internal static class MotorArt
     {
         const int Layer = 31;
-        static readonly Texture2D[] shots = new Texture2D[CareerState.RideModels.Length];
+        static readonly Texture2D[] shots = new Texture2D[CareerState.RideModels.Length], own = new Texture2D[CareerState.RideModels.Length];
+        static readonly RideLook[] looks = new RideLook[CareerState.RideModels.Length];
 
-        internal static Texture2D Of(int model)
+        /// <summary>Oyuncunun kendi motoru: boyası ve plakası değiştikçe yeniden çekilir.</summary>
+        internal static Texture2D Of(RideData ride)
         {
-            if (shots[model]) return shots[model];
+            var look = new RideLook(ride);
+            int m = ride.model;
+            if (look.Equals(default)) return Of(m);
+            if (own[m] && looks[m].Equals(look)) return own[m];
+            if (own[m]) Object.Destroy(own[m]);
+            looks[m] = look;
+            return own[m] = Shoot(m, look);
+        }
+
+        internal static Texture2D Of(int model) => shots[model] ? shots[model] : shots[model] = Shoot(model, default);
+
+        static Texture2D Shoot(int model, RideLook look)
+        {
             const int W = 420, H = 280;
             var root = new GameObject("Motor stüdyosu").transform;
             root.position = new Vector3(400, -330, 60);
-            var m = new Motor(root, model);
+            var m = new Motor(root, model, look: look);
             foreach (var t in root.GetComponentsInChildren<Transform>(true)) t.gameObject.Layer(Layer);
             void Sun(float x, float y, float power, Color c)
             {
@@ -251,7 +270,7 @@ namespace Okey.Game
             RenderTexture.ReleaseTemporary(target);
             RenderTexture.ReleaseTemporary(small);
             Object.DestroyImmediate(root.gameObject);
-            return shots[model] = tex;
+            return tex;
         }
     }
 }

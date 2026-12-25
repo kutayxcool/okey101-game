@@ -330,6 +330,8 @@ namespace Okey.Game
             return b;
         }
 
+        internal static Color Rgb(int rgb) => new((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f);
+
         internal static int Darker(int rgb, float k)
         {
             int Ch(int s) => Mathf.Clamp(Mathf.RoundToInt(((rgb >> s) & 255) * k), 0, 255);

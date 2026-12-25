@@ -298,6 +298,7 @@ namespace Okey.Game
             }
 
             Facade(k, lamps);
+            Hull(k, lamps);
             Fountain(k, live, lamps, life);
             BusStop.Build(k, lamps, P(5.5f, 0, -5.85f), 180, "RISK - RICH", CareerMode.OpenBus);
             // Taksi durağı.
@@ -346,6 +347,91 @@ namespace Okey.Game
             Blocker(g, P(0, 1, 0), P(.34f, 2, .34f));
         }
 
+        // Yelpaze pencere; yüzü yerel -Z'ye bakar.
+        static void Fanlight(Transform k, Vector3 at, float yaw)
+        {
+            var w = Group(k, "Pencere", at, yaw);
+            Block(w, P(0, 0, .0f), P(2.3f, 5.6f, .03f), Paint(0x4a3410, true), 0x4a3410);
+            // Işınlar tabandaki yarım güneşten çıkar ve çerçevede biter.
+            for (int i = -6; i <= 6; i++)
+            {
+                float a = i * 12.5f, end = Mathf.Min(1.12f / Mathf.Max(.01f, Mathf.Abs(Mathf.Sin(a * Mathf.Deg2Rad))), 5.5f / Mathf.Cos(a * Mathf.Deg2Rad));
+                var ray = Block(w, P(0, -2.75f, -.03f) + Quaternion.Euler(0, 0, -a) * P(0, (end + .42f) / 2, 0), P(.045f, end - .42f, .03f), i % 2 == 0 ? Gold : Paint(0xffd27a, true), 0xd2a142);
+                ray.localEulerAngles = P(0, 0, -a);
+            }
+            foreach (float ring in new[] { .46f, 1.05f }) Put(w, "Yay", Tube(Arc(Vector3.zero, ring, -90, 90, 24), .028f, 6), Gold, P(0, -2.75f, -.04f)).localEulerAngles = P(-90, 0, 0);
+            foreach (int s in new[] { -1, 1 }) { Block(w, P(s * 1.2f, 0, -.04f), P(.14f, 5.9f, .12f), Gold, 0xd2a142); Block(w, P(0, s * 2.9f, -.04f), P(2.54f, .14f, .12f), Gold, 0xd2a142); }
+        }
+
+        /// <summary>
+        /// Binanın dışarıdan görünen gövdesi: yan ve arka duvarlar, dam ve altın kaburgalı kubbe. İçerideki salon uzaktan kapalıdır;
+        /// bu kabuk sokağın her yerinden durur.
+        /// </summary>
+        static void Hull(Transform k, Transform lamps)
+        {
+            const float West = -.94f, East = 40.94f, Front = -.22f, Back = 32.94f, Top = 9.6f;
+            var stone = Finish(0x1b1d23, .42f);
+            var cream = Stucco(0xe6dcc4);
+            void Side(bool alongX, float at, float a, float b)
+            {
+                Wall(k, alongX, at, a, b, 0, 1.2f, .12f, stone, 3, "Yan taban");
+                Wall(k, alongX, at, a, b, 1.2f, Top, .12f, cream, 3, "Yan duvar");
+                float to = at < 1 ? -1 : 1;
+                foreach (var (y, h, dep) in new[] { (9.62f, .34f, .30f), (9.25f, .10f, .18f), (1.22f, .12f, .16f) })
+                    for (float s = a; s < b - .01f; s += 4)
+                    {
+                        float e = Mathf.Min(b, s + 4), n = at + to * .06f, f = n + to * dep;
+                        Piece(k, alongX ? P(s, y - h / 2, Mathf.Min(n, f)) : P(Mathf.Min(n, f), y - h / 2, s), alongX ? P(e, y + h / 2, Mathf.Max(n, f)) : P(Mathf.Max(n, f), y + h / 2, e), Gold, 1, false, "Yan korniş");
+                    }
+            }
+            Side(false, West, Front, Back);
+            Side(false, East, Front, Back);
+            Side(true, Back, West - .06f, East + .06f);
+            // Yan yüzler: siyah ayaklar, altın çizgiler ve sokaktaki gibi ışıklı pencereler.
+            for (int i = 0; i <= 8; i++)
+            {
+                float z = .6f + i * 3.98f;
+                foreach (int s in new[] { -1, 1 })
+                {
+                    float x = s < 0 ? West : East;
+                    Soft(k, P(x + s * .16f, 4.9f, z), P(.22f, 9.6f, .52f), .03f, stone, "Yan ayak");
+                    Block(k, P(x + s * .28f, 5.2f, z), P(.02f, 8.2f, .06f), Gold, 0xd2a142);
+                    if (i < 8 && i % 2 == 1) Fanlight(k, P(x + s * .08f, 4.8f, z + 1.99f), s < 0 ? 90 : -90);
+                }
+            }
+            for (float x = 1.6f; x < 40; x += 4.1f) { Soft(k, P(x, 4.9f, Back + .16f), P(.52f, 9.6f, .22f), .03f, stone, "Arka ayak"); Block(k, P(x, 5.2f, Back + .28f), P(.06f, 8.2f, .02f), Gold, 0xd2a142); }
+            Soft(k, P(28.2f, 1.25f, Back + .10f), P(1.5f, 2.5f, .10f), .02f, Finish(0x3a3d44, .4f), "Servis kapısı");
+            // Dam: kubbenin dairesi açık kalır, içeriden bakınca kapanmaz.
+            const float Gap = 8.2f;
+            var roof = Finish(0x2a2c31, .12f);
+            foreach (var (x0, x1, z0, z1) in new[] { (West, Heart.x - Gap, Front, Back), (Heart.x + Gap, East, Front, Back), (Heart.x - Gap, Heart.x + Gap, Front, Heart.z - Gap), (Heart.x - Gap, Heart.x + Gap, Heart.z + Gap, Back) })
+                Floor(k, x0, x1, z0, z1, 9.45f, .10f, roof, 4, "Dam");
+            Put(k, "Kasnak eteği", Turned(new Vector2(8050, 60), new Vector2(11700, 40), new Vector2(11700, 0)), roof, P(Heart.x, 9.42f, Heart.z));
+            Put(k, "Kasnak", Turned(new Vector2(8080, 1000), new Vector2(8300, 1000), new Vector2(8300, 860), new Vector2(8160, 800), new Vector2(8160, 160), new Vector2(8340, 100), new Vector2(8340, 0)), cream, P(Heart.x, 9.44f, Heart.z));
+            foreach (float y in new[] { 9.60f, 10.38f }) Put(k, "Kasnak halkası", Tube(Hoop(P(Heart.x, y, Heart.z), 8.30f), .07f, 8, true), Gold);
+            var dome = new List<Vector2>();
+            for (int i = 0; i <= 20; i++) { float a = i * 4.5f * Mathf.Deg2Rad; dome.Add(new Vector2(8120 * Mathf.Sin(a), 5150 * Mathf.Cos(a))); }
+            Put(k, "Kubbe", Turned(dome.ToArray()), Finish(0x1f5a48, .62f, .25f), P(Heart.x, 10.42f, Heart.z));
+            for (int i = 0; i < 16; i++)
+            {
+                var way = Quaternion.Euler(0, i * 22.5f, 0) * Vector3.forward;
+                var rib = new List<Vector3>();
+                for (int j = 0; j <= 14; j++) { float a = Mathf.Lerp(3, 90, j / 14f) * Mathf.Deg2Rad; rib.Add(P(Heart.x, 10.42f, Heart.z) + way * (8.15f * Mathf.Sin(a)) + Vector3.up * (5.18f * Mathf.Cos(a))); }
+                Put(k, "Kaburga", Tube(rib, i % 2 == 0 ? .085f : .045f, 6), Gold);
+                Ball(k, P(Heart.x, 10.0f, Heart.z) + way * 8.22f, Vector3.one * .20f, 0xffe2a8, true);
+            }
+            Put(k, "Alem", Turned(new Vector2(0, 2500), new Vector2(30, 2400), new Vector2(40, 1500), new Vector2(190, 1360), new Vector2(230, 1180), new Vector2(190, 1000), new Vector2(60, 880), new Vector2(330, 640), new Vector2(390, 420), new Vector2(330, 220), new Vector2(620, 60), new Vector2(620, 0)), Gold, P(Heart.x, 15.48f, Heart.z));
+            // Kule damın üstünde de gövdelidir.
+            foreach (var (half, top, z) in new[] { (6.38f, 12.6f, 4.0f), (4.58f, 15.2f, 3.0f), (2.88f, 17.6f, 2.0f) })
+            {
+                Piece(k, P(20 - half, 9.4f, Front - .02f), P(20 + half, top - .01f, z), stone, 3, false, "Kule arkası");
+                Piece(k, P(20 - half - .08f, top, Front - .02f), P(20 + half + .08f, top + .215f, z + .06f), Gold, 1, false, "Kule arka kornişi");
+                foreach (int s in new[] { -1, 1 }) Block(k, P(20 + s * (half + .01f), (9.6f + top) / 2, (Front + z) / 2), P(.03f, top - 10.4f, .10f), Paint(0xffd27a, true), 0xffd27a);
+            }
+            foreach (int s in new[] { -1, 1 }) foreach (float z in new[] { 6.6f, 14.6f }) Lamp(lamps, P(s < 0 ? -3.4f : 43.4f, 1.6f, z), 6, new Color(1, .76f, .44f), 10);
+            Lamp(lamps, P(20, 16.4f, 5.4f), 7, new Color(1, .84f, .56f), 12);
+        }
+
         static void Facade(Transform k, Transform lamps)
         {
             var stone = Finish(0x1b1d23, .42f);
@@ -358,20 +444,7 @@ namespace Okey.Game
             foreach (float x in new[] { 18.14f, 21.86f }) Soft(k, P(x, 1.55f, -.16f), P(.14f, 3.1f, .36f), .02f, Gold, "Kasa");
             Soft(k, P(20, 3.14f, -.16f), P(3.9f, .12f, .36f), .02f, Gold, "Kasa");
             // Yan kanatlar: altın çerçeveli, içeriden ışıklı yelpaze pencereler.
-            foreach (float x in new[] { 1.5f, 5.5f, 9.5f, 30.5f, 34.5f, 38.5f })
-            {
-                var w = Group(k, "Pencere", P(x, 4.8f, Z - .13f));
-                Block(w, P(0, 0, .0f), P(2.3f, 5.6f, .03f), Paint(0x4a3410, true), 0x4a3410);
-                // Işınlar tabandaki yarım güneşten çıkar ve çerçevede biter.
-                for (int i = -6; i <= 6; i++)
-                {
-                    float a = i * 12.5f, end = Mathf.Min(1.12f / Mathf.Max(.01f, Mathf.Abs(Mathf.Sin(a * Mathf.Deg2Rad))), 5.5f / Mathf.Cos(a * Mathf.Deg2Rad));
-                    var ray = Block(w, P(0, -2.75f, -.03f) + Quaternion.Euler(0, 0, -a) * P(0, (end + .42f) / 2, 0), P(.045f, end - .42f, .03f), i % 2 == 0 ? Gold : Paint(0xffd27a, true), 0xd2a142);
-                    ray.localEulerAngles = P(0, 0, -a);
-                }
-                foreach (float ring in new[] { .46f, 1.05f }) Put(w, "Yay", Tube(Arc(Vector3.zero, ring, -90, 90, 24), .028f, 6), Gold, P(0, -2.75f, -.04f)).localEulerAngles = P(-90, 0, 0);
-                foreach (int s in new[] { -1, 1 }) { Block(w, P(s * 1.2f, 0, -.04f), P(.14f, 5.9f, .12f), Gold, 0xd2a142); Block(w, P(0, s * 2.9f, -.04f), P(2.54f, .14f, .12f), Gold, 0xd2a142); }
-            }
+            foreach (float x in new[] { 1.5f, 5.5f, 9.5f, 30.5f, 34.5f, 38.5f }) Fanlight(k, P(x, 4.8f, Z - .13f), 0);
             for (float x = -.5f; x <= 40.6f; x += 4)
                 if (x < 12 || x > 28) { Soft(k, P(x, 4.9f, Z - .20f), P(.52f, 9.6f, .22f), .03f, stone, "Cephe ayağı"); Block(k, P(x, 5.2f, Z - .32f), P(.06f, 8.2f, .02f), Gold, 0xd2a142); }
             foreach (var (y, h, dep) in new[] { (9.62f, .34f, .30f), (9.25f, .10f, .18f), (1.22f, .12f, .16f) })

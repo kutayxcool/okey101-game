@@ -129,7 +129,7 @@ namespace Okey.Game
         // Boş bırakılan arsalar: buralara RichCity'nin yeni yerleri gelecek. (yolun yanı, baştan, sona, başlık, alt yazı)
         static readonly (int side, float from, float to, string title, string line)[] Plots =
         {
-            (-1, -20, 6, "RICHCITY AKARYAKIT", "Benzinlik ve market yakında"), (1, -44, -8, "ŞEHİR HASTANESİ", "Yakında hizmetinizde"), (-1, -98, -70, "SANAYİ SİTESİ", "Oto boya, plaka, garaj: yakında")
+            (-1, RichCity.StationFrom, RichCity.StationTo, null, null), (1, -44, -8, "ŞEHİR HASTANESİ", "Yakında hizmetinizde"), (-1, RichCity.WorksFrom, RichCity.WorksTo, null, null)
         };
 
         static void Houses2(Transform s, System.Random r)
@@ -162,14 +162,10 @@ namespace Okey.Game
             void Along(int side, float from, float to)
             {
                 float z = from;
-                foreach (var plot in Plots)
-                {
-                    if (plot.side != side || plot.from < from || plot.to > to) continue;
-                    float next = plot.from;
-                    foreach (var o in Plots) if (o.side == side && o.from >= z && o.from < next) next = o.from;
-                    Fill(z, next);
-                    foreach (var o in Plots) if (o.side == side && o.from == next) z = o.to;
-                }
+                // Arsalar yol boyunca sıraya konur: aralarına ev, kendilerine boşluk düşer.
+                var own = System.Array.FindAll(Plots, o => o.side == side && o.from >= from && o.to <= to);
+                System.Array.Sort(own, (a, b) => a.from.CompareTo(b.from));
+                foreach (var plot in own) { Fill(z, plot.from); z = plot.to; }
                 Fill(z, to);
                 void Fill(float a, float b) { if (b - a > 7) Row(Ex + side * 5.5f, side < 0 ? 90 : -90, a, b, Mathf.Max(1, Mathf.RoundToInt((b - a) / 12.6f))); }
             }
@@ -252,6 +248,7 @@ namespace Okey.Game
         {
             foreach (var (side, from, to, title, line) in Plots)
             {
+                if (title == null) continue; // yeri dolmuş: benzinlik CityStation, sanayi CityWorks
                 float x = Ex + side * 5.9f, mid = (from + to) / 2;
                 // Oluklu sac çit: sokak boyunca, direkler arkada.
                 for (float z = from; z < to - .1f; z += 2)
@@ -294,7 +291,12 @@ namespace Okey.Game
             foreach (float z in new[] { 24f, 48f, 78f }) Tree(s, W(Hx - 4.4f, Walk, z), r);
             foreach (float z in new[] { 36f, 64f }) Tree(s, W(Hx + 4.3f, Walk, z), r);
             // Fener Yolu ağaçlıktır.
-            for (float z = Sz + 22; z < Cz - 12; z += 18.5f) { Tree(s, W(Ex - 4.4f, Walk, z), r); Tree(s, W(Ex + 4.4f, Walk, z + 9), r); }
+            for (float z = Sz + 22; z < Cz - 12; z += 18.5f)
+            {
+                // Benzinliğin ve sanayinin ağzı açık kalır.
+                if (z is not (> RichCity.StationFrom and < RichCity.StationTo or > RichCity.WorksFrom and < RichCity.WorksTo)) Tree(s, W(Ex - 4.4f, Walk, z), r);
+                Tree(s, W(Ex + 4.4f, Walk, z + 13), r); // doğudaki lambaların arasına düşer
+            }
             foreach (float x in new[] { 3f, 16f, 106f }) Tree(s, W(x, Walk, Sz - 5.0f), r);
             // Köprünün altındaki yamaç.
             foreach (var (x, z) in new[] { (-108f, 88f), (-101f, 78f), (-111f, 66f), (-96f, 84f), (-104f, 56f), (-107f, 111f), (-116f, 113f), (-121f, 86f) }) Tree(s, W(x, 0, z), r);

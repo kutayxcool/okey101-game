@@ -24,7 +24,8 @@ namespace Okey.Core.Career
             public readonly float X, Z;
             public readonly int Color;
             public readonly CareerPlace District;
-            public Spot(string name, float x, float z, int color, CareerPlace district) => (Name, X, Z, Color, District) = (name, x, z, color, district);
+            public readonly bool Cab;        // taksi kapısına bırakır
+            public Spot(string name, float x, float z, int color, CareerPlace district, bool cab = true) => (Name, X, Z, Color, District, Cab) = (name, x, z, color, district, cab);
         }
 
         public const float West = -135.9f, Home = -13.9f, East = 128;                   // kuzey güney yolları
@@ -33,6 +34,7 @@ namespace Okey.Core.Career
         public const float KahveX = -70, RichX = 40, FenerX = 64;                       // Beylerbeyi, Risk - Rich ve Fener Burnu'nun kökleri
         public const float Border = -148;                                               // bunun güneyi Çınaraltı
         public const float WestEnd = KahveX - 22;                                       // sahil yolunun batı ucu
+        public const float StationFrom = -20, StationTo = 6, WorksFrom = -98, WorksTo = -70; // Fener Yolu'nun batısındaki benzinlik ve sanayi, z
 
         public static readonly (float x, float z)[] Nodes =
         {
@@ -49,7 +51,7 @@ namespace Okey.Core.Career
             new(11, 12, 0, "Fener Burnu")
         };
 
-        public enum Place { Home, Salon, Cicek, Dealer, Square, Beylerbeyi, Rich, Fener }
+        public enum Place { Home, Salon, Cicek, Dealer, Square, Beylerbeyi, Rich, Fener, Station, Works }
 
         /// <summary>Yol tarifi istenebilen yerler: kapılarının önündeki nokta.</summary>
         public static readonly Spot[] Spots =
@@ -62,6 +64,8 @@ namespace Okey.Core.Career
             new("Beylerbeyi", KahveX + 9, Coast + 4.4f, 0xE08A2A, CareerPlace.Beylerbeyi),
             new("Risk - Rich", RichX + 20, South + 5.6f, 0xD8B43A, CareerPlace.RiskRich),
             new("Fener Burnu", FenerX, Coast - 5.4f, 0xE0507A, CareerPlace.Fener),
+            new("Benzinlik", East - 7, (StationFrom + StationTo) / 2, 0xD83A2E, CareerPlace.Fener, false),
+            new("Sanayi", East - 7, (WorksFrom + WorksTo) / 2, 0x8A94A0, CareerPlace.RiskRich, false),
         };
 
         /// <summary>Bütün semtler aynı şehirdedir: aralarında yürünür, ekran kararmaz. Yalnız nezarethane ayrı durur.</summary>

@@ -7,7 +7,7 @@ namespace Okey.Game
 {
     // RichCity denemesi (-okeyCareerPart sehir[:0,1..]): 0 kuşbakışı ve gündüz sokakları, 1 yürüyerek sınır geçme,
     // 2 motor alma ve iç halkayı sürme, 3 çarpma, tamir ve kayıt, 4 köşe haritası ve sayfalar, 5 akşam ve gece,
-    // 7 motorla dış halka (Beylerbeyi, Fener Burnu, Risk - Rich), 8 dış halkanın sokakları gündüz, 9 gece.
+    // 7 motorla dış halka (Beylerbeyi, Fener Burnu, Risk - Rich), 8 dış halkanın sokakları gündüz, 9 gece, 10 benzinlik ve sanayi (CareerShots.Works.cs).
     internal static partial class CareerShots
     {
         static Vector3 Sk(float x, float y, float z) => StreetBuilder.Offset + new Vector3(x, y, z);   // mahallenin uzayı
@@ -131,6 +131,7 @@ namespace Okey.Game
             if (Pick(7)) yield return CityLoop();
             if (Pick(8)) yield return CityStreets(11, "k");
             if (Pick(9)) yield return CityStreets(21.5f, "n");
+            if (Pick(10)) yield return CityServices();
             if (picks != null && Pick(6)) yield return CityCost();
             Application.targetFrameRate = -1;
         }
@@ -417,7 +418,7 @@ namespace Okey.Game
                 ("kuzey_sokak", E(hx + 1, 1.62f, 14), E(hx, 2.4f, 60)), ("sahil_kavsak", E(hx - 1, 1.62f, 82), E(hx + 4, 1.8f, 110)), ("sahil_bati", E(-24, 1.7f, cz + 6), E(-60, 3.2f, cz + 4)),
                 ("park", E(-19, 1.75f, cz + 6.6f), E(-31, 1.6f, cz + 14)), ("beylerbeyi", E(-46, 1.7f, cz - 4.4f), E(-64, 3, cz + 6)), ("kopru", E(-80, 1.7f, cz - 1), E(-104, 7, cz + 2)),
                 ("sahil_dogu", E(-9, 1.7f, cz + 6.8f), E(40, 2.4f, cz + 3)), ("sahil_guneye", E(hx, 1.7f, cz + 7), E(hx, 2.2f, 40)), ("fener", E(22, 1.7f, cz + 4.6f), E(58, 5, cz - 28)), ("fener_dogu", E(104, 1.7f, cz + 6), E(140, 3, cz - 6)),
-                ("fener_yolu", E(ex + 4.6f, 1.7f, 84), E(ex - 3, 2.2f, 20)), ("arsa_benzinlik", E(ex + 3, 1.7f, 12), E(ex - 7, 2.6f, -8)), ("arsa_hastane", E(ex - 4.6f, 1.7f, -8), E(ex + 7, 2.6f, -28)), ("fener_yolu_guney", E(ex - 4.5f, 1.7f, -104), E(ex, 2.4f, -165)),
+                ("fener_yolu", E(ex + 4.6f, 1.7f, 84), E(ex - 3, 2.2f, 20)), ("benzinlik", E(ex + 3, 1.7f, 12), E(ex - 7, 2.6f, -8)), ("arsa_hastane", E(ex - 4.6f, 1.7f, -8), E(ex + 7, 2.6f, -28)), ("fener_yolu_guney", E(ex - 4.5f, 1.7f, -104), E(ex, 2.4f, -165)),
                 ("altin_dogu", E(ex - 2, 1.7f, sz - 1), E(80, 4, sz + 8)), ("rich_uzak", E(4, 1.7f, sz + 1), E(60, 5, sz + 8)), ("rich_yan", E(32, 1.7f, sz + 5), E(46, 4, sz + 12)), ("rich_dogu", E(88, 1.7f, sz - 4), E(72, 5, sz + 12)),
                 ("altin_bati", E(22, 1.7f, sz - 5), E(-24, 3, sz + 3)), ("bizim_kavsak", E(hx + 4.6f, 1.7f, sz + 12), E(hx - 6, 2.4f, sz - 5))
             })

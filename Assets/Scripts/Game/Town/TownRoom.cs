@@ -70,7 +70,7 @@ namespace Okey.Game
 
         void Roster() => All(TownMsg.Pack(TownTag.Roster, new TownRoster
         {
-            folk = Town.Data.members.Select((x, i) => new TownFolk { name = x.name, avatar = x.avatar, look = x.look, here = Town.Here(i), asleep = Town.Asleep(i), seated = Town.Seated(i) }).ToArray()
+            folk = Town.Data.members.Select((x, i) => new TownFolk { name = x.name, avatar = x.avatar, look = x.look, here = Town.Here(i), asleep = Town.Asleep(i), seated = Town.Seated(i), rides = x.rides }).ToArray()
         }));
 
         void Clock() => All(TownMsg.Pack(TownTag.Clock, new TownClock { day = Town.Data.day, minute = Town.Data.minute }));
@@ -117,6 +117,7 @@ namespace Okey.Game
                 case TownTag.Look:
                     var hello = TownMsg.Read<TownHello>(bytes);
                     (Town.Data.members[m].avatar, Town.Data.members[m].look) = (hello.avatar, hello.look);
+                    Garage(m, hello);
                     Roster();
                     break;
                 case TownTag.Money:
@@ -161,6 +162,9 @@ namespace Okey.Game
             }
         }
 
+        void Garage(int m, TownHello hello) =>
+            Town.Data.members[m].rides = (hello.rides ?? System.Array.Empty<RideLook>()).Take(CareerState.RideModels.Length).Select(x => x.Clean()).ToArray();
+
         void Enter(int peer, TownHello hello)
         {
             if (hello.version != TownMsg.Version) { Refuse(peer, "Oyununuzun sürümleri farklı. İkiniz de güncelleyin."); return; }
@@ -170,6 +174,7 @@ namespace Okey.Game
             int m = Town.Join(hello.key, hello.name, hello.avatar, hello.look);
             if (m < 0) { Refuse(peer, Town.Present >= Town.Crew ? "Mahalle dolu, en çok dört kişi." : "Bu oyuncu zaten mahallede."); return; }
             if (peer < 0) founder = m; else members[peer] = m;
+            Garage(m, hello);
             Debug.Log($"OKEY mahalle giriş {Town.NameOf(m)} sıra={m} kişi={Town.Present}");
             To(m, TownMsg.Pack(TownTag.Welcome, new TownWelcome { me = m, id = Town.Data.id, day = Town.Data.day, minute = Town.Data.minute }));
             Roster();

@@ -165,5 +165,124 @@ namespace Okey.Tests
             CareerState.Roll(far, 50000);
             Assert.AreEqual(20, far.wear, .1f);
         }
+
+        [Test]
+        public void TheTankLastsItsRangeAndAnEmptyOneStillCrawls()
+        {
+            for (int m = 0; m < CareerState.RideModels.Length; m++)
+            {
+                var r = new RideData { model = m };
+                Assert.AreEqual(100, CareerState.Fuel(r), "eski kayıttaki motorun deposu dolu sayılır");
+                CareerState.Roll(r, CareerState.RideModels[m].Range * 500);
+                Assert.AreEqual(50, CareerState.Fuel(r), .01f);
+                Assert.IsFalse(CareerState.Dry(r));
+                Assert.AreEqual(CareerState.RideModels[m].Top, CareerState.TopSpeed(r));
+                CareerState.Roll(r, CareerState.RideModels[m].Range * 600);
+                Assert.IsTrue(CareerState.Dry(r));
+                Assert.AreEqual(CareerState.ReserveSpeed, CareerState.TopSpeed(r));
+            }
+        }
+
+        [Test]
+        public void RefuelFillsTheTankOrWhatTheMoneyBuys()
+        {
+            var c = With(8000);
+            c.BuyRide(0, 0, 0, 0, out _);
+            var r = c.RideOf(0);
+            r.burnt = 100;
+            Assert.AreEqual(240, CareerState.FillPrice(r));
+            c.Data.money = 60;
+            var (litres, paid) = c.Refuel(r);
+            Assert.AreEqual((2f, 60), (litres, paid));
+            Assert.AreEqual(25, CareerState.Fuel(r), .01f);
+            Assert.AreEqual((0f, 0), c.Refuel(r), "parasız yakıt yok");
+            c.Data.money = 500;
+            (litres, paid) = c.Refuel(r);
+            Assert.AreEqual(180, paid);
+            Assert.AreEqual(6, litres, .01f);
+            Assert.AreEqual((0f, 320L), (r.burnt, c.Money));
+            Assert.AreEqual((0f, 0), c.Refuel(r), "dolu depoya para alınmaz");
+            // Tabanca erken bırakılırsa akan kadar ödenir.
+            r.burnt = 100;
+            Assert.AreEqual((3f, 90), c.Refuel(r, 3));
+            Assert.AreEqual((37.5f, 230L), (CareerState.Fuel(r), c.Money));
+        }
+
+        [Test]
+        public void FetchedRideHasSomeFuelAndTheGarageIsFree()
+        {
+            var c = With(7500);
+            c.BuyRide(0, 0, 0, 0, out _);
+            var r = c.RideOf(0);
+            r.burnt = 100;
+            Assert.AreEqual(0, c.Money);
+            Assert.IsFalse(c.FetchRide(r, 1, 1, 0));
+            Assert.IsTrue(c.FetchRide(r, 1, 1, 0, free: true));
+            Assert.AreEqual(CareerState.FetchedFuel, CareerState.Fuel(r));
+        }
+
+        [TestCase("34 abc 07", "34 ABC 07")]
+        [TestCase("  istanbul  ağa", "İSTANBUL")]
+        [TestCase("k@ra-ş!m.şek", "KRAŞMŞEK")]
+        [TestCase("ılıca", "ILICA")]
+        [TestCase("1234567890123", "123456789")]
+        [TestCase("a", null)]
+        [TestCase("   ", null)]
+        [TestCase(null, null)]
+        public void PlatesAreCleaned(string typed, string plate) => Assert.AreEqual(plate, CareerState.CleanPlate(typed));
+
+        [Test]
+        public void WorkshopChargesOnlyWhatChanges()
+        {
+            var c = With(20000);
+            c.BuyRide(1, 0, 0, 0, out _);
+            c.Data.money = 5000;
+            var r = c.RideOf(1);
+            var look = new RideLook(r);
+            Assert.AreEqual(0, CareerState.WorkshopPrice(r, look));
+            Assert.IsFalse(c.Restyle(r, look), "değişen bir şey yok");
+            (look.Paint, look.Neon, look.Plate) = (3, 2, "kaptan 1");
+            int price = CareerState.PaintPrice(1) + CareerState.NeonPrice(1) + CareerState.PlatePrice;
+            Assert.AreEqual(price, CareerState.WorkshopPrice(r, look));
+            Assert.IsTrue(c.Restyle(r, look));
+            Assert.AreEqual(5000 - price, c.Money);
+            Assert.AreEqual((3, 0, 2, "KAPTAN 1"), (r.paint, r.stripe, r.neon, r.plate));
+            Assert.AreEqual(CareerState.RidePaints[2].Rgb, new RideLook(r).PaintRgb);
+            // Neonu sökmek bedava; fabrika plakasına dönmek plaka parasıdır.
+            look = new RideLook(r) { Neon = 0 };
+            long had = c.Money;
+            Assert.IsTrue(c.Restyle(r, look));
+            Assert.AreEqual(had, c.Money);
+            look.Plate = "";
+            Assert.IsTrue(c.Restyle(r, look));
+            Assert.AreEqual(had - CareerState.PlatePrice, c.Money);
+            Assert.AreEqual(CareerState.RideModels[1].Plate, CareerState.PlateOf(r));
+            r.plate = "";
+            Assert.AreEqual(CareerState.RideModels[1].Plate, CareerState.PlateOf(r), "kayıt boş plakayı null değil boş yazar");
+            Assert.IsTrue(new RideLook { Paint = 99, Neon = -3, Plate = "<b>çok uzun plaka</b>" }.Clean().Equals(new RideLook { Plate = "BÇOK UZUN" }));
+            // Para yetmezse hiçbir şey değişmez.
+            c.Data.money = 10;
+            look.Stripe = 5;
+            Assert.IsFalse(c.Restyle(r, look));
+            Assert.AreEqual(0, r.stripe);
+            Assert.AreEqual(10, c.Money);
+        }
+
+        [Test]
+        public void MarketGoodsGoIntoTheBag()
+        {
+            var c = With(1000);
+            foreach (int dish in Dishes.Market)
+            {
+                long had = c.Money;
+                Assert.IsNotNull(c.BuyDish(dish, true));
+                Assert.AreEqual(had - Dishes.All[dish].Price, c.Money);
+                Assert.AreEqual(1, dish == Dishes.Cigarettes ? c.Smokes / CareerState.SmokesPerPack : c.BagCount(dish), Dishes.All[dish].Name);
+            }
+            c.Data.money = 1000;
+            while (c.BagTotal < CareerState.BagLimit) c.BuyDish(Dishes.Water, true);
+            Assert.IsNull(c.BuyDish(Dishes.Water, true));
+            Assert.IsNotNull(c.BuyDish(Dishes.Water), "tezgâhta hemen içilir, çanta sorulmaz");
+        }
     }
 }

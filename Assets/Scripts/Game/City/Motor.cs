@@ -15,6 +15,13 @@ namespace Okey.Game
     {
         internal readonly Transform Root, Lean, Steer;
         internal readonly int Model;
+        internal readonly RideLook Look;
+        static readonly int[] Paints = { 0x9c2c24, 0x1d5a66, 0x17191d }, Stripes = { 0xe9dcbc, 0xeadfc6, 0xe0601a };   // fabrika renkleri
+        internal static int PaintOf(int model, RideLook look) => look.PaintRgb ?? Paints[model];
+        internal static int StripeOf(int model, RideLook look) => look.StripeRgb ?? Stripes[model];
+        /// <summary>Farların ve neonun yandığı saatler.</summary>
+        internal static bool Dark { get { float hour = CareerMode.State.Data.minute / 60 % 24; return hour is < 7.4f or > 17.1f; } }
+        static float Bright(int rgb) => ((rgb >> 16 & 255) * .30f + (rgb >> 8 & 255) * .59f + (rgb & 255) * .11f) / 255;
         const float FrontZ = .67f, RearZ = -.65f, R = .30f;
         static readonly Vector3 Pivot = new(0, .90f, .40f);
         static readonly Vector3 Rake = new Vector3(0, .64f, -.27f).normalized;   // gidonun döndüğü eğik eksen
@@ -29,9 +36,11 @@ namespace Okey.Game
 
         static Vector3 P(float x, float y, float z) => new(x, y, z);
 
-        internal Motor(Transform parent, int model, bool bare = false)
+        internal Motor(Transform parent, int model, bool bare = false, RideLook look = default)
         {
             Model = model;
+            Look = look;
+            int coat = PaintOf(model, look), band = StripeOf(model, look);
             Root = Shapes.Root(parent, CareerState.RideModels[model].Name);
             Lean = Shapes.Root(Root, "Gövde");
             Steer = Shapes.Root(Lean, "Ön takım", Pivot);
@@ -39,13 +48,13 @@ namespace Okey.Game
             var chrome = Finish(0xc8ccd0, .88f, .75f);
             var black = Finish(0x17171a, .32f);
             var alloy = Finish(0x8e9296, .62f, .45f);
-            var paint = Finish(model switch { 0 => 0x9c2c24, 1 => 0x1d5a66, _ => 0x17191d }, .82f, .10f);
-            var second = Finish(model switch { 0 => 0xe9dcbc, 1 => 0xeadfc6, _ => 0xe0601a }, .70f);
+            var paint = Finish(coat, .82f, .10f);
+            var second = Finish(band, .70f);
             var leather = Finish(model switch { 0 => 0x3a2419, 1 => 0x5a3320, _ => 0x141416 }, .34f);
             float fat = model == 2 ? .068f : model == 1 ? .052f : .046f;
 
-            rear = Wheel(Lean, P(0, R, RearZ), fat, model, chrome, black, alloy);
-            front = bare ? null : Wheel(Steer, S(0, R, FrontZ), fat * .92f, model, chrome, black, alloy);
+            rear = Wheel(Lean, P(0, R, RearZ), fat, model, chrome, black, alloy, second);
+            front = bare ? null : Wheel(Steer, S(0, R, FrontZ), fat * .92f, model, chrome, black, alloy, second);
 
             // Kadro: boyundan selenin altına inen omurga, motoru saran alt beşik, salıncak.
             var frame = model == 2 ? second : model == 0 ? paint : black;
@@ -67,7 +76,7 @@ namespace Okey.Game
                 Put(Lean, "Basamak", Tube(new[] { P(s * .12f, .335f, -.02f), P(s * .285f, .335f, -.02f) }, .013f, 8), black);
             }
 
-            Engine(model, chrome, black, alloy);
+            Engine(model, chrome, black, alloy, second);
             Exhaust(model, chrome, alloy);
 
             // Depo, sele, yan kapaklar ve kuyruk.
@@ -91,8 +100,9 @@ namespace Okey.Game
                     rim.localRotation = wing.localRotation;
                 }
                 Soft(Lean, P(0, .70f, .335f), P(.17f, .30f, .035f), .015f, second).localEulerAngles = P(-21, 0, 0);
-                StreetKit.Sign(Lean, "SERÇE", P(.131f, .60f, -.30f), .062f, new Color(.95f, .90f, .74f), 270);
-                StreetKit.Sign(Lean, "SERÇE", P(-.131f, .60f, -.30f), .062f, new Color(.95f, .90f, .74f), 90);
+                var ink = Bright(coat) > .55f ? new Color(.30f, .10f, .08f) : new Color(.95f, .90f, .74f);
+                StreetKit.Sign(Lean, "SERÇE", P(.131f, .60f, -.30f), .062f, ink, 270);
+                StreetKit.Sign(Lean, "SERÇE", P(-.131f, .60f, -.30f), .062f, ink, 90);
             }
             else
             {
@@ -116,7 +126,8 @@ namespace Okey.Game
                     }
                     Disc(Lean, P(0, model == 2 ? .990f : .950f, .19f), .062f, .016f, 0xc8ccd0);
                     string name = model == 1 ? "MARTI" : "DOĞAN";
-                    var ink = model == 1 ? new Color(.95f, .90f, .76f) : new Color(.94f, .42f, .12f);
+                    // Yazı şeridin rengindedir; boyaya yakın düşerse okunan bir renge döner.
+                    var ink = StreetKit.Rgb(Mathf.Abs(Bright(band) - Bright(coat)) > .22f ? band : Bright(coat) > .5f ? 0x1c1e24 : 0xf2e8cc);
                     float out_ = model == 1 ? .146f : .172f;
                     StreetKit.Sign(Lean, name, P(out_, model == 1 ? .845f : .87f, .13f), .060f, ink, 270);
                     StreetKit.Sign(Lean, name, P(-out_, model == 1 ? .845f : .87f, .13f), .060f, ink, 90);
@@ -144,8 +155,14 @@ namespace Okey.Game
             tail = red.gameObject;
             tail.SetActive(false);
             Soft(Lean, P(0, high, back - .008f), P(.086f, .058f, .02f), .008f, Finish(0x7a1410, .8f));
-            Soft(Lean, P(0, high - .13f, back - .004f), P(.175f, .115f, .010f), .004f, Finish(0xf0efe8, .4f), "Plaka");
-            StreetKit.Sign(Lean, new[] { "34 SRÇ 07", "34 MRT 53", "34 DĞN 61" }[model], P(0, high - .13f, back - .012f), .036f, new Color(.07f, .07f, .09f), 0);
+            // Plaka çamurluğun sırtına yatar: dik dursa yuvarlak sac yazının ortasından çıkar.
+            float tip = (model == 2 ? 33 : 27) * Mathf.Deg2Rad, far = R + .035f + fat + .012f + .014f;
+            var mount = Shapes.Root(Lean, "Plakalık", P(0, R + far * Mathf.Sin(tip), RearZ - far * Mathf.Cos(tip)));
+            mount.localEulerAngles = P(tip * Mathf.Rad2Deg, 0, 0);
+            Soft(mount, P(0, 0, .012f), P(.07f, .06f, .022f), .005f, black);
+            Soft(mount, P(0, 0, 0), P(.175f, .115f, .010f), .004f, Finish(0xf0efe8, .4f), "Plaka");
+            Plate(mount, string.IsNullOrEmpty(look.Plate) ? CareerState.RideModels[model].Plate : look.Plate, P(0, 0, -.008f), .036f, .162f, 0);
+            Neon();
             foreach (int s in new[] { -1, 1 })
             {
                 Line(Lean, P(s * .04f, high + .01f, back + .03f), P(s * .125f, high + .01f, back + .02f), .012f, 0x2a2b2e);
@@ -217,6 +234,7 @@ namespace Okey.Game
 
             foreach (var c in Root.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
             StreetBuilder.SetLayer(Root, StreetBuilder.Outside);
+            Neon(false);
             // Sabit parçalar tek örgüye iner; dönenler ayrı kalır.
             Weld(needle, 0);
             Weld(rear, 0);
@@ -230,8 +248,92 @@ namespace Okey.Game
             Down(true);
         }
 
+        /// <summary>Plaka yazısı: uzun ya da geniş harfli yazı levhaya sığana kadar küçülür.</summary>
+        internal static void Plate(Transform p, string text, Vector3 at, float high, float wide, float yaw)
+        {
+            var t = StreetKit.Sign(p, text, at, high, new Color(.07f, .07f, .09f), yaw);
+            t.font.RequestCharactersInTexture(text, t.fontSize, t.fontStyle);
+            float sum = 0;
+            foreach (char c in text) if (t.font.GetCharacterInfo(c, out var i, t.fontSize, t.fontStyle)) sum += i.advance;
+            float w = sum * t.characterSize / 10;
+            if (w > wide) t.characterSize *= wide / w;
+        }
+
+        // ---------- Neon ----------
+
+        GameObject under;
+
+        // Karterin iki yanında ışıklı boru; altında renkli ışık ve yere vuran leke.
+        void Neon()
+        {
+            if (Look.NeonRgb is not { } rgb) return;
+            var tube = Paint(rgb, true);
+            foreach (int s in new[] { -1, 1 })
+            {
+                Put(Lean, "Neon", Tube(Smooth(5, P(s * .118f, .262f, .30f), P(s * .135f, .200f, .16f), P(s * .135f, .200f, -.20f), P(s * .118f, .240f, -.36f)), .0085f, 8), tube);
+                Put(Lean, "Neon", Tube(new[] { P(s * .100f, .33f, -.40f), P(s * .108f, .318f, RearZ + .10f) }, .0065f, 8), tube);
+            }
+            var glowing = Shapes.Root(Root, "Neon ışığı");
+            under = glowing.gameObject;
+            var c = StreetKit.Rgb(rgb);
+            var l = Shapes.Root(glowing, "Işık", P(0, .24f, -.02f)).gameObject.AddLight();
+            l.type = LightType.Point;
+            l.color = c;
+            l.intensity = 2.6f;
+            l.range = 2.1f;
+            l.shadows = LightShadows.None;
+            l.Only(1 << StreetBuilder.Outside | 1);
+            var pool = Shapes.Root(glowing, "Leke", P(0, .014f, 0));
+            pool.localEulerAngles = P(90, 0, 0);
+            pool.localScale = P(1.5f, 2.5f, 1);
+            pool.gameObject.AddComponent<MeshFilter>().sharedMesh = Quad;
+            var r = pool.gameObject.AddComponent<MeshRenderer>();
+            r.sharedMaterial = Pool(rgb);
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        /// <summary>Neonun yere vuran ışığı; borular hep renklidir.</summary>
+        internal void Neon(bool on) { if (under && under.activeSelf != on) under.SetActive(on); }
+
+        static Mesh quad;
+        static Mesh Quad
+        {
+            get
+            {
+                if (quad) return quad;
+                quad = new Mesh { name = "Kare" };
+                quad.SetVertices(new[] { P(-.5f, -.5f, 0), P(.5f, -.5f, 0), P(.5f, .5f, 0), P(-.5f, .5f, 0) });
+                quad.SetUVs(0, new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1) });
+                quad.SetTriangles(new[] { 0, 2, 1, 0, 3, 2 }, 0);
+                quad.RecalculateNormals();
+                return quad;
+            }
+        }
+        static readonly Dictionary<int, Material> pools = new();
+        static Texture2D soft;
+        internal static Material Pool(int rgb)
+        {
+            if (pools.TryGetValue(rgb, out var m) && m) return m;
+            if (!soft)
+            {
+                soft = new Texture2D(64, 64, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+                for (int y = 0; y < 64; y++)
+                    for (int x = 0; x < 64; x++)
+                    {
+                        float a = Mathf.Clamp01(1 - new Vector2(x - 31.5f, y - 31.5f).magnitude / 31.5f);
+                        soft.SetPixel(x, y, new Color(1, 1, 1, a * a * (3 - 2 * a)));
+                    }
+                soft.Apply(false, true);
+            }
+            m = new Material(Bootstrap.Current.smokeBillboard);
+            m.SetTexture("_BaseMap", soft);
+            var c = StreetKit.Rgb(rgb);
+            m.SetColor("_BaseColor", new Color(c.r, c.g, c.b, .62f));
+            return pools[rgb] = m;
+        }
+
         // Blok, silindir ve soğutma kanatları.
-        void Engine(int model, Material chrome, Material black, Material alloy)
+        void Engine(int model, Material chrome, Material black, Material alloy, Material second)
         {
             if (model == 0)
             {
@@ -256,7 +358,7 @@ namespace Okey.Game
             jug.localEulerAngles = P(15, 0, 0);
             Disc(jug, P(0, .08f, 0), .125f, .20f, 0x3a3c40);
             for (int i = 0; i < 7; i++) Soft(jug, P(0, .012f + i * .024f, 0), P(.182f, .008f, .188f), .003f, alloy);
-            Soft(jug, P(0, .205f, 0), P(.165f, .065f, .175f), .022f, model == 2 ? Finish(0xe0601a, .6f) : alloy, "Kapak");
+            Soft(jug, P(0, .205f, 0), P(.165f, .065f, .175f), .022f, model == 2 ? second : alloy, "Kapak");
             // Karbüratör ve hava filtresi.
             Put(Lean, "Karbüratör", Tube(new[] { P(0, .60f, -.02f), P(0, .605f, -.13f) }, .030f, 10), alloy);
             Soft(Lean, P(0, .605f, -.20f), P(.13f, .11f, .12f), .04f, black);
@@ -284,12 +386,12 @@ namespace Okey.Game
         }
 
         // model 0-1: telli jant, 2: beş kollu döküm jant.
-        static Transform Wheel(Transform parent, Vector3 at, float fat, int model, Material chrome, Material black, Material alloy)
+        static Transform Wheel(Transform parent, Vector3 at, float fat, int model, Material chrome, Material black, Material alloy, Material second)
         {
             var w = Shapes.Root(parent, "Teker", at);
             float mid = R - fat, rim = mid - fat * .72f;
             Put(w, "Lastik", Tube(Arc(default, mid, 0, 360, 36), fat, 12, true), black);
-            Put(w, "Jant", Tube(Arc(default, rim, 0, 360, 36), model == 2 ? .020f : .014f, 8, true), model == 2 ? Finish(0xe0601a, .7f) : chrome);
+            Put(w, "Jant", Tube(Arc(default, rim, 0, 360, 36), model == 2 ? .020f : .014f, 8, true), model == 2 ? second : chrome);
             if (model < 2)
                 for (int i = 0; i < 20; i++)
                 {
@@ -383,9 +485,91 @@ namespace Okey.Game
         }
     }
 
-    /// <summary>Binenin kaskı: başın üstüne oturur, altındaki şapkayı gizler; çıkarınca şapka geri gelir.</summary>
+    /// <summary>Binenin kaskı: başı kulakların altına kadar sarar, altındaki şapkayı gizler; çıkarınca şapka geri gelir.</summary>
     internal sealed class RiderHelmet
     {
+        // Yüzü açık kask: yumurta biçimli kabuk, önde yüzün, altta boynun açıklığı. Açılar derece; 0 öndür.
+        static readonly Vector3 Mid = new(0, .190f, -.004f), Half = new(.212f, .224f, .222f);
+        const float Open = 15, Low = -46;
+        static Vector3 On(float turn, float up, float k)
+        {
+            float a = turn * Mathf.Deg2Rad, b = up * Mathf.Deg2Rad;
+            return Mid + new Vector3(Half.x * Mathf.Sin(a) * Mathf.Cos(b), Half.y * Mathf.Sin(b), Half.z * Mathf.Cos(a) * Mathf.Cos(b)) * k;
+        }
+        static float Rim(float turn) => Mathf.Lerp(Open, Low, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(58, 84, Mathf.Abs(Mathf.DeltaAngle(0, turn)))));
+
+        static Mesh outer, inner, peak;
+        static Mesh Shell(float k, bool inside)
+        {
+            ref var kept = ref inside ? ref inner : ref outer;
+            if (kept) return kept;
+            const int N = 64, M = 18;
+            var v = new Vector3[(N + 1) * (M + 1)];
+            var t = new List<int>();
+            for (int i = 0; i <= N; i++)
+                for (int j = 0; j <= M; j++)
+                {
+                    float turn = i * 360f / N;
+                    v[i * (M + 1) + j] = On(turn, Mathf.Lerp(90, Rim(turn), j / (float)M), k);
+                    if (i == N || j == M) continue;
+                    int a = i * (M + 1) + j, b = a + M + 1;
+                    t.AddRange(inside ? new[] { a, a + 1, b, b, a + 1, b + 1 } : new[] { a, b, a + 1, b, b + 1, a + 1 });
+                }
+            kept = new Mesh { name = inside ? "Kask içi" : "Kask" };
+            kept.SetVertices(v);
+            var n = new Vector3[v.Length];
+            for (int i = 0; i < v.Length; i++) { var d = v[i] - Mid; n[i] = new Vector3(d.x / (Half.x * Half.x), d.y / (Half.y * Half.y), d.z / (Half.z * Half.z)).normalized * (inside ? -1 : 1); }
+            kept.SetNormals(n);
+            kept.SetTriangles(t, 0);
+            kept.RecalculateBounds();
+            return kept;
+        }
+
+        // İki yüzü de görünen ince şerit; yol yz düzlemindedir.
+        static Mesh Band(List<Vector3> path, float half)
+        {
+            var v = new List<Vector3>();
+            var n = new List<Vector3>();
+            var t = new List<int>();
+            for (int i = 0; i < path.Count; i++)
+            {
+                var d = (path[i] - Mid).normalized;
+                // Kabuğun yuvarlaklığına uyar: kenarları biraz aşağıdadır.
+                foreach (float x in new[] { -half, 0, half }) { v.Add(path[i] + new Vector3(x, 0, 0) - d * (x == 0 ? 0 : half * half / (2 * Half.x))); n.Add(d); }
+                if (i == 0) continue;
+                for (int s = 0; s < 2; s++) { int a = (i - 1) * 3 + s, b = i * 3 + s; t.AddRange(new[] { a, b, a + 1, a + 1, b, b + 1 }); }
+            }
+            var m = new Mesh { name = "Kask şeridi" };
+            m.SetVertices(v);
+            m.SetNormals(n);
+            m.SetTriangles(t, 0);
+            m.RecalculateBounds();
+            return m;
+        }
+
+        static Mesh Peak()
+        {
+            if (peak) return peak;
+            const int N = 20;
+            var v = new List<Vector3>();
+            var t = new List<int>();
+            for (int i = 0; i <= N; i++)
+            {
+                float turn = Mathf.Lerp(-52, 52, i / (float)N), far = .082f * Mathf.Cos(turn * 1.55f * Mathf.Deg2Rad) + .010f;
+                Vector3 near = On(turn, Open + 4, .99f), out_ = near + (Quaternion.Euler(0, turn, 0) * Vector3.forward) * far + Vector3.down * (.12f * far);
+                foreach (var p in new[] { near + Vector3.up * .006f, out_ + Vector3.up * .002f, near - Vector3.up * .006f, out_ - Vector3.up * .003f }) v.Add(p);
+                if (i == 0) continue;
+                int a = (i - 1) * 4, b = i * 4;
+                t.AddRange(new[] { a, a + 1, b, b, a + 1, b + 1, a + 2, b + 2, a + 3, b + 2, b + 3, a + 3, a + 1, a + 3, b + 1, b + 1, a + 3, b + 3 });
+            }
+            peak = new Mesh { name = "Siper" };
+            peak.SetVertices(v);
+            peak.SetTriangles(t, 0);
+            peak.RecalculateNormals();
+            peak.RecalculateBounds();
+            return peak;
+        }
+
         static Material nothing;
         readonly List<(Renderer r, Material[] had)> hats = new();
         Transform helmet;
@@ -414,12 +598,28 @@ namespace Okey.Game
             if (!on) return;
             var bone = f.Bone("Head");
             if (!bone) return;
+            // Ölçüler başın kemiğinden: kulaklar .165 yanda, tepe .37 yukarıda, gözler .17 yukarıda ve önde.
+            float size = (f.HeadTop - bone.position).y / FaceRig.Top;
             helmet = Root(f.Frame, "Kask");
-            helmet.position = f.HeadTop + f.Frame.up * -.105f;
+            helmet.position = bone.position;
             helmet.localRotation = Quaternion.identity;
-            Ball(helmet, new(0, .01f, -.012f), new(.335f, .30f, .36f), shell);
-            Soft(helmet, new(0, -.02f, .165f), new(.26f, .025f, .11f), .01f, Finish(0x17171a, .5f));
-            Soft(helmet, new(0, .045f, -.012f), new(.342f, .035f, .366f), .017f, Finish(stripe, .7f));
+            helmet.localScale = Vector3.one * size;
+            Put(helmet, "Kabuk", Shell(1, false), Finish(shell, .86f, .08f));
+            Put(helmet, "İçlik", Shell(.94f, true), Finish(0x1a1a1c, .1f));
+            var edge = new List<Vector3>();
+            for (int i = 0; i < 64; i++) { float turn = i * 360f / 64; edge.Add(On(turn, Rim(turn), .985f)); }
+            Put(helmet, "Fitil", Tube(edge, .0095f, 6, true), Finish(0x141416, .35f));
+            // Tepeden enseye inen şerit ve alındaki siper.
+            var band = new List<Vector3>();
+            for (int i = 0; i <= 24; i++) { float up = Mathf.Lerp(Open + 3, 180 - Low - 3, i / 24f); band.Add(new Vector3(0, Mid.y + Half.y * 1.012f * Mathf.Sin(up * Mathf.Deg2Rad), Mid.z + Half.z * 1.012f * Mathf.Cos(up * Mathf.Deg2Rad))); }
+            Put(helmet, "Şerit", Band(band, .040f), Finish(stripe, .8f));
+            Put(helmet, "Siper", Peak(), Finish(0x141416, .7f));
+            foreach (int s in new[] { -1, 1 })
+            {
+                var stud = Disc(helmet, On(s * 74, 4, 1.004f), .034f, .012f, 0xb8bcc0);
+                stud.localRotation = Quaternion.LookRotation(Vector3.up, On(s * 74, 4, 1) - Mid);
+                Put(helmet, "Kayış", Tube(Smooth(5, On(s * 82, Low + 6, .95f), new Vector3(s * .125f, -.035f, .075f), new Vector3(0, -.072f, .105f)), .0065f, 6), Finish(0x1a1a1c, .2f));
+            }
             foreach (var c in helmet.GetComponentsInChildren<Collider>(true)) Object.Destroy(c);
             StreetBuilder.SetLayer(helmet, StreetBuilder.Outside);
             helmet.SetParent(bone, true);
