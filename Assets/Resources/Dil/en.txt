@@ -8638,3 +8638,62 @@ Mal koymak için dükkânın içinde olmalısın.	You must be inside the shop to
 Vitrini Düzenle menüsünden alıp dükkâna koy.	Buy the case in the Decorate menu and place it in the shop.
 {0} paket var	{0} packs
 {0} paket var, bugün {1} satıldı	{0} packs, {1} sold today
+Kasadan geçen	Run through the till
+Kaçak mal cezası	Bootleg fine
+Kaçak {0}	Bootleg {0}
+Bir {0} ikram et  ·  %{1}	Offer one {0}  ·  {1}%
+Boş bavul… Peki, kusura bakma. İyi günler.	An empty suitcase… Alright, sorry about that. Have a good day.
+Bu para bir kasadan geçmeden harcanmaz. Eski Şekerci, kahvehane ya da bir işyeri alınca buradan geçirirsin.	This money can't be spent until it goes through a till. Buy the Old Candy Shop, a coffeehouse or a business and run it through here.
+Elindeki kayıt dışı para	Your off-the-books money
+Eline sağlık. Hadi, bugün seni görmemiş olayım.	That was lovely. Go on, I never saw you today.
+Estağfurullah	No trouble at all
+Geçirilecek para yok	Nothing to run through
+Giden kaçak mal	Bootleg goods lost
+Günlük sınırın	Your daily limit
+Hepsini geçir  ·  {0}	Run it all  ·  {0}
+Her mekânının ve işyerinin kasası kendi boyunca para örter. Yüzde onu vergiye gider, kalanı cebine girer.	Each venue and business till covers money according to its size. Ten percent goes to tax, the rest is yours.
+Karakola	To the station
+Kasalardan bugün geçebilecek	Tills can still take today
+Kayıt Dışı Para	Off-the-Books Money
+Kayıt dışı parayla ocak başında kaçak ana malzeme de alınır.	Off-the-books money also buys bootleg base ingredients at the stove.
+Kaç!	Run!
+Kolay gelsin memur bey	Have a good shift, officer
+Pek telaşlısın. Çantada ne var, bir bakalım.	You seem jumpy. Let's have a look in that bag.
+Rüşvet mi bu? Tadı güzelmiş gerçi. Aç bakalım çantayı.	Is this a bribe? Tasty, though. Now open the bag.
+Temizmiş. Kusura bakma, işimiz bu.	All clean. Sorry, just doing my job.
+Trafik polisi	Traffic officer
+Tutanak	Police Report
+Yarısını  ·  {0}	Half of it  ·  {0}
+Zulandaki mal yerinde duruyor. Sabaha kadar nezarethanedesin.	The goods in your stash are safe. You're in the holding cell until morning.
+{0} kasadan geçti, cebinde.	{0} went through the till and into your pocket.
+Çantayı aç	Open the bag
+Üst araması	Search
+İhbar geldi, çantaya da bir bakacağız.	We got a tip. We'll be checking the bag too.
+İkram edecek bir şeyin yok	You have nothing to offer
+“Bandrol yok, fatura yok. Mal bizde kalıyor, sen de misafirimizsin.”	“No tax stamp, no invoice. We keep the goods, and you're our guest.”
+Bandrollü	Stamped
+Kaçak	Bootleg
+kayıt dışı	off the books
+Kaçak mal bir buçuk katına gider ama parası kasadan geçmeden harcanmaz. Üstünde taşırken polise dikkat et.	Bootleg goods sell for half as much again, but the money must go through a till first. Watch out for police while carrying them.
+Toptancı kaçak mal almaz	The wholesaler won't take bootleg goods
+Dükkânın tezgâhına kaçak mal konmaz.	Bootleg goods can't go on the shop counter.
+Vitrine kaçak mal konmaz, fatura soran olur.	Bootleg goods can't go in the case, someone might ask for an invoice.
+Gözden kayboldun  ·  uzaklaş	Out of sight  ·  get away
+Hop hemşerim! Dur bakalım, şu çantaya bir bakayım.	Hey there! Hold on, let me take a look in that bag.
+Kaçıyor! Dur!	Runner! Stop!
+Memur Tekin	Officer Tekin
+Memur yanına geliyor  ·  dur ya da kaç	Officer approaching  ·  stop or run
+Nereye kayboldu bu?	Where did that one go?
+Polis peşinde  ·  köşeyi dön, saklan	Police chasing you  ·  turn a corner, hide
+Polis seni arıyor	Police searching for you
+Polis seni süzüyor	Police eyeing you
+İzini kaybettirdin. Bir süre ortalıkta görünme.	You lost them. Keep a low profile for a while.
+İşte orada!	There!
+Konteynere saklan	Hide in the dumpster
+Çöp konteyneri  ·  içine gir	Dumpster  ·  climb in
+Devriye telsizle haber verdi. Kenara çek ve dur.	The patrol radioed ahead. Pull over and stop.
+[E] / [Boşluk] Çık	[E] / [Space] Climb out
+Bugün {0} kasadan geçer	{0} can go through the tills today
+Geçirecek bir kasan yok	You have no till to run it through
+Kasalar bugünlük doldu	The tills are full for today
+Kayıt dışı para	Off-the-books money

@@ -5,7 +5,7 @@ namespace Okey.Game
 {
     internal struct HouseSpot
     {
-        public string Prompt;
+        public string Prompt, Leave;  // Leave: kalkma tuşunun yazısı, boşsa "Kalk"
         public Transform Target;
         public Vector3 EyePos, EyeEuler;
         public CasinoMachine Machine; // kumar makinesinin taburesi: tuşlar makineye gider

@@ -147,7 +147,7 @@ namespace Okey.Core.Career
 
         public bool SetForeman(int recipe)
         {
-            if (!Running || !HasSite(CraftPlace.Works) || recipe < -1 || recipe >= Craft.book.Count) return false;
+            if (!Running || !HasSite(CraftPlace.Works) || recipe < -1 || recipe >= Craft.book.Count || recipe >= 0 && IsHot(recipe)) return false; // usta kaçak iş yapmaz
             Craft.foreman = recipe + 1;
             return true;
         }

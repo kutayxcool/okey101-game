@@ -14,8 +14,8 @@ namespace Okey.Core.Career
         /// <summary>Oturan müşteri sokaktakinden fazlasını öder; kumarhanede daha da fazlasını.</summary>
         public int CasePrice(Packs p) => Math.Max(5, (int)Math.Round(S.PackPrice(p) * (IsHouse ? 1.5f : 1.2f) / 5) * 5);
 
-        /// <summary>Çantadan vitrine; yer kadar.</summary>
-        public int FillCase(int recipe, int grade, int count) => HasCase ? S.Shelve(D.showcase ??= new List<Packs>(), CaseRoom - CaseCount, recipe, grade, count) : 0;
+        /// <summary>Çantadan vitrine; yer kadar. Kaçak mal vitrine konmaz.</summary>
+        public int FillCase(int recipe, int grade, int count) => HasCase && !S.IsHot(recipe) ? S.Shelve(D.showcase ??= new List<Packs>(), CaseRoom - CaseCount, recipe, grade, count) : 0;
         public int EmptyCase(int recipe, int grade, int count) => S.Unshelve(D.showcase ??= new List<Packs>(), recipe, grade, count);
 
         // Kalkan müşteri ya da dolaşan misafir vitrinden bir paket alır; parası kasaya girer.

@@ -207,9 +207,7 @@ namespace Okey.Core.Career
             Learn(buyer, Craft.book[recipe].trips);
             TakeCarried(recipe, grade, count);
             paid = count * each;
-            Note("Nakit");
-            Data.money += paid;
-            Note("El emeği");
+            Earn(recipe, paid);
             Shoppers.bought[buyer] += count;
             Shoppers.sold += count;
             Spread(QuarterOf(buyer), Math.Min(3, count));
@@ -285,9 +283,7 @@ namespace Okey.Core.Career
             Shoppers.orders.Remove(o);
             Shoppers.sold += o.count;
             Spread(QuarterOf(o.buyer), OrderLate(o) ? 1 : 4);
-            Note("Nakit");
-            Data.money += pay;
-            Note("El emeği");
+            Earn(recipe, pay);
             return pay;
         }
 

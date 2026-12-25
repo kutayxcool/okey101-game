@@ -69,7 +69,7 @@ namespace Okey.Game
     /// Şehrin yayaları: oyuncunun çevresindeki kaldırımlarda ve yaya yollarında görünmeden belirir, yürür, uzaklaşınca kaybolur.
     /// Direkten, banktan ve park etmiş araçtan dolanır; kendi yayası olan meydanlara girmez.
     /// </summary>
-    internal sealed class CityCrowd : MonoBehaviour
+    internal sealed partial class CityCrowd : MonoBehaviour
     {
         internal static CityCrowd Current { get; private set; }
         static CareerState S => CareerMode.State;
@@ -80,6 +80,7 @@ namespace Okey.Game
             public Greeting Hello;
             public int Road, Dir, Side;
             public float At, Pace, Speed, Want, Shift, Y, Think, Turned = -9, Owed;
+            public bool Cop, Halt;
         }
 
         // Kaldırımın ortasından kaçılabilecek yerler: artı duvara, eksi yola doğru.
@@ -91,8 +92,11 @@ namespace Okey.Game
         internal int Count => all.Count;
         internal IEnumerable<Folk> Folks { get { foreach (var o in all) yield return o.F; } }
 
-        internal static void Begin(Transform root) =>
+        internal static void Begin(Transform root)
+        {
             Current = Group(root, "Şehrin yayaları", new Vector3(-StreetBuilder.Offset.x, 0, 0)).gameObject.AddComponent<CityCrowd>();
+            Current.gameObject.AddComponent<CitySparring>();
+        }
 
         internal static int Want(float hour, bool wet) => Mathf.Max(1, (hour is > 8 and < 20 ? 7 : hour is >= 20 or < 1 ? 5 : 2) - (wet ? 3 : 0));
 
@@ -157,15 +161,24 @@ namespace Okey.Game
             if (Time.time > next && Open)
             {
                 next = Time.time + .35f;
-                if (all.Count < Want(hour, CitySkies.Of(S.Data.day) == CitySkies.Kind.Rain)) Enter(me, eye);
+                if (CopDue(hour)) Enter(me, eye, true);
+                else if (all.Count < Want(hour, CitySkies.Of(S.Data.day) == CitySkies.Kind.Rain)) Enter(me, eye);
             }
-            for (int i = all.Count - 1; i >= 0; i--) if (!Step(all[i], me, eye)) { all[i].F.Free(); all.RemoveAt(i); }
+            for (int i = all.Count - 1; i >= 0; i--)
+            {
+                var o = all[i];
+                if (o.Cop ? Patrol(o, me, eye) : Step(o, me, eye)) continue;
+                o.F.Free();
+                all.RemoveAt(i);
+                if (o.Cop) CopGone();
+            }
         }
 
         void Clear()
         {
             foreach (var o in all) o.F.Free();
             all.Clear();
+            if (cop != null) CopGone();
         }
         void OnDisable() => Clear();
 
@@ -175,7 +188,7 @@ namespace Okey.Game
             return d.magnitude < 60 && Vector3.Angle(eye.forward, d) < 58;
         }
 
-        void Enter(Vector3 me, Transform eye)
+        void Enter(Vector3 me, Transform eye, bool officer = false)
         {
             for (int k = 0; k < 28; k++)
             {
@@ -191,8 +204,9 @@ namespace Okey.Game
                 if (!Ground(p, from, out float y) || !Free(p, y)) continue;
                 if (far < 45 && Seen(transform.TransformPoint(new Vector3(p.x, y + 1, p.y)), eye)) continue;
                 int seed = dice.Next(1000);
-                var f = Folk.Create(transform, seed % 8, Cosmetics.Set(0, Cosmetics.Slot.Outfit, seed % 6), seed);
+                var f = Folk.Create(transform, officer ? 3 : seed % 8, Cosmetics.Set(0, Cosmetics.Slot.Outfit, officer ? 1 : seed % 6), officer ? 903 : seed);
                 if (f == null) return;
+                if (officer) { OwnDen.Cap(f); f.Frame.name = Officer; }
                 f.Hands = FolkHands.Swing;
                 f.Frame.localPosition = new Vector3(p.x, y, p.y);
                 var o = new One { F = f, Hello = Greeting.Attach(f, seed), Road = road, Dir = dice.Next(2) * 2 - 1, Side = side, At = at, Y = y, Pace = 1.05f + seed % 6 * .07f };
@@ -200,6 +214,7 @@ namespace Okey.Game
                 f.Frame.localRotation = Quaternion.LookRotation(new Vector3(way.x, 0, way.y));
                 StreetBuilder.SetLayer(f.Frame, StreetBuilder.Outside);
                 all.Add(o);
+                if (officer) (cop, o.Cop, Duty, Doubt, packs) = (o, true, Beat.Walk, 0, S.HotCarried);
                 return;
             }
         }
@@ -221,7 +236,7 @@ namespace Okey.Game
             var face = frame.localRotation * Vector3.forward;
             // Oyuncunun içinden geçilmez: önündeyken durup bakar. Selamlaşan da durur.
             bool met = flat.sqrMagnitude < 1.2f && Mathf.Abs(me.y - 1.62f - p.y) < 1.5f && face.x * flat.x + face.z * flat.y > 0;
-            o.Speed = Mathf.MoveTowards(o.Speed, met || o.Hello.Busy ? 0 : o.Pace, dt * 4);
+            o.Speed = Mathf.MoveTowards(o.Speed, met || o.Hello.Busy || o.Halt ? 0 : o.Pace, dt * 4);
 
             if (Time.time > o.Think)
             {
@@ -236,7 +251,7 @@ namespace Okey.Game
                 }
                 bool solid = Ground(Spot(o.Road, o.At + o.Dir * .8f, o.Side, o.Want), o.Y, out float ahead) && Mathf.Abs(ahead - o.Y) < .8f;
                 if (Ground(new Vector2(p.x, p.z), o.Y, out float y) && Mathf.Abs(y - o.Y) < .7f) o.Y = y;
-                if ((!found && !met || !solid) && !o.Hello.Busy)
+                if ((!found && !met || !solid) && !o.Hello.Busy && !o.Halt)
                 {
                     if (Time.time < o.Turned + 3) { if (!seen) return false; o.Speed = 0; }
                     else Back(o);
@@ -268,14 +283,14 @@ namespace Okey.Game
             float reach = o.Speed * 1.35f * dt;
             if (step.magnitude > reach) step = step.normalized * reach;
             var way = Line(o.Road).way * o.Dir;
-            var look = o.Hello.Busy ? new Vector3(flat.x, 0, flat.y) : step.magnitude > .2f * reach && o.Speed > .2f ? step + new Vector3(way.x, 0, way.y) * reach : new Vector3(way.x, 0, way.y);
+            var look = o.Hello.Busy || o.Halt ? new Vector3(flat.x, 0, flat.y) : step.magnitude > .2f * reach && o.Speed > .2f ? step + new Vector3(way.x, 0, way.y) * reach : new Vector3(way.x, 0, way.y);
             if (look.sqrMagnitude > 1e-6f) frame.localRotation = Quaternion.RotateTowards(frame.localRotation, Quaternion.LookRotation(look), dt * 210);
             p += step;
             p.y = Mathf.Lerp(p.y, o.Y, 1 - Mathf.Exp(-11 * dt));
             frame.localPosition = p;
 
             // Uzaktakinin ve arkadakinin duruşu seyrek hesaplanır.
-            o.F.Look = far < 3.2f ? eye.position : null;
+            o.F.Look = far < 3.2f || o.Halt ? eye.position : null;
             o.Hello.Wave();
             o.Owed += dt;
             int every = !seen ? 6 : far > 28 ? 3 : far > 15 ? 2 : 1;

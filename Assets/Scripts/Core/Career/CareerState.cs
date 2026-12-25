@@ -68,6 +68,7 @@ namespace Okey.Core.Career
         public HillData hill;
         public StreetData street;
         public CraftData craft;
+        public ContrabandData contraband;                 // kaçak mal ve kayıt dışı para
         public BuyerData buyers = new BuyerData();
         public QuarterData quarters = new QuarterData();
         public int stones;                                 // bulunan kayıp okey taşları, bit bit

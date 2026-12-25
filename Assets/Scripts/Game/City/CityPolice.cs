@@ -208,7 +208,7 @@ namespace Okey.Game
             trail.Clear();
             last = Me;
             trail.Enqueue(last);
-            runner.Ui.Toast(kind == StopKind.Drunk ? "Polis çevirmesi: kenara çek ve dur." : $"Radar: {Mathf.RoundToInt(Seen)} km/sa, sınır {Limit}. Kenara çek ve dur.");
+            runner.Ui.Toast(kind == StopKind.Goods ? "Devriye telsizle haber verdi. Kenara çek ve dur." : kind == StopKind.Drunk ? "Polis çevirmesi: kenara çek ve dur." : $"Radar: {Mathf.RoundToInt(Seen)} km/sa, sınır {Limit}. Kenara çek ve dur.");
             Debug.Log($"OKEY polis {kind} hız {Seen:F0} sınır {Limit}");
         }
 

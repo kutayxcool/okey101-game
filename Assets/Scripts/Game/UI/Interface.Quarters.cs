@@ -41,9 +41,9 @@ namespace Okey.Game
             }
             var o = s.Seller(id);
             int left = s.SellerStock(id);
-            say ??= o.owed > 0 ? $"Hesabın hazır: {Cash(o.owed)}. Elimde {left} paket kaldı." : left == 0 ? "Elimde mal yok patron. Bir şeyler bırak da boş durmayayım." : $"İş yolunda, {left} paket elimde. Bugün {o.today} sattım.";
+            say ??= o.owed + o.under > 0 ? $"Hesabın hazır: {Cash(o.owed + o.under)}. Elimde {left} paket kaldı." : left == 0 ? "Elimde mal yok patron. Bir şeyler bırak da boş durmayayım." : $"İş yolunda, {left} paket elimde. Bugün {o.today} sattım.";
             Talk(k.Name, trade, new[] { say }, SellerFace(id),
-                new TalkOption($"Hesabı al  ·  {Cash(o.owed)}", () =>
+                new TalkOption($"Hesabı al  ·  {Cash(o.owed + o.under)}", () =>
                 {
                     long got = s.Collect(id);
                     if (got <= 0) return;
@@ -51,7 +51,7 @@ namespace Okey.Game
                     careerRunner.MoneyChanged();
                     CareerMode.Save();
                     SellerTalk(id, "Say istersen, kuruşu kuruşuna.");
-                }, "24563A", off: o.owed <= 0),
+                }, "24563A", note: o.under > 0 ? $"{Cash(o.under)} {Lang.T("kayıt dışı")}" : null, off: o.owed + o.under <= 0),
                 new TalkOption("Mal ver ya da al", () => SellerPage(id), "1F4F6A", off: s.CarryCount == 0 && left == 0),
                 new TalkOption("Ne var ne yok?", () => Talk(k.Name, trade, new[] { SellerNews(id) }, SellerFace(id), new TalkOption("Geri dön", () => SellerTalk(id)), new TalkOption("Eyvallah", CloseCareerPage))),
                 new TalkOption("Kolay gelsin", CloseCareerPage));
@@ -80,7 +80,7 @@ namespace Okey.Game
             (bagFrom, sellerFrom) = (PackPage(bagFrom, s.Carry), PackPage(sellerFrom, goods));
             NoteLabel(p, $"Çantan  ·  {s.CarryCount} / {s.CarryRoom}", -288, 214, 23, 520, NotebookRed, 34, FontStyle.Bold);
             NoteLabel(p, $"Elindeki  ·  {s.SellerStock(id)} / {k.Room}", 288, 214, 23, 520, NotebookRed, 34, FontStyle.Bold);
-            PackRows(p, s.Carry, -288, bagFrom, "Çantan boş. Zuladan mal al.", o => s.SellerShare(id, o), null, false, (r, g, n) => { s.Supply(id, r, g, n); Again(); }, s.SellerStock(id) < k.Room, to => { bagFrom = to; SellerPage(id); });
+            PackRows(p, s.Carry, -288, bagFrom, "Çantan boş. Zuladan mal al.", o => s.SellerShare(id, o), null, false, (r, g, n) => { if (s.Supply(id, r, g, n) == 0 && s.IsHot(r)) Toast("Dükkânın tezgâhına kaçak mal konmaz."); Again(); }, s.SellerStock(id) < k.Room, to => { bagFrom = to; SellerPage(id); });
             PackRows(p, goods, 288, sellerFrom, "Elinde mal yok. Soldan ver.", o => s.SellerShare(id, o), null, true, (r, g, n) => { s.TakeBack(id, r, g, n); Again(); }, s.CarryCount < s.CarryRoom, to => { sellerFrom = to; SellerPage(id); });
             NoteLabel(p, $"Fiyatlar sana kalandır. Saatte ortalama {s.SellerPace(id):0.0} paket satar, {k.From:00}:00 – {k.To % 24:00}:00 arası çalışır.", -120, -286, 16, 800, NotebookMuted, 40, FontStyle.Italic);
             Action(p, "Geri", -286, () => SellerTalk(id), x: 420, w: 180, bg: Crimson, h: 40, fontSize: 17);
@@ -97,7 +97,7 @@ namespace Okey.Game
             (bagFrom, caseFrom) = (PackPage(bagFrom, s.Carry), PackPage(caseFrom, v.Case));
             NoteLabel(p, $"Çantan  ·  {s.CarryCount} / {s.CarryRoom}", -288, 214, 23, 520, NotebookRed, 34, FontStyle.Bold);
             NoteLabel(p, $"Vitrin  ·  {v.CaseCount} / {Venue.CaseRoom}", 288, 214, 23, 520, NotebookRed, 34, FontStyle.Bold);
-            PackRows(p, s.Carry, -288, bagFrom, "Çantan boş. Zuladan mal al.", v.CasePrice, null, false, (r, g, n) => { v.FillCase(r, g, n); Again(); }, v.CaseCount < Venue.CaseRoom, to => { bagFrom = to; CasePage(v); });
+            PackRows(p, s.Carry, -288, bagFrom, "Çantan boş. Zuladan mal al.", v.CasePrice, null, false, (r, g, n) => { if (v.FillCase(r, g, n) == 0 && s.IsHot(r)) Toast("Vitrine kaçak mal konmaz, fatura soran olur."); Again(); }, v.CaseCount < Venue.CaseRoom, to => { bagFrom = to; CasePage(v); });
             PackRows(p, v.Case, 288, caseFrom, "Vitrin boş. Soldan mal koy.", v.CasePrice, null, true, (r, g, n) => { v.EmptyCase(r, g, n); Again(); }, s.CarryCount < s.CarryRoom, to => { caseFrom = to; CasePage(v); });
             NoteLabel(p, v.D.today.crafts > 0 ? $"Bugün {v.D.today.crafts} paket gitti, kasaya {Cash(v.D.today.crafted)} girdi." : "Dükkân açıkken gelenler kendiliğinden alır, parası kasaya girer.", -120, -286, 16, 800, NotebookMuted, 40, FontStyle.Italic);
             Action(p, "Kapat", -286, CloseCareerPage, x: 420, w: 180, bg: Crimson, h: 40, fontSize: 17);

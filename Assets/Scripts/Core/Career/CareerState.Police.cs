@@ -10,9 +10,10 @@ namespace Okey.Core.Career
         public int stops, escapes;
         public float heat;          // 0–3: kaçtıkça artar, her sabah azalır; çarpan ceza ve kovalamacadır
         public int plead = -1;      // son rica edilen gün: günde bir kez
+        [NonSerialized] public bool towed; // aramada mal çıktı: araç çekilecek
     }
 
-    public enum StopKind { Speed, Drunk }
+    public enum StopKind { Speed, Drunk, Goods }
 
     // Şehrin polisi: radar, akşam alkol çevirmesi, kaçınca kovalamaca.
     public sealed partial class CareerState
@@ -37,17 +38,17 @@ namespace Okey.Core.Career
         public bool OverDrunk => Drunk >= DrunkLimit;
 
         /// <summary>Durunca kesilen ceza.</summary>
-        public int StopFine(StopKind kind, float kmh, int limit) => kind == StopKind.Drunk ? (int)Math.Round(DrunkFine * (1 + Police.heat * .5f) / 50) * 50 : SpeedFine(kmh, limit);
+        public int StopFine(StopKind kind, float kmh, int limit) => kind == StopKind.Goods ? HotFine : kind == StopKind.Drunk ? (int)Math.Round(DrunkFine * (1 + Police.heat * .5f) / 50) * 50 : SpeedFine(kmh, limit);
 
         /// <summary>Ceza yerinde ödenir; cepte yoksa kalanı plakaya yazılır ve sabah kesilir. Dönen: peşin ödenen.</summary>
-        public int PayStop(int fine)
+        public int PayStop(int fine, string what = "Trafik cezası")
         {
             int paid = (int)Math.Min(fine, Math.Max(0, Data.money));
             if (paid > 0)
             {
                 Note("Nakit");
                 Data.money -= paid;
-                Note("Trafik cezası");
+                Note(what);
             }
             Police.ticket += fine - paid;
             Police.stops++;

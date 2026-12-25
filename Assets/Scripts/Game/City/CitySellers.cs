@@ -131,7 +131,7 @@ namespace Okey.Game
             hit.center = new Vector3(0, .95f, 0);
             hit.size = new Vector3(.7f, 1.85f, .7f);
             var act = f.Frame.gameObject.AddComponent<HouseInteractable>();
-            act.DynamicPrompt = () => S.Works(id) ? S.Seller(id).owed > 0 ? $"{k.Name}  ·  hesabın hazır" : $"{k.Name}  ·  konuş" : $"{k.Name}  ·  iş arıyor";
+            act.DynamicPrompt = () => S.Works(id) ? S.Seller(id).owed + S.Seller(id).under > 0 ? $"{k.Name}  ·  hesabın hazır" : $"{k.Name}  ·  konuş" : $"{k.Name}  ·  iş arıyor";
             act.Use = () => { o.TalkUntil = Time.time + 3; runner.Ui.SellerTalk(id); };
             if (id != CareerState.Counter)
             {
@@ -182,13 +182,14 @@ namespace Okey.Game
     {
         static readonly int[] wraps = { 0x2f7a46, 0x6b4226, 0xd05a88, 0xd8842a };
 
-        internal static void Put(Transform g, Vector3 at, int brew, int grade)
+        internal static void Put(Transform g, Vector3 at, int brew, int grade, bool hot = false)
         {
+            int cord = hot ? 0xd03426 : 0xf0e0b0;
             const float W = .118f, H = .078f, D = .088f;
             at.y += H / 2 + .002f;
             PlaceKit.Soft(g, at, new Vector3(W, H, D), .008f, PlaceKit.Finish(wraps[brew], .3f));
-            Shapes.Box(g, at, new Vector3(W + .003f, H + .003f, .012f), 0xf0e0b0);
-            Shapes.Box(g, at, new Vector3(.012f, H + .003f, D + .003f), 0xf0e0b0);
+            Shapes.Box(g, at, new Vector3(W + .003f, H + .003f, .012f), cord);
+            Shapes.Box(g, at, new Vector3(.012f, H + .003f, D + .003f), cord);
             if (grade >= 2) Shapes.Ball(g, at + new Vector3(0, H / 2 + .003f, 0), new Vector3(.032f, .012f, .032f), grade == 3 ? 0xe8b23a : 0xc0c8d0);
         }
 
@@ -199,7 +200,7 @@ namespace Okey.Game
             int k = 0;
             foreach (var p in goods)
                 for (int j = 0; j < (p.count + each - 1) / each && k < cells.Count; j++, k++)
-                    Put(g, cells[k], CareerMode.State.RecipeBook[p.recipe].brew, p.grade);
+                    Put(g, cells[k], CareerMode.State.RecipeBook[p.recipe].brew, p.grade, CareerMode.State.IsHot(p.recipe));
             foreach (var c in g.GetComponentsInChildren<Collider>()) Object.Destroy(c);
             StreetBuilder.SetLayer(g, layer);
         }

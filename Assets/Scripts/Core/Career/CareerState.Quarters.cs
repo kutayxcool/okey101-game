@@ -25,7 +25,7 @@ namespace Okey.Core.Career
     {
         public bool hired, told;                           // told: malın bittiği haber verildi
         public List<Packs> goods = new List<Packs>();
-        public long owed;                                  // elindeki, senin payın
+        public long owed, under;                           // elindeki, senin payın; under kaçak maldan gelen
         public int day = -1, minute, today, sold;          // satışın vardığı an; bugün ve toplam satılan
         public float part;                                 // satılmakta olan paketin tamamlanan kısmı
     }
@@ -124,7 +124,7 @@ namespace Okey.Core.Career
         /// <summary>Çantadan satıcıya mal; yer kadar. Dönen: geçen paket.</summary>
         public int Supply(int i, int recipe, int grade, int count)
         {
-            if (!Works(i)) return 0;
+            if (!Works(i) || i == Counter && recipe < Craft.book.Count && IsHot(recipe)) return 0; // dükkânın tezgâhına kaçak mal konmaz
             SellersRun();
             count = Shelve(Turf.sellers[i].goods, Sellers[i].Room - SellerStock(i), recipe, grade, count);
             if (count > 0) Turf.sellers[i].told = false;
@@ -138,17 +138,22 @@ namespace Okey.Core.Career
             return Unshelve(Turf.sellers[i].goods, recipe, grade, count);
         }
 
-        /// <summary>Satıcının elindeki hesap.</summary>
+        /// <summary>Satıcının elindeki hesap; kaçak malın payı kayıt dışına geçer.</summary>
         public long Collect(int i)
         {
             var o = Turf.sellers[i];
             long got = o.owed;
-            if (!Running || got <= 0) return 0;
-            o.owed = 0;
-            Note("Nakit");
-            Data.money += got;
-            Note("Satıcılar");
-            return got;
+            if (!Running || got + o.under <= 0) return 0;
+            long under = o.under;
+            Hot.dirty += under;
+            (o.owed, o.under) = (0, 0);
+            if (got > 0)
+            {
+                Note("Nakit");
+                Data.money += got;
+                Note("Satıcılar");
+            }
+            return got + under;
         }
 
         /// <summary>Satıcıları şimdiye kadar yürütür: çalışma saatlerinde hızınca satarlar. Mal bitince bir kez haber verirler.</summary>
@@ -172,7 +177,7 @@ namespace Okey.Core.Career
             {
                 o.part--;
                 var p = o.goods[0];
-                o.owed += SellerShare(i, p);
+                if (IsHot(p.recipe)) o.under += SellerShare(i, p); else o.owed += SellerShare(i, p);
                 Move(o.goods, p.recipe, p.grade, -1);
                 sold++;
             }
@@ -188,7 +193,7 @@ namespace Okey.Core.Career
             o.part = 0;
             if (o.told) return;
             o.told = true;
-            Receive(k.Name, $"Mal bitti patron. Hesabın hazır: {o.owed:N0} dolar. Uğra, bir şeyler bırak.");
+            Receive(k.Name, $"Mal bitti patron. Hesabın hazır: {o.owed + o.under:N0} dolar. Uğra, bir şeyler bırak.");
         }
 
         // Gece: dünün satışı biter, iş yapılmayan semtte adın unutulur. Morning gün sayısını artırmadan önce çağırır.

@@ -90,7 +90,7 @@ namespace Okey.Game
                 int id = o.recipe, grade = o.grade, all = o.count;
                 var row = Surface(p, x, 156 - i * 66, 556, 60, "FFFDF2A8", radius: 11, rimHex: "8A6A4044", gradient: .03f);
                 Surface(row, -268, 0, 9, 46, BrewHues[r.brew] + "FF", radius: 4, rimHex: "00000022", gradient: .1f);
-                Fit(NoteLabel(row, $"{r.name}  ×{o.count}", -128, 13, 18, 260, NotebookDeep, 26, FontStyle.Bold, TextAnchor.MiddleLeft), 12);
+                Fit(NoteLabel(row, $"{r.name}  ×{o.count}", -128, 13, 18, 260, r.hot ? NotebookRed : NotebookDeep, 26, FontStyle.Bold, TextAnchor.MiddleLeft), 12);
                 Fit(NoteLabel(row, $"{Lang.T(CareerState.GradeNames[grade])}  ·  {Cash(price(o))}", taste != null ? 62 : 96, 13, 14, taste != null ? 118 : 176, GradeHues[grade], 22, FontStyle.Bold, TextAnchor.MiddleLeft), 10);
                 TripChips(row, r.trips, -64, -14, 390, 0, 0, true);
                 if (taste != null) Action(row, "Dene", 0, () => taste(id, grade), x: 158, w: 62, bg: Pine, h: 34, fontSize: 14);
@@ -196,9 +196,11 @@ namespace Okey.Game
                     var o = carry[i];
                     int brew = s.RecipeBook[o.recipe].brew;
                     // Kâğıda sarılı, iplikle bağlı paket.
+                    // Kaçak malın ipi kırmızıdır.
+                    string cord = s.IsHot(o.recipe) ? "E03A2AFF" : "F0E0B0FF";
                     var pack = Surface(cell, 0, -1, 30, 26, BrewHues[brew] + "FF", radius: 5, rimHex: "00000055", gradient: .25f);
-                    Surface(pack, 0, 0, 30, 3, "F0E0B0FF", radius: 0, rimHex: null, gradient: 0);
-                    Surface(pack, 0, 0, 3, 26, "F0E0B0FF", radius: 0, rimHex: null, gradient: 0);
+                    Surface(pack, 0, 0, 30, 3, cord, radius: 0, rimHex: null, gradient: 0);
+                    Surface(pack, 0, 0, 3, 26, cord, radius: 0, rimHex: null, gradient: 0);
                     if (o.grade >= 2) Surface(pack, 0, 0, 9, 9, o.grade == 3 ? "FFC83AFF" : "D0D8E0FF", radius: 5, rimHex: "00000055", gradient: .2f);
                     Label(cell, o.count.ToString(), 15, -17, 13, 24, Cream, 16, FontStyle.Bold);
                 }

@@ -15,6 +15,7 @@ namespace Okey.Game
             var s = CareerMode.State;
             bool drunk = police.Kind == StopKind.Drunk;
             var ride = CityRides.Riding;
+            if (police.Kind == StopKind.Goods) { Bag(); return; }
             if (drunk && !s.OverDrunk)
             {
                 var ok = CareerPaper(560, 300, "Polis çevirmesi", () => Done(0));
@@ -51,11 +52,23 @@ namespace Okey.Game
                 }, x: 140, w: 250, bg: Walnut, h: 50, fontSize: 20);
             }
 
+            // Kaçak ihbarı: çanta aranır; mal çıkarsa araç da sanayiye çekilir.
+            void Bag() => SearchTalk(false, () => HouseMode.Root.TransformPoint(police.At + Vector3.up * 1.4f), _ =>
+            {
+                police.Over();
+                if (!s.Police.towed) return;
+                s.Police.towed = false;
+                CityRides.Current.Dismount();
+                if (ride != null) CityWorks.Current.Bring(ride);
+            });
+
             void Pay(int now)
             {
                 int paid = s.PayStop(now);
                 Done(paid);
                 careerRunner.MoneyChanged();
+                // Ceza yazarken çantaya da göz atabilir.
+                if (!drunk && s.HotCarried > 0 && UnityEngine.Random.value < .35f) { Bag(); return; }
                 if (!drunk) { Toast(paid < now ? $"{Cash(paid)} ödedin, kalan {Cash(now - paid)} plakana yazıldı." : $"{Cash(paid)} ceza ödedin."); return; }
                 CityRides.Current.Dismount();
                 if (ride != null) CityWorks.Current.Bring(ride);

@@ -18,6 +18,7 @@ namespace Okey.Core.Career
         public int[] mix = new int[0];
         public int trips;           // Trip bitleri
         public int made;            // bugüne dek yapılan paket
+        public bool hot;            // kaçak ana malzemeden: ayrı tarif sayılır
     }
 
     /// <summary>Aynı tariften, aynı kalitede duran paketler.</summary>
@@ -172,7 +173,12 @@ namespace Okey.Core.Career
             for (int i = 0; i < Trips.Length; i++) if ((trips >> i & 1) == 1) k += Trips[i].Worth;
             return Math.Max(5, (int)Math.Round(BrewPrice[(int)brew] * k * GradeWorth[grade] / 5) * 5);
         }
-        public int PackPrice(Packs p) { var r = Craft.book[p.recipe]; return PackPrice((Brew)r.brew, r.trips, p.grade); }
+        public int PackPrice(Packs p)
+        {
+            var r = Craft.book[p.recipe];
+            int price = PackPrice((Brew)r.brew, r.trips, p.grade);
+            return r.hot ? (int)Math.Round(price * HotWorth / 5) * 5 : price;
+        }
 
         // ---------- Malzeme ----------
 
@@ -203,10 +209,10 @@ namespace Okey.Core.Career
 
         // ---------- Ocak ----------
 
-        public bool CanCook(Brew brew, IReadOnlyList<int> mix, out string reason, CraftPlace place = CraftPlace.Kitchen)
+        public bool CanCook(Brew brew, IReadOnlyList<int> mix, out string reason, CraftPlace place = CraftPlace.Kitchen, bool hot = false)
         {
             reason = null;
-            if (Craft.leaf[(int)brew] < 1) reason = $"{BrewLeaves[(int)brew]} kalmadı.";
+            if ((hot ? Hot.leaf : Craft.leaf)[(int)brew] < 1) reason = $"{BrewLeaves[(int)brew]} kalmadı.";
             else if (mix.Count > MostMix) reason = "Kap doldu.";
             else if (!HasSite(place)) reason = "Burası henüz senin değil.";
             else if (StockCount + CraftSites[(int)place].Packs > StashRoom) reason = "Zula dolu: önce mal sat.";
@@ -228,21 +234,21 @@ namespace Okey.Core.Career
         }
 
         /// <summary>Partiyi pişirir: malzeme gider, yerin ocağı kadar paket zulaya girer. Dönen: tarifin sırası; yeni bulunduysa fresh doğrudur.</summary>
-        public int Cook(Brew brew, IReadOnlyList<int> mix, float score, out bool fresh, CraftPlace place = CraftPlace.Kitchen)
+        public int Cook(Brew brew, IReadOnlyList<int> mix, float score, out bool fresh, CraftPlace place = CraftPlace.Kitchen, bool hot = false)
         {
             fresh = false;
-            if (!CanCook(brew, mix, out _, place)) return -1;
+            if (!CanCook(brew, mix, out _, place, hot)) return -1;
             var c = Craft;
-            c.leaf[(int)brew]--;
+            (hot ? Hot.leaf : c.leaf)[(int)brew]--;
             foreach (int m in mix) c.shelf[m]--;
-            int id = c.book.FindIndex(r => r.brew == (int)brew && Same(r.mix, mix));
+            int id = c.book.FindIndex(r => r.brew == (int)brew && r.hot == hot && Same(r.mix, mix));
             if (id < 0)
             {
                 fresh = true;
                 id = c.book.Count;
                 var copy = new int[mix.Count];
                 for (int i = 0; i < copy.Length; i++) copy[i] = mix[i];
-                c.book.Add(new Recipe { brew = (int)brew, mix = copy, trips = Mix(brew, mix), name = Suggest(brew, Mix(brew, mix)) });
+                c.book.Add(new Recipe { brew = (int)brew, mix = copy, trips = Mix(brew, mix), hot = hot, name = (hot ? "Kaçak " : "") + Suggest(brew, Mix(brew, mix)) });
             }
             int packs = CraftSites[(int)place].Packs;
             c.book[id].made += packs;
@@ -319,7 +325,7 @@ namespace Okey.Core.Career
         public int SellWholesale(int recipe, int grade, int count)
         {
             var p = Carried(recipe, grade);
-            if (!Running || p == null) return 0;
+            if (!Running || p == null || IsHot(recipe)) return 0; // toptancı fatura ister
             count = Math.Min(count, Math.Min(p.count, WholesaleLeft));
             if (count < 1) return 0;
             int pay = WholesalePrice(p) * count;

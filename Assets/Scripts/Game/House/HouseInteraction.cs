@@ -23,6 +23,7 @@ namespace Okey.Game
         float yaw, pitch, breath;
         readonly RaycastHit[] hits = new RaycastHit[32];
         const string SeatedPrompt = "[E] / [Boşluk] Kalk";
+        string Rise => current.Leave!=null ? $"[E] / [Boşluk] {current.Leave}" : SeatedPrompt;
 
         internal void Setup(HouseWalker player,Camera camera,HouseLayout layout,HouseTv tv)
         {
@@ -125,7 +126,7 @@ namespace Okey.Game
                 // Kariyerde yatakta F ile sabaha kadar uyunur.
                 bool canSleep=lying && CareerMode.Active;
                 HouseHud.SetPrompt((reach ? "[E] "+reach.CurrentPrompt+"   ·   [Boşluk] Kalk"
-                    : canSleep ? (TownLife.On && TownLife.Current.InBed ? "[F] Uyanık kal" : "[F] Sabaha kadar uyu")+"   ·   "+SeatedPrompt : SeatedPrompt)+Zap("   ·   "));
+                    : canSleep ? (TownLife.On && TownLife.Current.InBed ? "[F] Uyanık kal" : "[F] Sabaha kadar uyu")+"   ·   "+SeatedPrompt : Rise)+Zap("   ·   "));
                 if (canSleep && keys!=null && keys.fKey.wasPressedThisFrame)
                 {
                     CareerMode.Sleep();
@@ -224,6 +225,9 @@ namespace Okey.Game
             StartCoroutine(MoveView(spot.EyePos,Quaternion.Euler(spot.EyeEuler),true));
         }
 
+        /// <summary>Koltuk olmayan bir yere (konteyner gibi) gözünü taşır; kalkınca eski yerine döner.</summary>
+        internal void Hide(HouseSpot spot)=>Sit(spot,false);
+
         internal void Stand()
         {
             if (!Busy || moving) return;
@@ -249,7 +253,7 @@ namespace Okey.Game
             moving=false;
             Busy=sit;
             walker.InputEnabled=!sit;
-            HouseHud.SetPrompt(sit && !current.Machine ? SeatedPrompt : "");
+            HouseHud.SetPrompt(sit && !current.Machine ? Rise : "");
             if (sit && current.Machine) current.Machine.SatDown(current);
         }
 

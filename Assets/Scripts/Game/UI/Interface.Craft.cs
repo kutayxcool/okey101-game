@@ -12,6 +12,8 @@ namespace Okey.Game
     public sealed partial class Interface
     {
         Brew craftBrew;
+        bool craftHot;
+        internal bool Smuggling { set => craftHot = value; }
         CraftPlace craftPlace;
         readonly List<int> craftPot = new();
         static readonly string[] BrewHues = { "2F7A46", "6B4226", "C04A78", "C8782A" };
@@ -84,12 +86,16 @@ namespace Okey.Game
 
             // Kap.
             const float Right = 300;
-            NoteLabel(p, "Kap", Right, top - 42, 21, 480, NotebookRed, 30, FontStyle.Bold);
-            int leaf = s.Leaves(craftBrew);
-            var pot = Surface(p, Right, top - 120, 500, 112, "3A2A20FF", radius: 26, rimHex: "C8985588", gradient: .2f);
+            NoteLabel(p, "Kap", Right, top - 42, 21, 100, NotebookRed, 30, FontStyle.Bold);
+            // Bandrollü ya da kaçak: ana malzemenin yarısı eder, malı bir buçuk katına gider, parası kayıt dışıdır.
+            if (!s.HotOpen) craftHot = false;
+            Action(p, "Bandrollü", top - 42, () => { craftHot = false; CraftPage(); }, x: Right - 180, w: 126, bg: craftHot ? "4A4038" : Pine, h: 32, fontSize: 15).interactable = craftHot;
+            Action(p, s.HotOpen ? "Kaçak" : $"{Lang.T("Kaçak")}  ·  {Lang.T("Ün")} {CareerState.HotFame}", top - 42, () => { craftHot = true; CraftPage(); }, x: Right + 180, w: 126, bg: craftHot ? Crimson : "4A4038", h: 32, fontSize: 15).interactable = s.HotOpen && !craftHot;
+            int leaf = craftHot ? s.HotLeaves(craftBrew) : s.Leaves(craftBrew), leafCost = craftHot ? CareerState.HotCost(craftBrew) : CareerState.BrewCost[(int)craftBrew];
+            var pot = Surface(p, Right, top - 120, 500, 112, craftHot ? "3A1C1CFF" : "3A2A20FF", radius: 26, rimHex: craftHot ? "E0604A99" : "C8985588", gradient: .2f);
             NoteLabel(pot, $"{Lang.T(CareerState.BrewLeaves[(int)craftBrew])}  ×{leaf}", -80, 34, 17, 310, "F4E6C8", 26, FontStyle.Bold, TextAnchor.MiddleLeft);
-            Action(pot, $"Al {Cash(CareerState.BrewCost[(int)craftBrew])}", 34, () => { if (s.BuyLeaves(craftBrew)) { ScreenSound.Play("para", .5f); careerRunner.MoneyChanged(); } CraftPage(); }, x: 182, w: 100, bg: Pine, h: 28, fontSize: 14)
-                .interactable = s.Money >= CareerState.BrewCost[(int)craftBrew];
+            Action(pot, $"Al {Cash(leafCost)}", 34, () => { if (craftHot ? s.BuyHotLeaves(craftBrew) : s.BuyLeaves(craftBrew)) { ScreenSound.Play("para", .5f); careerRunner.MoneyChanged(); } CraftPage(); }, x: 182, w: 100, bg: Pine, h: 28, fontSize: 14)
+                .interactable = s.Money + (craftHot ? s.Dirty : 0) >= leafCost;
             for (int i = 0; i < CareerState.MostMix; i++)
             {
                 int n = i;
@@ -101,7 +107,7 @@ namespace Okey.Game
             }
             // Ne çıkacak: bilinen tarifte yazar, yenisinde merak bırakır.
             Recipe known = null;
-            foreach (var r in s.RecipeBook) if (r.brew == (int)craftBrew && Same(r.mix, craftPot)) known = r;
+            foreach (var r in s.RecipeBook) if (r.brew == (int)craftBrew && r.hot == craftHot && Same(r.mix, craftPot)) known = r;
             float y2 = top - 206;
             if (known != null)
             {
@@ -109,9 +115,9 @@ namespace Okey.Game
                 TripChips(p, known.trips, Right, y2 - 40, 480);
             }
             else NoteLabel(p, craftPot.Count == 0 ? "Sade: hiçbir hâl bırakmaz, ucuza gider." : "Bu karışım hiç denenmedi. Ne çıkacağını pişince görürsün.", Right, y2 - 14, 18, 470, NotebookInk, 60, FontStyle.Italic);
-            NoteLabel(p, "Her katkı kendi hâlini ekler, kaptaki bazı hâlleri de başka bir hâle çevirir. Sıra önemlidir.", Right, y2 - 116, 15, 470, NotebookMuted, 60, FontStyle.Italic);
+            NoteLabel(p, craftHot ? "Kaçak mal bir buçuk katına gider ama parası kasadan geçmeden harcanmaz. Üstünde taşırken polise dikkat et." : "Her katkı kendi hâlini ekler, kaptaki bazı hâlleri de başka bir hâle çevirir. Sıra önemlidir.", Right, y2 - 116, 15, 470, NotebookMuted, 60, FontStyle.Italic);
 
-            bool can = s.CanCook(craftBrew, craftPot, out string reason, craftPlace);
+            bool can = s.CanCook(craftBrew, craftPot, out string reason, craftPlace, craftHot);
             if (!can && reason != null) NoteLabel(p, reason, Right, -High / 2 + 168, 17, 480, NotebookRed, 28, FontStyle.Bold);
             Action(p, $"Pişir  ·  {site.Packs} {Lang.T("paket")}", -High / 2 + 124, CraftGamePage, x: Right, w: 300, bg: Pine, h: 50, fontSize: 21).interactable = can;
             Action(p, "Kabı boşalt", -High / 2 + 66, () => { craftPot.Clear(); CraftPage(); }, x: Right - 160, w: 150, bg: Walnut, h: 40, fontSize: 16).interactable = craftPot.Count > 0;
@@ -166,7 +172,7 @@ namespace Okey.Game
         {
             var s = CareerMode.State;
             int grade = s.GradeOf(craftBrew, score);
-            int id = s.Cook(craftBrew, craftPot, score, out bool fresh, craftPlace);
+            int id = s.Cook(craftBrew, craftPot, score, out bool fresh, craftPlace, craftHot);
             if (id < 0) { CraftPage(); return; }
             s.Pass(CareerState.CookMinutes);
             careerRunner.MoneyChanged();
@@ -356,7 +362,8 @@ namespace Okey.Game
                 NoteLabel(p, $"{r.name}  ×{o.count}", -310, y + 13, 20, 310, NotebookDeep, 28, FontStyle.Bold, TextAnchor.MiddleLeft);
                 NoteLabel(p, $"{Lang.T(CareerState.GradeNames[grade])}  ·  {Cash(s.PackPrice(o))}", -310, y - 14, 16, 310, GradeHues[grade], 24, FontStyle.Bold, TextAnchor.MiddleLeft);
                 TripChips(p, r.trips, 60, y + (CareerState.CountTrips(r.trips) > 3 ? 16 : 0), 400);
-                if (wholesale)
+                if (wholesale && r.hot) NoteLabel(p, "Toptancı kaçak mal almaz", 400, y, 16, 240, NotebookRed, 30, FontStyle.Italic);
+                else if (wholesale)
                 {
                     Action(p, $"Sat  ·  {Cash(s.WholesalePrice(o))}", y, () => Sell(id, grade, 1), x: 348, w: 130, bg: Pine, h: 40, fontSize: 15).interactable = s.WholesaleLeft > 0;
                     Action(p, "Hepsini", y, () => Sell(id, grade, 99), x: 462, w: 86, bg: Teal, h: 40, fontSize: 15).interactable = s.WholesaleLeft > 0;

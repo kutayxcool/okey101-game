@@ -140,6 +140,15 @@ namespace Okey.Game
             string rest = S.Mobile.Balance > 0 ? $"Şans Cebimde'de {ScreenKit.Cash(S.Mobile.Balance)}" : S.Chips > 0 ? $"Elinde {ScreenKit.Cash(S.Chips)} fiş" : $"TR00 0101 {1000 + S.Data.day * 7 % 9000} 0034";
             ScreenKit.Txt(top, rest, 0, -48, c.Wide - 44, 24, 15, new Color(1, 1, 1, .75f), TextAnchor.MiddleLeft);
 
+            if (S.Dirty > 0)
+            {
+                var under = c.Card(74, ScreenKit.Hex("5A2A1E"), () => { Close(true); Runner.Ui.WashPage(); });
+                ScreenKit.Txt(under, "Kayıt dışı para", -46, 13, c.Wide - 130, 28, 19, Color.white, TextAnchor.MiddleLeft, true);
+                ScreenKit.Txt(under, S.WashLimit == 0 ? "Geçirecek bir kasan yok" : S.WashLeft == 0 ? "Kasalar bugünlük doldu" : $"Bugün {ScreenKit.Cash(S.WashLeft)} kasadan geçer", -46, -14, c.Wide - 130, 24, 15, soft, TextAnchor.MiddleLeft);
+                ScreenKit.Txt(under, ScreenKit.Cash(S.Dirty), c.Wide / 2 - 90, 0, 124, 30, 20, amber, TextAnchor.MiddleRight, true);
+                ScreenKit.Txt(under, "›", c.Wide / 2 - 16, 1, 20, 34, 26, soft);
+            }
+
             void Due(string name, string note, long owed, string hue, Action open)
             {
                 var row = c.Card(74, card, open);

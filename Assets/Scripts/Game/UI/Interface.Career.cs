@@ -12,7 +12,7 @@ namespace Okey.Game
     public sealed partial class Interface
     {
         RectTransform careerRoot, careerCard, careerPage, careerBar;
-        Text careerDay, careerMoney, careerDebt, careerFame, careerFadeText;
+        Text careerDay, careerMoney, careerDebt, careerFame, careerUnder, careerFadeText;
         CanvasGroup careerFade;
         bool careerBook;
 
@@ -138,6 +138,8 @@ namespace Okey.Game
             careerMoney = Line(38, 22, Cream, 30, FontStyle.Bold);
             careerDebt = Line(13, 13, HudText, 22);
             careerFame = Line(-8, 13, HudText, 22);
+            careerUnder = Line(-8, 12, "FFB070", 22, FontStyle.Bold);
+            careerUnder.alignment = TextAnchor.MiddleRight;
             BuildNeeds(-36);
             Line(-64, 11, HudMuted, 18).text = "T · Telefon    Tab · Defter    C · Çanta    H · Ev";
 
@@ -199,6 +201,7 @@ namespace Okey.Game
             careerDay.text = (s.Free ? $"{s.Data.day + 1}. gün" : $"{s.Week}. hafta") + $"  ·  {s.DayName}  ·  {s.Clock}";
             careerFame.text = s.NextTitleFame == 0 ? $"{s.TitleName}  ·  Ün {s.Fame}" : $"{s.TitleName}  ·  Ün {s.Fame} / {s.NextTitleFame}";
             careerMoney.text = s.Chips > 0 ? "Fiş " + Cash(s.Chips) : "Cebinde " + Cash(s.Money);
+            careerUnder.text = s.Dirty > 0 ? $"{Lang.T("Kaçak")} {Cash(s.Dirty)}" : "";
             bool last = s.DaysLeft == 1;
             careerDebt.text = s.Free ? "Borcun yok" : s.Owed == 0 ? "Bu haftanın borcu ödendi"
                 : s.Chips > 0 ? $"Nakit {Cash(s.Money)}  ·  Borç {Cash(s.Owed)}"

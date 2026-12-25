@@ -266,6 +266,16 @@ namespace Okey.Game
             float Ting(float u, float f) => u < 0 ? 0 : (Mathf.Sin(2 * Mathf.PI * f * u) + .35f * Mathf.Sin(2 * Mathf.PI * f * 2.76f * u)) * Mathf.Exp(-5.5f * u) * Mathf.Min(1, u * 400);
             return (Ting(t, 1568) + Ting(t - .11f, 1976) + Ting(t - .22f, 2637)) * .22f;
         });
+        // Memurun düdüğü: içinde bilyesi titreyen iki kısa üfleme.
+        internal static AudioClip Whistle => Make("Düdük", .85f, (t, i) =>
+        {
+            float u = t < .28f ? t : t - .36f, n = t < .28f ? .28f : .46f;
+            if (u < 0) return 0;
+            float trill = 1 + .035f * Mathf.Sin(2 * Mathf.PI * 34 * t);
+            chirp = i == 0 ? 0 : chirp + 2 * Mathf.PI * 2850 * trill / Rate;
+            return (Mathf.Sin(chirp) * .34f + Mathf.Sin(chirp * 1.13f) * .12f + ((float)dice.NextDouble() - .5f) * .07f) * Mathf.Clamp01(Mathf.Min(u * 60, (n - u) * 30)) * (.75f + .25f * Mathf.Sin(2 * Mathf.PI * 34 * t));
+        });
+        static float chirp;
         internal static AudioClip Ready => Make("Geri sayım", .22f, (t, i) => Mathf.Sin(2 * Mathf.PI * 620 * t) * .5f * Mathf.Clamp01(Mathf.Min(t, .22f - t) * 90));
         internal static AudioClip Go => Make("Kalkış", .7f, (t, i) => (Mathf.Sin(2 * Mathf.PI * 1240 * t) + .4f * Mathf.Sin(2 * Mathf.PI * 1860 * t)) * .4f * Mathf.Clamp01(t * 90) * Mathf.Exp(-3.2f * t));
         internal static AudioClip Siren => Make("Siren", 2, (t, i) =>

@@ -45,10 +45,10 @@ namespace Okey.Game
                 ScreenKit.Txt(it, S.SwayTitle(area), w * .34f, 68, w * .32f, 26, 15, S.Sway(area) >= 75 ? green : amber, TextAnchor.MiddleRight, true);
                 ScreenKit.Plate(it, 0, 42, w, 10, new Color(1, 1, 1, .12f), 5);
                 if (full > 0) ScreenKit.Plate(it, -w / 2 + w * full / 2, 42, Mathf.Max(10, w * full), 10, ScreenKit.Hex("E8B23A"), 5);
-                string state = S.Works(q) ? $"{S.SellerStock(q)} paket elinde  ·  hesabın {ScreenKit.Cash(S.Seller(q).owed)}"
+                string state = S.Works(q) ? $"{S.SellerStock(q)} paket elinde  ·  hesabın {ScreenKit.Cash(S.Seller(q).owed + S.Seller(q).under)}"
                     : !S.SellerOpen(q) ? $"Ün {k.Fame} olunca iş ister"
                     : S.Sway(area) < CareerState.SellerSway ? $"Nüfuzun {CareerState.SellerSway} olunca yanına gelir" : $"İş arıyor  ·  {ScreenKit.Cash(k.Fee)}";
-                SellerRow(it, c, q, k.Name, state, S.Works(q) && (S.Seller(q).owed > 0 || S.SellerStock(q) == 0) ? green : soft, 6, -62);
+                SellerRow(it, c, q, k.Name, state, S.Works(q) && (S.Seller(q).owed + S.Seller(q).under > 0 || S.SellerStock(q) == 0) ? green : soft, 6, -62);
             }
             if (!S.Works(CareerState.Counter)) return;
             var shop = c.Card(142, card);
