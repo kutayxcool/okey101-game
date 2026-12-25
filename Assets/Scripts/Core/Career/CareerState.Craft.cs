@@ -36,6 +36,11 @@ namespace Okey.Core.Career
         public float tripDay, tripEnd; // hâllerin bittiği an: gün ve dakika
         public int tasted;          // bir kez olsun denenmiş hâller
         public int soldDay = -1, sold; // toptancıya bugün bırakılan
+        public int places;          // alınan üretim yerleri, CraftPlace bitleri
+        public int satchel;         // çantanın boyu, Satchels sırasıyla
+        public List<Packs> bag = new List<Packs>();   // üstümüzdeki mal
+        public int foreman, foremanMade; // ustanın tarifi (sıra + 1) ve bu sabahki işi
+        public string foremanStop;
     }
 
     public readonly struct TripInfo
@@ -60,7 +65,7 @@ namespace Okey.Core.Career
     public sealed partial class CareerState
     {
         public const int CookMinutes = 20;
-        public const int MostMix = 5, MostTrips = 5, BatchPacks = 8, StockLimit = 48, TripMinutes = 25, WholesalePerDay = 16, Grades = 4;
+        public const int MostMix = 5, MostTrips = 5, BatchPacks = 8, TripMinutes = 25, WholesalePerDay = 16, Grades = 4;
         public const float WholesaleShare = .6f;
 
         public static readonly string[] BrewNames = { "Çay harmanı", "Kahve harmanı", "Lokum", "Akide şekeri" };
@@ -127,6 +132,7 @@ namespace Okey.Core.Career
                 Fill(ref c.skill, BrewNames.Length);
                 c.book ??= new List<Recipe>();
                 c.stock ??= new List<Packs>();
+                c.bag ??= new List<Packs>();
                 return c;
             }
         }
@@ -197,12 +203,13 @@ namespace Okey.Core.Career
 
         // ---------- Ocak ----------
 
-        public bool CanCook(Brew brew, IReadOnlyList<int> mix, out string reason)
+        public bool CanCook(Brew brew, IReadOnlyList<int> mix, out string reason, CraftPlace place = CraftPlace.Kitchen)
         {
             reason = null;
             if (Craft.leaf[(int)brew] < 1) reason = $"{BrewLeaves[(int)brew]} kalmadı.";
             else if (mix.Count > MostMix) reason = "Kap doldu.";
-            else if (StockCount + BatchPacks > StockLimit) reason = "Raf dolu: önce mal sat.";
+            else if (!HasSite(place)) reason = "Burası henüz senin değil.";
+            else if (StockCount + CraftSites[(int)place].Packs > StashRoom) reason = "Zula dolu: önce mal sat.";
             else
                 for (int i = 0; i < Extras.Length && reason == null; i++)
                 {
@@ -220,11 +227,11 @@ namespace Okey.Core.Career
             return k >= .92f ? 3 : k >= .7f ? 2 : k >= .4f ? 1 : 0;
         }
 
-        /// <summary>Partiyi pişirir: malzeme gider, sekiz paket rafa girer. Dönen: tarifin sırası; yeni bulunduysa fresh doğrudur.</summary>
-        public int Cook(Brew brew, IReadOnlyList<int> mix, float score, out bool fresh)
+        /// <summary>Partiyi pişirir: malzeme gider, yerin ocağı kadar paket zulaya girer. Dönen: tarifin sırası; yeni bulunduysa fresh doğrudur.</summary>
+        public int Cook(Brew brew, IReadOnlyList<int> mix, float score, out bool fresh, CraftPlace place = CraftPlace.Kitchen)
         {
             fresh = false;
-            if (!CanCook(brew, mix, out _)) return -1;
+            if (!CanCook(brew, mix, out _, place)) return -1;
             var c = Craft;
             c.leaf[(int)brew]--;
             foreach (int m in mix) c.shelf[m]--;
@@ -237,10 +244,11 @@ namespace Okey.Core.Career
                 for (int i = 0; i < copy.Length; i++) copy[i] = mix[i];
                 c.book.Add(new Recipe { brew = (int)brew, mix = copy, trips = Mix(brew, mix), name = Suggest(brew, Mix(brew, mix)) });
             }
-            c.book[id].made += BatchPacks;
+            int packs = CraftSites[(int)place].Packs;
+            c.book[id].made += packs;
             int grade = GradeOf(brew, score);
             c.skill[(int)brew]++;
-            PutPacks(id, grade, BatchPacks);
+            Move(c.stock, id, grade, packs);
             return id;
         }
 
@@ -251,19 +259,11 @@ namespace Okey.Core.Career
             return true;
         }
 
-        void PutPacks(int recipe, int grade, int count)
-        {
-            var p = Craft.stock.Find(o => o.recipe == recipe && o.grade == grade);
-            if (p == null) Craft.stock.Add(new Packs { recipe = recipe, grade = grade, count = count });
-            else p.count += count;
-        }
-
         bool TakePacks(int recipe, int grade, int count)
         {
             var p = Craft.stock.Find(o => o.recipe == recipe && o.grade == grade);
             if (p == null || p.count < count) return false;
-            p.count -= count;
-            if (p.count == 0) Craft.stock.Remove(p);
+            Move(Craft.stock, recipe, grade, -count);
             return true;
         }
 
@@ -294,10 +294,10 @@ namespace Okey.Core.Career
         public float TripLeft => TripsNow == 0 ? 0 : Craft.tripDay * 1440f + Craft.tripEnd - Now;
         public int Tasted => Craft.tasted;
 
-        /// <summary>Raftan bir paket denenir: hâlleri üstümüze geçer. Dönen: yeni öğrenilen hâller, deneme olmadıysa -1.</summary>
+        /// <summary>Çantadan, orada yoksa zuladan bir paket denenir: hâlleri üstümüze geçer. Dönen: yeni öğrenilen hâller, deneme olmadıysa -1.</summary>
         public int Taste(int recipe, int grade)
         {
-            if (!Running || !TakePacks(recipe, grade, 1)) return -1;
+            if (!Running || !TakeCarried(recipe, grade, 1) && !TakePacks(recipe, grade, 1)) return -1;
             var c = Craft;
             var r = c.book[recipe];
             c.trips = r.trips;
@@ -318,12 +318,12 @@ namespace Okey.Core.Career
 
         public int SellWholesale(int recipe, int grade, int count)
         {
-            var p = Craft.stock.Find(o => o.recipe == recipe && o.grade == grade);
+            var p = Carried(recipe, grade);
             if (!Running || p == null) return 0;
             count = Math.Min(count, Math.Min(p.count, WholesaleLeft));
             if (count < 1) return 0;
             int pay = WholesalePrice(p) * count;
-            TakePacks(recipe, grade, count);
+            TakeCarried(recipe, grade, count);
             if (Craft.soldDay != Data.day) (Craft.soldDay, Craft.sold) = (Data.day, 0);
             Craft.sold += count;
             Note("Nakit");

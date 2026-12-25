@@ -167,11 +167,11 @@ namespace Okey.Core.Career
         /// <summary>Bedava tattırma: paket gider; beğenirse müşteri olur. Dönen: 1 oldu, 0 olmadı (yarın yine denenir), −1 yapılamadı.</summary>
         public int GiveSample(int buyer, int recipe, int grade, float roll)
         {
-            var p = Craft.stock.Find(o => o.recipe == recipe && o.grade == grade);
+            var p = Carried(recipe, grade);
             if (!Running || p == null || Knows(buyer) || Patience(buyer) <= 0) return -1;
             float m = Match(buyer, p);
             Learn(buyer, Craft.book[recipe].trips);
-            TakePacks(recipe, grade, 1);
+            TakeCarried(recipe, grade, 1);
             if (roll >= .40f + m * .85f) { Shoppers.tries[buyer] = 0; return 0; }
             Shoppers.met |= 1 << buyer;
             Shoppers.favour[buyer] = 8 + (int)Math.Round(m * 24);
@@ -191,7 +191,7 @@ namespace Okey.Core.Career
         public Sale Offer(int buyer, int recipe, int grade, int count, int each, float roll, out int paid)
         {
             paid = 0;
-            var p = Craft.stock.Find(o => o.recipe == recipe && o.grade == grade);
+            var p = Carried(recipe, grade);
             if (!Running || p == null || count < 1 || count > p.count || each < 5 || count > Appetite(buyer)) return Sale.Closed;
             float chance = Chance(buyer, p, count, each);
             int worth = WorthTo(buyer, p);
@@ -204,7 +204,7 @@ namespace Okey.Core.Career
             }
             float m = Match(buyer, p);
             Learn(buyer, Craft.book[recipe].trips);
-            TakePacks(recipe, grade, count);
+            TakeCarried(recipe, grade, count);
             paid = count * each;
             Note("Nakit");
             Data.money += paid;
@@ -274,12 +274,12 @@ namespace Okey.Core.Career
         /// <summary>Siparişi elden verir. Dönen ödeme; mal uymuyorsa 0.</summary>
         public int Deliver(BuyerOrder o, int recipe, int grade)
         {
-            var p = Craft.stock.Find(q => q.recipe == recipe && q.grade == grade);
+            var p = Carried(recipe, grade);
             if (!Running || p == null || !o.taken || !Shoppers.orders.Contains(o) || !Fits(o, p)) return 0;
             int pay = OrderPay(o, p);
             Learn(o.buyer, Craft.book[recipe].trips);
             Warm(o.buyer, OrderLate(o) ? -4 : 4 + (int)Math.Round(Match(o.buyer, p) * 6));
-            TakePacks(recipe, grade, o.count);
+            TakeCarried(recipe, grade, o.count);
             Shoppers.orders.Remove(o);
             Shoppers.sold += o.count;
             Note("Nakit");

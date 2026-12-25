@@ -65,10 +65,10 @@ namespace Okey.Game
         static void Sweets(CareerRunner runner, Bystander who)
         {
             var ui = runner.Ui;
-            string line = S.StockCount == 0 ? "Evde mal yapan bana getirsin, toptan alırım. Fiyatım düşüktür ama param peşindir."
-                : $"{Lang.T("Duydum, elinde")} {S.StockCount} {Lang.T("paket varmış. Getir, tartalım.")}";
+            string line = S.CarryCount == 0 ? "Evde mal yapan bana getirsin, toptan alırım. Fiyatım düşüktür ama param peşindir."
+                : $"{Lang.T("Duydum, elinde")} {S.CarryCount} {Lang.T("paket varmış. Getir, tartalım.")}";
             ui.Talk("Lokumcu Hamdi", "Tatlının toptancısı", new[] { line }, Face(who),
-                new TalkOption("Malımı toptan sat", () => ui.StockPage(null, true), "24563A", off: S.StockCount == 0),
+                new TalkOption("Malımı toptan sat", () => ui.StockPage(null, true), "24563A", off: S.CarryCount == 0),
                 new TalkOption("Tatlı al", () => ui.CounterPage("Lokumcu Hamdi", "Tadına bakmadan geçmek yok. Aldığın çantana girer.", Dishes.Sweets, pack: true)),
                 new TalkOption("Kolay gelsin", ui.CloseCareerPage));
         }
@@ -172,8 +172,8 @@ namespace Okey.Game
 
         static readonly string[] Lines =
         {
-            "Bekçi Halit: “Gece burada bir ben varım, bir de Pamuk. O da kedi.”", "Bekçi Halit: “Depo 1'in kirası birikti, sahibi görünmüyor. Yakında kiraya çıkar.”",
-            "Bekçi Halit: “Zeliha'ya şişe getiren çok, çuvalı doldurup getiren az.”", "Bekçi Halit: “Kafesi soran oluyor. Sahibini ben de bilmem, sormam da.”"
+            "Bekçi Halit: “Gece burada bir ben varım, bir de Pamuk. O da kedi.”", "Bekçi Halit: “Depo 1 satılığa çıktı. Kepenginin yanında levhası var, oku istersen.”",
+            "Bekçi Halit: “Zeliha'ya şişe getiren çok, çuvalı doldurup getiren az.”", "Bekçi Halit: “Kafesi soran oluyor. Levhası üstünde, içinde ne pişer sormam.”"
         };
     }
 }

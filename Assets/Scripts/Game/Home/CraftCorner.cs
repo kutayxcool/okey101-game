@@ -53,9 +53,9 @@ namespace Okey.Game
             box.isTrigger = true;
             box.size = P(.72f, .42f, .52f);
             var act = hit.gameObject.AddComponent<HouseInteractable>();
-            act.DynamicPrompt = () => S.StockCount > 0 ? $"Ocağın başına geç  ·  rafta {S.StockCount} paket" : "Ocağın başına geç";
+            act.DynamicPrompt = () => S.StockCount > 0 ? $"Ocağın başına geç  ·  zulada {S.StockCount} paket" : "Ocağın başına geç";
             if (blocked != null) act.Blocked = blocked;
-            act.Use = () => runner.Ui.CraftPage();
+            act.Use = () => runner.Ui.CraftPage(CraftPlace.Kitchen);
             StreetBuilder.SetLayer(g, parent.gameObject.layer);
             return me;
         }

@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections;
 using Okey.Core.Career;
 using UnityEngine;
@@ -52,9 +53,10 @@ namespace Okey.Game
                 int grade = s.Stock.Count > 0 ? s.Stock[^1].grade : -1;
                 Check(s.Stock.Count == (int)brew + 1 && grade >= 2, $"{brew} partisi {(grade >= 0 ? CareerState.GradeNames[grade] : "yok")}");
             }
-            ui.StockPage(ui.CraftPage);
+            ui.StashPage(ui.CraftPage);
             yield return new WaitForSecondsRealtime(.4f);
             yield return Shot("w1_raf");
+            foreach (var p in s.Stock.ToArray()) s.Load(p.recipe, p.grade, 3);
             ui.StockPage(null, true);
             yield return new WaitForSecondsRealtime(.4f);
             yield return Shot("w2_toptan");

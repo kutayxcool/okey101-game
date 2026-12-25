@@ -424,7 +424,7 @@ namespace Okey.Game
             }
         }
 
-        static readonly string[] letters = { "E", "B", "Ç", "V", "M", "K", "R", "F", "Y", "S", "H", "A", "L", "T", "O", "1", "2", "3", "P", "Ş", "D", "Z", "N" };
+        static readonly string[] letters = { "E", "B", "Ç", "V", "M", "K", "R", "F", "Y", "S", "H", "A", "L", "T", "O", "1", "2", "3", "P", "Ş", "D", "Z", "N", "C" };
 
         void Pins(Vector2 here, float heading)
         {

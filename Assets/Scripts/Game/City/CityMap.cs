@@ -141,7 +141,9 @@ namespace Okey.Game
                 Row(RichCity.WestEnd + 1 + k, home - 15.6f, cz - 14.6f, cz - 5.6f, 5, true);
                 Row(x2 - 15.5f, x2 - 5.5f, so + 5.5f, -98, 4, false);
                 Row(x2 - 15.5f, x2 - 5.5f, -70, RichCity.SmallFrom, 1, false);
-                Row(x2 - 15.5f, x2 - 5.5f, RichCity.EastTo, -20, 2, false);
+                // Eski Şekerci: kiremit dam ve yan avlu.
+                Fill(x2 - 18.5f, x2 - 5.5f, RichCity.SweetFrom, RichCity.SweetTo, 0xa89c86);
+                Fill(x2 - 17.9f, x2 - 6.5f, -33, -20.2f, 0xc76a7e);
                 Row(x2 - 15.5f, x2 - 5.5f, 6, RichCity.EstateFrom, 1, false);
                 Row(x2 + 5.5f, x2 + 15.5f, so - 15, -44, 9, false);
                 Row(x2 + 5.5f, x2 + 15.5f, -8, RichCity.CabsFrom, 2, false);

@@ -91,7 +91,8 @@ namespace Okey.Game
                 Box(front,P(2.92f,1.12f,-.365f),P(.14f,.19f,.02f),milk);
                 if (id!=2)
                 {
-                    Slab(front,P(0,2,.09f),P(4,4,.18f),Shutter,2,true,"Kepenk");
+                    // Depo 1'in kepengi canlıdır: imalathane alınınca açılır.
+                    if (id==3) Slab(front,P(0,2,.09f),P(4,4,.18f),Shutter,2,true,"Kepenk");
                     Box(front,P(0,.09f,-.04f),P(4,.18f,.08f),Iron);
                     Box(front,P(4.6f,1.17f,-.04f),P(1.38f,2.34f,.08f),ink);
                     Box(front,P(4.6f,1.13f,-.10f),P(1.2f,2.26f,.04f),0x546966);
@@ -417,7 +418,7 @@ namespace Okey.Game
                     Disc(wheel,P(0,width/2+.05f,0),d*.23f,.02f,ink);
                 }
             }
-            var truck=Group(g,"Brandalı kamyon",P(-20.5f,0,2.6f),90);
+            var truck=Group(g,"Brandalı kamyon",P(-17.2f,0,2.6f),90); // imalathanenin kepengi açıkta kalır
             Blocker(truck,P(0,1.55f,0),P(2.4f,3.1f,7));
             foreach(float z in new[]{-2.63f,-1.55f,2.51f}) Axle(truck,z,.98f,.94f,.34f);
             Box(truck,P(0,.69f,0),P(1.62f,.52f,6.76f),ink);

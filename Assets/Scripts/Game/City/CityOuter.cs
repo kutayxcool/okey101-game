@@ -132,7 +132,7 @@ namespace Okey.Game
         {
             (-1, RichCity.StationFrom, RichCity.StationTo, null, null), (1, RichCity.ClinicFrom, RichCity.ClinicTo, null, null), (-1, RichCity.WorksFrom, RichCity.WorksTo, null, null),
             (1, RichCity.CabsFrom, RichCity.CabsTo, null, null), (-1, RichCity.EstateFrom, RichCity.EstateTo, null, null), (-1, RichCity.SmallFrom, RichCity.SmallTo, null, null),
-            (1, RichCity.GardenFrom, RichCity.GardenTo, null, null), (-1, RichCity.EastFrom, RichCity.EastTo, null, null)
+            (1, RichCity.GardenFrom, RichCity.GardenTo, null, null), (-1, RichCity.EastFrom, RichCity.EastTo, null, null), (-1, RichCity.SweetFrom, RichCity.SweetTo, null, null)
         };
 
         static void Houses2(Transform s, System.Random r)
@@ -296,7 +296,7 @@ namespace Okey.Game
             for (float z = Sz + 22; z < Cz - 12; z += 18.5f)
             {
                 // Benzinliğin ve sanayinin ağzı açık kalır.
-                if (z is not (> RichCity.StationFrom and < RichCity.StationTo or > RichCity.WorksFrom and < RichCity.WorksTo or > RichCity.SmallFrom and < RichCity.SmallTo or > RichCity.EstateFrom and < RichCity.EstateTo)) Tree(s, W(Ex - 4.4f, Walk, z), r);
+                if (z is not (> RichCity.SweetFrom and < RichCity.StationTo or > RichCity.WorksFrom and < RichCity.WorksTo or > RichCity.SmallFrom and < RichCity.SmallTo or > RichCity.EstateFrom and < RichCity.EstateTo)) Tree(s, W(Ex - 4.4f, Walk, z), r);
                 // Doğudaki lambaların arasına düşer; durağın ağzı açık kalır.
                 if (z + 13 is not (> RichCity.CabsFrom and < RichCity.CabsTo or > RichCity.GardenFrom and < RichCity.GardenTo or > RichCity.VillaFrom)) Tree(s, W(Ex + 4.4f, Walk, z + 13), r);
             }

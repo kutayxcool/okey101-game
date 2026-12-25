@@ -12,6 +12,7 @@ namespace Okey.Game
     public sealed partial class Interface
     {
         Brew craftBrew;
+        CraftPlace craftPlace;
         readonly List<int> craftPot = new();
         static readonly string[] BrewHues = { "2F7A46", "6B4226", "C04A78", "C8782A" };
         static readonly string[] GradeHues = { "6A6258", "2F6FA8", "8A3FB0", "C8861E" };
@@ -43,12 +44,14 @@ namespace Okey.Game
         }
 
         /// <summary>Ocak: ana malzeme, raftaki katkılar ve kap. Aynı karışım daha önce yapıldıysa ne çıkacağı yazar.</summary>
+        internal void CraftPage(CraftPlace place) { craftPlace = place; CraftPage(); }
         internal void CraftPage()
         {
             var s = CareerMode.State;
+            var site = CareerState.CraftSites[(int)craftPlace];
             craftPot.RemoveAll(m => !s.ExtraOpen(m));
             const float High = 690;
-            var p = CareerPaper(1180, High, "Ocağın Başı", CloseCareerPage);
+            var p = CareerPaper(1180, High, craftPlace == CraftPlace.Kitchen ? "Ocağın Başı" : site.Name, CloseCareerPage);
             const float top = High / 2 - 126;
             // Mal aileleri.
             for (int b = 0; b < CareerState.BrewNames.Length; b++)
@@ -108,11 +111,11 @@ namespace Okey.Game
             else NoteLabel(p, craftPot.Count == 0 ? "Sade: hiçbir hâl bırakmaz, ucuza gider." : "Bu karışım hiç denenmedi. Ne çıkacağını pişince görürsün.", Right, y2 - 14, 18, 470, NotebookInk, 60, FontStyle.Italic);
             NoteLabel(p, "Her katkı kendi hâlini ekler, kaptaki bazı hâlleri de başka bir hâle çevirir. Sıra önemlidir.", Right, y2 - 116, 15, 470, NotebookMuted, 60, FontStyle.Italic);
 
-            bool can = s.CanCook(craftBrew, craftPot, out string reason);
+            bool can = s.CanCook(craftBrew, craftPot, out string reason, craftPlace);
             if (!can && reason != null) NoteLabel(p, reason, Right, -High / 2 + 168, 17, 480, NotebookRed, 28, FontStyle.Bold);
-            Action(p, $"Pişir  ·  {CareerState.BatchPacks} {Lang.T("paket")}", -High / 2 + 124, CraftGamePage, x: Right, w: 300, bg: Pine, h: 50, fontSize: 21).interactable = can;
+            Action(p, $"Pişir  ·  {site.Packs} {Lang.T("paket")}", -High / 2 + 124, CraftGamePage, x: Right, w: 300, bg: Pine, h: 50, fontSize: 21).interactable = can;
             Action(p, "Kabı boşalt", -High / 2 + 66, () => { craftPot.Clear(); CraftPage(); }, x: Right - 160, w: 150, bg: Walnut, h: 40, fontSize: 16).interactable = craftPot.Count > 0;
-            Action(p, $"Raf  ·  {s.StockCount} / {CareerState.StockLimit}", -High / 2 + 66, () => StockPage(CraftPage), x: Right, w: 150, bg: Teal, h: 40, fontSize: 16);
+            Action(p, $"Zula  ·  {s.StockCount} / {s.StashRoom}", -High / 2 + 66, () => StashPage(CraftPage), x: Right, w: 150, bg: Teal, h: 40, fontSize: 15);
             Action(p, "Kapat", -High / 2 + 66, CloseCareerPage, x: Right + 160, w: 150, bg: Crimson, h: 40, fontSize: 16);
         }
 
@@ -163,7 +166,7 @@ namespace Okey.Game
         {
             var s = CareerMode.State;
             int grade = s.GradeOf(craftBrew, score);
-            int id = s.Cook(craftBrew, craftPot, score, out bool fresh);
+            int id = s.Cook(craftBrew, craftPot, score, out bool fresh, craftPlace);
             if (id < 0) { CraftPage(); return; }
             s.Pass(CareerState.CookMinutes);
             careerRunner.MoneyChanged();
@@ -189,9 +192,9 @@ namespace Okey.Game
                 TripChips(p, r.trips, 0, 18, 640, r.trips & ~s.Tasted);
                 NoteLabel(p, "★: daha önce hiç denemediğin hâl", 0, -62, 15, 600, NotebookMuted, 24, FontStyle.Italic);
             }
-            NoteLabel(p, $"{CareerState.BatchPacks} {Lang.T("paket rafa girdi")}  ·  {Lang.T("tanesi")} {Cash(CareerState.PackPrice((Brew)r.brew, r.trips, grade))}", 0, -106, 21, 640, NotebookGreen, 34, FontStyle.Bold);
+            NoteLabel(p, $"{CareerState.CraftSites[(int)craftPlace].Packs} paket zulaya girdi  ·  tanesi {Cash(CareerState.PackPrice((Brew)r.brew, r.trips, grade))}", 0, -106, 21, 640, NotebookGreen, 34, FontStyle.Bold);
             Action(p, "Bir tane dene", -176, () => TastePack(id, grade), x: -170, w: 210, bg: Pine, h: 48, fontSize: 19);
-            Action(p, "Rafa bak", -176, () => StockPage(CraftPage), x: 45, w: 170, bg: Teal, h: 48, fontSize: 18);
+            Action(p, "Çantaya al", -176, () => StashPage(CraftPage), x: 45, w: 170, bg: Teal, h: 48, fontSize: 18);
             Action(p, "Ocağa dön", -176, CraftPage, x: 235, w: 170, bg: Walnut, h: 48, fontSize: 18);
         }
 
@@ -334,15 +337,15 @@ namespace Okey.Game
 
         int stockFrom;
 
-        /// <summary>Raftaki paketler: denenir; toptancıdaysak satılır.</summary>
+        /// <summary>Çantadaki mal: denenir; toptancıdaysak satılır.</summary>
         internal void StockPage(Action back, bool wholesale = false)
         {
             var s = CareerMode.State;
             const int Rows = 6;
-            var all = s.Stock;
+            var all = s.Carry;
             stockFrom = Mathf.Clamp(stockFrom, 0, Mathf.Max(0, (all.Count - 1) / Rows * Rows));
-            var p = CareerPaper(1080, 660, wholesale ? "Toptancı Tezgâhı" : "Raf", back ?? CloseCareerPage);
-            CareerLine(p, wholesale ? $"{Lang.T("Bugün")} {s.WholesaleLeft} {Lang.T("paket daha alır. Müşteriye elden satarsan daha çok kazanırsın.")}" : all.Count == 0 ? "Raf boş. Ocağın başına geç." : "Her paketi önce kendin dene: ne sattığını bil.", 206, 18, 900, NotebookInk, FontStyle.Italic, x: 0);
+            var p = CareerPaper(1080, 660, wholesale ? "Toptancı Tezgâhı" : "El Emeğin", back ?? CloseCareerPage);
+            CareerLine(p, wholesale ? $"{Lang.T("Bugün")} {s.WholesaleLeft} {Lang.T("paket daha alır. Müşteriye elden satarsan daha çok kazanırsın.")}" : all.Count == 0 ? "Çantan boş. Zuladan mal al." : "Her paketi önce kendin dene: ne sattığını bil.", 206, 18, 900, NotebookInk, FontStyle.Italic, x: 0);
             for (int i = 0; i < Rows && stockFrom + i < all.Count; i++)
             {
                 var o = all[stockFrom + i];

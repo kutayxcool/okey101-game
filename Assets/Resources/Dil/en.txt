@@ -8510,3 +8510,70 @@ Teslim et  ·  {0}	Deliver  ·  {0}
 {0}  ·  en geç {1}	{0}  ·  by {1}
 Bugün {0} paket alır	Wants {0} packs today
 {0}: “Helal olsun, sözüm söz.” +{1}	{0}: “Well played, a promise is a promise.” +{1}
+Bez torba	Cloth sack
+Depodaki kafes	Depot cage
+Dört kazan, paketleme bandı ve kendi ustası.	Four kettles, a packing belt and its own master.
+Eski Şekerci	Old Candy Shop
+Evin mutfağı	Home kitchen
+Gizli gözlü bavul	False-bottom suitcase
+Kimsenin sormadığı bir köşe, iki göz ocak.	A corner nobody asks about, with two burners.
+Kurye çantası	Courier bag
+Malzeme parası bitti.	Ran out of ingredient money.
+Sırt çantası	Backpack
+Tek tencere, küçük tezgâh.	One pot, a small counter.
+Tuğla ocak, mermer tezgâh, caddeye bakan vitrin.	Brick stove, marble counter, a window on the avenue.
+Yevmiyeyi ve malzemeyi karşılayacak para yok.	Not enough money for the wage and ingredients.
+Zula doldu.	The stash is full.
+Çanta	Bag
+Üretim yeri	Workshop
+İmalathane	Candy Works
+Burası henüz senin değil.	This place isn't yours yet.
+Zula dolu: önce mal sat.	The stash is full: sell some goods first.
+Burası satılık: {0}	For sale: {0}
+Usta Cevher	Master Cevher
+Usta Cevher  ·  iş ver	Master Cevher  ·  give work
+Usta Cevher  ·  {0} pişiriyor	Master Cevher  ·  cooking {0}
+Zula	Stash
+Zulayı aç  ·  {0} / {1}	Open the stash  ·  {0} / {1}
+{0}  ·  satılık, ilanı oku	{0}  ·  for sale, read the notice
+Bekçi Halit: “Depo 1 satılığa çıktı. Kepenginin yanında levhası var, oku istersen.”	Halit the Guard: “Depot 1 is up for sale. There's a notice by the shutter, have a read.”
+Bekçi Halit: “Kafesi soran oluyor. Levhası üstünde, içinde ne pişer sormam.”	Halit the Guard: “People ask about the cage. The notice is on it; I don't ask what gets cooked inside.”
++{0} paket	+{0} packs
+Bir partiden	Per batch
+Bu sabah {0} paket çıktı.	{0} packs came out this morning.
+Bırak	Stop
+Fiyatı	Price
+Gereken ün	Fame needed
+Henüz bir tarifin yok. Önce kendin pişir.	You have no recipe yet. Cook one yourself first.
+Kalitesi hep iyidir; daha iyisini kendin yaparsın.	The quality is always good; for better, cook it yourself.
+Malzeme aynı, çıkan mal daha çok. Zula bütün yerlerinde ortaktır.	Same ingredients, more goods. The stash is shared between all your places.
+Pişir	Cook
+Satın al  ·  {0}	Buy  ·  {0}
+Ustası da kalıyor: her sabah seçtiğin tariften iki parti pişirir.	The master stays too: cooks two batches of your chosen recipe every morning.
+Zula  ·  {0} / {1}	Stash  ·  {0} / {1}
+Zula boş. Ocağın başına geç.	The stash is empty. Go to the stove.
+Zula ve Çanta	Stash and Bag
+Zulaya kattığı yer	Stash space added
+parti {0}	batch {0}
+{0}  ·  sende {1}	{0}  ·  you have {1}
+{0}  ·  {1} paketlik  ·  {2}	{0}  ·  holds {1} packs  ·  {2}
+{0} artık senin. Ocağın başına geç!	{0} is yours now. Go to the stove!
+{0} paket  ·  evde {1}	{0} packs  ·  {1} at home
+Çantan boş. Soldan mal al.	Your bag is empty. Take goods from the left.
+Ün {0} gerekiyor	Needs fame {0}
+Şimdi değil	Not now
+“Her sabah iki parti {0}. Zulaya ben koyarım.”	“Two batches of {0} every morning. I'll put them in the stash.”
+“Söyle, neyi pişireyim? Yevmiyem 250, malzeme senden.”	“Tell me, what shall I cook? My wage is 250, ingredients are on you.”
+El Emeğin	Your Handiwork
+{0} paket zulaya girdi  ·  tanesi {1}	{0} packs went into the stash  ·  {1} each
+Çantan boş. Zuladan mal al.	Your bag is empty. Take goods from the stash.
+Çantaya al	To the bag
+Senin üretim yerin	Your workshop
+Tuğla ocaklı eski dükkân, yan avlusu geniş	Old shop with a brick stove and a wide side yard
+Ocağın başına geç  ·  zulada {0} paket	Go to the stove  ·  {0} packs in the stash
+tadına bak	taste
+Zulada uygun mal yok	Nothing suitable in the stash
+Çantanda hazır	Ready in your bag
+Zulanda var, çantana al	In your stash, put it in your bag
+Elinde uygun mal yok	You have nothing suitable
+Yol tarifi  ·  önce zulaya uğra	Directions  ·  stop by the stash first

@@ -243,7 +243,8 @@ namespace Okey.Game
         {
             foreach (Transform t in HouseMode.Root)
             {
-                if (t == HouseMode.Walker.transform || t == city || !t.gameObject.activeSelf || IsScene(t)) continue;
+                // Yürüyen, şehir ve oyuncunun üstündeki hâller her semtte açık kalır.
+                if (t == HouseMode.Walker.transform || t == city || CareerTrips.Current && t == CareerTrips.Current.transform || !t.gameObject.activeSelf || IsScene(t)) continue;
                 hidden.Add(t.gameObject);
                 t.gameObject.SetActive(false);
             }

@@ -83,6 +83,7 @@ namespace Okey.Game
                 level[i] = Mathf.MoveTowards(level[i], (mask >> i & 1) == 1 ? 1 : 0, Time.deltaTime * .7f);
                 any |= level[i] > 0;
             }
+            Bootstrap.Current.UI.PouchBar();
             if (Time.unscaledTime > badge) { badge = Time.unscaledTime + .5f; Bootstrap.Current.UI.TripBadge(); }
             Look();
             Walk();

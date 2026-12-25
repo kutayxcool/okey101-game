@@ -45,6 +45,7 @@ namespace Okey.Game
             CityHomes.Build(root, s, lamps, runner);
             CityBazaar.Build(root, s, lamps, runner);
             CityDepots.Build(root, s, lamps, runner);
+            CraftPlaces.Build(root, s, lamps, runner);
             CityHill.Build(root, s, lamps, runner);
             CityQuay.Build(root, s, lamps, runner);
             Behind(s);

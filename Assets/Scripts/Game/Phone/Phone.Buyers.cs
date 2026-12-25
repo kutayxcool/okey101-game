@@ -42,14 +42,15 @@ namespace Okey.Game
             {
                 var o = each;
                 var b = CareerState.Buyers[o.buyer];
-                bool late = S.OrderLate(o), ready = false;
-                foreach (var p in S.Stock) ready |= S.Fits(o, p);
+                bool late = S.OrderLate(o), ready = false, kept = false;
+                foreach (var p in S.Carry) ready |= S.Fits(o, p);
+                foreach (var p in S.Stock) kept |= S.Fits(o, p);
                 var it = c.Card(188, card);
                 Face(it, b.Name, Hue(b.Name), -c.Wide / 2 + 46, 56, 60);
                 ScreenKit.Txt(it, b.Name, 44, 68, c.Wide - 124, 30, 21, Color.white, TextAnchor.MiddleLeft, true);
                 ScreenKit.Txt(it, $"{RichCity.NameAt(b.X, b.Z) ?? "RichCity"}  ·  en geç {CityBuyers.Hour(o.until)}", 44, 40, c.Wide - 124, 26, 16, late ? red : soft, TextAnchor.MiddleLeft);
                 ScreenKit.Txt(it, $"{o.count} {Lang.T("paket")} {Lang.T(CareerState.BrewNames[o.brew])}{(o.trip < 0 ? "" : "  ·  " + Lang.T(CareerState.Trips[o.trip].Name))}", 0, 6, c.Wide - 36, 28, 19, Color.white, TextAnchor.MiddleLeft, true);
-                ScreenKit.Txt(it, ready ? "Rafında hazır" : "Rafında uygun mal yok", 0, -20, c.Wide - 36, 24, 15, ready ? green : soft, TextAnchor.MiddleLeft);
+                ScreenKit.Txt(it, ready ? "Çantanda hazır" : kept ? "Zulanda var, çantana al" : "Elinde uygun mal yok", 0, -20, c.Wide - 36, 24, 15, ready || kept ? green : soft, TextAnchor.MiddleLeft);
                 if (!o.taken)
                     ScreenKit.Btn(it, 0, -62, c.Wide - 28, 46, "Siparişi al", ScreenKit.Hex("1F9A5A"), () =>
                     {
@@ -58,7 +59,7 @@ namespace Okey.Game
                         BuyersApp();
                         Snack("Sipariş senin. Vaktinde götürürsen fazlasını öder.");
                     }, 19, 14);
-                else Way(it, c, o.buyer, -62, ready ? "Yol tarifi" : "Yol tarifi  ·  önce mal hazırla");
+                else Way(it, c, o.buyer, -62, ready ? "Yol tarifi" : kept ? "Yol tarifi  ·  önce zulaya uğra" : "Yol tarifi  ·  önce mal hazırla");
             }
         }
 

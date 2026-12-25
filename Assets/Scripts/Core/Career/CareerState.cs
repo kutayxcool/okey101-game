@@ -384,6 +384,7 @@ namespace Okey.Core.Career
             PoliceMorning();
             RidesMorning();
             EstateMorning();
+            WorksMorning();
             Data.faced = null;
             Data.diceToday = Data.casinoToday = 0;
             AtCasino = false;

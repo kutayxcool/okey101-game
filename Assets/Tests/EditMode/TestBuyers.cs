@@ -16,7 +16,7 @@ namespace Okey.Tests
             int mask = 0;
             foreach (var t in trips) mask |= 1 << (int)t;
             s.Data.craft.book.Add(new Recipe { brew = (int)brew, mix = new int[0], trips = mask, name = "Deneme" });
-            s.Data.craft.stock.Add(new Packs { recipe = 0, grade = grade, count = packs });
+            s.Data.craft.bag.Add(new Packs { recipe = 0, grade = grade, count = packs });
             return s;
         }
 
@@ -54,7 +54,7 @@ namespace Okey.Tests
             Assert.IsTrue(s.Knows(0));
             Assert.AreEqual(1, s.KnownBuyers);
             Assert.Greater(s.Regard(0), 15);
-            Assert.AreEqual(1, s.Stock[0].count);
+            Assert.AreEqual(1, s.Carry[0].count);
             Assert.AreEqual(-1, s.GiveSample(0, 0, 1, 0));
             Assert.AreEqual(1 << (int)Trip.Giggle | 1 << (int)Trip.Feather, s.KnownLikes(0));
         }
@@ -63,7 +63,7 @@ namespace Okey.Tests
         {
             var s = Stocked(Brew.Tea, 1, 20, Trip.Giggle);
             s.GiveSample(0, 0, 1, 0);
-            var p = s.Stock[0];
+            var p = s.Carry[0];
             int worth = s.WorthTo(0, p);
             Assert.Greater(worth, 0);
             Assert.AreEqual(0, worth % 5);
@@ -94,7 +94,7 @@ namespace Okey.Tests
             Assert.AreEqual(Sale.Refused, s.Offer(0, 0, 1, 1, 9995, 0, out _));
             Assert.AreEqual(Sale.Fed, s.Offer(0, 0, 1, 1, 9995, 0, out _));
             Assert.AreEqual(Sale.Closed, s.Offer(0, 0, 1, 1, 5, 0, out _));
-            Assert.AreEqual(19, s.Stock[0].count);
+            Assert.AreEqual(19, s.Carry[0].count);
         }
 
         [Test] public void SaatVeUn()
@@ -125,16 +125,16 @@ namespace Okey.Tests
             Assert.IsTrue(s.TakeOrder(o));
             Assert.IsFalse(s.TakeOrder(o));
             Assert.AreSame(o, s.OrderOf(0));
-            int due = s.OrderPay(o, s.Stock[0]);
+            int due = s.OrderPay(o, s.Carry[0]);
             s.Data.minute = o.until + 1;
             Assert.IsTrue(s.OrderLate(o));
-            Assert.Less(s.OrderPay(o, s.Stock[0]), due);
+            Assert.Less(s.OrderPay(o, s.Carry[0]), due);
             s.Data.minute = o.until;
             long money = s.Data.money;
-            int warm = s.Regard(0), left = s.Stock[0].count;
+            int warm = s.Regard(0), left = s.Carry[0].count;
             Assert.AreEqual(due, s.Deliver(o, 0, 2));
             Assert.AreEqual(money + due, s.Data.money);
-            Assert.AreEqual(left - o.count, s.Stock[0].count);
+            Assert.AreEqual(left - o.count, s.Carry[0].count);
             Assert.Greater(s.Regard(0), warm);
             Assert.AreEqual(0, s.PhoneOrders.Count);
             // Alınıp götürülmeyen sipariş hatır götürür.

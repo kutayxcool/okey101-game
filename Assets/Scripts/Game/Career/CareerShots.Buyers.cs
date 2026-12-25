@@ -23,7 +23,9 @@ namespace Okey.Game
                 foreach (int m in mix) s.BuyExtra(m);
                 s.Cook(brew, mix, .8f, out _);
             }
-            Check(s.StockCount == 32, $"rafta {s.StockCount} paket");
+            s.Data.craft.satchel = CareerState.Satchels.Length - 1;
+            foreach (var p in s.Stock.ToArray()) s.Load(p.recipe, p.grade, 99);
+            Check(s.StockCount == 0 && s.CarryCount == 32, $"çantada {s.CarryCount} paket");
 
             // Otuz müşteri: yerinde mi, bakınca konuşuluyor mu?
             int far = 0;
@@ -71,7 +73,7 @@ namespace Okey.Game
             yield return new WaitForSecondsRealtime(.4f);
             yield return Shot("b2_tattir");
             ui.CloseCareerPage();
-            var tea = s.Stock.First(p => s.RecipeBook[p.recipe].brew == (int)Brew.Tea);
+            var tea = s.Carry.First(p => s.RecipeBook[p.recipe].brew == (int)Brew.Tea);
             Check(s.GiveSample(0, tea.recipe, tea.grade, 0) == 1 && s.Knows(0), "ilk müşteri oldu");
             ui.BuyerTalk(0);
             yield return new WaitForSecondsRealtime(2.2f);
@@ -135,10 +137,10 @@ namespace Okey.Game
             Phone.Current.Close(true);
             if (s.PhoneOrders.Count == 0) yield break;
             var order = s.PhoneOrders[0];
-            // Siparişe uyan mal rafa konur, teslim sayfasına bakılır.
+            // Siparişe uyan mal çantaya konur, teslim sayfasına bakılır.
             int mask = order.trip < 0 ? 0 : 1 << order.trip;
             s.Data.craft.book.Add(new Recipe { brew = order.brew, mix = new[] { 0 }, trips = mask, name = "Sipariş malı" });
-            s.Data.craft.stock.Add(new Packs { recipe = s.RecipeBook.Count - 1, grade = 1, count = 9 });
+            s.Data.craft.bag.Add(new Packs { recipe = s.RecipeBook.Count - 1, grade = 1, count = 9 });
             var buyer = CareerState.Buyers[order.buyer];
             s.Data.minute = Mathf.Max(s.Data.minute, buyer.From * 60 + 30);
             var where = CityBuyers.Current.Seat(order.buyer);

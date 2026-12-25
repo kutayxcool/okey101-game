@@ -38,6 +38,7 @@ namespace Okey.Core.Career
         public const float ClinicFrom = -44, ClinicTo = -8;                             // doğusundaki hastane
         public const float CabsFrom = 14, CabsTo = 32;                                  // hastanenin kuzeyindeki taksi durağı
         public const float EstateFrom = 14, EstateTo = 28;                              // durağın karşısındaki emlak ofisi
+        public const float SweetFrom = EastTo, SweetTo = StationFrom;                    // Doğu Geçidi'yle benzinliğin arasındaki eski şekerci
         public const float SmallFrom = -60, SmallTo = -44, GardenFrom = 44, GardenTo = 66; // Fener Yolu'ndaki satılık evler
         public const float VillaFrom = Coast + 9 - 34, VillaTo = Coast + 9;             // Sahil Yolu'nun ucundaki villa; kuzeyi denizdir
         public const float HarbourX = -8, HarbourHalf = 14;                             // evin sokağının ucundaki balıkçı limanı
@@ -76,7 +77,7 @@ namespace Okey.Core.Career
             new(30, 33, 0, "Halka Sokağı"), new(33, 31, 0, "Halka Sokağı"), new(31, 35, 0, "Halka Sokağı"), new(35, 37, 0, "Halka Sokağı"), new(37, 36, 0, "Halka Sokağı"), new(36, 32, 0, "Halka Sokağı"), new(32, 34, 0, "Halka Sokağı"), new(34, 30, 0, "Halka Sokağı")
         };
 
-        public enum Place { Home, Salon, Cicek, Dealer, Square, Beylerbeyi, Rich, Fener, Station, Works, Clinic, Gallery, Harbour, Cabs, Estate, Small, Garden, Villa, Race, Bazaar, Depots, Hill, Quay }
+        public enum Place { Home, Salon, Cicek, Dealer, Square, Beylerbeyi, Rich, Fener, Station, Works, Clinic, Gallery, Harbour, Cabs, Estate, Small, Garden, Villa, Race, Bazaar, Depots, Hill, Quay, Sweet }
 
         /// <summary>Yol tarifi istenebilen yerler: kapılarının önündeki nokta.</summary>
         public static readonly Spot[] Spots =
@@ -104,6 +105,7 @@ namespace Okey.Core.Career
             new("Depolar", DepotX + 30, DepotZ - 12.5f, 0x4E7A8A, CareerPlace.RiskRich, false),
             new("Eski Yokuş", HillX, HillZ - 7, 0xB0583A, CareerPlace.Home, false),
             new("Sahil Kordonu", 100, Coast + 6, 0x3F8FA8, CareerPlace.Fener),
+            new("Eski Şekerci", East - 7, (SweetFrom + SweetTo) / 2, 0xD0708A, CareerPlace.Fener, false),
         };
 
         /// <summary>Bütün semtler aynı şehirdedir: aralarında yürünür, ekran kararmaz. Yalnız nezarethane ayrı durur.</summary>

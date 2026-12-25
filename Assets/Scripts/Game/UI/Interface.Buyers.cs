@@ -30,9 +30,11 @@ namespace Okey.Game
         {
             var s = CareerMode.State;
             var b = CareerState.Buyers[id];
+            // Alt sırada seçili mal pazarlıkta önde gelir.
+            if (InHand is { } hand) for (int i = 0; i < s.Carry.Count; i++) if (s.Carry[i] == hand) (dealPick, dealFrom, dealEach) = (i, i / 5 * 5, 0);
             if (!s.Knows(id))
             {
-                bool tired = s.Patience(id) <= 0, empty = s.StockCount == 0;
+                bool tired = s.Patience(id) <= 0, empty = s.CarryCount == 0;
                 say ??= tired ? "Bugünlük tattığım yeter. Yarın başka bir şeyle gel." : empty ? "Kendi malını yapacakmışsın diye duydum. Evdeki ocağın başına geç, ilk paketi bana getir." : Pick(strangers, id);
                 Talk(b.Name, b.Trade, new[] { say }, BuyerFace(id),
                     new TalkOption("Bir paket tattır  ·  bedava", () => SamplePage(id), "24563A", off: tired || empty),
@@ -44,9 +46,9 @@ namespace Okey.Game
             if (s.OrderOf(id) is { } o)
             {
                 say = o.trip < 0 ? $"Siparişim hazır mı? {o.count} paket {CareerState.BrewNames[o.brew]} demiştim." : $"Siparişim hazır mı? {o.count} paket {CareerState.BrewNames[o.brew]} demiştim, {CareerState.Trips[o.trip].Name} yapanından.";
-                options.Add(new TalkOption("Siparişi ver", () => OrderPage(id), "24563A", off: s.StockCount == 0));
+                options.Add(new TalkOption("Siparişi ver", () => OrderPage(id), "24563A", off: s.CarryCount == 0));
             }
-            options.Add(new TalkOption("Mal sat", () => DealPage(id), "24563A", off: s.StockCount == 0 || s.Appetite(id) <= 0));
+            options.Add(new TalkOption("Mal sat", () => DealPage(id), "24563A", off: s.CarryCount == 0 || s.Appetite(id) <= 0));
             options.Add(new TalkOption("Sohbet et", () => Chat(id), "1F4F6A"));
             options.Add(new TalkOption("Kolay gelsin", CloseCareerPage));
             Talk(b.Name, b.Trade, new[] { say }, BuyerFace(id), options.ToArray());
@@ -151,7 +153,7 @@ namespace Okey.Game
         internal void SamplePage(int id)
         {
             var s = CareerMode.State;
-            var all = s.Stock;
+            var all = s.Carry;
             if (all.Count == 0) { BuyerTalk(id); return; }
             var b = CareerState.Buyers[id];
             var p = CareerPaper(1100, 640, b.Name, () => BuyerTalk(id));
@@ -182,7 +184,7 @@ namespace Okey.Game
         internal void DealPage(int id, string say = null)
         {
             var s = CareerMode.State;
-            var all = s.Stock;
+            var all = s.Carry;
             if (all.Count == 0 || s.Appetite(id) <= 0) { BuyerTalk(id, say); return; }
             var b = CareerState.Buyers[id];
             dealPick = Mathf.Clamp(dealPick, 0, all.Count - 1);
@@ -261,7 +263,7 @@ namespace Okey.Game
         {
             var s = CareerMode.State;
             var o = s.OrderOf(id);
-            var all = s.Stock;
+            var all = s.Carry;
             if (o == null || all.Count == 0) { BuyerTalk(id); return; }
             var b = CareerState.Buyers[id];
             dealPick = Mathf.Clamp(dealPick, 0, all.Count - 1);

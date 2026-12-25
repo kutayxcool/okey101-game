@@ -96,6 +96,9 @@ namespace Okey.Tests
             s.BuyLeaves(Brew.Tea, 3); s.BuyExtra(0, 3);
             long spent = 100000 - s.Money;
             for (int i = 0; i < 3; i++) s.Cook(Brew.Tea, new[] { 0 }, .5f, out _);
+            Assert.AreEqual(0, s.SellWholesale(0, 1, 99), "zuladan satılmaz");
+            s.BuySatchel();
+            Assert.AreEqual(20, s.Load(0, 1, 99));
             long before = s.Money;
             int pay = s.SellWholesale(0, 1, 99);
             Assert.AreEqual(before + pay, s.Money);
