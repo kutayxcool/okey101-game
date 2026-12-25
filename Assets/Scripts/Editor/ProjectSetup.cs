@@ -60,7 +60,7 @@ namespace Okey.EditorTools
             }
             QualitySettings.SetQualityLevel(current, false);
             PlayerSettings.companyName = PlayerSettings.productName = "Okey 101 Kahvehane";
-            PlayerSettings.bundleVersion = "1.26.0";
+            PlayerSettings.bundleVersion = "1.27.0";
             PlayerSettings.runInBackground = true;
             AssignApplicationIcon();
             var settings = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0]);
@@ -317,7 +317,7 @@ namespace Okey.EditorTools
         [MenuItem("Okey/Windows Derle")]
         public static void BuildWindows()
         {
-            PlayerSettings.bundleVersion = "1.26.0";
+            PlayerSettings.bundleVersion = "1.27.0";
             AssetDatabase.SaveAssets();
             // Oyun açıkken de derlenebilsin: OKEY_BUILD_DIR verilirse çıktı oraya yazılır.
             string dir = System.Environment.GetEnvironmentVariable("OKEY_BUILD_DIR");
@@ -349,7 +349,13 @@ namespace Okey.EditorTools
                     string name = Path.GetFileName(entry);
                     if (name.IndexOf("BackUpThisFolder", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
                     string dest = Path.Combine(stageDir, name);
-                    if (Directory.Exists(entry)) CopyDirectory(entry, dest);
+                    if (name == "RadioMusic")
+                    {
+                        // Klasörde bu bilgisayarın sahibinin kendi şarkıları durur: pakete yalnız açıklama dosyası girer.
+                        Directory.CreateDirectory(dest);
+                        foreach (string note in Directory.GetFiles(entry, "*.txt")) File.Copy(note, Path.Combine(dest, Path.GetFileName(note)), true);
+                    }
+                    else if (Directory.Exists(entry)) CopyDirectory(entry, dest);
                     else File.Copy(entry, dest, true);
                 }
 
