@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 
 namespace Okey.Game
 {
-    internal enum HandPose { Relaxed, TeaGrip, CigarettePinch, RosaryHold, RosaryPull, TileGrip }
+    internal enum HandPose { Relaxed, Clasp, TeaGrip, CigarettePinch, RosaryHold, RosaryPull, TileGrip }
 
     // Bone transforms are driven directly. Pose calculations use the seat's +Z toward the table.
     internal sealed class SeatedFigure
@@ -23,9 +23,10 @@ namespace Okey.Game
         public Transform Grip => right.Socket;
         public Transform TeaGrip => left.Socket;
         public Vector3 LeftForearmDir => left.ForearmWorld;
-        public Vector3 Eye => Landmark(.092f, .084f);
-        public Vector3 Mouth => Landmark(.033f, .097f);
-        public Vector3 HeadTop => seat.InverseTransformPoint(head.position) + Vector3.up * (.32f * scale);
+        // Kendi gözümüz kameradır: baş görünmez, ekranı eller ve masa doldurur.
+        public Vector3 Eye => face == null ? Landmark(.092f, .084f) : Landmark(FaceRig.EyeUp, FaceRig.EyeOut);
+        public Vector3 Mouth => face == null ? Landmark(.033f, .097f) : Landmark(FaceRig.MouthUp, FaceRig.MouthOut);
+        public Vector3 HeadTop => seat.InverseTransformPoint(head.position) + Vector3.up * (FaceRig.Top * scale);
         public Quaternion Gaze => gaze;
 
         static readonly string[] Required =
@@ -35,12 +36,11 @@ namespace Okey.Game
             "LeftHand", "RightUpperArm", "RightLowerArm", "RightHand"
         };
 
-        public static SeatedFigure Create(Transform seat, int style, bool local, float bodyScale = BodyScale)
+        public static SeatedFigure Create(Transform seat, int style, bool local, float bodyScale = BodyScale, int look = 0)
         {
-            var catalog = RoomArt.Current;
-            var entries = catalog ? catalog.characters : null;
-            if (entries == null || (uint)style >= entries.Length || !entries[style]) return null;
-            var model = Object.Instantiate(entries[style], seat, false);
+            var entry = RoomArt.Person(style, look);
+            if (!entry) return null;
+            var model = Object.Instantiate(entry, seat, false);
             var bones = new Dictionary<string, Transform>();
             foreach (var t in model.GetComponentsInChildren<Transform>(true)) bones[t.name] = t;
             foreach (var key in Required)
@@ -57,7 +57,7 @@ namespace Okey.Game
                         (part is SkinnedMeshRenderer skin && skin.sharedMesh && skin.sharedMesh.name.Contains("_Portrait")))
                         part.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
             // Kendi yüzümüzü görmeyiz; kamera da gövdeyle sallanmasın.
-            var face = local ? null : FaceRig.Attach(model.transform, bones["Head"]);
+            var face = local ? null : FaceRig.Attach(model.transform);
             return new SeatedFigure(seat, model.transform, bones, bodyScale, face, local ? .4f : 1f);
         }
 
@@ -122,6 +122,7 @@ namespace Okey.Game
             seat.InverseTransformPoint(head.position) + gaze * new Vector3(0, height, depth) * scale;
 
         public void Talk(float level) => face?.Talk(level);
+        public void Feel(float mood) => face?.Feel(mood);
 
         // lean: gövdenin ek öne eğilmesi (derece); eksi değer arkaya yaslanma.
         public void Pose(Vector2 look, float blend, Vector3 reachTarget = default, float lean = 0f)
@@ -139,11 +140,17 @@ namespace Okey.Game
             spine.rotation = seat.rotation * Quaternion.Euler(11 + leanPitch + idle * (1.05f * breath + 1.2f * shift),
                 leanYaw + idle * 3.2f * turn, idle * (.5f * Mathf.Sin(.57f * time) + 2.3f * shift)) * spineRest;
             var aim = Quaternion.Euler(-Mathf.Clamp(look.y, -49, 31), Mathf.Clamp(look.x, -72, 72), 0);
+            if (face != null)
+            {
+                var ahead = (Quaternion.Inverse(gaze) * aim).eulerAngles;
+                face.Glance(new Vector2(Mathf.DeltaAngle(0, ahead.y), -Mathf.DeltaAngle(0, ahead.x)));
+            }
             gaze = Quaternion.Slerp(gaze, aim, blend);
             head.rotation = seat.rotation * gaze * headRest;
         }
 
         public void MoveRight(Vector3 target, float blend) => right.Move(target, blend, 0f, 0f);
+        public void BraceRight(Vector3 elbow, Vector3 grip, float roll) => right.Brace(elbow, grip, roll);
         public void MoveLeft(Vector3 target, float blend, float wristRoll = 0f, float wristPitch = 0f) =>
             left.Move(target, blend, wristRoll, wristPitch);
         public void PoseLeftFingers(HandPose pose, float blend) => leftFingers.Apply(pose, blend);
@@ -281,6 +288,10 @@ namespace Okey.Game
                         t1 = .40f + flick * .46f; t2 = 16f + flick * 28f;
                         break;
                     }
+                    case HandPose.Clasp:
+                        i1 = 44f; i2 = 46f; m1 = 48f; m2 = 50f; rg1 = 52f; rg2 = 52f; p1 = 54f; p2 = 50f;
+                        t1 = .62f; t2 = 26f;
+                        break;
                     case HandPose.TileGrip:
                         i1 = 32f; i2 = 28f; m1 = 36f; m2 = 32f; rg1 = 44f; rg2 = 40f; p1 = 48f; p2 = 42f;
                         t1 = .46f; t2 = 20f;
@@ -382,10 +393,31 @@ namespace Okey.Game
                 upperLength = upperAxis.magnitude;
                 lowerLength = lowerAxis.magnitude;
                 hint = new Vector3(sign * .7f, -1, -.38f);
-                palm = .081f * scale;
+                palm = bones.TryGetValue(side + "Middle1", out var knuckle) ? 1.04f * Vector3.Distance(hand.position, knuckle.position) : .081f * scale;
                 // Preserve metre units even when the importer applies a scale on the armature.
                 Socket = Shapes.Root(null, "Avuç");
                 Socket.SetParent(hand, true);
+            }
+
+            /// <summary>Dirseği ve eli verilen yere oturtur (bilek güreşi). Kemikler aradaki uzaklığa göre az uzar ya da kısalır.</summary>
+            public void Brace(Vector3 elbow, Vector3 grip, float roll)
+            {
+                var shoulder = seat.InverseTransformPoint(upper.position);
+                // Avuç dik durur ve eğimle yatar; bilek, dirsekten gelen kolla elin arasında kalır.
+                var tilt = Quaternion.Euler(0, 0, roll);
+                var up = Vector3.Slerp((grip - elbow).normalized, tilt * Vector3.up, .55f).normalized;
+                var forearm = grip - up * palm - elbow;
+                lower.localPosition = lowerRestPos * (Vector3.Distance(shoulder, elbow) / upperLength);
+                hand.localPosition = handRestPos * (forearm.magnitude / lowerLength);
+                ForearmWorld = seat.TransformDirection(forearm.normalized);
+                upper.rotation = seat.rotation * Quaternion.FromToRotation(upperAxis, elbow - shoulder) * upperRest;
+                lower.rotation = seat.rotation * Quaternion.FromToRotation(lowerAxis, forearm) * lowerRest;
+                // Dinlenen elde parmakların ve elin sırtının yönü (Tools/Blender/cizgi/kisi.py: HA, EL); sırt dışarı bakar, avuç rakibin avucuna.
+                var rest = Quaternion.LookRotation(new Vector3(sign * .65f, -.76f, .13f), new Vector3(sign * .486f, .416f, .77f));
+                hand.rotation = seat.rotation * Quaternion.LookRotation(up, tilt * new Vector3(sign, 0, 0)) * Quaternion.Inverse(rest) * handRest;
+                goal = grip;
+                stretch = 1;
+                Socket.SetPositionAndRotation(hand.position + seat.TransformDirection(up) * palm, seat.rotation);
             }
 
             public void Move(Vector3 target, float blend, float wristRoll = 0f, float wristPitch = 0f)

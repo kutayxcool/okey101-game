@@ -43,8 +43,10 @@ namespace Okey.EditorTools
             list.GetArrayElementAtIndex(1).objectReferenceValue = simple;
             urp.FindProperty("m_AdditionalLightShadowsSupported").boolValue = true;
             urp.FindProperty("m_SoftShadowsSupported").boolValue = true;
+            urp.FindProperty("m_SupportsLightLayers").boolValue = true;
             urp.ApplyModifiedPropertiesWithoutUndo();
-            pipeline.maxAdditionalLightsCount = 8;
+            LightLayers();
+            FogVariants();
             pipeline.msaaSampleCount = 4;
             pipeline.shadowDistance = 12;
             pipeline.additionalLightsShadowmapResolution = 1024;
@@ -109,9 +111,35 @@ namespace Okey.EditorTools
             data.postProcessData = AssetDatabase.LoadAssetAtPath<PostProcessData>(
                 "Packages/com.unity.render-pipelines.universal/Runtime/Data/PostProcessData.asset");
             if (!data.postProcessData) throw new IOException("URP efekt verisi bulunamadı.");
+            // Forward+: nesne başına lamba sınırı yok. Forward'da sekizden çok lambalı odada zemin parçaları farklı aydınlanıyordu.
+            data.renderingMode = RenderingMode.ForwardPlus;
             data.SetDirty();
             EditorUtility.SetDirty(data);
             return data;
+        }
+
+        /// <summary>
+        /// Sahne sissiz kaydedildiği için derleme sis kodunu ayıklıyordu; kariyerin doğrusal sisi elle tutulur. Üstel sis tutulmaz:
+        /// kahvehane masaları sissiz ayarlandı.
+        /// </summary>
+        internal static void FogVariants()
+        {
+            var graphics = new SerializedObject(GraphicsSettings.GetGraphicsSettings());
+            graphics.FindProperty("m_FogStripping").intValue = 1;
+            graphics.FindProperty("m_FogKeepLinear").boolValue = true;
+            graphics.FindProperty("m_FogKeepExp").boolValue = graphics.FindProperty("m_FogKeepExp2").boolValue = false;
+            graphics.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>Lambaların kime çalışacağını ayıran çizim katmanları; sırası LightMask ile aynıdır.</summary>
+        static void LightLayers()
+        {
+            string[] names = { "Default", "Vitrin", "Dışarısı", "Merdiven", "Daire kapısı", "Stüdyo" };
+            var tags = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset")[0]);
+            var list = tags.FindProperty("m_RenderingLayers");
+            list.arraySize = Mathf.Max(list.arraySize, names.Length);
+            for (int i = 0; i < names.Length; i++) list.GetArrayElementAtIndex(i).stringValue = names[i];
+            tags.ApplyModifiedPropertiesWithoutUndo();
         }
 
         static void AddOcclusion(UniversalRendererData data)
@@ -304,9 +332,13 @@ namespace Okey.EditorTools
         public static void BuildWindows()
         {
             PlayerSettings.bundleVersion = "1.29.0";
+            ProjectSetup.FogVariants();
             AssetDatabase.SaveAssets();
-            Directory.CreateDirectory("Builds/Windows");
-            var report = BuildPipeline.BuildPlayer(new[] { ProjectSetup.Main }, "Builds/Windows/Okey101.exe",
+            // Oyun açıkken de derlenebilsin: OKEY_BUILD_DIR verilirse çıktı oraya yazılır.
+            string dir = System.Environment.GetEnvironmentVariable("OKEY_BUILD_DIR");
+            if (string.IsNullOrEmpty(dir)) dir = "Builds/Windows";
+            Directory.CreateDirectory(dir);
+            var report = BuildPipeline.BuildPlayer(new[] { ProjectSetup.Main }, Path.Combine(dir, "Okey101.exe"),
                 BuildTarget.StandaloneWindows64, BuildOptions.None);
             Debug.Log($"OKEY Windows {report.summary.result} errors={report.summary.totalErrors}");
             if (report.summary.result != BuildResult.Succeeded) throw new System.Exception("Derleme başarısız");
@@ -332,7 +364,13 @@ namespace Okey.EditorTools
                     string name = Path.GetFileName(entry);
                     if (name.IndexOf("BackUpThisFolder", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
                     string dest = Path.Combine(stageDir, name);
-                    if (Directory.Exists(entry)) CopyDirectory(entry, dest);
+                    if (name == "RadioMusic")
+                    {
+                        // Klasörde bu bilgisayarın sahibinin kendi şarkıları durur: pakete yalnız açıklama dosyası girer.
+                        Directory.CreateDirectory(dest);
+                        foreach (string note in Directory.GetFiles(entry, "*.txt")) File.Copy(note, Path.Combine(dest, Path.GetFileName(note)), true);
+                    }
+                    else if (Directory.Exists(entry)) CopyDirectory(entry, dest);
                     else File.Copy(entry, dest, true);
                 }
 

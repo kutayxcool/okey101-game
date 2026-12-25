@@ -1,0 +1,284 @@
+using System.Collections.Generic;
+using Okey.Core.Career;
+using UnityEngine;
+
+namespace Okey.Game
+{
+    // Yaya devriye: kalabalığın içinde kaldırımda dolaşan memur. Kaçak taşıyanı süzer, şüphesi dolunca durdurur; kaçanın geçtiği izden
+    // koşar, gözden kaybedince son gördüğü yerde arar. Kurallar CareerState.Contraband.cs'tedir.
+    internal sealed partial class CityCrowd
+    {
+        internal enum Beat { Walk, Call, Chase, Look, Talk, Back }
+
+        internal const string Officer = "Memur Tekin";
+        const float CallFor = 7, LookFor = 7, RunFor = 50, Fresh = 14, Fast = 4.55f, Tired = 3.9f, Gap = 48;
+
+        One cop;
+        internal Beat Duty { get; private set; }
+        /// <summary>Memurun şüphesi, 0–1.</summary>
+        internal float Doubt { get; private set; }
+        internal bool Sees { get; private set; }
+        internal bool Chased => cop != null && Duty is Beat.Call or Beat.Chase or Beat.Look;
+        internal Vector3? OfficerAt => cop?.F.Frame.position;
+        /// <summary>Sınama: memur gelmesin (false) ya da hemen gelsin (true).</summary>
+        internal bool? Send;
+
+        readonly Queue<Vector3> trail = new();
+        readonly List<Vector3> back = new();
+        AudioSource whistle;
+        Vector3 lastFoot, lastMark;
+        float copNext = 30, since, react, lost, calm, glance, pace, told;
+        int packs;
+
+        bool CopDue(float hour)
+        {
+            if (cop != null || Send == false) return false;
+            if (Send == true) return true;
+            if (Time.time < copNext || CareerMode.AtTable) return false;
+            // Kaçak taşımayanın yolunda memur seyrek görünür.
+            if (S.HotCarried == 0 && dice.Next(3) > 0) { copNext = Time.time + 30; return false; }
+            return true;
+        }
+
+        void CopGone()
+        {
+            cop = null;
+            Doubt = 0;
+            Duty = Beat.Walk;
+            copNext = Time.time + (S.Police.heat >= 1.5f ? 18 : 35) + (float)dice.NextDouble() * 45;
+            Meter(null, 0);
+        }
+
+        static void Meter(string text, float k) { if (Bootstrap.Current && Bootstrap.Current.UI != null) Bootstrap.Current.UI.Heat(text, k); }
+
+        // Memurun gözünden oyuncunun gözüne engelsiz bakış.
+        bool Sight(One o, Vector3 eye)
+        {
+            var head = o.F.Frame.position + Vector3.up * 1.6f;
+            var d = eye - head;
+            float far = d.magnitude;
+            if (far > 30) return false;
+            if (far < .6f) return true;
+            d /= far;
+            return !Physics.Raycast(head + d * .3f, d, out var hit, far - .55f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                || hit.collider.transform == HouseMode.Walker.transform || hit.distance > far - .9f;
+        }
+
+        bool Patrol(One o, Vector3 me, Transform eye)
+        {
+            var frame = o.F.Frame;
+            var p = frame.localPosition;
+            float dt = Time.deltaTime;
+            var foot = transform.InverseTransformPoint(HouseMode.Walker.transform.position);
+            bool riding = CityRides.Riding != null;
+            pace = Mathf.Lerp(pace, new Vector2(foot.x - lastFoot.x, foot.z - lastFoot.z).magnitude / Mathf.Max(dt, .001f), 1 - Mathf.Exp(-8 * dt));
+            lastFoot = foot;
+            var to = foot - p;
+            float far = new Vector2(to.x, to.z).magnitude;
+            if (Time.time > glance)
+            {
+                glance = Time.time + .12f;
+                var ahead = frame.localRotation * Vector3.forward;
+                bool front = far < 2.5f || Duty == Beat.Chase || ahead.x * to.x + ahead.z * to.z > far * .2f;
+                Sees = !CityBins.Inside && front && Mathf.Abs(to.y) < 7 && Sight(o, eye.position);
+            }
+            // Gözünün önünde kaçak mal el değiştirirse şüphe sıçrar.
+            int now = S.HotCarried;
+            if (Duty == Beat.Walk && now < packs && Sees && far < Fresh && Time.time > calm) Doubt += .45f;
+            packs = now;
+            // Uzağa ışınlanan (taksi, eve dönüş, koğuş) kurtulmuştur.
+            if (Duty is Beat.Call or Beat.Chase or Beat.Look && (far > 90 || CareerMode.AtTable)) { Lost(); return false; }
+
+            switch (Duty)
+            {
+                case Beat.Walk:
+                    float rate = Sees && Time.time > calm && !CareerMode.AtTable ? S.Suspicion(far, pace > 3.3f || riding) : 0;
+                    Doubt = Mathf.Clamp01(Doubt + (rate > 0 ? rate : -.14f) * dt);
+                    o.Halt = Doubt > .3f;
+                    Meter(Doubt > .02f ? "Polis seni süzüyor" : null, Doubt);
+                    if (Doubt >= 1) { Hail(foot, riding); return true; }
+                    return Step(o, me, eye);
+
+                case Beat.Call:
+                    Follow(o, foot, dt, 2.1f, far > 1.7f);
+                    Meter("Memur yanına geliyor  ·  dur ya da kaç", 1);
+                    if (far < 1.9f && Sees) { Catch(); break; }
+                    if (riding) { Radio(); break; }
+                    if (Time.time > react && (pace > 3.3f || far > 9) || Time.time > since + CallFor) Run();
+                    break;
+
+                case Beat.Chase:
+                    if (Time.time < react) { Turn(o, to, dt); o.F.Tick(dt, 0); break; }
+                    lost = Sees ? 0 : lost + dt;
+                    // Gözden kaybettikten sonra bir an daha nereye saptığını kestirir.
+                    Follow(o, foot, dt, Time.time - since < 18 ? Fast : Tired, lost < 1.1f || CityBins.Watched);
+                    Meter(Sees ? "Polis peşinde  ·  köşeyi dön, saklan" : "Gözden kayboldun  ·  uzaklaş", Sees ? 1 : Mathf.Clamp01(1 - lost / 5));
+                    if (far < 1.35f && (Sees || CityBins.Watched)) { if (CityBins.Inside) CityBins.Out(); Catch(); break; }
+                    if (riding) { Radio(); break; }
+                    if (far > Gap || Time.time > since + RunFor) { Lost(); break; }
+                    if (!Sees && trail.Count == 0) { Duty = Beat.Look; since = Time.time; Say("Nereye kayboldu bu?"); }
+                    break;
+
+                case Beat.Look:
+                    float t = Time.time - since;
+                    frame.localRotation *= Quaternion.Euler(0, 95 * Mathf.Cos(t * 1.5f) * dt, 0);
+                    o.F.Look = null;
+                    o.F.Tick(dt, 0);
+                    Meter("Polis seni arıyor", 1 - t / LookFor);
+                    if (Sees && far < Fresh) { Duty = Beat.Chase; since = Time.time - 10; react = Time.time + .4f; lost = 0; Mark(foot); Say("İşte orada!"); break; }
+                    if (t > LookFor) Lost();
+                    break;
+
+                case Beat.Talk:
+                    Turn(o, to, dt);
+                    o.F.Look = eye.position;
+                    o.F.Talking = Time.time < told;
+                    o.F.Tick(dt, 0);
+                    Meter(null, 0);
+                    break;
+
+                case Beat.Back:
+                    if (back.Count > 0)
+                    {
+                        var goal = back[back.Count - 1];
+                        Go(o, goal, dt, 1.35f);
+                        if ((goal - frame.localPosition).sqrMagnitude < .2f) back.RemoveAt(back.Count - 1);
+                    }
+                    else o.F.Tick(dt, 0);
+                    o.F.Look = null;
+                    if (far > 16 && !Seen(frame.position + Vector3.up, eye) || far > 60) return false;
+                    break;
+            }
+            return true;
+        }
+
+        void Say(string line) => Bootstrap.Current.UI.Toast($"{Officer}: “{Lang(line)}”");
+        static string Lang(string s) => Okey.Core.Lang.T(s);
+
+        void Whistle(One o)
+        {
+            if (!whistle) whistle = HouseSounds.Source(transform);
+            whistle.transform.position = o.F.Frame.position;
+            whistle.spatialBlend = .4f;
+            whistle.PlayOneShot(CitySounds.Whistle, .7f * KiraathanePeople.Volume);
+        }
+
+        void Mark(Vector3 foot)
+        {
+            trail.Clear();
+            trail.Enqueue(foot);
+            lastMark = foot;
+        }
+
+        // Durdurur; araçtakini telsizle motorlu polise bildirir.
+        void Hail(Vector3 foot, bool riding)
+        {
+            Doubt = 0;
+            cop.Halt = false;
+            if (riding) { Radio(); return; }
+            Duty = Beat.Call;
+            since = Time.time;
+            react = Time.time + 1.2f;
+            back.Clear();
+            back.Add(cop.F.Frame.localPosition);
+            Mark(foot);
+            Whistle(cop);
+            Say("Hop hemşerim! Dur bakalım, şu çantaya bir bakayım.");
+        }
+
+        void Run()
+        {
+            Duty = Beat.Chase;
+            since = Time.time;
+            react = Time.time + .5f;
+            lost = 0;
+            Whistle(cop);
+            Say("Kaçıyor! Dur!");
+        }
+
+        void Radio()
+        {
+            Duty = Beat.Back;
+            calm = Time.time + 40;
+            Meter(null, 0);
+            Whistle(cop);
+            if (CityPolice.Current && CityPolice.Current.Now == CityPolice.Mode.Post) CityPolice.Current.Begin(StopKind.Goods);
+        }
+
+        void Catch()
+        {
+            Duty = Beat.Talk;
+            told = Time.time + 3;
+            trail.Clear();
+            Meter(null, 0);
+            Bootstrap.Current.UI.SearchTalk(true, () => cop?.F.Frame.position + Vector3.up * 1.55f, Verdict);
+        }
+
+        // Aramanın sonu: kaçarsa kovalamaca başlar, bırakırsa yoluna döner.
+        void Verdict(bool ran)
+        {
+            if (cop == null) return;
+            if (ran)
+            {
+                Mark(transform.InverseTransformPoint(HouseMode.Walker.transform.position));
+                Run();
+                react = Time.time + 1.4f;
+                return;
+            }
+            Duty = Beat.Back;
+            calm = Time.time + 60;
+        }
+
+        void Lost()
+        {
+            S.Slipped();
+            CareerMode.Save();
+            Duty = Beat.Back;
+            calm = Time.time + 60;
+            Meter(null, 0);
+            Bootstrap.Current.UI.Toast("İzini kaybettirdin. Bir süre ortalıkta görünme.");
+            Debug.Log("OKEY devriye izi kaybetti");
+        }
+
+        // İz: oyuncunun geçtiği noktalar. Memur köşe kesmez, duvardan geçmez.
+        void Follow(One o, Vector3 foot, float dt, float speed, bool fresh)
+        {
+            if (fresh && (foot - lastMark).sqrMagnitude > .5f) { trail.Enqueue(foot); lastMark = foot; }
+            while (trail.Count > 1 && (trail.Peek() - o.F.Frame.localPosition).sqrMagnitude < .35f) back.Add(trail.Dequeue());
+            if (trail.Count == 0) { o.F.Tick(dt, 0); return; }
+            Go(o, trail.Peek(), dt, speed);
+            if ((trail.Peek() - o.F.Frame.localPosition).sqrMagnitude < .06f) back.Add(trail.Dequeue());
+        }
+
+        void Go(One o, Vector3 goal, float dt, float speed)
+        {
+            var frame = o.F.Frame;
+            o.Speed = Mathf.MoveTowards(o.Speed, speed, dt * 7);
+            var d = goal - frame.localPosition;
+            frame.localPosition = Vector3.MoveTowards(frame.localPosition, goal, o.Speed * dt);
+            Turn(o, d, dt);
+            o.F.Look = Sees ? HouseMode.Eye.transform.position : null;
+            o.F.Tick(dt, o.Speed);
+        }
+
+        static void Turn(One o, Vector3 d, float dt)
+        {
+            d.y = 0;
+            if (d.sqrMagnitude > .002f) o.F.Frame.localRotation = Quaternion.RotateTowards(o.F.Frame.localRotation, Quaternion.LookRotation(d), dt * 420);
+        }
+
+        /// <summary>Sınama: aramadan kaçılır.</summary>
+        internal void Flee() { Bootstrap.Current.UI.CloseCareerPage(); Verdict(true); }
+
+        /// <summary>Sınama: memuru verilen yere, verilen yöne diker.</summary>
+        internal bool Post(Vector3 at, float yaw)
+        {
+            if (cop == null) return false;
+            cop.F.Frame.localPosition = transform.InverseTransformPoint(HouseMode.Root.TransformPoint(at));
+            cop.F.Frame.localRotation = Quaternion.Euler(0, yaw, 0);
+            Duty = Beat.Walk;
+            (Doubt, calm) = (0, 0);
+            return true;
+        }
+    }
+}

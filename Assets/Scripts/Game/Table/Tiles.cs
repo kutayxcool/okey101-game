@@ -148,7 +148,7 @@ namespace Okey.Game
         {
             if (!tile || !tile.TryGetComponent<MeshRenderer>(out var renderer)) return;
             if (amount <= 0f) { renderer.SetPropertyBlock(clearBlock); return; }
-            glowBlock.SetColor("_BaseColor", Color.Lerp(new Color32(236, 227, 206, 255), new Color(1.5f, 1.3f, .72f), amount));
+            glowBlock.SetColor("_BaseColor", Color.Lerp(TableSet.TileColor, new Color(1.5f, 1.3f, .72f), amount));
             renderer.SetPropertyBlock(glowBlock);
         }
 
@@ -197,9 +197,9 @@ namespace Okey.Game
         static void EnsureMaterials()
         {
             if (ivory) return;
-            ivory = new Material(Bootstrap.Current.lit);
+            ivory = Print("Taş");
             // Warm matte-satin melamine ivory prevents harsh overhead specular glare on flat face-up indicator/meld tiles.
-            ivory.SetColor("_BaseColor", new Color32(236, 227, 206, 255));
+            ivory.SetColor("_BaseColor", TableSet.TileColor);
             ivory.SetFloat("_Smoothness", .16f);
             selection = new MaterialPropertyBlock();
             selection.SetColor("_BaseColor", new Color32(255, 198, 96, 255));
@@ -209,6 +209,14 @@ namespace Okey.Game
             ghost.SetColor("_BaseColor", new Color(.98f, .86f, .38f, .46f));
             ghostSnapped = new Material(Bootstrap.Current.glass);
             ghostSnapped.SetColor("_BaseColor", new Color(.56f, .96f, .60f, .56f));
+        }
+
+        /// <summary>Bütün taşların rengini değiştirir; rakamların boyası aynı kalır.</summary>
+        internal static void Tint(Color color)
+        {
+            EnsureMaterials();
+            ivory.SetColor("_BaseColor", color);
+            foreach (var f in faces) if (f) f.SetColor("_BaseColor", color);
         }
 
         static Mesh Bevel()
@@ -297,14 +305,16 @@ namespace Okey.Game
         {
             var inkPalette = new[]
             {
-                new Color(.76f, .07f, .08f), // Kırmızı
-                new Color(.78f, .43f, .01f), // Sarı (deep amber-gold so it stays crisp under warm spotlight)
+                new Color(.80f, .02f, .09f), // Kırmızı
+                new Color(1f, .82f, .05f), // Sarı: kırmızıdan uzak altın sarısı, okunsun diye koyu konturlu
                 new Color(.05f, .26f, .72f), // Mavi
                 new Color(.08f, .09f, .11f), // Siyah
                 new Color(.03f, .44f, .26f)  // Sahte Okey (yonca)
             };
             var ink = inkPalette[tile.FakeOkey ? 4 : (int)tile.Printed.Value.Color];
             var shadowInk = Color.Lerp(ink, Color.black, .36f);
+            bool outlined = !tile.FakeOkey && tile.Printed.Value.Color == TileColor.Sari;
+            var outline = new Color(.36f, .22f, .03f);
             var sdfGrid = new float[TexW * TexH];
             int number = tile.FakeOkey ? 0 : tile.Printed.Value.Number;
             const float aa = .0085f;
@@ -337,7 +347,13 @@ namespace Okey.Game
                     float sdf = sdfGrid[row + px];
                     float sdfShadow = sdfGrid[shadowRow + px];
 
-                    if (sdf < aa * 2.5f)
+                    if (outlined && sdf < .030f)
+                    {
+                        // Rakamın çevresinde ince koyu çizgi: sarı, fildişinin üstünde kaybolmaz.
+                        col = Color.Lerp(col, outline, Smooth(.022f + aa, .022f - aa, sdf));
+                        col = Color.Lerp(col, Color.Lerp(ink, shadowInk, Smooth(-aa, aa * 1.4f, sdfShadow) * .35f), Smooth(-aa, aa, -sdf));
+                    }
+                    else if (sdf < aa * 2.5f)
                     {
                         float fill = Smooth(-aa, aa, -sdf);
                         float bevelShade = Smooth(-aa, aa * 1.4f, sdfShadow) * .55f;

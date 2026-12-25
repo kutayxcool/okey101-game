@@ -17,12 +17,19 @@ namespace Okey.Game
         public static bool Active => root != null;
         internal static Transform Root => root;
         internal static Camera Eye => camera;
+        /// <summary>Şu an çizen göz: gezinirken yürüyenin, masada oyunun kamerası.</summary>
+        internal static Camera View => camera && camera.isActiveAndEnabled ? camera : Bootstrap.Current.MainCamera;
+        internal static float Far = 140; // bulunulan mekânın görüş uzaklığı
         static Color skyWas;
         public static HouseLayout Layout { get; private set; }
 
-        public static void Enter(Interface ui)
+        /// <summary>Sokağımız RichCity'nin yollarına bağlı mı (kariyer)?</summary>
+        internal static bool City { get; private set; }
+
+        public static void Enter(Interface ui, bool city = false)
         {
             if (Active) return;
+            City = city;
             root = new GameObject("HarapEv").transform;
             RenderSettings.ambientMode = AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(.15f,.14f,.13f);
@@ -38,7 +45,7 @@ namespace Okey.Game
             skyWas = camera.backgroundColor;
             previousFov = camera.fieldOfView;
             camera.fieldOfView = 72;
-            camera.farClipPlane = 140;
+            camera.farClipPlane = Far = 140;
             Walker = Shapes.Root(root,"Oyuncu",Layout.Spawn).gameObject.AddComponent<HouseWalker>();
             Walker.Setup(camera,Layout);
             HouseHud.Build(ui);
@@ -67,9 +74,31 @@ namespace Okey.Game
             MoveWorld(Vector3.zero,Quaternion.identity);
             Walker.Suspend(false);
             camera.fieldOfView = 72;
-            camera.farClipPlane = 140;
+            camera.farClipPlane = Far;
             root.GetComponent<HouseVices>().enabled = true;
             HouseHud.Show();
+        }
+
+        /// <summary>Motora binildi ya da inildi: yürüyen gövde durur, göz motorun kamerasına geçer.</summary>
+        internal static void Mounted(bool on)
+        {
+            var vices = root.GetComponent<HouseVices>();
+            if (on) vices.PutAway();
+            vices.enabled = !on;
+            HouseHud.SetPrompt("");
+            HouseHud.Aim(!on);
+            Walker.Suspend(on);
+            if (!on) camera.fieldOfView = 72;
+        }
+
+        /// <summary>Evin sokağı görünmez olunca açık kalan televizyon da susar.</summary>
+        internal static void QuietTv() { if (tv.On) tv.Toggle(); }
+
+        // Kariyerde başka semte gidilince evin eşyaları elden bırakılır, televizyon kapanır.
+        internal static void LeaveHome()
+        {
+            root.GetComponent<HouseVices>().PutAway();
+            if (tv.On) tv.Toggle();
         }
 
         static void MoveWorld(Vector3 position,Quaternion rotation)

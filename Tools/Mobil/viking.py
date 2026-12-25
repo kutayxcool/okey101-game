@@ -1,0 +1,12 @@
+"""Dört satır boyundaki viking karesi: zemin, ışık, çerçeve; sonra dört dilim (g26_s10–s13)."""
+import os; import numpy as np; from PIL import Image, ImageFilter, ImageDraw
+S=os.path.dirname(os.path.abspath(__file__))+'/out/'; K=2; W,H=256*K,1024*K
+y,x=np.mgrid[0:H,0:W].astype(float); u=(x-W/2)/(W/2); v=(y-H*.40)/(W*1.3); h=lambda c:np.array([int(c[i:i+2],16) for i in (0,2,4)],float)
+d=np.clip(np.hypot(u*.8,v),0,1.5)[...,None]/1.5; im=h('3AC0F0')*(1-d)+h('0A1C50')*d; a=np.arctan2(v,u*.75); im+=h('A0F0FF')*((np.sin(a*14)>0)*np.clip(.36-d[...,0]*.42,0,1))[...,None]; b=Image.fromarray(im.clip(0,255).astype('uint8')).convert('RGBA').filter(ImageFilter.GaussianBlur(2))
+q=ImageDraw.Draw(b); q.rectangle((0,H*.80,W,H),fill=(10,20,54,255)); b.alpha_composite(Image.fromarray(np.dstack([np.full((H,W,3),(10,20,54),np.uint8),(np.clip((y/H-.62)/.18,0,1)*255).astype('uint8')]),'RGBA'))
+p=Image.open(S+'g26_viking.png').convert('RGBA'); p=p.crop(p.getbbox()); k=W*.93/p.width; p=p.resize((int(p.width*k),int(p.height*k*1.30)),Image.LANCZOS); px,py=(W-p.width)//2,int(H*.035)
+sh=Image.new('RGBA',(W,H),(0,0,0,0)); sa=Image.new('L',(W,H),0); sa.paste(p.getchannel('A'),(px,py)); gl=np.zeros((H,W,4),np.uint8); gl[...,:3]=(200,250,255); gl[...,3]=(np.asarray(sa.filter(ImageFilter.GaussianBlur(26)))*.8).astype('uint8'); b.alpha_composite(Image.fromarray(gl,'RGBA')); sh.putalpha(sa.filter(ImageFilter.GaussianBlur(10)).point(lambda t:int(t*.6))); b.alpha_composite(sh,(0,8)) if False else b.alpha_composite(sh); b.alpha_composite(p,(px,py))
+t=Image.open(S+'g26_wild.png').convert('RGBA'); t=t.crop(t.getbbox()); k=W*.90/t.width; t=t.resize((int(t.width*k),int(t.height*k*1.5)),Image.LANCZOS); b.alpha_composite(t,((W-t.width)//2,int(H*.895)-t.height//2))
+# altın çerçeve
+r=26*K; m=Image.new('L',(W,H),0); ImageDraw.Draw(m).rounded_rectangle((2*K,2*K,W-2*K,H-2*K),r,fill=255); i=Image.new('L',(W,H),0); ImageDraw.Draw(i).rounded_rectangle((13*K,13*K,W-13*K,H-13*K),r-9*K,fill=255); g=np.zeros((H,W,4),np.uint8); s=np.sin(x/W*3+y/H*40)*.5+.5; g[...,:3]=h('FFF0A0')*s[...,None]+h('D07A10')*(1-s[...,None]); fr=np.asarray(m).astype(int)-np.asarray(i); g[...,3]=fr.clip(0,255); dk=np.zeros_like(g); dk[...,3]=(np.asarray(Image.fromarray(fr.clip(0,255).astype('uint8')).filter(ImageFilter.GaussianBlur(7)))*.7).astype('uint8'); b.alpha_composite(Image.fromarray(dk,'RGBA')); b.alpha_composite(Image.fromarray(g,'RGBA')); b.putalpha(m); b=b.resize((256,1024),Image.LANCZOS); b.save(S+'viking.png')
+for n in range(4): b.crop((0,256*n,256,256*n+256)).save(S+f'g26_s{10+n}.png')

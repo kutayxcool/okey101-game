@@ -224,6 +224,7 @@ namespace Okey.Game
 
             NoteLabel(row, head, textX, 14, 13, textWidth, headCol, 20, FontStyle.Italic, align);
             var bodyLbl = NoteLabel(row, m.text, textX, -9, 17, textWidth, bodyCol, 28, FontStyle.Bold, align);
+            if (!m.HasRoomInvite) bodyLbl.Plain();
             bodyLbl.resizeTextForBestFit = true;
             bodyLbl.resizeTextMinSize = 12;
             bodyLbl.resizeTextMaxSize = 17;
@@ -386,7 +387,9 @@ namespace Okey.Game
             string previewText = msg.HasRoomInvite
                 ? $"{msg.gameName ?? "Online"} oda kodu: {msg.roomCode}"
                 : (msg.text.Length > 44 ? msg.text.Substring(0, 43) + "…" : msg.text);
-            Label(box, previewText, -22, 4, 13, 290, bodyHex, 22).alignment = TextAnchor.MiddleLeft;
+            var preview = Label(box, previewText, -22, 4, 13, 290, bodyHex, 22);
+            preview.alignment = TextAnchor.MiddleLeft;
+            if (!msg.HasRoomInvite) preview.Plain();
 
             if (inMatch)
             {
@@ -414,7 +417,9 @@ namespace Okey.Game
             }, x: 152, w: 26, bg: Walnut, h: 24, accentHex: null, fontSize: 12);
 
             friendNotice = box;
+            if (mobile) mobile.App.Say($"✉ {msg.senderName}: {previewText}");
             friendNoticeUntil = Time.unscaledTime + 8.5f;
+            box.gameObject.SetActive(!finale);
             app.StartCoroutine(HideFriendNotice());
             app.board?.PlayChatPop();
             RefreshPauseFriendsLabel();

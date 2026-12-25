@@ -93,6 +93,7 @@ namespace Okey.Core.Bot
                     if (first && hasPair && (!pairs || action.Groups.Length < 5)) return false;
                     if (first && !pairs && melds.Sum(m => m.Points) < v.OpenThreshold) return false;
                     if (opening == Opening.Pairs && !pairs) return false;
+                    if (opening == Opening.Normal && hasPair) return false;
                     if (!first && hasPair && !v.Seats.Any(s => s.Opening == Opening.Pairs)) return false;
                     return true;
                 }
@@ -132,8 +133,8 @@ namespace Okey.Core.Bot
                     return new BotAction(ActionKind.Open, v.Seat, groups: plan.Groups);
             }
 
-            bool allowPairs = first ? difficulty != Difficulty.Easy :
-                v.Seats.Any(s => s.Opening == Opening.Pairs);
+            // Aynı elde hem per hem çift açılmaz: perle açan çift ekleyemez.
+            bool allowPairs = first ? difficulty != Difficulty.Easy : v.Seats[v.Seat].Opening == Opening.Pairs;
             if (allowPairs)
             {
                 var pairs = HandPlanner.BestPairs(hand, v.Okey, required?.Id);
@@ -333,7 +334,7 @@ namespace Okey.Core.Bot
                     return cost + easyVal;
                 }
                 cost += worth[t.Id];
-                // Sıradaki açmadıysa: elini açtıracak canlı bir taş bana +100 yazdırır.
+                // Sıradaki açmadıysa: elini açtıracak canlı bir taş bana sayısının on katını yazdırır.
                 if (feeds) cost += care * Live(v, face) * (K[1] + K[7] * face.Number / 13);
                 // Açmadan önce yüksek taş (10..13) açılışa yarar ve rakibe verilmemeli; açtıktan sonra elde kalan sayı cezadır.
                 double highGuard = !opened && face.Number >= 10 ? (face.Number - 9) * 4.0 : 0.0;

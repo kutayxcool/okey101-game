@@ -259,12 +259,12 @@ namespace Okey.Game
 
         public void PlayLighter()
         {
-            if (sfx && flickClip) sfx.PlayOneShot(flickClip, .75f);
+            if (sfx && flickClip) sfx.PlayOneShot(flickClip, .40f);
         }
 
         public void PlayInhale()
         {
-            if (sfx && inhaleClip) { sfx.pitch = Random.Range(.94f, 1.08f); sfx.PlayOneShot(inhaleClip, .6f); }
+            if (sfx && inhaleClip) { sfx.pitch = Random.Range(.94f, 1.08f); sfx.PlayOneShot(inhaleClip, .18f); }
         }
 
         public void TickVisual(PropState state)
@@ -313,7 +313,7 @@ namespace Okey.Game
         public void Puff(Vector3 origin, Vector3 forward, float intensity = .5f)
         {
             float k = Mathf.Clamp01(intensity);
-            if (sfx && exhaleClip) { sfx.pitch = Random.Range(.92f, 1.06f); sfx.PlayOneShot(exhaleClip, Mathf.Lerp(.4f, .85f, k)); }
+            if (sfx && exhaleClip) { sfx.pitch = Random.Range(.92f, 1.06f); sfx.PlayOneShot(exhaleClip, Mathf.Lerp(.10f, .22f, k)); }
             // Evdeki nefes gibi: ağızdan süzülen ince bir akış (bir anda büyük bulut değil).
             var f = forward.sqrMagnitude > 1e-4f ? forward.normalized : Vector3.forward;
             var right = Vector3.Cross(Vector3.up, f);
@@ -342,7 +342,7 @@ namespace Okey.Game
 
         public void Ring(Vector3 origin, Vector3 forward, bool sound = true)
         {
-            if (sound && sfx && exhaleClip) { sfx.pitch = 1.3f; sfx.PlayOneShot(exhaleClip, .32f); }
+            if (sound && sfx && exhaleClip) { sfx.pitch = 1.3f; sfx.PlayOneShot(exhaleClip, .11f); }
             var f = forward.normalized;
             var right = Vector3.Cross(Vector3.up, f);
             right = right.sqrMagnitude < 1e-4f ? Vector3.right : right.normalized;

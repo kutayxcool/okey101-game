@@ -71,6 +71,30 @@ namespace Okey.Tests
             Assert.AreEqual(PropState.TeaMouth, output.views[1].chairs[0].prop);
         }
 
+        // Kariyer müdavimi insanın karşısına adıyla oturur; ikisi de başka bir botla karışmaz.
+        [TestCase(RoomRules.Okey, 2)]
+        [TestCase(RoomRules.Pisti, 2)]
+        [TestCase(RoomRules.Dama, 2)]
+        [TestCase(RoomRules.Tavla, 1)]
+        [TestCase(RoomRules.Satranc, 1)]
+        [TestCase(RoomRules.Barbut, 2)]
+        public void CareerRegularSitsAcross(int game, int seat)
+        {
+            var seen = new Output();
+            var table = new Match(seen, RuleMode.Strict, Difficulty.Hard, new Random(5), new RoomRules { Game = game, Stake = 1000, PistiFour = true })
+            {
+                Guest = new Chair { name = "Emekli Hoca Nazmi", avatar = 4, look = 3 }
+            };
+            Assert.True(table.Join(0, "A", 4));
+            table.Handle(0, new Command { kind = Intent.Start });
+            var chairs = seen.views[0].chairs;
+            Assert.AreEqual("Emekli Hoca Nazmi", chairs[seat].name);
+            Assert.AreEqual(4, chairs[seat].avatar);
+            Assert.AreEqual(3, chairs[seat].look);
+            Assert.True(chairs[seat].bot);
+            Assert.AreEqual(1, chairs.Count(c => c.name == "Emekli Hoca Nazmi"));
+        }
+
         [Test]
         public void PropsAreExclusiveAndOnlyValidChangesReachBothPlayers()
         {
@@ -231,6 +255,7 @@ namespace Okey.Tests
             Assert.AreEqual(30, output.views[1].chairs[0].sip);
             output.Now = 6;
             Send(PropState.TeaMouth);
+            match.Bye(1);
             match.Leave(1);
             output.Now = 8;
             Assert.True(match.Join(3, "B", 1));
@@ -253,6 +278,7 @@ namespace Okey.Tests
         public void RejoinReclaimsSameRack()
         {
             var rack = output.views[1].rack;
+            match.Bye(1); // kendi kalktı: koltuk beklemeden bota geçer
             match.Leave(1);
             Assert.True(output.views[0].chairs[1].bot);
             Assert.False(match.Join(2, "C", 0));
@@ -445,6 +471,23 @@ namespace Okey.Tests
             Assert.AreEqual(2, view.chairs[0].finishMove);
             Assert.AreEqual(2, view.chairs[1].finishMove);
             Assert.True(view.chairs.Where(c => c.bot).All(c => c.finishMove >= 0 && c.finishMove <= 2));
+        }
+
+        [Test]
+        public void RackChoiceTravelsWithTheLook()
+        {
+            output = new Output();
+            match = new Match(output, RuleMode.Strict, Difficulty.Normal, new Random(7), new RoomRules());
+            int look = Cosmetics.WithRack(Cosmetics.Set(0, Cosmetics.Slot.Watch, 3), 5);
+            Assert.True(match.Join(0, "A", 7, 0, look));
+            Assert.True(match.Join(1, "B", 2, 0, Cosmetics.WithRack(0, 7)));
+            match.Handle(0, new Command { kind = Intent.Start });
+            var view = WireCopy(output.views[1]);
+            Assert.AreEqual(5, Cosmetics.Rack(view.chairs[0].look), "Rakibin ıstakası masadakilere ulaşır.");
+            Assert.AreEqual(3, Cosmetics.Get(view.chairs[0].look, Cosmetics.Slot.Watch), "Istaka öbür seçimleri bozmaz.");
+            Assert.AreEqual(0, Cosmetics.Rack(view.chairs[1].look), "Olmayan ıstaka kayına döner.");
+            for (int k = 0; k < TableSet.Options[0].Length; k++)
+                Assert.AreEqual(k, Cosmetics.Rack(Cosmetics.Sanitize(Cosmetics.WithRack(-1, k))));
         }
 
         [Test]
@@ -749,6 +792,47 @@ namespace Okey.Tests
         }
 
         [Test]
+        public void HostCanChangeTheStakeForTheNextDiceMatch()
+        {
+            var seen = new Output();
+            var table = new Match(seen, RuleMode.Strict, Difficulty.Normal, new Random(3), new RoomRules { Game = RoomRules.BuyukZar, Stake = 100 });
+            Assert.True(table.Join(0, "A", 0));
+            Assert.True(table.Join(1, "B", 0));
+            table.Handle(0, new Command { kind = Intent.Start });
+            Assert.AreEqual(100, seen.views[0].parlor.stake);
+
+            table.Handle(0, new Command { kind = Intent.NewMatch, value = 5000 });
+            Assert.AreEqual(100, seen.views[0].parlor.stake, "Maç sürerken bahis değişmez");
+            for (int i = 0; i < 400 && seen.views[0].parlor.winners.Length == 0; i++)
+            {
+                int turn = seen.views[0].parlor.turnSeat;
+                if (turn is 0 or 1) table.Handle(turn, new Command { kind = Intent.DiceRoll });
+                seen.Now += 3f;
+                table.Tick(false);
+            }
+            Assert.AreEqual(1, seen.views[0].parlor.winners.Length);
+            seen.Now += 5f;
+            table.Tick(false);
+
+            int wallet = seen.views[0].chairs[0].wallet;
+            table.Handle(1, new Command { kind = Intent.NewMatch, value = 2000 });
+            Assert.AreEqual(1, seen.views[0].parlor.winners.Length, "Yeni maçı yalnız kurucu açar");
+            table.Handle(0, new Command { kind = Intent.NewMatch, value = 750 });
+            Assert.AreEqual(750, seen.views[0].parlor.stake);
+            Assert.AreEqual(wallet - 750, seen.views[0].chairs[0].wallet);
+            Assert.AreEqual(3000, seen.views[0].parlor.pot);
+        }
+
+        [Test]
+        public void TableKeepsTheOpponentSkillOfTheRoom()
+        {
+            var rules = new RoomRules { Game = RoomRules.Satranc, Skill = 1 };
+            var table = new Match(new Output(), RuleMode.Strict, Difficulty.Normal, new Random(3), rules);
+            var copy = (RoomRules)typeof(Match).GetField("rules", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(table);
+            Assert.AreEqual(1, copy.Skill, "Kariyerdeki rakibin gücü masaya geçmeli");
+        }
+
+        [Test]
         public void PistiStakeDeductsAndSettlesAtMatchEnd()
         {
             var pOut = new Output();
@@ -813,6 +897,124 @@ namespace Okey.Tests
             Assert.AreEqual("Yazlık Çay Bahçesi", RoomRules.MapNames[2]);
             Assert.GreaterOrEqual(Emotes.PistiLines.Length, 4);
             Assert.AreEqual(Emotes.PistiLines[0], Emotes.Text(Emotes.Lines.Length));
+        }
+
+        // ---------- Dart ve bilardo ----------
+
+        static Match SportTable(Output seen, RoomRules rules, int seed = 7)
+        {
+            var table = new Match(seen, RuleMode.Strict, Difficulty.Easy, new Random(seed), rules);
+            Assert.True(table.Join(0, "A", 0));
+            table.Handle(0, new Command { kind = Intent.Start });
+            return table;
+        }
+
+        static void Pass(Output seen, Match table, float seconds)
+        {
+            for (float t = 0; t < seconds; t += .1f) { seen.Now += .1f; table.Tick(false); }
+        }
+
+        [Test]
+        public void DartTakesScoreOnlyFromTheThrowerInTurn()
+        {
+            var seen = new Output();
+            var table = SportTable(seen, new RoomRules { Game = RoomRules.Dart, DartPlayers = 3, DartStart = 301, Stake = 500 });
+            var p = seen.views[0].parlor;
+            Assert.AreEqual(3, seen.views[0].chairs.Count(c => c.name != null));
+            Assert.AreEqual(1500, p.pot);
+            Assert.AreEqual(0, p.turnSeat, "Tek insan ilk maça başlar");
+            var (x, y) = Okey.Core.Sport.DartBoard.Middle(20, 3);
+            void Throw() => table.Handle(0, new Command { kind = Intent.DartThrow, ids = new[] { (int)(x * 100), (int)(y * 100) } });
+            Throw();
+            Assert.AreEqual(241, seen.views[0].parlor.scores[0]);
+            Assert.AreEqual(4, seen.views[0].parlor.darts.Length);
+            Throw();
+            Throw();
+            Throw(); // dördüncü ok yok
+            Assert.AreEqual(121, seen.views[0].parlor.scores[0]);
+            Assert.AreEqual(180, seen.views[0].parlor.best[0]);
+            Pass(seen, table, 14);
+            Assert.AreNotEqual(301, seen.views[0].parlor.scores[1], "Bot kendi sırasında atar");
+            Assert.AreEqual(121, seen.views[0].parlor.scores[0]);
+        }
+
+        [Test]
+        public void DartMatchPaysThePotToTheWinner()
+        {
+            var seen = new Output();
+            var table = SportTable(seen, new RoomRules { Game = RoomRules.Dart, DartPlayers = 2, DartStart = 301, Stake = 1000 });
+            int before = StakeLedger.DefaultStartingWallet;
+            for (int step = 0; step < 900 && seen.views[0].parlor.winners.Length == 0; step++)
+            {
+                var p = seen.views[0].parlor;
+                if (p.turnSeat == 0 && p.stage == 0)
+                {
+                    // Kusursuz oyuncu: önerilen bitirişi, yoksa üçlü yirmiyi atar.
+                    var way = Okey.Core.Sport.DartBoard.Checkout(p.scores[0], 3 - p.darts.Length / 4);
+                    var (n, t) = way != null && way.Length > 0 ? way[0] : p.scores[0] > 170 ? (20, 3) : (1, 1);
+                    var (x, y) = Okey.Core.Sport.DartBoard.Middle(n, t);
+                    table.Handle(0, new Command { kind = Intent.DartThrow, ids = new[] { (int)(x * 100), (int)(y * 100) } });
+                }
+                Pass(seen, table, .5f);
+            }
+            CollectionAssert.AreEqual(new[] { 0 }, seen.views[0].parlor.winners);
+            Assert.AreEqual(0, seen.views[0].parlor.scores[0]);
+            Assert.AreEqual(before + 1000, seen.views[0].chairs[0].wallet);
+            Assert.AreEqual(ParlorHost.BotBank - 1000, seen.views[0].chairs[1].wallet, "Bot kasası milyonla açılır");
+        }
+
+        [Test]
+        public void PoolShotRollsForItsOwnTimeThenPassesTheTurn()
+        {
+            var seen = new Output();
+            var table = SportTable(seen, new RoomRules { Game = RoomRules.Bilardo, Stake = 500 });
+            var p = seen.views[0].parlor;
+            Assert.AreEqual(0, p.turnSeat);
+            Assert.True(p.breaking);
+            Assert.AreEqual(32, p.balls.Length);
+            table.Handle(0, new Command { kind = Intent.PoolShoot, ids = new[] { 0, 900, 0, 0 } });
+            p = seen.views[0].parlor;
+            Assert.AreEqual(1, p.shotSeq);
+            Assert.AreEqual((int)Okey.Core.Sport.PoolStage.Rolling, p.stage);
+            var start = p.balls;
+            // Oynatma istemcide yeniden hesaplanır: aynı vuruş aynı yerlerde bitmeli.
+            var run = Okey.Core.Sport.PoolTable.Run(Okey.Core.Sport.PoolSpec.Eight, start, 0, new Okey.Core.Sport.PoolShot(p.shot[0], p.shot[1], p.shot[2], p.shot[3]));
+            table.Handle(0, new Command { kind = Intent.PoolShoot, ids = new[] { 0, 900, 0, 0 } });
+            Assert.AreEqual(1, seen.views[0].parlor.shotSeq, "Toplar dönerken vurulmaz");
+            Pass(seen, table, (float)run.Duration + 1);
+            p = seen.views[0].parlor;
+            Assert.AreEqual((int)Okey.Core.Sport.PoolStage.Aiming, p.stage);
+            for (int i = 1; i < 16; i++)
+            {
+                Assert.AreEqual(Okey.Core.Sport.PoolTable.On(run.Final, i), Okey.Core.Sport.PoolTable.On(p.balls, i));
+                if (Okey.Core.Sport.PoolTable.On(run.Final, i)) Assert.AreEqual(run.Final[i * 2], p.balls[i * 2]);
+            }
+        }
+
+        [Test]
+        public void PoolBotPlaysAndResignEndsTheMatch([Values(0, 1)] int variant)
+        {
+            var seen = new Output();
+            var table = SportTable(seen, new RoomRules { Game = RoomRules.Bilardo, PoolVariant = variant, Stake = 500 });
+            // Yavaş ve boşa bir vuruş: sıra bota geçer, bot ayrı iş parçacığında düşünüp vurur.
+            table.Handle(0, new Command { kind = Intent.PoolShoot, ids = new[] { 180000, 60, 0, 0 } });
+            for (int i = 0; i < 4000 && seen.views[0].parlor.shotSeq < 2; i++)
+            {
+                seen.Now += .05f;
+                table.Tick(false);
+                System.Threading.Thread.Sleep(1);
+            }
+            Assert.GreaterOrEqual(seen.views[0].parlor.shotSeq, 2, "Bot vurdu");
+            for (int i = 0; i < 8000 && !(seen.views[0].parlor.turnSeat == 0 && seen.views[0].parlor.stage == 0) && seen.views[0].parlor.winners.Length == 0; i++)
+            {
+                seen.Now += .05f;
+                table.Tick(false);
+                System.Threading.Thread.Sleep(1);
+            }
+            table.Handle(0, new Command { kind = Intent.SportResign });
+            Pass(seen, table, 1);
+            CollectionAssert.AreEqual(new[] { 1 }, seen.views[0].parlor.winners);
+            Assert.AreEqual(StakeLedger.DefaultStartingWallet - 500, seen.views[0].chairs[0].wallet);
         }
     }
 }

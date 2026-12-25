@@ -137,13 +137,13 @@ namespace Okey.Game
                 Box(sign, new(0, y, -.058f), new(4.1f, .022f, .012f), 0xffcf7a, true);
             foreach (float x in new[] { -2.04f, 2.04f })
                 Box(sign, new(x, 0, -.058f), new(.022f, .51f, .012f), 0xffcf7a, true);
-            var glow = Root(sign, "TabelaParıltısı", new(0, 0, -.35f)).gameObject.AddComponent<Light>();
+            var glow = Root(sign, "TabelaParıltısı", new(0, 0, -.35f)).gameObject.AddLight();
             glow.type = LightType.Point;
             glow.color = new Color(1f, .8f, .5f);
             glow.intensity = 1.6f;
             glow.range = 1.6f;
             glow.shadows = LightShadows.None;
-            var lamp = Root(sign, "TabelaIşığı", new(0, .55f, -.45f)).gameObject.AddComponent<Light>();
+            var lamp = Root(sign, "TabelaIşığı", new(0, .55f, -.45f)).gameObject.AddLight();
             lamp.type = LightType.Spot;
             lamp.transform.localRotation = Quaternion.Euler(50, 180, 0);
             lamp.color = new Color(1f, .82f, .55f);
@@ -174,7 +174,7 @@ namespace Okey.Game
                 Disc(glass, new(0, .01f, 0), .07f, .01f, 0xd8d0c4);
                 Disc(glass, new(0, .055f, 0), .045f, .085f, 0x8a2f12);
             }
-            var light = Root(counter, "TezgahIşığı", new(-.4f, 2.4f, 0)).gameObject.AddComponent<Light>();
+            var light = Root(counter, "TezgahIşığı", new(-.4f, 2.4f, 0)).gameObject.AddLight();
             light.type = LightType.Point;
             light.color = new Color(1f, .72f, .44f);
             light.range = 2.8f;
@@ -190,7 +190,7 @@ namespace Okey.Game
             Box(tv, new(0, 0, 0), new(.92f, .66f, .52f), 0x1d1b1a);
             Box(tv, new(-.06f, .02f, .262f), new(.66f, .5f, .01f), 0x2c5f8a, true);
             Box(tv, new(.36f, .1f, .262f), new(.08f, .3f, .012f), 0x3a3633);
-            var glow = Root(tv, "Ekran", new(0, 0, .7f)).gameObject.AddComponent<Light>();
+            var glow = Root(tv, "Ekran", new(0, 0, .7f)).gameObject.AddLight();
             glow.type = LightType.Point;
             glow.color = new Color(.5f, .7f, 1f);
             glow.range = 2.2f;
@@ -228,7 +228,7 @@ namespace Okey.Game
                 Block(table, new(sx * (Half - .08f), .33f, sz * (Half - .08f)), new(.11f, .66f, .11f), Current?.walnut, Walnut);
             Room.Lamp(table, false);
             // Loş ama masadaki taşlar seçilsin diye sarkıtın altına sıcak, kısa menzilli bir ışık.
-            var glow = Root(table, "MasaIşığı", new(0, 2.15f, 0)).gameObject.AddComponent<Light>();
+            var glow = Root(table, "MasaIşığı", new(0, 2.15f, 0)).gameObject.AddLight();
             glow.type = LightType.Spot;
             glow.transform.localRotation = Quaternion.Euler(90, 0, 0);
             glow.color = new Color(1f, .8f, .56f);

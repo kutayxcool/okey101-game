@@ -1,0 +1,16 @@
+import os,sys,numpy as np; from PIL import Image,ImageDraw,ImageFont; from scipy.ndimage import distance_transform_edt as edt,gaussian_filter as gf
+S=os.path.dirname(os.path.abspath(__file__))+'/out/'; D=S+'../son/'; Q=4; CW,CH=128,160; ch="0123456789.,x$+%-/"; f=ImageFont.truetype('C:/Windows/Fonts/ariblk.ttf',118*Q); hx=lambda h:np.array([int(h[i:i+2],16)/255 for i in(0,2,4)])
+def atlas(name,top,bot,rim,out):
+    A=Image.new('RGBA',(CW*6,CH*3)); w=[]
+    for k,c in enumerate(ch):
+        im=Image.new('L',(CW*2*Q,CH*Q)); d=ImageDraw.Draw(im); b=d.textbbox((0,0),c,font=f); W=b[2]-b[0]; d.text((CW*Q-W/2-b[0],-6*Q),c,font=f,fill=255); m=np.asarray(im)/255.; i=edt(m>.5); o=edt(m<=.5); h=gf(np.minimum(i,9*Q)**.75,1.6*Q); gy,gx=np.gradient(h); l=-(gy*.86+gx*.4); l/=max(1e-6,np.abs(l).max()); H=im.height; y=np.linspace(0,1,H)[:,None,None]; g=np.clip((y-.2)/.6,0,1); body=hx(top)*(1-g)+hx(bot)*g; body=body*(1+.55*l[...,None]*(l[...,None]<0)*.8)+np.clip(l,0,1)[...,None]**1.4*.75; gl=np.clip(1-(y-.22)/.24,0,1)*(y>.2)*(i[...,None]>5*Q); body=np.clip(body+gl*.16,0,1)
+        cov=lambda x:np.clip(x+.5,0,1); r1=cov(5*Q-o); r2=cov(10*Q-np.roll(o,2*Q,0)); a=np.zeros(m.shape+(4,)); a[...,:3]=hx(out); a[...,3]=r2; rc=hx(rim[0])*(1-g)+hx(rim[1])*g; a[...,:3]=a[...,:3]*(1-r1[...,None])+rc*r1[...,None]; a[...,3]=np.maximum(a[...,3],r1); a[...,:3]=a[...,:3]*(1-m[...,None])+body*m[...,None]; p=a.copy(); p[...,:3]*=p[...,3:]; p=p.reshape(CH,Q,CW*2,Q,4).mean((1,3)); al=p[...,3:]; p[...,:3]=np.where(al>0,p[...,:3]/np.maximum(al,1e-6),hx(out)); w.append(W/Q); z=Image.fromarray((p*255).clip(0,255).astype('uint8'),'RGBA').crop((CW//2,0,CW//2+CW,CH)); A.paste(z,(k%6*CW,k//6*CH))
+    A.save(D+name+'.png'); return w
+w=atlas('rakam0','FFF9B8','FF9A12',('B8420A','6A1A04'),'2A0A02'); atlas('rakam1','FFFFFF','D8DEE8',('30343E','14161C'),'000000'); print(','.join(f'{x:.0f}' for x in w))
+# parçacıklar
+n=128; y,x=(np.mgrid[0:n,0:n]+.5)/n*2-1; r=np.hypot(x,y); P=np.zeros((512,512)); put=lambda k,a:P.__setitem__((slice(k//4*128,k//4*128+128),slice(k%4*128,k%4*128+128)),np.clip(a,0,1)); ed=np.clip((1-r)*6,0,1)
+put(0,np.clip(1-r,0,1)**2.2); st=np.exp(-np.abs(x)*16)*np.exp(-np.abs(y)*3.2)+np.exp(-np.abs(y)*16)*np.exp(-np.abs(x)*3.2)+np.exp(-r*r*18); put(1,st*ed); put(2,np.exp(-((r-.78)/.07)**2)+.25*np.exp(-((r-.7)/.16)**2)); put(3,np.exp(-(x/.12)**2)*np.clip(1-np.abs(y),0,1)**.7)
+g=np.random.RandomState(2); s=sum(np.exp(-(((x-g.uniform(-.42,.42))**2+(y-g.uniform(-.42,.42))**2)/g.uniform(.03,.10))) for _ in range(9)); put(4,np.clip(s/2.2,0,1)*ed); put(5,(np.abs(x)<.62)*(np.abs(y)<.36)); put(6,np.clip((.8-r)*30,0,1)); put(7,np.clip(np.minimum(np.minimum(y+.6,.75-y-1.6*x),.75-y+1.6*x)*25,0,1))
+im=Image.fromarray(np.dstack([np.full((512,512),255,np.uint8)]*3+[(P*255).astype('uint8')]),'RGBA'); im.save(D+'parca.png')
+n=512; y,x=(np.mgrid[0:n,0:n]+.5)/n*2-1; r=np.hypot(x,y); t=np.arctan2(y,x); a=(np.clip(np.sin(t*12)*3+.4,0,1)*.75+.25*np.clip(np.sin(t*7+1),0,1))*np.clip(1-r,0,1)**1.1*np.clip(r*9,0,1); Image.fromarray(np.dstack([np.full((n,n),255,np.uint8)]*3+[(a*255).astype('uint8')]),'RGBA').save(D+'isin.png')
+n=256; y,x=(np.mgrid[0:n,0:n]+.5)/n*2-1; r=np.hypot(x*.86,y*.86); Image.fromarray(np.dstack([np.zeros((n,n),np.uint8)]*3+[(np.clip((r-.45)/.75,0,1)**1.6*235).astype('uint8')]),'RGBA').save(D+'vinyet.png')

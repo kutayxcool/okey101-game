@@ -107,7 +107,8 @@ namespace Okey.EditorTools
             Model("wooden_stool_02", .43f);
             art.models = models.ToArray();
             art.characters = CharacterSetup.Generate(lit);
-            art.cemalDayi = CharacterSetup.GenerateNpc("CemalDayi", lit);
+            art.cemalDayi = CharacterSetup.One("CemalDayi", lit);
+            art.lady = CharacterSetup.One("Hanim", lit);
             EditorUtility.SetDirty(art);
             return art;
         }

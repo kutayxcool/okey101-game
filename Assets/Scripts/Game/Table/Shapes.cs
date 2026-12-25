@@ -27,6 +27,16 @@ namespace Okey.Game
             return t;
         }
 
+        static Shader print;
+        /// <summary>Baskılı yüzlerin (taş, kâğıt) malzemesi: lambanın altında parlamaz, mürekkep rengini korur.</summary>
+        internal static Material Print(string name = null)
+        {
+            if (!print) print = Resources.Load<Shader>("Shaders/Baski");
+            var m = new Material(print && print.isSupported ? print : Bootstrap.Current.lit);
+            if (name != null) m.name = name;
+            return m;
+        }
+
         public static Material Paint(int rgb, bool glow = false)
         {
             int key = glow ? rgb | 1 << 24 : rgb;
@@ -89,7 +99,7 @@ namespace Okey.Game
             }
             var mesh = new Mesh { vertices = points, triangles = triangles };
             mesh.RecalculateNormals();
-            mesh.UploadMeshData(true);
+            mesh.UploadMeshData(false); // PlaceKit.Weld ve Twinkle okuyup birleştirir
             return mesh;
         }
 

@@ -15,6 +15,7 @@ namespace Okey.Game
         readonly AudioSource sipSource;
         bool wasSipping;
         static AudioClip clinkClip, pourClip, sipClip;
+        internal static AudioClip SipSound => sipClip;
         static Mesh shell, saucer;
         // Shared levels, one per millimetre. Never shrink the waist with the liquid.
         const int Depth = 78;
@@ -154,9 +155,14 @@ namespace Okey.Game
             received = Time.time;
         }
 
-        public void Tick(bool sipping, bool clinking = false)
+        /// <param name="own">Bu bilgisayarın oyuncusunun çayı: kariyerde yudum susuzluğu alır.</param>
+        public void Tick(bool sipping, bool clinking = false, bool own = false)
         {
-            if (sipping && !wasSipping) sipSource.PlayOneShot(sipClip);
+            if (sipping && !wasSipping)
+            {
+                sipSource.PlayOneShot(sipClip);
+                if (own && CareerMode.Active) CareerMode.State.SipTea();
+            }
             wasSipping = sipping;
             if (clinking)
             {

@@ -9,6 +9,11 @@ namespace Okey.Game
     {
         public static HouseInteraction Instance { get; private set; }
         public bool Busy { get; private set; }
+        internal bool Lying => Busy && lying;
+        /// <summary>Oturmadan önce durulan zemin (dünya uzayında).</summary>
+        internal Vector3 Floor => standingPosition-Vector3.up*1.62f;
+        /// <summary>Düzenleme sürerken bakılan yerlere dokunulmaz.</summary>
+        internal static bool Idle;
         HouseWalker walker;
         Transform eye;
         Vector3 standingPosition;
@@ -18,25 +23,44 @@ namespace Okey.Game
         float yaw, pitch, breath;
         readonly RaycastHit[] hits = new RaycastHit[32];
         const string SeatedPrompt = "[E] / [Boşluk] Kalk";
+        string Rise => current.Leave!=null ? $"[E] / [Boşluk] {current.Leave}" : SeatedPrompt;
 
         internal void Setup(HouseWalker player,Camera camera,HouseLayout layout,HouseTv tv)
         {
             Instance=this;
+            Idle=false;
             walker=player;
             eye=camera.transform;
+            Bind(layout);
+            Hinge(layout.FridgeDoor,-105,"Buzdolabını",false,layout.FridgeLight);
+            screen=tv;
+            BindTv(layout.TvBody);
+        }
+
+        HouseTv screen;
+        /// <summary>Televizyonun gövdesine bakıp E ile açılır, kapanır.</summary>
+        internal void BindTv(Transform body)
+        {
+            var power=body.gameObject.AddComponent<HouseInteractable>();
+            power.DynamicPrompt=()=>screen.On ? "Televizyonu kapat" : "Televizyonu aç";
+            power.Use=screen.Toggle;
+        }
+
+        /// <summary>Bir mekânın oturma yerlerini ve kapılarını çalışır hâle getirir (ev ve kariyerin diğer mekânları).</summary>
+        internal void Bind(HouseLayout layout)
+        {
             foreach (var seat in layout.Seats) BindSpot(seat,false);
             foreach (var bed in layout.Beds) BindSpot(bed,true);
-            for (int i=0;i<layout.RoomDoors.Count;i++)
-                Hinge(layout.RoomDoors[i],layout.RoomDoorOpenAngles[i],"Kapıyı",true);
-            foreach (var door in layout.SwingDoors) DoubleDoor(door);
             for (int i=0;i<layout.CabinetDoors.Count;i++)
                 Hinge(layout.CabinetDoors[i],layout.CabinetOpenAngles[i],"Dolabı",false);
-            Hinge(layout.FridgeDoor,-105,"Buzdolabını",false,layout.FridgeLight);
             for (int i=0;i<layout.Drawers.Count;i++)
                 Drawer(layout.Drawers[i],layout.DrawerOpenOffsets[i]);
-            var power=layout.TvBody.gameObject.AddComponent<HouseInteractable>();
-            power.DynamicPrompt=()=>tv.On ? "Televizyonu kapat" : "Televizyonu aç";
-            power.Use=tv.Toggle;
+            for (int i=0;i<layout.RoomDoors.Count;i++)
+            {
+                var door=layout.RoomDoors[i];
+                Hinge(door,layout.RoomDoorOpenAngles[i],"Kapıyı",true,null,layout.DoorPrompts.TryGetValue(door,out var say) ? say : null);
+            }
+            foreach (var door in layout.SwingDoors) DoubleDoor(door);
         }
 
         void OnDisable()
@@ -48,14 +72,45 @@ namespace Okey.Game
         {
             var action=spot.Target.gameObject.AddComponent<HouseInteractable>();
             action.Prompt=spot.Prompt;
-            action.Use=()=>Sit(spot,bed);
+            var machine=spot.Machine;
+            if (machine) action.DynamicPrompt=()=>machine.PromptAt(spot.Target);
+            // Eşya taşınabilir: göz yeri hedefe göre saklanır, oturulduğu an hesaplanır.
+            var place=spot.Target;
+            var at=place.InverseTransformPoint(spot.EyePos);
+            var turn=Quaternion.Inverse(place.rotation)*Quaternion.Euler(spot.EyeEuler);
+            var glass=!bed && !machine && HouseMode.Layout!=null ? HouseMode.Layout.TvScreen : null;
+            // Baştan televizyona bakan koltuk, taşındıktan sonra da onu arar.
+            bool watches=glass && Vector3.Angle(glass.position-spot.EyePos,Quaternion.Euler(spot.EyeEuler)*Vector3.forward)<4;
+            action.Use=()=>
+            {
+                if (machine && !machine.CanSitAt(spot.Target)) return;
+                var now=spot;
+                now.EyePos=place.TransformPoint(at);
+                var look=place.rotation*turn;
+                if (watches && glass && HomeDecor.Watch(now.EyePos,look*Vector3.forward,glass.position) is { } to) look=Quaternion.LookRotation(to);
+                now.EyeEuler=look.eulerAngles;
+                Sit(now,bed);
+            };
         }
 
         void LateUpdate()
         {
             if (HouseHud.Paused || moving || !walker.enabled) return;
+            if (Idle) { HouseHud.Focus(false); HouseHud.SetPrompt(""); return; }
             var keys=Keyboard.current;
             bool use=keys!=null && keys.eKey.wasPressedThisFrame;
+            if (Busy && current.Machine)
+            {
+                // Makine başında: E kalkar (makaralar durunca), kalan tuşlar makinenindir.
+                HouseHud.Focus(false);
+                if (use && current.Machine.Idle) { Stand(); return; }
+                current.Machine.Drive(keys);
+                var turn=(Mouse.current?.delta.ReadValue() ?? Vector2.zero)*Bootstrap.Current.settings.sensitivity;
+                yaw=Mathf.Clamp(yaw+turn.x,-75,75);
+                pitch=Mathf.Clamp(pitch-turn.y,-32,38);
+                eye.SetPositionAndRotation(current.EyePos,Quaternion.Euler(Mathf.DeltaAngle(0,current.EyeEuler.x)+pitch,current.EyeEuler.y+yaw,0));
+                return;
+            }
             if (Busy)
             {
                 // Otururken de sehpadaki eşyalar (sigara, çakmak, küllük, kumanda…) kalkmadan alınır:
@@ -70,8 +125,8 @@ namespace Okey.Game
                 HouseHud.Focus(reach);
                 // Kariyerde yatakta F ile sabaha kadar uyunur.
                 bool canSleep=lying && CareerMode.Active;
-                HouseHud.SetPrompt(reach ? "[E] "+reach.CurrentPrompt+"   ·   [Boşluk] Kalk"
-                    : canSleep ? "[F] Sabaha kadar uyu   ·   "+SeatedPrompt : SeatedPrompt);
+                HouseHud.SetPrompt((reach ? "[E] "+reach.CurrentPrompt+"   ·   [Boşluk] Kalk"
+                    : canSleep ? (TownLife.On && TownLife.Current.InBed ? "[F] Uyanık kal" : "[F] Sabaha kadar uyu")+"   ·   "+SeatedPrompt : Rise)+Zap("   ·   "));
                 if (canSleep && keys!=null && keys.fKey.wasPressedThisFrame)
                 {
                     CareerMode.Sleep();
@@ -92,10 +147,50 @@ namespace Okey.Game
                 return;
             }
             var target=FindTarget();
+            Seen=target ? target.CurrentPrompt : null;
             HouseHud.Focus(target);
-            HouseHud.SetPrompt(target ? "[E] "+target.CurrentPrompt : "");
-            if (use && target) target.Use?.Invoke();
+            string stop=target && target.Blocked!=null ? target.Blocked() : null;
+            float wait=target && target.Hold!=null && stop==null ? target.Hold() : 0;
+            if (stop!=null) use=false;
+            HouseHud.SetPrompt(target ? stop ?? (target.Use==null ? target.CurrentPrompt : (wait>0 ? "[E] basılı tut · " : "[E] ")+target.CurrentPrompt)+Zap("   ·   ") : Zap(""));
+            if (wait<=0)
+            {
+                HouseHud.Progress(0);
+                held=0;
+                if (use && target) target.Use?.Invoke();
+                return;
+            }
+            // Basılı tutulan iş: başka yere bakınca ya da tuş bırakılınca baştan başlar.
+            if (Holding is { } forced ? !forced : keys==null || !keys.eKey.isPressed || target!=holding && held>0 && !use) held=0;
+            else if (use || Holding==true || target==holding && (held>0 || again)) held+=Time.deltaTime;
+            again=held>0;
+            holding=target;
+            HouseHud.Progress(held/wait);
+            if (held<wait) return;
+            held=0;
+            target.Use?.Invoke();
         }
+
+        // Televizyona bakana kumandanın tuşları da yazılır.
+        string Zap(string gap) => screen && screen.Hint is { } keys ? gap+keys : "";
+
+        HouseInteractable holding;
+        float held;
+        /// <summary>Şu an basılı tutularak yapılan iş ve ilerlemesi (0–1).</summary>
+        internal HouseInteractable Working(out float part)
+        {
+            part=held>0 && holding ? held/Mathf.Max(.01f,holding.Hold?.Invoke() ?? 1) : 0;
+            return held>0 ? holding : null;
+        }
+        bool again; // iş bitti, tuş hâlâ basılı: aynı yerdeyse sıradakine geçer
+        /// <summary>Denemelerde E'nin basılı tutulması.</summary>
+        internal bool? Holding;
+
+        /// <summary>Şu an bakılan nesne (denemeler için).</summary>
+        internal HouseInteractable Aimed()=>FindTarget();
+
+        /// <summary>Şu an bakılan nesnenin yazısı (denemeler için).</summary>
+        internal string Seen { get; private set; }
 
         HouseInteractable FindTarget()
         {
@@ -130,9 +225,14 @@ namespace Okey.Game
             StartCoroutine(MoveView(spot.EyePos,Quaternion.Euler(spot.EyeEuler),true));
         }
 
+        /// <summary>Koltuk olmayan bir yere (konteyner gibi) gözünü taşır; kalkınca eski yerine döner.</summary>
+        internal void Hide(HouseSpot spot)=>Sit(spot,false);
+
         internal void Stand()
         {
-            if (Busy && !moving) StartCoroutine(MoveView(standingPosition,standingRotation,false));
+            if (!Busy || moving) return;
+            if (current.Machine) current.Machine.Left();
+            StartCoroutine(MoveView(standingPosition,standingRotation,false));
         }
 
         IEnumerator MoveView(Vector3 end,Quaternion rotation,bool sit)
@@ -153,7 +253,8 @@ namespace Okey.Game
             moving=false;
             Busy=sit;
             walker.InputEnabled=!sit;
-            HouseHud.SetPrompt(sit ? SeatedPrompt : "");
+            HouseHud.SetPrompt(sit && !current.Machine ? Rise : "");
+            if (sit && current.Machine) current.Machine.SatDown(current);
         }
 
         // The XZ projection of the upright capsule is a circle. Sweep the entire
@@ -173,7 +274,7 @@ namespace Okey.Game
             return false;
         }
 
-        void Hinge(Transform pivot,float angle,string label,bool room,Light fridge=null)
+        void Hinge(Transform pivot,float angle,string label,bool room,Light fridge=null,(string open,string close)? say=null)
         {
             var action=pivot.gameObject.AddComponent<HouseInteractable>();
             var source=HouseSounds.Source(pivot);
@@ -183,7 +284,7 @@ namespace Okey.Game
             float side=-Mathf.Sign(angle);
             bool open=Mathf.Abs(yawNow)>1, running=false;
             action.Available=()=>!running;
-            action.DynamicPrompt=()=>label+(open ? " kapat" : " aç");
+            action.DynamicPrompt=()=>say is { } own ? open ? own.close : own.open : label+(open ? " kapat" : " aç");
             action.Use=()=>
             {
                 if (running) return;

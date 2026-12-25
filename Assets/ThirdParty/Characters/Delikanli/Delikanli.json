@@ -1,0 +1,81 @@
+{
+ "materials": [
+  {
+   "name": "Delikanli_Skin",
+   "atlas": "Bas",
+   "color": "ffffff",
+   "smooth": 0.34,
+   "metal": 0
+  },
+  {
+   "name": "Delikanli_Eye",
+   "atlas": "Bas",
+   "color": "ffffff",
+   "smooth": 0.86,
+   "metal": 0
+  },
+  {
+   "name": "Delikanli_Hair",
+   "atlas": "Bas",
+   "color": "ffffff",
+   "smooth": 0.36,
+   "metal": 0
+  },
+  {
+   "name": "Delikanli_Jacket",
+   "atlas": "Govde",
+   "color": "9c2f36",
+   "smooth": 0.24,
+   "metal": 0
+  },
+  {
+   "name": "Delikanli_Trim",
+   "atlas": "Govde",
+   "color": "3b2024",
+   "smooth": 0.14,
+   "metal": 0
+  },
+  {
+   "name": "Delikanli_Metal",
+   "atlas": "Govde",
+   "color": "d9b45a",
+   "smooth": 0.72,
+   "metal": 0.85
+  },
+  {
+   "name": "Delikanli_Shirt",
+   "atlas": "Govde",
+   "color": "d9d6cf",
+   "smooth": 0.12,
+   "metal": 0
+  },
+  {
+   "name": "Delikanli_Hand",
+   "atlas": "Govde",
+   "color": "ffffff",
+   "smooth": 0.34,
+   "metal": 0
+  },
+  {
+   "name": "Delikanli_Pants",
+   "atlas": "Govde",
+   "color": "4a6690",
+   "smooth": 0.12,
+   "metal": 0
+  },
+  {
+   "name": "Delikanli_Shoes",
+   "atlas": "Govde",
+   "color": "f1eee6",
+   "smooth": 0.4,
+   "metal": 0
+  },
+  {
+   "name": "Delikanli_Sole",
+   "atlas": "Govde",
+   "color": "c8463f",
+   "smooth": 0.35,
+   "metal": 0
+  }
+ ]
+}

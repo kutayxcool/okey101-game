@@ -19,13 +19,14 @@ namespace Okey.Game
             {
                 bool career = CareerMode.AtTable;
                 match = new Match(this, career ? RuleMode.Strict : app.settings.mode,
-                    career ? Okey.Core.Bot.Difficulty.Normal : app.settings.difficulty,
+                    career ? CareerMode.AtRematch ? Okey.Core.Bot.Difficulty.Hard : Okey.Core.Bot.Difficulty.Normal : app.settings.difficulty,
                     new System.Random(), app.CareerRules ?? app.settings.rules);
+                if (career && CareerMode.GuestAtTable is { } guest) match.Guest = guest;
                 NetworkManager.OnClientDisconnectCallback += Lost;
             }
             HelloRpc(app.settings.name.Trim(), app.settings.avatar, app.settings.finishMove, app.settings.look,
                 CareerMode.AtTable ? CareerMode.PocketAtTable
-                    : (int)System.Math.Min(int.MaxValue, app.Stats?.CurrentBalance ?? StakeLedger.DefaultStartingWallet));
+                    : (int)System.Math.Min(int.MaxValue, app.Stats?.CurrentBalance ?? StakeLedger.DefaultStartingWallet), Settings.SeatKey);
         }
 
         public override void OnNetworkDespawn()
@@ -44,12 +45,24 @@ namespace Okey.Game
             if (IsSpawned && IsServer) { long t = FrameProbe.Start(); match.Tick(app.autoStart); FrameProbe.Stop(0, t); }
         }
 
+        internal const string Refusal = "Ad kullanımda, masa dolu veya oyun başladı.", Elsewhere = "Masaya başka bir yerden bağlandın.";
+
         [Rpc(SendTo.Server)]
-        void HelloRpc(string player, int avatar, int finishMove, int look, int wallet, RpcParams rpc = default)
+        void HelloRpc(string player, int avatar, int finishMove, int look, int wallet, string key, RpcParams rpc = default)
         {
             var sender = rpc.Receive.SenderClientId;
-            if (!match.Join(sender, player, avatar, finishMove, look, wallet))
-                NetworkManager.DisconnectClient(sender, "Ad kullanımda, masa dolu veya oyun başladı.");
+            if (key != null && key.Length > 64) key = null;
+            if (!match.Join(sender, player, avatar, finishMove, look, wallet, key))
+                NetworkManager.DisconnectClient(sender, Refusal);
+        }
+
+        /// <summary>Masadan kendi isteğiyle kalkan oyuncu haber verir: koltuğu beklenmez.</summary>
+        [Rpc(SendTo.Server)]
+        internal void ByeRpc(RpcParams rpc = default) => match.Bye(rpc.Receive.SenderClientId);
+
+        void IMatchOutput.Drop(ulong id)
+        {
+            if (NetworkManager.ConnectedClients.ContainsKey(id)) NetworkManager.DisconnectClient(id, Elsewhere);
         }
 
         public void Send(Intent kind, int value = 0, int[] ids = null, Group[] groups = null,
@@ -118,6 +131,8 @@ namespace Okey.Game
                 app.DamaCue(seat, meld, message);
                 return;
             }
+            if (kind == EventKind.Treat) { app.TreatOrdered(seat, meld, message); return; }
+            if (kind == EventKind.TreatServed) { app.TreatServed(seat, meld, message); return; }
             if (kind == EventKind.TeaServed)
             {
                 app.ShowCemalRemark(meld);
@@ -163,13 +178,29 @@ namespace Okey.Game
             {
                 if (kind == EventKind.Penalty && app.View != null && (uint)seat < app.View.chairs.Length)
                 {
-                    string who = seat == app.View.me ? "Sen" : app.View.chairs[seat].name;
-                    app.Toast($"⚠ {who}: {message}");
+                    app.Toast("⚠ " + GameState.PenaltyText(message, seat == app.View.me, app.View.chairs[seat].name));
                 }
                 else app.Toast(message);
             }
             app.board?.Animate(kind, seat, meld);
         }
+
+        readonly Okey.Core.Voice.VoiceMeter[] voiceMeters = new Okey.Core.Voice.VoiceMeter[RoomRules.MaxSeats];
+
+        /// <summary>Konuşma karesi; boş veri sözün bittiğini söyler. Sunucu içeriğe bakmaz, boyu ve hızı denetleyip ötekilere dağıtır.</summary>
+        [Rpc(SendTo.Server, Delivery = RpcDelivery.Unreliable)]
+        internal void VoiceRpc(byte number, byte[] data, RpcParams rpc = default)
+        {
+            if (data == null || data.Length != 0 && data.Length != Okey.Core.Voice.VoiceCodec.Packed) return;
+            ulong sender = rpc.Receive.SenderClientId;
+            int s = match.Seat(sender);
+            if (s < 0 || !(voiceMeters[s] ??= new()).Pass(Time.time)) return;
+            foreach (ulong id in NetworkManager.ConnectedClientsIds)
+                if (id != sender) HearRpc((byte)s, number, data, RpcTarget.Single(id, RpcTargetUse.Temp));
+        }
+
+        [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server, Delivery = RpcDelivery.Unreliable)]
+        void HearRpc(byte seat, byte number, byte[] data, RpcParams rpc = default) => app.Voice.Hear(seat, number, data);
 
         [Rpc(SendTo.Server, Delivery = RpcDelivery.Unreliable)]
         public void LookRpc(Vector2 look, Vector3 aim, RpcParams rpc = default)

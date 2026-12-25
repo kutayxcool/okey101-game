@@ -156,11 +156,11 @@ namespace Okey.Game
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             // Yazı malzemesi derinlik testli olmalı: yoksa yığında alttaki kartların yazısı üsttekinin üstüne biner.
             ink = TableText(font);
-            body = new Material(Bootstrap.Current.lit);
+            body = Print();
             body.SetColor("_BaseColor", new Color32(226, 220, 207, 255));
             body.SetFloat("_Smoothness", .08f);
-            back = new Material(Bootstrap.Current.lit);
-            back.SetTexture("_BaseMap", BackTexture());
+            back = Print();
+            Reback();
             back.SetColor("_BaseColor", Color.white);
             back.SetFloat("_Smoothness", .25f);
             var model = Resources.Load<GameObject>("Cards/Kart");
@@ -173,6 +173,14 @@ namespace Okey.Game
             shuffleTrimmed = TrimClip(shuffleClip, ShuffleTrimStart, ShuffleTrimEnd, "ShuffleTrim");
             dealTrimmed = TrimClip(dealClip, DealTrimStart, DealTrimEnd, "DealTrim");
         }
+
+        /// <summary>Kart sırtını seçilen desenle değiştirir.</summary>
+        internal static void Reback()
+        {
+            if (!back) return; // ilk destede kurulur
+            back.SetTexture("_BaseMap", TableSet.Back() is { } own ? own : classic ? classic : classic = BackTexture());
+        }
+        static Texture2D classic;
 
         // Kart arkası: koyu kırmızı zemin, açık baklava kafes ve krem çerçeve.
         static Texture2D BackTexture()
@@ -311,7 +319,8 @@ namespace Okey.Game
                 g.AddComponent<MeshFilter>().sharedMesh = cardMesh;
                 var r = g.AddComponent<MeshRenderer>();
                 // Yuva sırası: 0 yüz (üst), 1 arka (alt), 2 kenar. Kapalı kart (id -1) arkası üstte durur.
-                r.sharedMaterials = new[] { faceMat ? faceMat : back, back, body };
+                var rear = HouseArt.CardBack(back);
+                r.sharedMaterials = new[] { faceMat ? faceMat : rear, rear, body };
             }
             else
             {
@@ -336,7 +345,7 @@ namespace Okey.Game
             var tex = Resources.Load<Texture2D>($"Cards/Faces/k{id:00}");
             if (!tex) return null;
             tex.mipMapBias = -.7f; // uzaktan bakınca yazı bulanıklaşmasın
-            var m = new Material(Bootstrap.Current.lit) { name = "KartYüzü " + id };
+            var m = Print("KartYüzü " + id);
             m.SetTexture("_BaseMap", tex);
             m.SetColor("_BaseColor", Color.white);
             m.SetFloat("_Smoothness", .22f);
@@ -1439,7 +1448,7 @@ namespace Okey.Game
             int mainCol = jack ? 0xff5a4f : 0xffd166;
             int altCol = jack ? 0xffd166 : 0xfff0b8;
             ring = Disc(transform, Vector3.zero, .12f, .006f, mainCol, true);
-            glow = gameObject.AddComponent<Light>();
+            glow = gameObject.AddLight();
             glow.type = LightType.Point;
             glow.color = jack ? new Color(1f, .42f, .32f) : new Color(1f, .84f, .38f);
             glow.range = 2.6f;

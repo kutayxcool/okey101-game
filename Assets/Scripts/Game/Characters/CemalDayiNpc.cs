@@ -44,6 +44,10 @@ namespace Okey.Game
         readonly Action<int, int> onTeaServed;
         readonly AudioSource sfx;
         readonly AudioClip serveClink;
+        static AudioClip plateClink;
+        internal static AudioClip ServeClink => plateClink ? plateClink : plateClink = BuildClinkClip();
+        int servedSeat = -1;
+        float servedAt = -99;
         readonly List<Vector3> path = new(10);
 
         int waypointIndex;
@@ -92,6 +96,16 @@ namespace Okey.Game
         {
             if (!root || dt <= 0f) return;
 
+            // Ismarlanan ikram önce gelir; dönüş yolundaysa ocağa uğramadan götürür.
+            if (v?.chairs != null && State is CemalState.WaitingInShadows or CemalState.ReturningToShadows)
+                for (int i = 0; i < v.chairs.Length; i++)
+                {
+                    var ordered = Treats.Of(v.chairs[i].coming);
+                    if (ordered == null || i == servedSeat && Time.time < servedAt + 12) continue;
+                    BeginVisit(i, ordered.Menu);
+                    break;
+                }
+
             if (v?.chairs != null && State == CemalState.WaitingInShadows)
             {
                 for (int i = 0; i < v.chairs.Length; i++)
@@ -131,6 +145,7 @@ namespace Okey.Game
                     if (!teaDelivered && progress >= 0.46f)
                     {
                         teaDelivered = true;
+                        (servedSeat, servedAt) = (targetSeat, Time.time);
                         body.ShowTea(false);
                         if (sfx) sfx.PlayOneShot(SoundBank.Pick("Sounds/Ambience", "cay_") ?? serveClink, .75f);
 
@@ -187,9 +202,10 @@ namespace Okey.Game
             return seat;
         }
 
-        void BeginVisit(int seat)
+        void BeginVisit(int seat, int menu = -1)
         {
             targetSeat = seat;
+            body.Load(menu == Okey.Core.Career.VenueMenu.Tea ? -1 : menu);
             body.ShowTea(true);
             BuildPerimeterPath(root.localPosition, SeatServeStandingPos(seat), returningHome: false);
             State = CemalState.WalkingToSeat;

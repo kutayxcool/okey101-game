@@ -44,10 +44,16 @@ namespace Okey.Game
         float beerLeft, beerBlend, nextGulp;
         string lastHint;
 
+        internal static HouseVices Current { get; private set; }
+        internal bool HasBeer => holdingBeer;
+        internal bool HasCigarette => holdingCig;
+        internal void Gulp() => Play(gulp, .5f, Random.Range(.9f, 1.08f));
+
         public static void Setup(HouseLayout d, Camera cam, Transform root)
         {
             var vices = root.gameObject.AddComponent<HouseVices>();
             vices.layout = d;
+            Current = vices;
             vices.view = cam.transform;
             vices.home = root;
             vices.Build();
@@ -175,7 +181,7 @@ namespace Okey.Game
 
         // ---------- Sigara ----------
 
-        void LightCigarette()
+        internal void LightCigarette()
         {
             if (holdingCig) return;
             cigRoot = Root(view, "Eldeki sigara", CigRestPos);
@@ -187,13 +193,13 @@ namespace Okey.Game
             ash.localEulerAngles = new(90, 0, 0);
             ember = Ball(cigRoot, Vector3.zero, Vector3.one * Dia * .95f, EmberDim, true);
             emberRenderer = ember.GetComponent<Renderer>();
-            emberLight = ember.gameObject.AddComponent<Light>();
+            emberLight = ember.gameObject.AddLight();
             emberLight.type = LightType.Point;
             emberLight.color = new Color(1, .45f, .15f);
             emberLight.range = .28f;
             emberLight.intensity = .05f;
             flame = Ball(cigRoot, Vector3.zero, new(.012f, .03f, .012f), 0xffd36a, true);
-            flameLight = flame.gameObject.AddComponent<Light>();
+            flameLight = flame.gameObject.AddLight();
             flameLight.type = LightType.Point;
             flameLight.color = new Color(1, .75f, .35f);
             flameLight.range = 1.6f;
@@ -205,7 +211,7 @@ namespace Okey.Game
             ashLen = 0;
             cigBlend = 0;
             flameUntil = Time.time + .55f;
-            Play(flick, .8f);
+            Play(flick, .42f);
             ShapeCigarette();
         }
 
@@ -282,7 +288,7 @@ namespace Okey.Game
             bool atMouth = drag && cigBlend > .86f && inhaled < 3.2f;
             if (atMouth)
             {
-                if (!inhaling) { inhaling = true; Play(inhaleClip, .55f); }
+                if (!inhaling) { inhaling = true; Play(inhaleClip, .15f); }
                 inhaled += dt;
             }
             else if (inhaling && !drag)
@@ -299,7 +305,7 @@ namespace Okey.Game
             {
                 exhaleAt = 0;
                 exhaleLeft = .8f + exhaleAmount * .45f;
-                Play(exhaleClip, .5f);
+                Play(exhaleClip, .13f);
             }
 
             if (cigLit)
@@ -386,6 +392,13 @@ namespace Okey.Game
         {
             if (holdingBeer) return;
             shelfBottle.gameObject.SetActive(false);
+            OpenBeer();
+        }
+
+        /// <summary>Çantadan çıkan ya da dolaptan alınan şişe açılır, ele gelir.</summary>
+        internal void OpenBeer()
+        {
+            if (holdingBeer) return;
             GiveBeer();
             Play(pop, .7f);
             // Kapak fırlar ve yerde kalır.
@@ -425,7 +438,14 @@ namespace Okey.Game
             beerRoot.localRotation = Quaternion.Slerp(BeerRestRot, mouthRot, e);
             if (drink && beerBlend > .88f)
             {
-                beerLeft = Mathf.Max(0, beerLeft - dt / 6f);
+                float sip = Mathf.Min(beerLeft, dt / 6f);
+                beerLeft -= sip;
+                if (beerLeft < .0001f) beerLeft = 0;
+                if (CareerMode.Active)
+                {
+                    CareerMode.State.DrinkBeer(sip);
+                    if (beerLeft == 0) CareerMode.State.BeerDone();
+                }
                 if (Time.time >= nextGulp)
                 {
                     nextGulp = Time.time + .55f;
@@ -564,7 +584,7 @@ namespace Okey.Game
         {
             if (!holdingCig || !cigLit || inhaling || cigBlend > .3f || beerBlend > .04f || Time.time < nextRing || !ring) return;
             nextRing = Time.time + Match.RingLock;
-            Play(exhaleClip, .32f, 1.3f);
+            Play(exhaleClip, .10f, 1.3f);
             var app = Bootstrap.Current;
             int shapeId = app && app.settings != null ? Cosmetics.Get(Cosmetics.Sanitize(app.settings.look), Cosmetics.Slot.Smoke) : 0;
             var f = view.forward;
@@ -603,7 +623,7 @@ namespace Okey.Game
             return ps;
         }
 
-        static ParticleSystem Smoke(Transform parent, Vector3 pos, float rate)
+        internal static ParticleSystem Smoke(Transform parent, Vector3 pos, float rate)
         {
             var ps = Root(parent, "Duman", pos).gameObject.AddComponent<ParticleSystem>();
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);

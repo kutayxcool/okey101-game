@@ -64,6 +64,8 @@ namespace Okey.Game
         }
 
         static Vector3 P(float x, float y, float z) => new(x, y, z);
+        /// <summary>İç mekândaki bir nokta, mahallenin uzayında.</summary>
+        internal static Vector3 Place(Vector3 local) => Spot + Quaternion.Euler(0, Yaw, 0) * local;
 
         // ---------- Kabuk: döşeme, duvarlar, tavan, üst katlar ----------
 
@@ -163,7 +165,7 @@ namespace Okey.Game
         }
 
         // Kanat menteşeden yerel s·X yönüne uzanır; kol, iki kanadın buluştuğu kenardadır.
-        static void DoorLeaf(Transform hinge, int s)
+        internal static void DoorLeaf(Transform hinge, int s)
         {
             const int Wood = 0x6b4a2e, Brass = 0xb8a060;
             var leaf = Root(hinge, "Kanat", P(.33f * s, 0, 0));
@@ -243,7 +245,14 @@ namespace Okey.Game
                 var c = dir * (size / 2 + .32f) + Vector3.right * ((float)r.NextDouble() - .5f) * .12f;
                 Chair(t, new(c.x, 0, c.z), a + 180 + ((float)r.NextDouble() - .5f) * 24, r);
             }
-            float Y = .768f;
+            Props(t, game, size, seats, .768f, r);
+            return t;
+        }
+
+        /// <summary>Masanın üstü: oyun takımı, çay bardakları, kül tablası. Y masanın üst yüzüdür.</summary>
+        internal static void Props(Transform t, string game, float size, int seats, float Y, System.Random r)
+        {
+            bool tavla = game == "Tavla", dice = game == "Büyük Zar" || game == "Barbut";
             if (game == "Okey 101")
             {
                 for (int s = 0; s < 4; s++)
@@ -298,17 +307,16 @@ namespace Okey.Game
             }
             Ashtray(t, P(-size * .3f, Y, -size * .32f), r);
             if (r.Next(2) == 0) Box(t, P(size * .32f, Y + .007f, -size * .3f), P(.035f, .013f, .05f), 0xb83a2a);
-            return t;
         }
 
-        static void Glass(Transform p, Vector3 at, bool full)
+        internal static void Glass(Transform p, Vector3 at, bool full)
         {
             if (!full) { Disc(p, at + P(0, .04f, 0), .045f, .08f, 0xd6dcd8); return; }
             Disc(p, at + P(0, .03f, 0), .044f, .06f, 0x8a2a10); // dolu bardak: altı demli çay, ağzı cam
             Disc(p, at + P(0, .07f, 0), .046f, .02f, 0xd6dcd8);
         }
 
-        static void Ashtray(Transform p, Vector3 at, System.Random r)
+        internal static void Ashtray(Transform p, Vector3 at, System.Random r)
         {
             Disc(p, at + P(0, .012f, 0), .13f, .024f, 0x9aa0a4);
             Disc(p, at + P(0, .022f, 0), .1f, .006f, 0x4a4a48);
@@ -591,8 +599,13 @@ namespace Okey.Game
                 Disc(k, P(4.8f + i * .07f, .12f, 4.3f), .06f, .24f, 0x2a6a2a);
             Box(k, P(-6.9f, .2f, 4.2f), P(.5f, .4f, .4f), 0xb89a6a).localEulerAngles = new(0, 15, 0);
             Box(k, P(-6.85f, .55f, 4.25f), P(.4f, .3f, .35f), 0xa88a5a).localEulerAngles = new(0, -8, 0);
-            // Duman bulutu: tavana yakın, ağır asılı sigara dumanı.
-            var haze = Root(k, "Duman bulutu", P(0, 2.7f, 0)).gameObject.AddComponent<ParticleSystem>();
+            Haze(k, P(0, 2.7f, 0), new Vector3(13, .5f, 8), 2.6f);
+        }
+
+        /// <summary>Tavana yakın, ağır asılı sigara dumanı.</summary>
+        internal static void Haze(Transform k, Vector3 at, Vector3 size, float rate)
+        {
+            var haze = Root(k, "Duman bulutu", at).gameObject.AddComponent<ParticleSystem>();
             var main = haze.main;
             main.loop = true;
             main.startLifetime = 14;
@@ -603,10 +616,10 @@ namespace Okey.Game
             main.prewarm = true;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             var emission = haze.emission;
-            emission.rateOverTime = 2.6f;
+            emission.rateOverTime = rate;
             var shape = haze.shape;
             shape.shapeType = ParticleSystemShapeType.Box;
-            shape.scale = new Vector3(13, .5f, 8);
+            shape.scale = size;
             var renderer = haze.GetComponent<ParticleSystemRenderer>();
             renderer.sharedMaterial = HazeMaterial();
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;

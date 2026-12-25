@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Okey.Core;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -195,7 +196,8 @@ namespace Okey.Game
             BuildPaperBase();
 
             // Başlık (sol üst) ve tutarlı Geri düğmesi (sağ üst) — spiral telin altında ferah üst boşluk.
-            var title = Write(canvasRect, titleText ?? "", TextLeft, 344, 56, InkRed, FontStyle.Bold);
+            titleText = Lang.T(titleText ?? "");
+            var title = Write(canvasRect, titleText, TextLeft, 344, Mathf.Min(56, 700 / Mathf.Max(1, titleText.Length)), InkRed, FontStyle.Bold); // uzun başlık “Geri”ye değmesin
             title.rectTransform.localEulerAngles = new Vector3(0, 0, 0.8f);
 
             if (onBack != null)
@@ -447,11 +449,11 @@ namespace Okey.Game
             for (int i = 0; i < items.Count; i++)
             {
                 var it = items[i];
-                int n = it.Full.Length;
+                int n = Lang.T(it.Full).Length;
                 int show = Mathf.Clamp(total - consumed, 0, n);
                 if (it.Label.text.Length != show)
                 {
-                    it.Label.text = it.Full.Substring(0, show);
+                    ((LangText)it.Label).Show(it.Full, Lang.T(it.Full).Substring(0, show));
                     if (show > 0 && show % 3 == 1) Play(tap, .25f);
                 }
                 if (show < n) { revealRow = i; return; }
@@ -643,7 +645,7 @@ namespace Okey.Game
         static Text Write(Transform parent, string text, float x, float y, int size, Color color,
             FontStyle style = FontStyle.Normal, TextAnchor anchor = TextAnchor.LowerLeft)
         {
-            var t = Rect(parent, "Yazı", x, y, 600f, size * 1.9f).gameObject.AddComponent<Text>();
+            var t = Rect(parent, "Yazı", x, y, 600f, size * 1.9f).gameObject.AddText();
             t.font = hand;
             t.text = text;
             t.fontSize = size;

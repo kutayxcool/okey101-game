@@ -51,6 +51,8 @@ namespace Okey.Game
             centerText = Flat("", new Vector3(0, Felt + .003f, 0), .07f, new Color(1f, .93f, .7f, .95f));
             suitMark = Flat("", new Vector3(0, Felt + .003f, 0), .22f, Color.white);
             if (RoomRules.IsDiceGame(game)) BuildDice();
+            if (RoomRules.IsBoardGame(game)) BuildSquares();
+            if (RoomRules.IsPartyGame(game)) BuildParty();
             Refresh(v);
         }
 
@@ -64,7 +66,7 @@ namespace Okey.Game
             var tm = t.gameObject.AddComponent<TextMesh>();
             tm.font = font;
             tm.GetComponent<MeshRenderer>().sharedMaterial = TableText(font);
-            tm.text = text;
+            tm.text = Lang.T(text);
             tm.fontSize = 64;
             tm.characterSize = .5f;
             tm.anchor = TextAnchor.MiddleCenter;
@@ -172,6 +174,8 @@ namespace Okey.Game
             info = v.parlor;
             if (info == null) return;
             if (RoomRules.IsDiceGame(game)) { RefreshDice(v); return; }
+            if (RoomRules.IsBoardGame(game)) { RefreshSquares(); return; }
+            if (RoomRules.IsPartyGame(game)) { RefreshParty(v); return; }
             if (info.trickWinner >= 0) lastTrickWinner = info.trickWinner;
             if (prev != null && prev.hand.Length != info.hand.Length) { Selected.Clear(); Hovered = -1; }
             Selected.RemoveWhere(k => k >= info.hand.Length);
@@ -286,7 +290,7 @@ namespace Okey.Game
             else if (game == RoomRules.King && info.contract >= 0)
                 text = ContractName(info.contract) + (info.contract == 6 && info.trump >= 0 ? " " + Cards.SuitSymbols[info.trump] : "");
             else if (game == RoomRules.PisYedili && info.pendingDraw > 0) text = $"+{info.pendingDraw} kart!";
-            centerText.text = text;
+            centerText.text = Lang.T(text);
             centerText.transform.localPosition = Face * new Vector3(0, 0, game is RoomRules.PisYedili or RoomRules.Konken ? -.24f : -.58f) + new Vector3(0, Felt + .003f, 0);
             centerText.transform.localRotation = Face * Quaternion.Euler(90, 0, 0);
         }
@@ -296,6 +300,9 @@ namespace Okey.Game
             topDown = Mathf.Clamp01(td);
             if (info == null) return;
             if (RoomRules.IsDiceGame(game)) { TickDice(dt); return; }
+            if (RoomRules.IsBoardGame(game)) { TickSquares(dt); return; }
+            if (RoomRules.IsPartyGame(game)) TickParty(dt);
+            if (RoomRules.IsPartyGame(game) && game != RoomRules.Blof || BlofRevealing) return;
             var occurrences = new Dictionary<int, int>();
             float size = Mathf.Lerp(HandScale, 1.5f, topDown);
             for (int k = 0; k < info.hand.Length; k++)
@@ -309,6 +316,7 @@ namespace Okey.Game
 
         public void Cue(int seat, int code, string message)
         {
+            if (code > ParlorHost.PartyCueBase) { CueParty(seat, code, message); return; }
             var kind = (Okey.Core.Cards.CardEventKind)(code - 1);
             switch (kind)
             {
@@ -322,6 +330,7 @@ namespace Okey.Game
                     break;
             }
             CueDice(seat, code, message);
+            CueSquares(code);
         }
 
         public void Dispose()

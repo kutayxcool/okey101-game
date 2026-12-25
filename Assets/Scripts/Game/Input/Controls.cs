@@ -12,7 +12,7 @@ namespace Okey.Game
     {
         readonly Bootstrap app;
         const float MaxYaw = 128, Down = -80, Up = 35;
-        static readonly Vector2 Forward = new(0, -32);
+        internal static readonly Vector2 Forward = new(0, -32);
         Vector2 look = Forward, target = Forward;
         const float FlipHoldSeconds = 2f;
         float sendAt, pendingAt, holdStart, radioSyncAt, numpadLockUntil;
@@ -51,6 +51,10 @@ namespace Okey.Game
             Cursor.lockState = free ? CursorLockMode.None : CursorLockMode.Locked;
             Cursor.visible = free;
         }
+
+        // Deneme çekimleri: söz panelini açar, bakışı çevirir.
+        internal void ShowEmote(bool on) => EmoteOpen = on;
+        internal void Aim(Vector2 at) => look = target = ClampLook(at);
 
         public void SetRadioOpen(bool open)
         {
@@ -158,7 +162,7 @@ namespace Okey.Game
                 SyncRadio(net);
                 app.Toast($"Radyo: {app.board.Radio.CurrentName} ({app.board.Radio.CurrentFreq})");
             }
-            if ((k.nKey.wasPressedThisFrame || k.rightArrowKey.wasPressedThisFrame) && app.board?.Radio != null)
+            if ((k.nKey.wasPressedThisFrame || k.rightArrowKey.wasPressedThisFrame && app.board?.Sport == null) && app.board?.Radio != null)
             {
                 if (app.board.Radio.SeekForward(60f))
                 {
@@ -242,7 +246,8 @@ namespace Okey.Game
                 return;
             }
 
-            if (k.spaceKey.wasPressedThisFrame) SetTopDown(!TopDown);
+            if (app.board.Sport != null) { SportInput(v, net, k, m); return; }
+            if (k.spaceKey.wasPressedThisFrame && v.game != RoomRules.BilekGuresi) SetTopDown(!TopDown); // bilek güreşinde Space basma tuşudur
             bool zooming = k.shiftKey.isPressed;
             app.board.Zooming = zooming;
 
@@ -771,6 +776,8 @@ namespace Okey.Game
             }
             HoverPrompt = null;
             if (RoomRules.IsDiceGame(v.game)) { DiceInput(v, net, hit, m); return; }
+            if (RoomRules.IsBoardGame(v.game)) { BoardInput(v, net, hit, m); return; }
+            if (RoomRules.IsPartyGame(v.game)) { PartyInput(v, net, hit, m); return; }
             if (app.CursorFree && app.OverHelpers(m.position.ReadValue())) { table.Hovered = -1; return; }
             bool left = m.leftButton.wasPressedThisFrame, right = m.rightButton.wasPressedThisFrame;
             bool mine = p.turnSeat == v.me;
@@ -931,6 +938,7 @@ namespace Okey.Game
                         PropState.CigaretteUnlit => "[E] Paketten Yeni Sigara Al",
                         PropState.CigaretteLighting => "Önce Paketten [E] ile Sigara Al",
                         PropState.RosaryHand => "[E] Tespihi Al",
+                        PropState.Treat => "[E] " + (Treats.Of(chair.treat)?.Use ?? "Al"),
                         _ => null
                     };
                 }

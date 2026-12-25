@@ -1,0 +1,81 @@
+{
+ "materials": [
+  {
+   "name": "Amca_Skin",
+   "atlas": "Bas",
+   "color": "ffffff",
+   "smooth": 0.34,
+   "metal": 0
+  },
+  {
+   "name": "Amca_Eye",
+   "atlas": "Bas",
+   "color": "ffffff",
+   "smooth": 0.86,
+   "metal": 0
+  },
+  {
+   "name": "Amca_Hair",
+   "atlas": "Bas",
+   "color": "ffffff",
+   "smooth": 0.36,
+   "metal": 0
+  },
+  {
+   "name": "Amca_Hat",
+   "atlas": "Bas",
+   "color": "8d7a66",
+   "smooth": 0.08,
+   "metal": 0
+  },
+  {
+   "name": "Amca_Jacket",
+   "atlas": "Govde",
+   "color": "54433a",
+   "smooth": 0.1,
+   "metal": 0
+  },
+  {
+   "name": "Amca_Metal",
+   "atlas": "Govde",
+   "color": "e3ae45",
+   "smooth": 0.72,
+   "metal": 0.85
+  },
+  {
+   "name": "Amca_Shirt",
+   "atlas": "Govde",
+   "color": "f3ecdf",
+   "smooth": 0.14,
+   "metal": 0
+  },
+  {
+   "name": "Amca_Hand",
+   "atlas": "Govde",
+   "color": "ffffff",
+   "smooth": 0.34,
+   "metal": 0
+  },
+  {
+   "name": "Amca_Pants",
+   "atlas": "Govde",
+   "color": "434a59",
+   "smooth": 0.1,
+   "metal": 0
+  },
+  {
+   "name": "Amca_Shoes",
+   "atlas": "Govde",
+   "color": "6e3a1f",
+   "smooth": 0.52,
+   "metal": 0
+  },
+  {
+   "name": "Amca_Sole",
+   "atlas": "Govde",
+   "color": "2a1a12",
+   "smooth": 0.3,
+   "metal": 0
+  }
+ ]
+}

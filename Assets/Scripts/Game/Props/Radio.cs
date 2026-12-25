@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using Okey.Game.Audio;
 using UnityEngine;
+using Okey.Core;
 using UnityEngine.Networking;
 using static Okey.Game.Shapes;
 using Debug = UnityEngine.Debug;
@@ -274,6 +275,31 @@ namespace Okey.Game
                 SavedTime = savedTimes.TryGetValue("__builtin__", out float bt) ? bt : 0f
             });
 
+            var found = Songs();
+            for (int i = 0; i < found.Count; i++)
+            {
+                channels.Add(new Channel
+                {
+                    Name = found[i].name,
+                    Path = found[i].path,
+                    Type = found[i].type,
+                    Freq = 91.8f + i * 2.8f,
+                    SavedTime = savedTimes.TryGetValue(found[i].path, out float st) ? st : 0f
+                });
+            }
+
+            if (wasBuiltIn) channelIndex = 0;
+            else if (!string.IsNullOrEmpty(activePath))
+                channelIndex = channels.FindIndex(c => string.Equals(c.Path, activePath, StringComparison.OrdinalIgnoreCase));
+            else if (channelIndex >= channels.Count)
+                channelIndex = -1;
+
+            Debug.Log($"OKEY radio channels={channels.Count} ({string.Join(", ", channels.Select(c => c.Name))})");
+        }
+
+        /// <summary>Oyuncunun klasöründeki şarkılar, ada göre sıralı.</summary>
+        internal static List<(string name, string path, AudioType type)> Songs()
+        {
             var dirs = new List<string> { EnsureMusicFolder() };
             string streamingRadio = Path.Combine(Application.streamingAssetsPath, "Radio");
             if (Directory.Exists(streamingRadio)) dirs.Add(streamingRadio);
@@ -303,25 +329,7 @@ namespace Okey.Game
             }
 
             found.Sort((a, b) => string.Compare(a.name, b.name, StringComparison.CurrentCultureIgnoreCase));
-            for (int i = 0; i < found.Count; i++)
-            {
-                channels.Add(new Channel
-                {
-                    Name = found[i].name,
-                    Path = found[i].path,
-                    Type = found[i].type,
-                    Freq = 91.8f + i * 2.8f,
-                    SavedTime = savedTimes.TryGetValue(found[i].path, out float st) ? st : 0f
-                });
-            }
-
-            if (wasBuiltIn) channelIndex = 0;
-            else if (!string.IsNullOrEmpty(activePath))
-                channelIndex = channels.FindIndex(c => string.Equals(c.Path, activePath, StringComparison.OrdinalIgnoreCase));
-            else if (channelIndex >= channels.Count)
-                channelIndex = -1;
-
-            Debug.Log($"OKEY radio channels={channels.Count} ({string.Join(", ", channels.Select(c => c.Name))})");
+            return found;
         }
 
         static string FormatChannelName(string raw)
@@ -529,7 +537,7 @@ namespace Okey.Game
             // Viewer looking at +Z sees +X on left and -X on right, so +0.075 -> -0.075 slides left-to-right!
             if (needle) needle.localPosition = new Vector3(.115f + Mathf.Lerp(.075f, -.075f, dial), .212f, .133f);
             if (dialText)
-                dialText.text = channelIndex < 0 ? "KAPALI" : $"{CurrentName}\n{CurrentFreq}";
+                dialText.text = channelIndex < 0 ? Lang.T("KAPALI") : $"{CurrentName}\n{CurrentFreq}";
         }
 
         // Kumar masalarında koltuklar farklı yerlerde durur: radyo sehpası koltuk 0'ın yanındaki boş yere taşınır.

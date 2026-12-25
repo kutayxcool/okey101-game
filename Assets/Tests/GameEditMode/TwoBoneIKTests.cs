@@ -72,7 +72,7 @@ namespace Okey.Tests
         {
             foreach (float s in new[] { 1f, -1f })
             {
-                // Exact tailoring.py palm(t, u, v) formula in Unity coordinates for both Left (s=+1) and Right (s=-1).
+                // Exact Tools/Blender/eski/tailoring.py palm(t, u, v) formula in Unity coordinates for both Left (s=+1) and Right (s=-1).
                 Vector3 Palm(float t, float u, float v)
                 {
                     float a = .77f * u + .64f * v;

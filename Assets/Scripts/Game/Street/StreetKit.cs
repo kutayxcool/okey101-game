@@ -17,19 +17,27 @@ namespace Okey.Game
 
         // ---------- Dokular ----------
 
+        /// <summary>Çizilen dokuların toplam süresi (ms): açılış günlüğü için.</summary>
+        internal static float TexSpent { get; private set; }
+
         internal static Texture2D Tex(int n, System.Func<int, int, Color> f)
         {
+            float began = Time.realtimeSinceStartup;
             var tex = new Texture2D(n, n, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat };
             var px = new Color[n * n];
-            for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
+            // Her satır ayrı çekirdekte çizilir: f yalnız x ve y'ye bakmalı, Unity nesnesine ya da ortak bir sayaca dokunmamalı.
+            System.Threading.Tasks.Parallel.For(0, n, y =>
             {
-                var c = f(x, y);
-                c.a = 1;
-                px[y * n + x] = c;
-            }
+                for (int x = 0; x < n; x++)
+                {
+                    var c = f(x, y);
+                    c.a = 1;
+                    px[y * n + x] = c;
+                }
+            });
             tex.SetPixels(px);
             tex.Apply(true, true);
+            TexSpent += (Time.realtimeSinceStartup - began) * 1000;
             return tex;
         }
 
@@ -44,11 +52,15 @@ namespace Okey.Game
 
         static float Hash(int x, int y) => Mathf.Repeat(Mathf.Sin(x * 127.1f + y * 311.7f) * 43758.5453f, 1);
 
+        /// <summary>Açık havadaki zeminler: yağmurda ıslanıp parlayan malzemeler.</summary>
+        internal static readonly System.Collections.Generic.List<Material> Grounds = new();
+        internal static Material Open(Material m) { Grounds.RemoveAll(g => !g); Grounds.Add(m); return m; }
+
         internal static void Materials()
         {
             if (Asphalt) return;
             // Asfalt: çatlaklı, yamalı, yer yer aşınmış.
-            Asphalt = Lit(Tex(256, (x, y) =>
+            Asphalt = Open(Lit(Tex(256, (x, y) =>
             {
                 float u = x / 256f, v = y / 256f;
                 float g = .2f + .05f * Mathf.PerlinNoise(9 * u, 9 * v) + .06f * Hash(x, y);
@@ -56,9 +68,9 @@ namespace Okey.Game
                 float crack = Mathf.Abs(Mathf.PerlinNoise(4 * u + 11, 4 * v + 7) - .5f);
                 if (crack < .008f) g *= .45f;
                 return new Color(g, g, g * 1.04f);
-            }), .2f);
+            }), .2f));
             // Kaldırım: kilit parke taşı.
-            Pavers = Lit(Tex(256, (x, y) =>
+            Pavers = Open(Lit(Tex(256, (x, y) =>
             {
                 int row = y / 32, col = (x + (row % 2) * 32) / 64;
                 bool joint = y % 32 < 2 || (x + (row % 2) * 32) % 64 < 2;
@@ -67,7 +79,7 @@ namespace Okey.Game
                 c *= .82f + .18f * Mathf.PerlinNoise(x * .05f, y * .05f);
                 if (Mathf.PerlinNoise(x * .02f + 4, y * .02f) > .72f) c *= .78f;
                 return joint ? c * .45f : c;
-            }));
+            })));
             Dirt = Lit(Tex(256, (x, y) =>
             {
                 float u = x / 256f, v = y / 256f;
@@ -322,6 +334,8 @@ namespace Okey.Game
             return b;
         }
 
+        internal static Color Rgb(int rgb) => new((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f);
+
         internal static int Darker(int rgb, float k)
         {
             int Ch(int s) => Mathf.Clamp(Mathf.RoundToInt(((rgb >> s) & 255) * k), 0, 255);
@@ -357,8 +371,12 @@ namespace Okey.Game
                 Box(b, c + new Vector3(i * .24f, 0, .14f), new(.025f, 1.35f, .025f), Iron);
         }
 
-        static void Entrance(Transform b, Vector3 c, int color, System.Random r, bool narrow = false)
+        /// <summary>Kurulan apartman kapıları, dünyada: paket servis adreslerini, taksi yolcularını buradan seçer (CityJobs).</summary>
+        internal static readonly List<(Vector3 at, Vector3 face)> Doors = new();
+
+        internal static void Entrance(Transform b, Vector3 c, int color, System.Random r, bool narrow = false)
         {
+            Doors.Add((b.TransformPoint(c), b.forward));
             float w = narrow ? .9f : 1.2f;
             Box(b, c + new Vector3(0, 1.15f, .02f), new(w + .2f, 2.4f, .06f), Darker(color, .6f));
             Box(b, c + new Vector3(0, 1.1f, .05f), new(w, 2.2f, .05f), narrow ? 0x4a4a48 : 0x5b3a24);
@@ -405,6 +423,20 @@ namespace Okey.Game
             var bulb = Box(g, new(1.45f, 5.86f, 0), new(.45f, .05f, .2f), 0xffd59a, true);
             var light = Lamp(lights, lights.InverseTransformPoint(g.TransformPoint(new Vector3(1.45f, 5.6f, 0))), 2.6f, new Color(1, .72f, .42f), 15);
             if (flicker) light.gameObject.AddComponent<HouseFlicker>().Tube = bulb;
+            else
+            {
+                // Yola düşen ışık havuzu: koni yola eğiktir, arkasındaki dükkânın içine taşmaz.
+                var pool = Root(lights, "Işık", light.transform.localPosition);
+                pool.rotation = Quaternion.LookRotation(g.TransformDirection(new Vector3(.31f, -.95f, 0)), g.forward);
+                var cone = pool.gameObject.AddLight();
+                cone.type = LightType.Spot;
+                cone.spotAngle = 86;
+                cone.innerSpotAngle = 34;
+                cone.range = 15;
+                cone.color = new Color(1, .74f, .45f);
+                cone.intensity = 28;
+                cone.shadows = LightShadows.None;
+            }
             return light;
         }
 

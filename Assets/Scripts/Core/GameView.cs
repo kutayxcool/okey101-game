@@ -11,7 +11,7 @@ namespace Okey.Core
         Deal, Draw, TakeDiscard, Pick, Drop, MoveRack, Open, AddToMeld, Swap,
         Discard, Penalty, Warning, HandEnd, Confirm, Finalized, Error, TakeFromMeld,
         MoveMeld, Emote, Reach, FlickCigarette, Exhale, SmokeRing, TeaServed,
-        CardDeal, CardPlayed, CardCaptured, CardPisti, Chat, CasinoCue, ParlorCue, DamaCue
+        CardDeal, CardPlayed, CardCaptured, CardPisti, Chat, CasinoCue, ParlorCue, DamaCue, Treat, TreatServed
     }
 
     public readonly struct Result

@@ -1,0 +1,74 @@
+{
+ "materials": [
+  {
+   "name": "Abi_Skin",
+   "atlas": "Bas",
+   "color": "ffffff",
+   "smooth": 0.34,
+   "metal": 0
+  },
+  {
+   "name": "Abi_Eye",
+   "atlas": "Bas",
+   "color": "ffffff",
+   "smooth": 0.86,
+   "metal": 0
+  },
+  {
+   "name": "Abi_Hair",
+   "atlas": "Bas",
+   "color": "ffffff",
+   "smooth": 0.36,
+   "metal": 0
+  },
+  {
+   "name": "Abi_Jacket",
+   "atlas": "Govde",
+   "color": "3a2a22",
+   "smooth": 0.52,
+   "metal": 0
+  },
+  {
+   "name": "Abi_Metal",
+   "atlas": "Govde",
+   "color": "c9ccd1",
+   "smooth": 0.74,
+   "metal": 0.9
+  },
+  {
+   "name": "Abi_Shirt",
+   "atlas": "Govde",
+   "color": "8b8579",
+   "smooth": 0.14,
+   "metal": 0
+  },
+  {
+   "name": "Abi_Hand",
+   "atlas": "Govde",
+   "color": "ffffff",
+   "smooth": 0.34,
+   "metal": 0
+  },
+  {
+   "name": "Abi_Pants",
+   "atlas": "Govde",
+   "color": "3c465a",
+   "smooth": 0.1,
+   "metal": 0
+  },
+  {
+   "name": "Abi_Shoes",
+   "atlas": "Govde",
+   "color": "2f211b",
+   "smooth": 0.55,
+   "metal": 0
+  },
+  {
+   "name": "Abi_Sole",
+   "atlas": "Govde",
+   "color": "2a1a12",
+   "smooth": 0.3,
+   "metal": 0
+  }
+ ]
+}

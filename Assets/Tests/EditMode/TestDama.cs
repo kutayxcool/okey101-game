@@ -224,5 +224,24 @@ namespace Okey.Tests
             }
             Assert.Greater(full.MoveCount, 0);
         }
+
+        [Test]
+        public void StrongerDamaBotWinsButEasyOneIsBeatable()
+        {
+            // Aynı güçler karşılıklı oynar; usta yeni başlayana karşı maçların çoğunu alır.
+            int points = 0;
+            const int games = 8;
+            for (int i = 0; i < games; i++)
+            {
+                var g = new DamaGame();
+                var r = new Random(40 + i);
+                int strong = i % 2, ply = 0;
+                while (g.Stage == DamaStage.Playing && ply++ < 200)
+                    foreach (var st in DamaBot.ChooseMove(g, g.Turn == strong ? 4 : 0, r).Steps)
+                        Assert.True(g.ApplyStep(g.Turn, st.From, st.To));
+                points += g.Winner == strong ? 2 : g.Winner < 0 ? 1 : 0;
+            }
+            Assert.Greater(points, games * 3 / 2);
+        }
     }
 }

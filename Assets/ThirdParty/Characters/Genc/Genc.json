@@ -1,0 +1,81 @@
+{
+ "materials": [
+  {
+   "name": "Genc_Skin",
+   "atlas": "Bas",
+   "color": "ffffff",
+   "smooth": 0.34,
+   "metal": 0
+  },
+  {
+   "name": "Genc_Eye",
+   "atlas": "Bas",
+   "color": "ffffff",
+   "smooth": 0.86,
+   "metal": 0
+  },
+  {
+   "name": "Genc_Hair",
+   "atlas": "Bas",
+   "color": "ffffff",
+   "smooth": 0.36,
+   "metal": 0
+  },
+  {
+   "name": "Genc_Jacket",
+   "atlas": "Govde",
+   "color": "1f7a5c",
+   "smooth": 0.26,
+   "metal": 0
+  },
+  {
+   "name": "Genc_Trim",
+   "atlas": "Govde",
+   "color": "f4f1e8",
+   "smooth": 0.2,
+   "metal": 0
+  },
+  {
+   "name": "Genc_Metal",
+   "atlas": "Govde",
+   "color": "e3ae45",
+   "smooth": 0.72,
+   "metal": 0.85
+  },
+  {
+   "name": "Genc_Shirt",
+   "atlas": "Govde",
+   "color": "f4f1e8",
+   "smooth": 0.2,
+   "metal": 0
+  },
+  {
+   "name": "Genc_Hand",
+   "atlas": "Govde",
+   "color": "ffffff",
+   "smooth": 0.34,
+   "metal": 0
+  },
+  {
+   "name": "Genc_Pants",
+   "atlas": "Govde",
+   "color": "2b3a52",
+   "smooth": 0.16,
+   "metal": 0
+  },
+  {
+   "name": "Genc_Shoes",
+   "atlas": "Govde",
+   "color": "f4f2ec",
+   "smooth": 0.4,
+   "metal": 0
+  },
+  {
+   "name": "Genc_Sole",
+   "atlas": "Govde",
+   "color": "dfe3e6",
+   "smooth": 0.35,
+   "metal": 0
+  }
+ ]
+}

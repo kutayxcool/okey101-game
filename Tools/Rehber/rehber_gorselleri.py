@@ -1,7 +1,7 @@
 """Oyun rehberi (kitapçık) görsellerini üretir.
 
 Kullanım:
-    python rehber_gorselleri.py <masa_görüntüleri_kökü> <çıktı_klasörü>
+    python rehber_gorselleri.py <masa_görüntüleri_kökü> <çıktı_klasörü> [oyun numaraları]
 
 <masa_görüntüleri_kökü> içinde shots_v2_g{oyun}/ klasörleri beklenir
 (okey101.exe -okeyGame N -okeyShots <klasör> ile alınır). Çıktı:
@@ -90,8 +90,13 @@ def card(im, x, y, rank, suit, w=78, h=110, back=False, rot=0):
     box = (10, 10, w + 10, h + 10)
     if back:
         ld.rounded_rectangle(box, 9, fill=(140, 36, 36), outline=(250, 240, 220), width=4)
+        lines = Image.new("RGBA", layer.size, (0, 0, 0, 0))
         for i in range(0, w + h, 12):
-            ld.line((10 + i, 10, 10, 10 + i), fill=(170, 60, 56), width=2)
+            ImageDraw.Draw(lines).line((10 + i, 10, 10, 10 + i), fill=(170, 60, 56), width=2)
+        mask = Image.new("L", layer.size, 0)
+        ImageDraw.Draw(mask).rounded_rectangle((13, 13, w + 7, h + 7), 6, fill=255)
+        layer.paste(lines, (0, 0), Image.composite(lines.getchannel("A"), Image.new("L", layer.size, 0), mask))
+        ld = ImageDraw.Draw(layer)
         ld.rounded_rectangle(box, 9, outline=(250, 240, 220), width=4)
     else:
         ch, col = SUITS[suit]
@@ -622,6 +627,301 @@ def tavla_intro():
 
 # ---------- Sayfa listesi ----------
 
+# ---------- Dart ve bilardo ----------
+SPOR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Assets", "Resources", "Spor")
+
+
+def dart_board():
+    im = paper(); d = ImageDraw.Draw(im)
+    heading(d, "Halkalar ve puanlar")
+    board = Image.open(os.path.join(SPOR, "tahta.jpg")).convert("RGBA").resize((400, 400), Image.LANCZOS)
+    mask = Image.new("L", (400, 400), 0)
+    ImageDraw.Draw(mask).ellipse((3, 3, 397, 397), fill=255)
+    im.paste(board, (28, 104), mask)
+    cx, cy, k = 228, 304, 200 / 225.5
+    rows = [("Çift halka", "sayı × 2", BLU, (164, -20)), ("Üçlü halka", "sayı × 3", RED, (102, 6)),
+            ("Yeşil merkez", "25 puan", GREEN, (12, -6)), ("Kırmızı merkez", "50 puan, çift sayılır", RED, (0, 0))]
+    for i, (name, worth, color, (x, y)) in enumerate(rows):
+        ty = 124 + i * 92
+        text(d, (470, ty), name, 26, color, True)
+        text(d, (470, ty + 32), worth, 20, SOFT)
+        d.line((462, ty + 20, cx + x * k, cy + y * k), fill=(255, 255, 255), width=6)
+        d.line((462, ty + 20, cx + x * k, cy + y * k), fill=color, width=3)
+        d.ellipse((cx + x * k - 5, cy + y * k - 5, cx + x * k + 5, cy + y * k + 5), fill=color, outline=(255, 255, 255))
+    text(d, (470, 490), "En yüksek ok: T20 = 60", 20, INK, True)
+    return im
+
+
+def dart_finish():
+    im = paper(); d = ImageDraw.Draw(im)
+    heading(d, "Bitiriş örnekleri")
+    rows = [("170", ["T20", "T20", "BULL"]), ("100", ["T20", "D20"]), ("60", ["20", "D20"]), ("40", ["D20"]), ("32", ["D16"])]
+    text(d, (92, 104), "Kalan", 20, SOFT); text(d, (250, 104), "Atılacak oklar", 20, SOFT)
+    for i, (left, way) in enumerate(rows):
+        y = 138 + i * 66
+        text(d, (118, y + 25), left, 34, INK, True, "mm")
+        for j, w in enumerate(way):
+            color = RED if w[0] == "T" else GREEN if w[0] in "DB" else INK
+            shadow_box(im, (250 + j * 130, y, 366 + j * 130, y + 50), 12, (255, 251, 240), color, 4, (2, 3))
+            text(ImageDraw.Draw(im), (308 + j * 130, y + 25), w, 26, color, True, "mm")
+        d = ImageDraw.Draw(im)
+    text(d, (W // 2, 492), "Son ok hep yeşil: çift ya da kırmızı merkez", 22, GREEN, True, "mm")
+    return im
+
+
+def ball(im, n, x, y, size=66):
+    sheet = Image.open(os.path.join(SPOR, "simge.png")).convert("RGBA")
+    c = sheet.width // 8
+    b = sheet.crop((n % 8 * c, n // 8 * c, n % 8 * c + c, n // 8 * c + c)).resize((size, size), Image.LANCZOS)
+    im.paste(b, (int(x - size / 2), int(y - size / 2)), b)
+
+
+def pool_groups():
+    im = paper(); d = ImageDraw.Draw(im)
+    heading(d, "Takımlar")
+    for i, (name, first, color) in enumerate((("Düzler", 1, RED), ("Çizgililer", 9, BLU))):
+        y = 150 + i * 138
+        text(d, (60, y - 44), name, 26, color, True)
+        for j in range(7):
+            ball(im, first + j, 100 + j * 86, y + 30, 74)
+    ball(im, 8, 100, 446, 88)
+    text(d, (164, 420), "Siyah sekiz: yedi topun bitince", 24, INK, True)
+    text(d, (164, 452), "Onu sokan maçı kazanır, erken sokan kaybeder", 20, SOFT)
+    return im
+
+
+def pool_fouls():
+    im = paper(); d = ImageDraw.Draw(im)
+    heading(d, "Faul sayılanlar")
+    rows = [(0, "Beyaz deliğe girdi"), (12, "Önce rakibin topuna değdi"), (3, "Hiçbir topa değmedi"), (5, "Değdi ama hiçbir top banda gitmedi")]
+    for i, (n, s) in enumerate(rows):
+        y = 146 + i * 76
+        ball(im, n, 110, y, 60)
+        cross(d, 150, y + 18, 18)
+        text(d, (196, y), s, 25, INK, True, "lm")
+    shadow_box(im, (60, 442, W - 60, 506), 14, (222, 238, 224), GREEN, 4, (2, 3))
+    text(ImageDraw.Draw(im), (W // 2, 474), "Ceza: beyaz top rakibin eline geçer", 25, GREEN, True, "mm")
+    return im
+
+
+def pool_carom():
+    im = paper(); d = ImageDraw.Draw(im)
+    heading(d, "Örnek bir sayı")
+    x0, y0, x1, y1 = 70, 116, 650, 406
+    shadow_box(im, (x0 - 22, y0 - 22, x1 + 22, y1 + 22), 16, (92, 52, 28))
+    d = ImageDraw.Draw(im)
+    d.rectangle((x0, y0, x1, y1), fill=(34, 104, 60), outline=(22, 74, 42), width=6)
+    way = [(170, 352), (424, 250), (548, 122), (644, 214), (470, 400), (300, 190)]
+    for a, b in zip(way, way[1:]):
+        d.line((*a, *b), fill=(250, 246, 230), width=4)
+    for i, (x, y) in enumerate(way[2:5]):
+        d.ellipse((x - 17, y - 17, x + 17, y + 17), fill=RED, outline=(255, 255, 255), width=2)
+        text(d, (x, y), str(i + 1), 20, (255, 255, 255), True, "mm")
+    ball(im, 16, *way[0], 40); ball(im, 18, 440, 228, 40); ball(im, 17, 286, 176, 40)
+    text(d, (W // 2, 462), "Beyaz önce kırmızıya değer, üç bant görür, sarıya ulaşır", 23, INK, True, "mm")
+    text(d, (W // 2, 498), "Üç bant ikinci toptan önce tamamlanmalı", 20, SOFT, False, "mm")
+    return im
+
+
+# ---------- Eğlence masaları ----------
+
+SEAT = [(198, 43, 43), (31, 95, 174), (43, 138, 69), (224, 164, 23)]
+
+
+def speech(im, x, y, s, fill=(250, 242, 222), ink=INK, size=24, tail=1):
+    """Konuşma balonu; tail kuyruğun yönü (sola -1, sağa 1)."""
+    d = ImageDraw.Draw(im)
+    w = font(size, True).getlength(s) + 40
+    shadow_box(im, (x - w / 2, y - 27, x + w / 2, y + 27), 18, fill, outline=(150, 118, 78))
+    d.polygon([(x + tail * 18, y + 25), (x + tail * 46, y + 25), (x + tail * 52, y + 48)], fill=fill)
+    text(d, (x, y - 1), s, size, ink, True, "mm")
+
+
+def tombala_prizes():
+    im = paper(); d = ImageDraw.Draw(im)
+    heading(d, "Çinkolar ve tombala")
+    rows = [[0, 12, 0, 34, 41, 0, 68, 0, 85], [7, 0, 25, 0, 0, 53, 60, 74, 0], [0, 19, 28, 0, 46, 0, 0, 77, 90]]
+    x0, y0, cw, ch = 72, 96, 64, 58
+    shadow_box(im, (x0 - 8, y0 - 8, x0 + cw * 9 + 8, y0 + ch * 3 + 8), 10, (190, 44, 40))
+    for r, row in enumerate(rows):
+        for c, n in enumerate(row):
+            box = (x0 + c * cw + 2, y0 + r * ch + 2, x0 + (c + 1) * cw - 2, y0 + (r + 1) * ch - 2)
+            d.rectangle(box, fill=(250, 240, 214) if n else (206, 70, 60))
+            if not n:
+                continue
+            cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+            text(d, (cx, cy - 1), str(n), 28, INK, True, "mm")
+            if r == 0 or n in (7, 25, 53):
+                d.ellipse((cx - 25, cy - 25, cx + 25, cy + 25), outline=(226, 60, 40), width=6)
+    d.rectangle((x0 - 2, y0 - 1, x0 + cw * 9 + 2, y0 + ch + 1), outline=(236, 180, 40), width=5)
+    for i, (name, share, sub, col) in enumerate([("1. çinko", "%15", "bir satır", (176, 128, 40)), ("2. çinko", "%25", "iki satır", (60, 110, 150)), ("Tombala", "%60", "bütün kart", GREEN)]):
+        y = 316 + i * 66
+        w = 100 + int(share[1:]) * 5
+        shadow_box(im, (190, y, 190 + w, y + 46), 12, col)
+        text(d, (174, y + 22), name, 24, INK, True, "rm")
+        text(d, (206, y + 22), share, 26, (255, 250, 238), True, "lm")
+        text(d, (204 + w, y + 22), sub, 20, SOFT, anchor="lm")
+    return im
+
+
+def pawn(im, x, y, col, s=1.0):
+    d = ImageDraw.Draw(im)
+    dark = tuple(int(c * .7) for c in col)
+    d.ellipse((x - 21 * s, y - 7 * s, x + 21 * s, y + 9 * s), fill=dark)
+    d.polygon([(x - 18 * s, y), (x + 18 * s, y), (x + 7 * s, y - 40 * s), (x - 7 * s, y - 40 * s)], fill=col)
+    d.ellipse((x - 11 * s, y - 45 * s, x + 11 * s, y - 36 * s), fill=dark)
+    d.ellipse((x - 13 * s, y - 67 * s, x + 13 * s, y - 41 * s), fill=col)
+    d.ellipse((x - 7 * s, y - 62 * s, x - 1 * s, y - 55 * s), fill=(255, 240, 230))
+
+
+def spots(d, y, xs, r=27, fills=None):
+    d.line((xs[0], y, xs[-1], y), fill=(120, 90, 58), width=4)
+    for i, x in enumerate(xs):
+        f = (fills or {}).get(i, (250, 242, 222))
+        d.ellipse((x - r, y - r * .72, x + r, y + r * .72), fill=f, outline=(90, 62, 38), width=3)
+
+
+def kizma_kick():
+    im = paper(); d = ImageDraw.Draw(im)
+    heading(d, "Kırmak ve eve girmek")
+    xs = [110, 200, 290, 380, 470, 560]
+    die(im, 60, 92, 3, 50, 8)
+    spots(d, 210, xs)
+    pawn(im, xs[1], 208, SEAT[0]); pawn(im, xs[4], 208, SEAT[1])
+    d.arc((xs[1] + 6, 100, xs[4] - 6, 250), 190, 350, fill=GREEN, width=6)
+    arrow(d, (xs[4] - 22, 146), (xs[4] - 12, 164), GREEN, 6)
+    d.arc((xs[4], 96, 690, 240), 200, 330, fill=RED, width=5)
+    text(d, (650, 232), "başa", 22, RED, True, "mm"); text(d, (650, 258), "döner", 22, RED, True, "mm")
+    text(d, (W / 2, 278), "Rakibin üstüne gelen kırar", 24, INK, True, "mm")
+    d.line((80, 308, 640, 308), fill=(190, 160, 120), width=2)
+    xs = [120, 210, 300, 390, 480, 570]
+    spots(d, 410, xs, fills={i: (214, 96, 88) for i in range(2, 6)})
+    for i in range(2, 6):
+        text(d, (xs[i], 410), str(i - 1), 22, (255, 244, 230), True, "mm")
+    pawn(im, xs[1], 408, SEAT[0]); pawn(im, xs[4], 408, SEAT[0])
+    d.arc((xs[1] + 6, 316, xs[3] - 4, 446), 195, 345, fill=GREEN, width=6)
+    arrow(d, (xs[3] - 20, 354), (xs[3] - 8, 372), GREEN, 6)
+    cross(d, xs[5], 372, 13)
+    text(d, (W / 2, 474), "Evde piyon atlanmaz, tam sayı gerekir", 24, INK, True, "mm")
+    text(d, (W / 2, 508), "Evdeki piyonu kimse kıramaz", 20, SOFT, anchor="mm")
+    return im
+
+
+def blof_lay():
+    im = paper(); d = ImageDraw.Draw(im)
+    heading(d, "Kapalı at, sayıyı söyle")
+    for i, (r, s) in enumerate([("3", "S"), ("7", "H"), ("7", "C"), ("9", "D"), ("J", "S"), ("K", "H")]):
+        card(im, 92 + i * 92, 388 - (40 if i in (1, 3) else 0), r, s, 84, 118)
+    for i in range(2):
+        card(im, 300 + i * 34, 196, "", "S", 78, 110, back=True, rot=6 - i * 9)
+    arrow(d, (230, 340), (318, 300), GREEN, 5); arrow(d, (408, 340), (372, 300), GREEN, 5)
+    speech(im, 330, 118, "“İki tane yedi”")
+    text(d, (560, 226), "Biri 7, biri 9:", 22, SOFT, anchor="mm")
+    text(d, (560, 256), "bu bir blöf", 26, RED, True, "mm")
+    return im
+
+
+def blof_call():
+    im = paper(); d = ImageDraw.Draw(im)
+    heading(d, "“Blöf!” deyince")
+    for k, (cards, title, sub, col) in enumerate([([("7", "H"), ("9", "D")], "Yalan", "yığını atan alır", RED), ([("7", "H"), ("7", "S")], "Doğru", "yığını sen alırsın", GREEN)]):
+        x = 190 + k * 340
+        shadow_box(im, (x - 150, 170, x + 150, 480), 16, (250, 242, 222), outline=(190, 160, 120))
+        for i, (r, s) in enumerate(cards):
+            card(im, x - 92 + i * 96, 196, r, s, 88, 124)
+        badge(im, x, 372, title, col, 26)
+        text(d, (x, 420), sub, 23, INK, True, "mm")
+        text(d, (x, 450), "haklı çıkan yeni turu açar", 17, SOFT, anchor="mm")
+    speech(im, W / 2, 112, "“İki tane yedi” … “Blöf!”", size=22, tail=-1)
+    return im
+
+
+def bilek_gauge():
+    im = paper(); d = ImageDraw.Draw(im)
+    heading(d, "İbreyi ortada yakala")
+    def bar(y, zone, at, label, note):
+        x0, x1, c = 90, 630, 360
+        shadow_box(im, (x0, y, x1, y + 50), 10, (34, 38, 36))
+        half = (x1 - x0) / 2 * zone
+        d.rectangle((c - half, y + 5, c + half, y + 45), fill=(38, 142, 84))
+        d.rectangle((c - half * .35, y + 5, c + half * .35, y + 45), fill=(226, 184, 40))
+        px = c + (x1 - x0) / 2 * at
+        d.rectangle((px - 4, y - 9, px + 4, y + 59), fill=(255, 252, 244), outline=(80, 60, 40))
+        text(d, (x0, y - 22), label, 22, INK, True, "lm"); text(d, (x1, y - 22), note, 20, SOFT, anchor="rm")
+    bar(122, .30, .03, "Başlangıç", "geniş dilim, yavaş ibre")
+    bar(232, .20, .15, "Üst üste isabet", "dilim daralır, ibre hızlanır")
+    bar(342, .30, .62, "Kaçırınca", "dilim genişler, güç düşer")
+    x = 176
+    for k, col in (("Sarı", (190, 146, 20)), ("Yeşil", GREEN), ("Dışarısı", RED)):
+        badge(im, x, 440, k, col, 21); x += 184
+    text(d, (176, 478), "en güçlü itiş", 19, INK, anchor="mm"); text(d, (360, 478), "iyi itiş", 19, INK, anchor="mm"); text(d, (544, 478), "itmez, yorar", 19, INK, anchor="mm")
+    key(im, 250, 494, "Space", h=40); text(d, (356, 513), "ya da sol tık", 20, INK, anchor="lm")
+    return im
+
+
+def sea_grid(im, x0, y0, n, cell, base=(24, 84, 116)):
+    d = ImageDraw.Draw(im)
+    shadow_box(im, (x0 - 8, y0 - 8, x0 + n * cell + 8, y0 + n * cell + 8), 8, (84, 50, 28))
+    d.rectangle((x0, y0, x0 + n * cell, y0 + n * cell), fill=base)
+    for i in range(n + 1):
+        d.line((x0 + i * cell, y0, x0 + i * cell, y0 + n * cell), fill=(150, 190, 200), width=1)
+        d.line((x0, y0 + i * cell, x0 + n * cell, y0 + i * cell), fill=(150, 190, 200), width=1)
+
+
+def ship(im, x0, y0, cell, c, r, n, down=False, fill=(150, 162, 170)):
+    d = ImageDraw.Draw(im)
+    w, h = (cell * .56, cell * n - 10) if down else (cell * n - 10, cell * .56)
+    x = x0 + c * cell + ((cell - w) / 2 if down else 5); y = y0 + r * cell + (5 if down else (cell - h) / 2)
+    d.rounded_rectangle((x, y, x + w, y + h), min(w, h) / 2, fill=fill, outline=(50, 58, 62), width=3)
+    for i in range(1, n):
+        px, py = (x + w / 2, y + h * i / n) if down else (x + w * i / n, y + h / 2)
+        d.ellipse((px - 5, py - 5, px + 5, py + 5), fill=(66, 76, 82))
+
+
+def sea_place():
+    im = paper(); d = ImageDraw.Draw(im)
+    heading(d, "Gemilerini diz")
+    for k in range(2):
+        x0, y0, cell = 60 + k * 330, 110, 45
+        sea_grid(im, x0, y0, 6, cell)
+        ship(im, x0, y0, cell, 0, 1, 4)
+        if k == 0:
+            ship(im, x0, y0, cell, 2, 3, 3); ship(im, x0, y0, cell, 0, 3, 2, True)
+        else:
+            ship(im, x0, y0, cell, 2, 2, 3, fill=(196, 92, 80)); ship(im, x0, y0, cell, 4, 3, 2, True, fill=(196, 92, 80))
+        badge(im, x0 + 135, 412, "Olur" if k == 0 else "Olmaz", GREEN if k == 0 else RED, 24)
+        text(d, (x0 + 135, 452), "arada boş kare var" if k == 0 else "gemiler birbirine değiyor", 20, INK, anchor="mm")
+    key(im, 196, 480, "R", h=42); text(d, (254, 500), "ya da sağ tık: gemiyi çevirir", 20, INK, anchor="lm")
+    return im
+
+
+def sea_shoot():
+    im = paper(); d = ImageDraw.Draw(im)
+    heading(d, "Çiviler ne söyler?")
+    x0, y0, cell = 60, 104, 50
+    sea_grid(im, x0, y0, 8, cell, (14, 46, 34))
+    ship(im, x0, y0, cell, 1, 1, 3, fill=(158, 42, 34))
+    around = [(c, r) for r in (0, 1, 2) for c in range(0, 5) if not (r == 1 and 1 <= c <= 3)]
+    def peg(c, r, hit):
+        x, y = x0 + (c + .5) * cell, y0 + (r + .5) * cell
+        d.ellipse((x - 11, y - 9, x + 11, y + 13), fill=(8, 26, 20))
+        d.ellipse((x - 11, y - 12, x + 11, y + 10), fill=(226, 52, 34) if hit else (242, 240, 232))
+        d.ellipse((x - 6, y - 8, x - 1, y - 3), fill=(255, 210, 200) if hit else (255, 255, 255))
+    for c, r in around:
+        peg(c, r, False)
+    for c in (1, 2, 3):
+        peg(c, 1, True)
+    for c, r in ((6, 3), (1, 4), (3, 6), (6, 6)):
+        peg(c, r, False)
+    peg(5, 5, True)
+    for c, r in ((4, 5), (6, 5), (5, 4), (5, 6)):
+        x, y = x0 + c * cell, y0 + r * cell
+        d.rectangle((x + 4, y + 4, x + cell - 4, y + cell - 4), outline=(240, 196, 60), width=4)
+    for y, t, s in ((132, "Kırmızı", "isabet, bir daha at"), (212, "Beyaz", "karavana, sıra geçer"), (292, "Kızıl gemi", "battı, çevresi boş"), (372, "Sarı kareler", "şimdi buraları dene")):
+        text(d, (490, y), t, 25, INK, True, "lm"); text(d, (490, y + 28), s, 20, SOFT, anchor="lm")
+    return im
+
+
 def pages(shots):
     def ph(g, name):
         for n in (name, "oturan.png", "genel_guney.png"):
@@ -663,13 +963,23 @@ def pages(shots):
         10: [ph(10, "oturan.png"), barbut_combos, lambda: dice_keys],
         11: [ph(11, "masa_ust_0.png"), lambda: tavla_board("Pulları oynamak", "move"), lambda: tavla_board("Kırık pul", "bar"),
              lambda: tavla_board("Mars", "mars"), ph(11, "yan_0.png")],
+        14: [ph(14, "hat.png"), dart_board, ph(14, "dart_y1.png"), dart_finish],
+        15: [ph(15, "masa.png"), pool_groups, ph(15, "nisan_sade.png"), pool_fouls, pool_carom],
+        16: [ph(16, "yan.png"), ph(16, "kart.png"), tombala_prizes],
+        17: [ph(17, "yan.png"), ph(17, "masa_ust2.png"), kizma_kick],
+        18: [ph(18, "yan.png"), blof_lay, blof_call],
+        19: [ph(19, "yandan_3.png"), bilek_gauge],
+        20: [ph(20, "yan2.png"), sea_place, sea_shoot],
     }
 
 
 def main():
     shots, out = sys.argv[1], sys.argv[2]
     os.makedirs(out, exist_ok=True)
+    only = [int(a) for a in sys.argv[3:]]        # istenirse yalnız verilen oyunlar
     for g, makers in pages(shots).items():
+        if only and g not in only:
+            continue
         for i, make in enumerate(makers):
             im = make()
             if callable(im):

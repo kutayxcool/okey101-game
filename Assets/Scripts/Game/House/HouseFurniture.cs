@@ -1,3 +1,4 @@
+using Okey.Core.Career;
 using UnityEngine;
 using static Okey.Game.Shapes;
 using static Okey.Game.HouseRoom;
@@ -35,7 +36,7 @@ namespace Okey.Game
             return seat;
         }
 
-        static HouseSpot SpotAt(Transform target,Vector3 eye,Vector3 toward,string text="Otur")
+        internal static HouseSpot SpotAt(Transform target,Vector3 eye,Vector3 toward,string text="Otur")
         {
             return new HouseSpot { Target=target, EyePos=eye, EyeEuler=Quaternion.LookRotation(toward-eye).eulerAngles, Prompt=text };
         }
@@ -56,7 +57,8 @@ namespace Okey.Game
             Line(tv,new(0,1.2f,0),new(.18f,1.44f,0),.012f,Trim);
             Line(tv,new(.18f,1.44f,0),new(.37f,1.48f,0),.011f,Trim);
 
-            var sofa=Group(p,"Kanepe",new(-1.6f,0,-2.2f),-90);
+            foreach (Transform part in tv) if (part!=d.TvScreen) d.Worn(CareerGoods.Tv,part);
+            var sofa=d.Worn(CareerGoods.Sofa,Group(p,"Kanepe",new(-1.6f,0,-2.2f),-90));
             Solid(sofa,new(0,.19f,0),new(2.1f,.32f,.88f),Wood,Upholstery);
             Solid(sofa,new(0,.58f,-.37f),new(2.1f,.82f,.2f),Wood,Upholstery).localEulerAngles=new(-7,0,0);
             for (int i=-1;i<=1;i++)
@@ -71,13 +73,13 @@ namespace Okey.Game
                 Ball(sofa,new(.48f+.037f*i,.42f+i%2*.022f,.46f),new(.066f,.065f,.08f),Bone);
             Box(sofa,new(-.61f,.528f,.06f),new(.48f,.058f,.8f),0x824738);
             Box(sofa,new(-.61f,.34f,.472f),new(.48f,.39f,.053f),0x824738);
-            var arm=Group(p,"Berjer",new(-3.93f,0,-3.74f),-42);
+            var arm=d.Worn(CareerGoods.Sofa,Group(p,"Berjer",new(-3.93f,0,-3.74f),-42));
             var pad=Solid(arm,new(0,.29f,0),new(.8f,.41f,.81f),0x724538);
             Solid(arm,new(0,.68f,-.35f),new(.84f,.81f,.19f),0x814f3d);
             Solid(arm,new(-.37f,.54f,0),new(.13f,.32f,.79f),Wood);
             Box(arm,new(.38f,.4f,0),new(.11f,.21f,.73f),Wood).localEulerAngles=new(38,0,0);
             d.Seats.Add(SpotAt(pad,arm.TransformPoint(0,1.05f,0),d.TvScreen.position));
-            var carpet=Group(p,"Halı",new(-3.23f,.008f,-2.15f),6);
+            var carpet=d.Worn(CareerGoods.Rug,Group(p,"Halı",new(-3.23f,.008f,-2.15f),6));
             Block(carpet,Vector3.zero,new(1.93f,.015f,2.46f),Rug,Wood);
             for (int i=-24;i<=24;i++)
             for (int side=-1;side<=1;side+=2)
@@ -89,8 +91,11 @@ namespace Okey.Game
             for (int i=0;i<5;i++)
                 Line(carpet,new(.41f,.009f,1.23f),new(.36f+i*.014f,.009f,1.04f+i*.024f),.006f,Wood);
             var coffee=Table(p,new(-2.5f,0,-2.2f),1,.45f,.55f,90); // kanepeye yakın: oturunca sigara, çakmak, küllük kalkmadan alınır
+            foreach (Transform part in coffee) d.Worn(CareerGoods.Sofa,part);
             HouseClutter.Coffee(coffee,d);
-            Solid(p,new(1,1,-2.42f),new(.055f,2,.86f),Trim).localEulerAngles=new(0,0,-7);
+            var leaning=d.Worn(CareerGoods.Sofa,Solid(p,new(1,1,-2.42f),new(.055f,2,.86f),Trim));
+            leaning.localEulerAngles=new(0,0,-7);
+            leaning.name="Dayalı kapı";
         }
 
         // Cabinet fronts face local +Z. The left edge swings out at negative yaw.
@@ -135,8 +140,8 @@ namespace Okey.Game
         static void Kitchen(Transform p,HouseLayout d)
         {
             Fridge(p,d);
-            var east=Group(p,"Tezgâh",new(5.61f,0,-2.52f),-90);
-            var south=Root(p,"Evye",new(3.6f,0,-4.12f));
+            var east=d.Worn(CareerGoods.Kitchen,Group(p,"Tezgâh",new(5.61f,0,-2.52f),-90));
+            var south=d.Worn(CareerGoods.Kitchen,Root(p,"Evye",new(3.6f,0,-4.12f)));
             void Counter(Transform t,int count,float width)
             {
                 Solid(t,new(0,.42f,-.045f),new(width,.84f,.49f),Wood);
@@ -164,9 +169,7 @@ namespace Okey.Game
             Box(south,new(0,.907f,0),new(.77f,.015f,.45f),Iron);
             for (int i=0;i<8;i++)
                 Disc(south,new(i%2*.31f-.15f,.93f+i*.018f,0),.26f,.026f,i%3==0?Trim:Bone).localEulerAngles=new(0,0,i*2);
-            Line(south,new(0,.91f,-.24f),new(0,1.29f,-.24f),.035f,Iron);
-            Line(south,new(0,1.29f,-.24f),new(0,1.26f,0),.035f,Iron);
-            Ball(south,new(0,1.18f,0),new(.014f,.03f,.014f),0x8aa7b2);
+            HomeTap.Build(p,new(3.6f,.9f,-4.12f),d);
             Box(east,new(0,.921f,0),new(.72f,.04f,.58f),0x695e47);
             for (int i=-1;i<=1;i+=2)
             for (int j=-1;j<=1;j+=2)
@@ -174,10 +177,11 @@ namespace Okey.Game
             Disc(east,new(.17f,1.07f,.13f),.26f,.19f,Trim).localEulerAngles=new(0,0,6);
             Disc(east,new(.17f,1.17f,.13f),.24f,.02f,Iron);
             Box(east,new(.35f,1.09f,.13f),new(.24f,.034f,.04f),Iron);
-            Table(p,new(3.42f,0,-2.96f),1.09f,.76f,.66f);
+            d.Worn(CareerGoods.Kitchen,Table(p,new(3.42f,0,-2.96f),1.09f,.76f,.66f));
             var chair=Chair(p,new(2.59f,0,-2.96f),90);
+            d.Worn(CareerGoods.Kitchen,chair.parent);
             d.Seats.Add(SpotAt(chair,new(2.59f,1.05f,-2.96f),new(3.55f,.85f,-3.16f)));
-            Chair(p,new(4.28f,0,-2.99f),-79,true);
+            d.Worn(CareerGoods.Kitchen,Chair(p,new(4.28f,0,-2.99f),-79,true).parent);
         }
 
         static void Wardrobe(Transform p,HouseLayout d,Vector3 pos,float yaw,int count)
@@ -212,7 +216,7 @@ namespace Okey.Game
         {
             Wardrobe(p,d,new(-5.6f,0,2.61f),90,2);
             Wardrobe(p,d,new(5.59f,0,2.14f),-90,1);
-            var bed=Root(p,"Çift kişilik yatak",new(-3,0,3.4f));
+            var bed=d.Worn(CareerGoods.Bed,Root(p,"Çift kişilik yatak",new(-3,0,3.4f)));
             bed.localEulerAngles=new(0,0,2);
             Solid(bed,new(0,.24f,0),new(1.65f,.2f,2),Wood);
             Solid(bed,new(0,.56f,.96f),new(1.69f,.99f,.08f),Wood);
@@ -231,7 +235,7 @@ namespace Okey.Game
             Box(bed,new(-.902f,.327f,-.46f),new(.12f,.615f,.82f),0x735553).localEulerAngles=new(4,6,-8);
             Ball(bed,new(-1.08f,.092f,-.43f),new(.58f,.14f,.97f),0x785952).localEulerAngles=new(0,-13,0);
             d.Beds.Add(SpotAt(mattress,new(-3,1.28f,4),new(-3,3,3),"Yatağa uzan"));
-            var stand=Table(p,new(-1.79f,0,3.93f),.57f,.57f,.52f);
+            var stand=d.Worn(CareerGoods.Bed,Table(p,new(-1.79f,0,3.93f),.57f,.57f,.52f));
             Disc(stand,new(0,.74f,0),.043f,.34f,Iron);
             Disc(stand,new(0,.94f,0),.28f,.23f,0xf2ad60,true).localEulerAngles=new(0,0,17);
             Lamp(stand,new(0,1.08f,0),.69f,new Color(1,.58f,.26f),2.5f);
@@ -250,14 +254,14 @@ namespace Okey.Game
                 Box(drawer,new(0,0,.29f),new(.15f,.037f,.046f),Iron);
                 for (int s=-1;s<=1;s+=2)
                     Box(drawer,new(.49f*s,0,.058f),new(.024f,.18f,.37f),Wood);
-                if (i==3) continue;
+                if (i==3) { d.Worn(CareerGoods.Bed,drawer); continue; }
                 d.Drawers.Add(drawer);
                 d.DrawerOpenOffsets.Add(new(0,0,.34f));
             }
             Box(dresser,new(0,1.56f,-.2f),new(.91f,1,.038f),Trim);
             Box(dresser,new(0,1.56f,-.17f),new(.83f,.92f,.027f),0x829395);
             for (int i=0;i<5;i++)
-                Line(dresser,new(0,1.54f,-.15f),new(.39f*Mathf.Sin(i*4),1.56f+.43f*Mathf.Cos(i*4),-.15f),.009f,Iron);
+                d.Worn(CareerGoods.Glass,Line(dresser,new(0,1.54f,-.15f),new(.39f*Mathf.Sin(i*4),1.56f+.43f*Mathf.Cos(i*4),-.15f),.009f,Iron));
 
             var iron=Root(p,"Karyola",new(4.76f,0,3.82f));
             for (int i=-1;i<=1;i+=2)
@@ -273,9 +277,13 @@ namespace Okey.Game
             Line(iron,new(-.85f,.61f,0),new(.4f,.65f,0),.018f,Trim);
             d.Beds.Add(SpotAt(thin,new(5.45f,1.2f,3.8f),new(4.45f,2.93f,3.8f),"Yatağa uzan"));
             var desk=Table(p,new(2.59f,0,4),1.52f,.77f,.74f,180);
-            Solid(desk,new(0,1.04f,0),new(.63f,.52f,.47f),Trim);
-            Box(desk,new(0,1.06f,.24f),new(.51f,.39f,.02f),Iron);
-            Line(desk,new(-.21f,1.23f,.254f),new(.11f,.87f,.254f),.014f,0x858079);
+            // Bozuk televizyon, yenisi alınınca ya da masaya bilgisayar kurulunca kalkar.
+            var dead=Root(desk,"Bozuk televizyon");
+            foreach (int id in new[]{CareerGoods.Tv,CareerGoods.Computer})
+                d.Goods.Add((id,_=>dead.gameObject.SetActive(!CareerMode.State.Owns(CareerGoods.Tv)&&!CareerMode.State.Owns(CareerGoods.Computer))));
+            Solid(dead,new(0,1.04f,0),new(.63f,.52f,.47f),Trim);
+            Box(dead,new(0,1.06f,.24f),new(.51f,.39f,.02f),Iron);
+            Line(dead,new(-.21f,1.23f,.254f),new(.11f,.87f,.254f),.014f,0x858079);
             Line(desk,new(.55f,.77f,0),new(.66f,1.47f,0),.037f,Iron);
             Line(desk,new(.66f,1.47f,0),new(.46f,1.41f,.2f),.035f,Iron);
             Disc(desk,new(.46f,1.39f,.2f),.21f,.13f,0x355450);

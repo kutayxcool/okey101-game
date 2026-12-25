@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using static Okey.Game.Shapes;
 using static Okey.Game.HouseRoom;
@@ -34,8 +35,9 @@ namespace Okey.Game
             SideStreet(statik, r);
             Furniture(statik, lights, r);
             // Sokak lambaları cephenin arkasındaki merdivene vurmasın.
-            foreach (var lamp in lights.GetComponentsInChildren<Light>()) lamp.cullingMask &= ~(1 << Apartman.Inside);
+            foreach (var lamp in lights.GetComponentsInChildren<Light>()) lamp.Only(lamp.cullingMask & ~(1 << Apartman.Inside));
             KiraathaneTop = Kiraathane.Build(world, statik, lights, d);
+            SportHall.InStreet(world, statik, d);
 
             d.Shots.Add(("sokak_evin_onu", Offset + new Vector3(-7.3f, 1.75f, 3.2f), new(4, 186, 0)));
             d.Shots.Add(("sokak_genel", Offset + new Vector3(-11.5f, 15, 16), new(24, 184, 0)));
@@ -51,22 +53,28 @@ namespace Okey.Game
             Apartman.Layers(statik);
             SetLayer(statik.Find("Çiçek Kıraathanesi"), 0);
             foreach (Transform t in statik.Find("Çiçek Kıraathanesi"))
-                if (t.name == "Dış sıva") t.gameObject.layer = Outside;
+                if (t.name == "Dış sıva") t.gameObject.Layer(Outside);
             SetLayer(KiraathaneTop.Find("Kıraathane binası"), Outside);
             // Ay batıdan doğu sırasının cephelerine, gök ışığı doğudan batı sırasına ve kıraathaneye vurur.
             foreach (var (euler, power) in new[] { (new Vector3(40, 100, 0), .42f), (new Vector3(52, 284, 0), .26f) })
             {
-                var moon = Root(world, "Ay ışığı").gameObject.AddComponent<Light>();
+                var moon = Root(world, "Ay ışığı").gameObject.AddLight();
                 moon.type = LightType.Directional;
                 moon.transform.rotation = Quaternion.Euler(euler);
                 moon.color = new Color(.58f, .66f, .86f);
                 moon.intensity = power;
                 moon.shadows = LightShadows.None;
-                moon.cullingMask = 1 << Outside;
+                moon.Only(1 << Outside);
                 d.SkyLights.Add(moon);
             }
             if (SceneAudit.Enabled) SceneAudit.Run(root);
-            StaticBatchingUtility.Combine(statik.gameObject);
+            // Binalar, direkler ve döküntü birleştirilir: her karede binlerce küçük parça yerine birkaç yüz çizilir.
+            // Apartmanımızın ve kıraathanenin içi ayrı kalır (masalar oturunca saklanır), titreyen lambanın ampulü de.
+            var apart = new List<Transform> { statik.Find("Apartmanımız"), statik.Find("Çiçek Kıraathanesi") };
+            foreach (var t in apart) StaticBatchingUtility.Combine(t.gameObject);
+            foreach (var f in lights.GetComponentsInChildren<HouseFlicker>(true)) apart.Add(f.Tube);
+            PlaceKit.Weld(statik, 26, apart.ToArray());
+            StreetEnds.Build(world, lights);
             KiraathanePeople.Build(world.Find("Kıraathane canlı"), d); // hareketli, birleştirmenin dışında
         }
 
@@ -74,7 +82,7 @@ namespace Okey.Game
         internal static void SetLayer(Transform t, int layer)
         {
             if (!t) return;
-            t.gameObject.layer = layer;
+            t.gameObject.Layer(layer);
             foreach (Transform c in t) SetLayer(c, layer);
         }
 
@@ -136,6 +144,12 @@ namespace Okey.Game
 
         // ---------- Doğu sıra (evin olduğu taraf), cepheler x=-6.1 ----------
 
+        // Kariyerde satılık olan üç dükkânın binaları (VenueSpec.Shops sırasıyla): cephesi x=-6.1, ortası z.
+        internal static readonly (float z, float width, int floors, int color)[] Lots =
+            { (-33, 14, 5, 0xb9b7b0), (-57.5f, 15, 4, 0xd9c2a7), (-73.5f, 17, 5, 0xbfc4c9) };
+        /// <summary>Dükkânların kepenkli hâli; satın alınınca gizlenir, yerine OwnShop kurulur.</summary>
+        internal static readonly Transform[] Shops = new Transform[3];
+
         static void EastRow(Transform s, System.Random r)
         {
             // Bitişiğimizdekiler bizden alçak: üst kattaki dairenin pencereleri damların üstünden mahalleye bakar.
@@ -155,13 +169,10 @@ namespace Okey.Game
             for (int i = 0; i < 9; i++) Box(s, new(-6.15f, .7f, -21.55f + i * .14f), new(.03f, 1.3f, .03f), Iron);
             Blocker(s, new(-6.15f, .7f, -21), new(.2f, 1.4f, 1.2f));
             Tree(s, new(-4.4f, .06f, -24.5f), r);
-            Building(s, "Apartman", new(-6.1f, 0, -33), -90, 14, 12, 5, 0xb9b7b0, r, Ground.Shop);
+            Shops[0] = Building(s, "Apartman", new(-6.1f, 0, Lots[0].z), -90, Lots[0].width, 12, Lots[0].floors, Lots[0].color, new System.Random(33), Ground.Shop);
             Building(s, "Ev", new(-6.1f, 0, -45), -90, 10, 12, 2, 0xd7b46f, r);
-            Building(s, "Apartman", new(-6.1f, 0, -57.5f), -90, 15, 12, 4, 0xd9c2a7, r);
-            Building(s, "Apartman", new(-6.1f, 0, -73.5f), -90, 17, 12, 5, 0xbfc4c9, r);
-            // Sokağın iki ucunu kapatan binalar.
-            Building(s, "Apartman", new(-12, 0, 18), 180, 36, 10, 4, 0xb9a894, r);
-            Building(s, "Apartman", new(-12, 0, -82), 0, 36, 10, 5, 0xc2b59b, r);
+            for (int i = 1; i < 3; i++)
+                Shops[i] = Building(s, "Apartman", new(-6.1f, 0, Lots[i].z), -90, Lots[i].width, 12, Lots[i].floors, Lots[i].color, new System.Random(33 + i), Ground.Shop);
         }
 
         // ---------- Arka bahçeler ve arka sokağın binaları: yalnız üst kat pencerelerinden görünür ----------
@@ -179,7 +190,7 @@ namespace Okey.Game
                 Box(s, new(x, 12.86f, -24.96f), new(.5f, .1f, .16f), 0x3c3e40);
                 Lamp(lights, new(x, 12.4f, -24.6f), 1.1f, new Color(1, .86f, .64f), 5.5f);
             }
-            foreach (var (z, w, floors, color) in new[] { (17f, 13f, 4, 0xc9b8a3), (2f, 13f, 3, 0xb9b7b0), (-13f, 14f, 5, 0xd7c7b0), (-29f, 14f, 3, 0xcfb79a), (-45f, 14f, 4, 0xbfc4c9), (-61f, 14f, 5, 0xd9c2a7), (-78f, 14f, 3, 0xc9b8a3) })
+            foreach (var (z, w, floors, color) in new[] { (17f, 13f, 4, 0xc9b8a3), (2f, 13f, 3, 0xb9b7b0), (-13f, 14f, 5, 0xd7c7b0), (-29f, 14f, 3, 0xcfb79a), (-45f, 14f, 4, 0xbfc4c9), (-61f, 14f, 5, 0xd9c2a7) }) // güneyi Kervan Geçidi'dir
                 Building(s, "Arka apartman", new(25, 0, z), -90, w, 9, floors, color, r);
             Slab(s, new(16.5f, .9f, -6), new(.2f, 1.8f, 62), Brick, 1.5f, false, "Arka bahçe duvarı");
             foreach (var (x, z) in new[] { (13f, 6f), (19.5f, -3f), (12.5f, -12f), (20f, -20f), (13.5f, -27f) }) Tree(s, new(x, 0, z), r);
@@ -198,7 +209,7 @@ namespace Okey.Game
             Building(s, "Ev", new(-17, 0, 11.5f), 90, 13, 10, 2, 0xd4c1a8, r);
             Building(s, "Ev", new(-17, 0, 0), 90, 10, 10, 2, 0xcfb79a, r);
             Building(s, "Apartman", new(-17, 0, -11), 90, 12, 10, 4, 0xbfc4c9, r);
-            Building(s, "Ev", new(-17, 0, -22.5f), 90, 11, 10, 3, 0xd7c7b0, r);
+            // z=-22,5: zemininde bilardo salonu olan bina (SportHall.InStreet).
             Building(s, "Apartman", new(-17.02f, 0, -75.5f), 90, 13, 10, 4, 0xc9b8a3, r);
         }
 
@@ -208,7 +219,7 @@ namespace Okey.Game
         {
             float Next() => (float)r.NextDouble();
             Slab(s, new(-30.1f, 1.1f, -36), new(.25f, 2.2f, 16.5f), Brick, 1.5f, true, "Arka duvar");
-            Slab(s, new(-28.5f, 1.1f, -27.9f), new(3.2f, 2.2f, .25f), Brick, 1.5f, true, "Yan duvar");
+            Slab(s, new(-29.22f, 1.1f, -27.9f), new(1.76f, 2.2f, .25f), Brick, 1.5f, true, "Yan duvar");
             // Yamuk tel çit: sokak ve ara sokak tarafı, birkaç direği eğik, bir yerinde açık.
             void Fence(Vector3 a, Vector3 b, int posts, int gapAt)
             {
@@ -265,7 +276,6 @@ namespace Okey.Game
         {
             Building(s, "Apartman", new(-40, 0, -44), 180, 20, 10, 3, 0xd9b1a3, r);
             Building(s, "Ev", new(-36, 0, -54), 0, 18, 10, 3, 0xcfb79a, r);
-            Building(s, "Apartman", new(-50, 0, -49), 90, 14, 10, 4, 0xbcb4a6, r);
         }
 
         // ---------- Lambalar, ağaçlar, direkler, arabalar, çöp ----------
@@ -275,7 +285,7 @@ namespace Okey.Game
             foreach (float z in new[] { 14f, -16f, -44f, -72f }) StreetLamp(s, lights, new(-7.55f, Walk, z), 180, false);
             foreach (float z in new[] { -2f, -30f, -78f }) StreetLamp(s, lights, new(-15.45f, Walk, z), 0, z == -30f);
             StreetLamp(s, lights, new(-36, Walk, -44.55f), 90, false);
-            foreach (float z in new[] { -9f, -30f, -60f }) Tree(s, new(-7.25f, Walk, z), r);
+            foreach (float z in new[] { -9f, -25.7f, -49.5f }) Tree(s, new(-7.25f, Walk, z), r); // dükkânların önü açık kalır
             foreach (float z in new[] { 10f, -12f, -68.1f }) Tree(s, new(-15.75f, Walk, z), r);
             float[] poles = { 14, -16, -42, -72 };
             for (int i = 0; i < poles.Length; i++)
@@ -287,11 +297,10 @@ namespace Okey.Game
             }
             Car(s, new(-9.0f, 0, 8), 90, 0x9c3a32, 0, r);
             Car(s, new(-9.0f, 0, -12), 90, 0xd8d6cc, 1, r);
-            Car(s, new(-9.0f, 0, -35), 90, 0x3b6390, 0, r);
+            Car(s, new(-9.0f, 0, -44.8f), 90, 0x3b6390, 0, r); // dükkânın önü ve yaya geçidi boş kalır
             Car(s, new(-9.0f, 0, -63), 90, 0xc9b48a, 1, r);
             Car(s, new(-14.0f, 0, -8), -90, 0x4a6a4a, 0, r);
             Car(s, new(-14.0f, 0, -22), -90, 0xd9b23a, 3, r);
-            Car(s, new(-14.0f, 0, -77), -90, 0x777777, 2, r);
             Container(s, new(-14.3f, 0, -33.2f), 90, r);
             Litter(s, new(-7.05f, 0, -32), new(1.5f, 98), 70, r, Walk);
             Litter(s, new(-16, 0, -30), new(1.5f, 96), 70, r, Walk);

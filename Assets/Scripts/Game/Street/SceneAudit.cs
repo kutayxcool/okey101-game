@@ -16,6 +16,7 @@ namespace Okey.Game
             public Material M;
             public Vector3 C, X, Y, Z, H; // merkez, birim eksenler, yarım boylar
             public bool Round;
+            public float R => H.magnitude;
             public bool Holds(Vector3 p)
             {
                 p -= C;
@@ -31,7 +32,19 @@ namespace Okey.Game
             public float Hu, Hv, D;
         }
 
+        /// <summary>İki oyunlu denemede kapalıdır: uzun süren denetim aradaki hattı düşürür.</summary>
+        internal static bool Muted;
+        internal static float Spent { get; private set; }
+
         internal static void Run(Transform root)
+        {
+            if (Muted) return;
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            Search(root);
+            Spent += watch.ElapsedMilliseconds;
+        }
+
+        static void Search(Transform root)
         {
             var parts = new List<Part>();
             foreach (var f in root.GetComponentsInChildren<MeshFilter>())
@@ -70,6 +83,23 @@ namespace Okey.Game
                     list.Add(face);
                 }
             var found = new List<(float area, string text)>();
+            var kinds = new Dictionary<string, (int n, float area)>();
+            var near = new List<Part>();
+            // Izgara: önünü kapatabilecek komşular bütün parçalara bakılmadan bulunur. Büyük parçalar ayrı listededir.
+            const float Cell = 4, Large = 10;
+            var grid = new Dictionary<Vector3Int, List<Part>>();
+            var large = new List<Part>();
+            void Cells(Vector3 c, float reach, System.Action<Vector3Int> each)
+            {
+                var from = Vector3Int.FloorToInt((c - Vector3.one * reach) / Cell);
+                var to = Vector3Int.FloorToInt((c + Vector3.one * reach) / Cell);
+                for (int x = from.x; x <= to.x; x++) for (int y = from.y; y <= to.y; y++) for (int z = from.z; z <= to.z; z++) each(new Vector3Int(x, y, z));
+            }
+            foreach (var p in parts)
+            {
+                if (p.R > Large) large.Add(p);
+                else Cells(p.C, p.R + .04f, c => { if (!grid.TryGetValue(c, out var l)) grid[c] = l = new(); l.Add(p); });
+            }
             foreach (var list in buckets.Values)
             {
                 list.Sort((a, b) => a.D.CompareTo(b.D));
@@ -81,6 +111,16 @@ namespace Okey.Game
                     if (a.P.M == b.P.M || a.N.y < -.9f && (a.C.y < StreetBuilder.Offset.y + .02f || Mathf.Abs(a.C.y) < .02f)) continue; // yere oturan tabanlar
                     if (a.Hu * a.Hv > b.Hu * b.Hv) (a, b) = (b, a); // a küçük yüz
                     if ((a.C - b.C).magnitude > a.Hu + a.Hv + b.Hu + b.Hv) continue;
+                    // Yalnız yakındaki parçalar önünü kapatabilir.
+                    near.Clear();
+                    void Try(Part o) { if (o != a.P && o != b.P && (o.C - a.C).sqrMagnitude < (o.R + a.P.R + .04f) * (o.R + a.P.R + .04f)) near.Add(o); }
+                    float reach = Mathf.Sqrt(a.Hu * a.Hu + a.Hv * a.Hv) + .04f;
+                    if (reach > Large) foreach (var o in parts) Try(o);
+                    else
+                    {
+                        foreach (var o in large) Try(o);
+                        Cells(a.C, reach, c => { if (grid.TryGetValue(c, out var l)) foreach (var o in l) Try(o); });
+                    }
                     int seen = 0;
                     const int G = 6;
                     for (int u = 0; u < G; u++)
@@ -90,15 +130,19 @@ namespace Okey.Game
                         var w = q - b.C;
                         if (Mathf.Abs(Vector3.Dot(w, b.U)) > b.Hu - .001f || Mathf.Abs(Vector3.Dot(w, b.V)) > b.Hv - .001f) continue;
                         // Önünde 3 cm içinde başka bir yüzey varsa (yere oturan tabanlar gibi) göz o yüzü göremez.
-                        if (!parts.Any(o => o != a.P && o != b.P && (o.Holds(q + a.N * .002f) || o.Holds(q + a.N * .03f)))) seen++;
+                        if (!near.Any(o => (o.Holds(q + a.N * .002f) || o.Holds(q + a.N * .03f)))) seen++;
                     }
                     float area = 4 * a.Hu * a.Hv * seen / (G * G);
-                    if (area > .0006f)
-                        found.Add((area, $"{Name(a.P.T)} × {Name(b.P.T)} yer={a.C:F2} yön={a.N:F1} boy={a.Hu * 2:F2}x{a.Hv * 2:F2}/{b.Hu * 2:F2}x{b.Hv * 2:F2}"));
+                    if (area <= .0006f) continue;
+                    string kind = $"{Name(a.P.T)} × {Name(b.P.T)}";
+                    kinds.TryGetValue(kind, out var was);
+                    kinds[kind] = (was.n + 1, was.area + area);
+                    found.Add((area, $"{Name(a.P.T)} × {Name(b.P.T)} yer={a.C:F2} yön={a.N:F1} boy={a.Hu * 2:F2}x{a.Hv * 2:F2}/{b.Hu * 2:F2}x{b.Hv * 2:F2}"));
                 }
             }
             Debug.Log($"OKEY çakışan yüz sayısı={found.Count} parça={parts.Count}");
-            foreach (var (area, text) in found.OrderByDescending(f => f.area).Take(80)) Debug.Log($"OKEY çakışan yüz {area:F4} m²: {text}");
+            foreach (var (area, text) in found.OrderByDescending(f => f.area).Take(40)) Debug.Log($"OKEY çakışan yüz {area:F4} m²: {text}");
+            foreach (var k in kinds.OrderByDescending(k => k.Value.area).Take(40)) Debug.Log($"OKEY çakışan tür {k.Value.n} adet, {k.Value.area:F3} m²: {k.Key}");
         }
 
         static Vector3 Abs(Vector3 v) => new(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));

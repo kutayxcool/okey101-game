@@ -55,10 +55,10 @@ namespace Okey.Game
             return dc + Mathf.Sqrt(Mathf.Max(0, dc * dc - c.sqrMagnitude + r * r));
         }
 
-        // Masa biçimi: 0 yuvarlak, 1 stadyum (poker), 2 yarım ay (yirmibir; düz kenarda krupiye), 3 dikdörtgen (rulet).
+        // Masa biçimi: 0 yuvarlak, 1 stadyum (poker), 2 yarım ay (yirmibir; düz kenarda krupiye), 3 dikdörtgen (rulet), 4 bilek güreşi masası.
         public static int Shape(int game) => game switch
         {
-            RoomRules.Poker => 1, RoomRules.Blackjack => 2, RoomRules.Roulette => 3, _ => 0
+            RoomRules.Poker => 1, RoomRules.Blackjack => 2, RoomRules.Roulette => 3, RoomRules.BilekGuresi => 4, _ => 0
         };
         public const float HalfMoonChord = .8f;
 
@@ -106,7 +106,13 @@ namespace Okey.Game
             new(122, 58, 160, 255), new(28, 28, 30, 255), new(34, 120, 64, 255),
             new(32, 74, 168, 255), new(178, 34, 38, 255), new(226, 222, 214, 255)
         };
-        static readonly Material[] chipMats = new Material[Denoms.Length];
+        // Çipin yüzü salonun takımından gelir: kendi kumarhanemizde bizim logomuz ve renklerimiz, başka yerde değer renkleri.
+        static Material ChipCoat(int d)
+        {
+            var s = HouseArt.Here;
+            return HouseArt.Coat(s, CareerMode.Active && ReferenceEquals(s, HouseArt.Rich) || s.badge < 0 ? Rgb(DenomColors[d]) : d == 0 ? HouseArt.BackTones[s.backTone] : HouseArt.Tone(s, Denoms.Length - 1 - d));
+        }
+        static int Rgb(Color32 c) => c.r << 16 | c.g << 8 | c.b;
         // Rulette her oyuncunun fişi kendi rengindedir (değersiz renkli fiş); halıda kimin bahsi olduğu böyle anlaşılır.
         static readonly Color32[] SeatColors =
         {
@@ -114,7 +120,6 @@ namespace Okey.Game
             new(234, 120, 30, 255), new(124, 72, 184, 255), new(38, 170, 158, 255)
         };
         static readonly string[] SeatColorNames = { "mavi", "sarı", "pembe", "turuncu", "mor", "turkuaz" };
-        static readonly Material[] seatChipMats = new Material[SeatColors.Length];
         public static string SeatColorName(int seat) => SeatColorNames[((seat % SeatColorNames.Length) + SeatColorNames.Length) % SeatColorNames.Length];
         static Font font;
 
@@ -182,8 +187,42 @@ namespace Okey.Game
 
             if (TableLayout.HasDealer(game))
                 dealer = DealerFigure.Create(room, game == RoomRules.Roulette ? TableLayout.RouletteDealer : new Vector3(0, 0, TableLayout.HalfMoonChord + .3f), 180f,
-                    game == RoomRules.Roulette ? 6 : 4);
+                    game == RoomRules.Roulette ? 6 : CareerMode.AtTable && CareerMode.State.InRisk ? 3 : 4);
             Refresh(v);
+        }
+
+        // Salonda boş duran masa: oyundakiyle aynı baskı, çark ve fişler; kendisi oynanmaz (kariyer mekânları).
+        CasinoTable(Transform p, int casinoGame, Transform[] chairs)
+        {
+            root = p;
+            seats = chairs;
+            n = chairs.Length;
+            game = casinoGame;
+            EnsureAssets();
+            if (game == RoomRules.Blackjack) BuildBlackjack();
+            else if (game == RoomRules.Roulette)
+            {
+                BuildWheel();
+                BuildLayout();
+                BuildDealerTray();
+                BuildMarquee(0);
+            }
+            else BuildPoker();
+        }
+
+        internal static void Decor(Transform p, int game)
+        {
+            Room.CasinoTop(p, TableLayout.Shape(game));
+            var yaws = TableLayout.Yaws(game);
+            var shifts = TableLayout.Shifts(game);
+            var chairs = new Transform[yaws.Length];
+            for (int i = 0; i < chairs.Length; i++)
+            {
+                chairs[i] = Root(p, "Koltuk", shifts[i]);
+                chairs[i].localRotation = Quaternion.Euler(0, yaws[i], 0);
+            }
+            new CasinoTable(p, game, chairs);
+            foreach (var hit in p.GetComponentsInChildren<Hit>(true)) Object.Destroy(hit.gameObject);
         }
 
         // Shapes.Lathe milimetre ister; bu dosyadaki profiller metredir.
@@ -196,42 +235,6 @@ namespace Okey.Game
         {
             if (font) return;
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            for (int i = 0; i < Denoms.Length; i++)
-            {
-                var m = new Material(Bootstrap.Current.lit) { name = "Fiş " + Denoms[i] };
-                m.SetTexture("_BaseMap", ChipTexture(DenomColors[i]));
-                m.SetColor("_BaseColor", Color.white);
-                m.SetFloat("_Smoothness", .35f);
-                chipMats[i] = m;
-            }
-            for (int i = 0; i < SeatColors.Length; i++)
-            {
-                var m = new Material(Bootstrap.Current.lit) { name = "Renkli Fiş " + SeatColorNames[i] };
-                m.SetTexture("_BaseMap", ChipTexture(SeatColors[i]));
-                m.SetColor("_BaseColor", Color.white);
-                m.SetFloat("_Smoothness", .35f);
-                seatChipMats[i] = m;
-            }
-        }
-
-        // Silindirin yanına sarılan doku: ana renk üzerinde altı beyaz kenar şeridi.
-        static Texture2D ChipTexture(Color32 baseColor)
-        {
-            const int w = 96, h = 24;
-            var tex = new Texture2D(w, h, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear };
-            var px = new Color32[w * h];
-            bool light = baseColor.r > 200 && baseColor.g > 200;
-            var stripe = light ? new Color32(40, 70, 150, 255) : new Color32(240, 236, 226, 255);
-            for (int y = 0; y < h; y++)
-                for (int x = 0; x < w; x++)
-                {
-                    bool s = (x % 16) < 5;
-                    bool ring = Mathf.Abs(y - h / 2) > h / 2 - 3;
-                    px[y * w + x] = s && !ring ? stripe : baseColor;
-                }
-            tex.SetPixels32(px);
-            tex.Apply();
-            return tex;
         }
 
         static TextMesh Label(Transform parent, string text, Vector3 pos, float lineHeight, Color color, TextAnchor anchor = TextAnchor.MiddleCenter)
@@ -240,7 +243,7 @@ namespace Okey.Game
             var tm = t.gameObject.AddComponent<TextMesh>();
             tm.font = font;
             t.GetComponent<MeshRenderer>().sharedMaterial = font.material;
-            tm.text = text;
+            tm.text = Lang.T(text);
             tm.fontSize = 64;
             tm.characterSize = .5f;
             tm.lineSpacing = .95f;
@@ -270,11 +273,12 @@ namespace Okey.Game
             // Baskılar oyuncu tarafından okunur (oyuncular -Z yarısında, krupiye +Z düz kenarda).
             FlatText(felt, "BLACKJACK 3:2 ÖDER", new Vector3(0, Felt + .001f, .1f), 0, .055f, new Color(.95f, .84f, .45f));
             FlatText(felt, "Krupiye 17'de durur  ·  Sigorta 2:1", new Vector3(0, Felt + .001f, -.02f), 0, .03f, new Color(.9f, .9f, .85f, .85f));
+            HouseArt.Felt(root, HouseArt.Here, new Vector3(0, Felt + .001f, .245f), Quaternion.identity, .17f);
             shoe = Root(root, "KartKutusu", new Vector3(.6f, Felt, .4f));
             shoe.localRotation = Quaternion.Euler(0, 210, 0);
             Box(shoe, new Vector3(0, .05f, 0), new Vector3(.12f, .1f, .2f), 0x3a2416);
             Box(shoe, new Vector3(0, .085f, -.09f), new Vector3(.1f, .04f, .03f), 0x101010);
-            var slant = Box(shoe, new Vector3(0, .102f, 0), new Vector3(.11f, .004f, .19f), 0x7a1d1d);
+            var slant = Box(shoe, new Vector3(0, .102f, 0), new Vector3(.11f, .004f, .19f), HouseArt.Here is { badge: >= 0 } house ? HouseArt.BackTones[house.backTone] : 0x7a1d1d);
             slant.localRotation = Quaternion.Euler(-12, 0, 0);
             Box(root, new Vector3(-.45f, Felt + .006f, .47f), new Vector3(.3f, .012f, .14f), 0x2b1a10); // kasa çekmecesi
             for (int s = 0; s < n; s++)
@@ -293,6 +297,7 @@ namespace Okey.Game
             // Yazılar oturan oyuncunun tarafına konur: masanın öbür ucunda, yatık açıyla okunmuyordu.
             FlatText(root, "TEXAS HOLD'EM", Face * new Vector3(0, 0, -.5f) + new Vector3(0, Felt + .003f, 0), 0, .075f, new Color(.95f, .84f, .45f, .8f)).transform.localRotation = Face * Quaternion.Euler(90, 0, 0);
             FlatText(root, "♠ ♥ ♦ ♣", Face * new Vector3(0, 0, .42f) + new Vector3(0, Felt + .003f, 0), 0, .06f, new Color(.95f, .84f, .45f, .55f)).transform.localRotation = Face * Quaternion.Euler(90, 0, 0);
+            HouseArt.Felt(root, HouseArt.Here, Face * new Vector3(0, 0, .22f) + new Vector3(0, Felt + .003f, 0), Face, .19f);
             // Ortadaki beş açık kartın yerleri: ince altın çerçeveler.
             var lineMat = Paint(0xd8b866);
             for (int k = 0; k < 5; k++)
@@ -540,6 +545,8 @@ namespace Okey.Game
             marqueeList.lineSpacing = .9f;
             var head = Label(board, limit > 0 ? "RULET\nMin " + CasinoHost.Money(limit) : "RULET", new Vector3(0, .745f, -.028f), .022f, new Color(.95f, .84f, .45f));
             head.lineSpacing = .9f;
+            // Arkadan bakınca yazı panonun içinden görünmesin.
+            foreach (var tm in new[] { marqueeBig, marqueeList, head }) tm.GetComponent<MeshRenderer>().sharedMaterial = TableText(font);
         }
 
         static string Colored(int num, string text = null)
@@ -645,10 +652,11 @@ namespace Okey.Game
             return chips;
         }
 
-        Transform BuildStack(Transform parent, Vector3 pos, Quaternion rot, int amount, bool compact)
+        internal static Transform BuildStack(Transform parent, Vector3 pos, Quaternion rot, int amount, bool compact)
         {
             var t = Root(parent, "Fişler", pos);
             t.localRotation = rot;
+            EnsureAssets();
             var chips = Breakdown(amount);
             int col = -1, last = -1, h = 0;
             var cols = new List<int>();
@@ -656,10 +664,9 @@ namespace Okey.Game
             {
                 if (d != last || h >= (compact ? 8 : 14)) { col++; h = 0; last = d; }
                 int cx = col % 4, cz = col / 4;
-                var c = Disc(t, new Vector3((cx - 1.5f) * (ChipD + .004f) * (compact ? .6f : 1f), ChipH * (h + .5f) + (compact ? 0 : 0), cz * (ChipD + .004f)),
-                    ChipD * (compact ? .8f : 1f), ChipH * .5f, 0xffffff);
-                c.GetComponent<Renderer>().sharedMaterial = chipMats[d];
-                c.localRotation = Quaternion.Euler(0, (h * 47) % 360, 0);
+                float wide = ChipD * (compact ? .8f : 1f);
+                HouseArt.Put(t, HouseArt.Here, 0, new Vector3((cx - 1.5f) * (ChipD + .004f) * (compact ? .6f : 1f), ChipH * (h + .5f), cz * (ChipD + .004f)), wide, ChipH * .96f, h * 47 % 360)
+                    .GetComponent<Renderer>().sharedMaterial = ChipCoat(d);
                 h++;
             }
             return t;
@@ -762,10 +769,11 @@ namespace Okey.Game
                     extra = "\n" + PokerHand.Name(info.scores[s]);
             }
             int chips = game == RoomRules.Poker ? info.bank[s] : info.bank[s];
-            labels[s].text = name + "\n" + CasinoHost.Money(chips) + extra;
+            labels[s].text = name + "\n" + Lang.T(CasinoHost.Money(chips) + extra);
             labels[s].color = info.turnSeat == s ? new Color(1f, .85f, .35f) : Color.white;
         }
 
+        internal Vector3 NameWorld(int seat) => labels[seat].transform.position;
         // Yirmibir puan rozetleri için ellerin dünyadaki ortası.
         internal Vector3 BjDealerWorld => root.TransformPoint(new Vector3(0, Felt + .01f, .42f));
         internal Vector3 BjHandWorld(int seat, int hand, int hands, int cards)
@@ -811,7 +819,7 @@ namespace Okey.Game
                     Stack($"ins{s}", SeatPoint(s, new Vector3(0, Felt + .001f, -.48f)), seats[s].localRotation, info.insurance[s]);
             }
             // Masa göstergeleri açıkken krupiyenin puanı kartlarının üstündeki rozette yazar; çuhadaki yazıyla üst üste binmesin.
-            centerText.text = dc > 0 && !app.settings.tableOverlays ? $"Krupiye {(info.dealer.Contains(-1) ? info.dealerTotal + " + ?" : info.dealerTotal.ToString())}" : "";
+            centerText.text = dc > 0 && !app.settings.tableOverlays ? Lang.T($"Krupiye {(info.dealer.Contains(-1) ? info.dealerTotal + " + ?" : info.dealerTotal.ToString())}") : "";
             if (info.round != lastRound && info.stage == (int)BjStage.Playing) lastRound = info.round;
             if (dealer != null && info.turnSeat >= 0) dealer.LookAt(SeatPoint(info.turnSeat, new Vector3(0, 1.2f, -1.6f)));
         }
@@ -843,7 +851,7 @@ namespace Okey.Game
             int pot = info.pot - (info.bets?.Sum() ?? 0);
             Stack("pot", new Vector3(0, Felt + .001f, -.16f), Quaternion.identity, Mathf.Max(0, pot));
             centerText.transform.localPosition = face * new Vector3(0, Felt + .002f, -.26f);
-            centerText.text = info.pot > 0 ? "Pot " + CasinoHost.Money(info.pot) : "";
+            centerText.text = info.pot > 0 ? Lang.T("Pot " + CasinoHost.Money(info.pot)) : "";
             if (dealerButton)
             {
                 dealerButton.gameObject.SetActive(info.button >= 0);
@@ -923,9 +931,8 @@ namespace Okey.Game
             foreach (var (seat, count) in parts)
                 for (int i = 0; i < count && h < 40; i++, h++)
                 {
-                    var c = Disc(t, new Vector3(0, ChipH * (h + .5f), 0), ChipD, ChipH * .92f, 0xffffff);
-                    c.GetComponent<Renderer>().sharedMaterial = seatChipMats[((seat % seatChipMats.Length) + seatChipMats.Length) % seatChipMats.Length];
-                    c.localRotation = Quaternion.Euler(0, (h * 47) % 360, 0);
+                    int tone = Rgb(SeatColors[(seat % SeatColors.Length + SeatColors.Length) % SeatColors.Length]);
+                    HouseArt.Put(t, HouseArt.Here, tone, new Vector3(0, ChipH * (h + .5f), 0), ChipD, ChipH * .96f, h * 47 % 360);
                 }
             return t;
         }
@@ -1068,24 +1075,28 @@ namespace Okey.Game
         Vector3 reach, look = new(0, 1, 0);
         float reachUntil;
         readonly Quaternion headRest;
+        readonly FaceRig face;
         Quaternion headTurn = Quaternion.identity;
 
         sealed class Arm
         {
             public Transform upper, lower, hand;
             public float a, b;
-            public Vector3 rest;
+            public Vector3 rest; // gövdenin yerelinde: kariyerde masaya oturunca bütün mekân kayar
         }
 
         DealerFigure(Transform model, Dictionary<string, Transform> bones)
         {
             this.model = model;
+            boneMap = bones;
+            face = FaceRig.Attach(model);
             head = bones.TryGetValue("Head", out var h) ? h : null;
             if (head) headRest = head.localRotation;
+            Folk.Relax(bones, 24);
             left = MakeArm(bones, "Left");
             right = MakeArm(bones, "Right");
-            if (left != null) left.rest = model.TransformPoint(new Vector3(-.2f, .95f, .32f));
-            if (right != null) right.rest = model.TransformPoint(new Vector3(.2f, .95f, .32f));
+            if (left != null) left.rest = new Vector3(-.2f, .95f, .32f);
+            if (right != null) right.rest = new Vector3(.2f, .95f, .32f);
         }
 
         static Arm MakeArm(Dictionary<string, Transform> bones, string side)
@@ -1095,21 +1106,38 @@ namespace Okey.Game
             return new Arm { upper = u, lower = l, hand = hand, a = Vector3.Distance(u.position, l.position), b = Vector3.Distance(l.position, hand.position) };
         }
 
-        public static DealerFigure Create(Transform room, Vector3 pos, float yaw, int style)
+        public static DealerFigure Create(Transform room, Vector3 pos, float yaw, int style, float bodyScale = SeatedFigure.BodyScale, int look = 0)
         {
-            var entries = RoomArt.Current ? RoomArt.Current.characters : null;
-            if (entries == null || entries.Length == 0) return null;
-            var prefab = entries[style % entries.Length];
+            var prefab = RoomArt.Person(style, look);
             if (!prefab) return null;
             var go = Object.Instantiate(prefab, room, false);
             go.name = "Krupiye";
             go.transform.localPosition = pos;
             go.transform.localRotation = Quaternion.Euler(0, yaw, 0);
-            go.transform.localScale = Vector3.one * SeatedFigure.BodyScale;
+            go.transform.localScale = Vector3.one * bodyScale;
             foreach (var anim in go.GetComponentsInChildren<Animator>()) anim.enabled = false;
             var bones = new Dictionary<string, Transform>();
             foreach (var t in go.GetComponentsInChildren<Transform>(true)) bones[t.name] = t;
-            return new DealerFigure(go.transform, bones);
+            var made = new DealerFigure(go.transform, bones);
+            if (look != 0) made.Dress(look);
+            return made;
+        }
+
+        readonly Dictionary<string, Transform> boneMap;
+        internal Transform Body => model;
+        internal Transform Bone(string name) => boneMap.TryGetValue(name, out var t) ? t : null;
+        internal void Dress(int look) => Cosmetics.Apply(model, boneMap, look);
+
+        /// <summary>Ellerin duruşu; sağ el için verilir, sol el aynasıdır (gövdenin yerelinde).</summary>
+        internal void Rest(Vector3 hand)
+        {
+            RestSides(new Vector3(-hand.x, hand.y, hand.z), hand);
+        }
+
+        internal void RestSides(Vector3 l, Vector3 r)
+        {
+            if (right != null) right.rest = r;
+            if (left != null) left.rest = l;
         }
 
         public void Reach(Vector3 roomPoint, float seconds)
@@ -1123,13 +1151,14 @@ namespace Okey.Game
         public void Tick(float dt)
         {
             if (!model) return;
+            face?.Tick();
             float sway = Mathf.Sin(Time.time * .9f) * .015f;
             if (right != null)
             {
-                var target = Time.time < reachUntil ? reach : right.rest + model.right * sway;
+                var target = Time.time < reachUntil ? reach : model.TransformPoint(right.rest) + model.right * sway;
                 Solve(right, target, model.right + Vector3.down * .5f);
             }
-            if (left != null) Solve(left, left.rest - model.right * sway, -model.right + Vector3.down * .5f);
+            if (left != null) Solve(left, model.TransformPoint(left.rest) - model.right * sway, -model.right + Vector3.down * .5f);
             if (head)
             {
                 head.localRotation = headRest;

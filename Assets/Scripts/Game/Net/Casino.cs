@@ -39,6 +39,7 @@ namespace Okey.Game
         public int[] hole, board, bets, committed, lastMove, places, scores, won;
         public int pot, button = -1, currentBet, toCall, minRaiseTo, maxRaiseTo, smallBlind, bigBlind, level, handNumber, winner = -1, buyIn, minBuyIn;
         public bool tournament, showdown;
+        public int[] tells; // yalnız blöf okuyabilene: 1 rahat, -1 gergin
         // Rulet
         public int result = -1;
         public int[] history, lastWin;
@@ -69,6 +70,7 @@ namespace Okey.Game
         readonly int n;
         readonly int[] outside, entry;
         readonly bool[] ready;
+        readonly int[] tells; // botların yüzü, yeni kart açılınca silinir
 
         Blackjack bj;
         PokerGame poker;
@@ -95,6 +97,7 @@ namespace Okey.Game
             outside = new int[n];
             entry = new int[n];
             ready = new bool[n];
+            tells = new int[n];
         }
 
         Difficulty BotLevel(int seat) => difficulty;
@@ -138,7 +141,7 @@ namespace Okey.Game
                 int buy = poker.Tournament ? poker.BuyIn : Math.Min(outside[s], poker.BuyIn);
                 if (outside[s] < (poker.Tournament ? poker.BuyIn : poker.MinBuyIn))
                 {
-                    if (human(s)) notify(s, $"Masaya oturmak için en az {Money(poker.Tournament ? poker.BuyIn : poker.MinBuyIn)} gerekli. Ayarlar'dan fiş ekleyebilirsin.");
+                    if (human(s)) notify(s, $"Masaya oturmak için en az {Money(poker.Tournament ? poker.BuyIn : poker.MinBuyIn)} gerekli.{AddHint}");
                     continue;
                 }
                 outside[s] -= buy;
@@ -148,7 +151,9 @@ namespace Okey.Game
             pauseUntil = now + 2f;
         }
 
-        public static string Money(long v) => "₺" + v.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"));
+        static string AddHint => CareerMode.AtTable ? "" : " Ayarlar'dan fiş ekleyebilirsin.";
+        // Kariyerde para birimi dolardır; masa yalnızca bu bilgisayarda açıktır.
+        public static string Money(long v) => (CareerMode.AtTable ? "$" : "₺") + v.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"));
 
         public int Wallet(int s)
         {
@@ -283,7 +288,7 @@ namespace Okey.Game
                     if (poker.Tournament || poker.Betting) { notify(s, "Fiş yalnızca eller arasında alınır."); return true; }
                     var p = poker.Seats[s];
                     int want = Math.Min(outside[s], poker.BuyIn - p.Stack);
-                    if (want <= 0) { notify(s, "Cüzdanında fiş kalmadı. Ayarlar'dan fiş ekleyebilirsin."); return true; }
+                    if (want <= 0) { notify(s, "Cüzdanında fiş kalmadı." + AddHint); return true; }
                     outside[s] -= want;
                     if (p.Seated) poker.AddChips(s, want);
                     else poker.Sit(s, want);
@@ -491,6 +496,7 @@ namespace Okey.Game
                     return false;
                 }
                 cue(-1, CueDeal, null);
+                Array.Clear(tells, 0, n);
                 deadline = now + PokerTurnTime;
                 botAt = now + 1.8f;
                 PreShowdownBoard = 0;
@@ -505,6 +511,8 @@ namespace Okey.Game
                 if (now < botAt) return false;
                 var (m, to) = PokerBot.Choose(poker, t, random, BotLevel(t));
                 if (!poker.Act(t, m, to)) poker.Act(t, poker.CanCheck(t) ? PokerMove.Check : PokerMove.Fold);
+                // Blöf okuyan oyuncuya yüz ifadesi: her hamlede değil, ara sıra.
+                if (rules.Tells && IsBot(t) && m != PokerMove.Fold && poker.Betting) tells[t] = random.Next(100) < 55 ? PokerBot.Tell(poker, t, random) : 0;
                 AfterPokerAction(t, m, now);
                 return true;
             }
@@ -607,6 +615,7 @@ namespace Okey.Game
             v.buyIn = poker.BuyIn;
             v.minBuyIn = poker.MinBuyIn;
             v.hole = Enumerable.Repeat(-1, n * 2).ToArray();
+            if (rules.Tells && (uint)me < n && human(me)) v.tells = tells.ToArray();
             v.bets = new int[n]; v.committed = new int[n]; v.lastMove = new int[n]; v.places = new int[n];
             v.scores = Enumerable.Repeat(-1, n).ToArray();
             v.won = new int[n];

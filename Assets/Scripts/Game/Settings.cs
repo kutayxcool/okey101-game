@@ -56,8 +56,46 @@ namespace Okey.Game
             BatakVariant = PlayerPrefs.GetInt("batakVariant", 0),
             BatakHands = PlayerPrefs.GetInt("batakHands", 11),
             DamaMaxCapture = PlayerPrefs.GetInt("damaMaxCapture", 1) != 0,
-            DamaOneVsOneDraw = PlayerPrefs.GetInt("damaOneVsOneDraw", 1) != 0
+            DamaOneVsOneDraw = PlayerPrefs.GetInt("damaOneVsOneDraw", 1) != 0,
+            DartPlayers = PlayerPrefs.GetInt("dartPlayers", 2),
+            DartStart = PlayerPrefs.GetInt("dartStart", 501),
+            DartLegs = PlayerPrefs.GetInt("dartLegs", 1),
+            PoolVariant = PlayerPrefs.GetInt("poolVariant", 0),
+            KizmaPawns = PlayerPrefs.GetInt("kizmaPawns", 2)
         };
+        // Bu bilgisayarın masadaki kimliği: rastgele bir sayıdır, yalnız kopan oyuncunun kendi koltuğuna dönmesine yarar.
+        internal static string SeatKey
+        {
+            get
+            {
+                // Deneme: aynı bilgisayardaki iki oyun ayrı kişi sayılsın.
+                var args = Environment.GetCommandLineArgs();
+                int at = Array.IndexOf(args, "-okeyKey");
+                if (at >= 0 && at + 1 < args.Length) return args[at + 1];
+                string key = PlayerPrefs.GetString("koltukAnahtari", "");
+                if (key.Length == 32) return key;
+                PlayerPrefs.SetString("koltukAnahtari", key = Guid.NewGuid().ToString("N"));
+                PlayerPrefs.Save();
+                return key;
+            }
+        }
+        // Sesli konuşma: 0 kapalı, 1 bas konuş, 2 hep açık.
+        public int voiceMode = Mathf.Clamp(PlayerPrefs.GetInt("sesModu", 1), 0, 2);
+        public float voiceVolume = Mathf.Clamp(PlayerPrefs.GetFloat("konusmaSeviyesi", 1f), 0, 1.5f);
+        public string micDevice = PlayerPrefs.GetString("mikrofon", "");
+        // Dil: 0 Türkçe, 1 İngilizce. Kod Türkçe yazar, Lang gösterilirken çevirir.
+        public static readonly string[] Languages = { "Türkçe", "English" };
+        public int language = LangArgument >= 0 ? LangArgument : Mathf.Clamp(PlayerPrefs.GetInt("dil", 0), 0, 1);
+        // Deneme: “-okeyDil 1” dili kaydetmeden seçer.
+        static int LangArgument
+        {
+            get
+            {
+                var args = Environment.GetCommandLineArgs();
+                int at = Array.IndexOf(args, "-okeyDil");
+                return at >= 0 && at + 1 < args.Length && args[at + 1] == "1" ? 1 : -1;
+            }
+        }
         public ushort port = 7777;
         public string address = "127.0.0.1";
 
@@ -123,7 +161,9 @@ namespace Okey.Game
         {
             ApplyAudio();
             ApplyDisplay(false);
+            LangKit.Use(language == 1);
             if (!save) return;
+            if (LangArgument < 0) PlayerPrefs.SetInt("dil", language);
             PlayerPrefs.SetString("player", name);
             PlayerPrefs.SetInt("avatar", avatar);
             PlayerPrefs.SetInt("finishMove", finishMove);
@@ -132,6 +172,9 @@ namespace Okey.Game
             PlayerPrefs.SetFloat("volume", volume);
             PlayerPrefs.SetFloat("musicVolume", musicVolume);
             PlayerPrefs.SetFloat("sfxVolume", sfxVolume);
+            PlayerPrefs.SetInt("sesModu", voiceMode);
+            PlayerPrefs.SetFloat("konusmaSeviyesi", voiceVolume);
+            PlayerPrefs.SetString("mikrofon", micDevice);
             PlayerPrefs.SetInt("menuMusic", menuMusic ? 1 : 0);
             PlayerPrefs.SetInt("menuMusicTrack", menuMusicTrack);
             PlayerPrefs.SetInt("ambientAudio", ambientAudio ? 1 : 0);
@@ -166,6 +209,11 @@ namespace Okey.Game
             PlayerPrefs.SetInt("batakHands", rules.BatakHands);
             PlayerPrefs.SetInt("damaMaxCapture", rules.DamaMaxCapture ? 1 : 0);
             PlayerPrefs.SetInt("damaOneVsOneDraw", rules.DamaOneVsOneDraw ? 1 : 0);
+            PlayerPrefs.SetInt("dartPlayers", rules.DartPlayers);
+            PlayerPrefs.SetInt("dartStart", rules.DartStart);
+            PlayerPrefs.SetInt("dartLegs", rules.DartLegs);
+            PlayerPrefs.SetInt("poolVariant", rules.PoolVariant);
+            PlayerPrefs.SetInt("kizmaPawns", rules.KizmaPawns);
             PlayerPrefs.Save();
         }
     }

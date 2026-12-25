@@ -48,7 +48,8 @@ namespace Okey.Game
         }
         static AudioClip[] wood, cloth;
 
-        float DieSize => game == RoomRules.Tavla ? .024f : .026f;
+        // Gerçek zardan iri: karşı koltuğun attığı da okunsun.
+        float DieSize => game == RoomRules.Tavla ? .038f : game == RoomRules.KizmaBirader ? .058f : .070f;
 
         // Fildişi zar: yuvarlatılmış gövde ve kakma noktalar. Yüz düzeni: +Y 1, -Y 6, +Z 2, -Z 5, +X 3, -X 4.
         Die NewDie(Vector3 pos)
@@ -56,12 +57,15 @@ namespace Okey.Game
             float s = DieSize;
             var body = Root(root, "Zar", pos);
             var face = Root(body, "Yüzler");
-            var cube = Box(face, default, Vector3.one * s * .94f, 0xf3ecdc);
-            cube.GetComponent<Renderer>().sharedMaterial = Paint(0xf3ecdc);
-            // Yuvarlak kenar izlenimi: üç eksende biraz daha ince ikinci kutular.
-            Box(face, default, new Vector3(s, s * .8f, s * .8f), 0xf3ecdc);
-            Box(face, default, new Vector3(s * .8f, s, s * .8f), 0xf3ecdc);
-            Box(face, default, new Vector3(s * .8f, s * .8f, s), 0xf3ecdc);
+            var cube = Root(face, "Gövde");
+            cube.localScale = Vector3.one * s;
+            cube.gameObject.AddComponent<MeshFilter>().sharedMesh = dieMesh ? dieMesh : dieMesh = RoundedCube(.14f, 5);
+            if (!ivory)
+            {
+                ivory = new Material(Paint(0xf3ecdc)) { name = "Fildişi" };
+                ivory.SetFloat("_Smoothness", .62f);
+            }
+            cube.gameObject.AddComponent<MeshRenderer>().sharedMaterial = ivory;
             var pips = new (Vector3 n, Vector3 u, Vector3 v, int count)[]
             {
                 (Vector3.up, Vector3.right, Vector3.forward, 1), (Vector3.down, Vector3.right, Vector3.forward, 6),
@@ -71,10 +75,56 @@ namespace Okey.Game
             foreach (var (n, u, v, count) in pips)
                 foreach (var (a, b) in PipLayout(count))
                 {
-                    var p = Part(face, PrimitiveType.Cylinder, n * s * .5f + (u * a + v * b) * s * .27f, new Vector3(s * .17f, .00025f, s * .17f), count == 1 ? 0x9c1c1c : 0x1a1410);
+                    var p = Part(face, PrimitiveType.Cylinder, n * s * .5f + (u * a + v * b) * s * .255f, new Vector3(s * (count == 1 ? .26f : .185f), .00025f, s * (count == 1 ? .26f : .185f)), count == 1 ? 0x9c1c1c : 0x1a1410);
                     p.localRotation = Quaternion.FromToRotation(Vector3.up, n);
                 }
             return new Die { body = body, face = face };
+        }
+
+        static Mesh dieMesh;
+        static Material ivory;
+
+        // Kenarları yuvarlatılmış birim küp: yüzeydeki her nokta içteki küçük küpten yarıçap kadar dışarı itilir.
+        static Mesh RoundedCube(float radius, int round)
+        {
+            float flat = .5f - radius;
+            var line = new List<float>();
+            for (int i = 0; i <= round; i++) line.Add(-flat - radius * Mathf.Tan((1 - i / (float)round) * Mathf.PI * .25f));
+            for (int i = 0; i <= round; i++) line.Add(-line[round - i]);
+            int n = line.Count;
+            var points = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var faces = new List<int>();
+            foreach (var up in new[] { Vector3.up, Vector3.down, Vector3.left, Vector3.right, Vector3.forward, Vector3.back })
+            {
+                var side = new Vector3(up.y, up.z, up.x);
+                var along = Vector3.Cross(up, side);
+                int start = points.Count;
+                foreach (float a in line)
+                    foreach (float b in line)
+                    {
+                        var p = up * .5f + side * a + along * b;
+                        var core = new Vector3(Mathf.Clamp(p.x, -flat, flat), Mathf.Clamp(p.y, -flat, flat), Mathf.Clamp(p.z, -flat, flat));
+                        var normal = (p - core).normalized;
+                        points.Add(core + normal * radius);
+                        normals.Add(normal);
+                    }
+                for (int i = 0; i + 1 < n; i++)
+                    for (int j = 0; j + 1 < n; j++)
+                    {
+                        int k = start + i * n + j;
+                        faces.AddRange(new[] { k, k + n, k + 1, k + 1, k + n, k + n + 1 });
+                    }
+            }
+            var mesh = new Mesh { name = "Zar" };
+            mesh.SetVertices(points);
+            mesh.SetNormals(normals);
+            mesh.SetTriangles(faces, 0);
+            // Üçgenlerin yönü dışarı baksın.
+            var sample = Vector3.Cross(points[faces[1]] - points[faces[0]], points[faces[2]] - points[faces[0]]);
+            if (Vector3.Dot(sample, normals[0]) < 0) { faces.Reverse(); mesh.SetTriangles(faces, 0); }
+            mesh.RecalculateBounds();
+            return mesh;
         }
 
         static IEnumerable<(float, float)> PipLayout(int n) => n switch
@@ -98,23 +148,26 @@ namespace Okey.Game
                 var c = SeatRot(seat) * new Vector3(BoardW * BoardScale * .5f + .34f, 0, -.05f);
                 return (new Vector3(c.x, Felt, c.z), new Vector2(.2f, .3f), Felt);
             }
+            if (game == RoomRules.KizmaBirader)
+            {
+                // Tahtanın atan oyuncuya yakın kenarındaki çuha şeridi.
+                var c = SeatRot(seat) * new Vector3(0, 0, -1.02f);
+                bool turned = Mathf.Abs(c.x) > .5f;
+                return (new Vector3(c.x, Felt, c.z), turned ? new Vector2(.14f, .62f) : new Vector2(.62f, .14f), Felt);
+            }
             return (Vector3.zero, new Vector2(1.13f, 1.13f), Felt);
         }
 
         void BuildDice()
         {
-            if (wood == null)
-            {
-                wood = Enumerable.Range(0, 18).Select(i => Resources.Load<AudioClip>($"Sounds/Tiles/tas_{i:00}")).Where(c => c).ToArray();
-                cloth = Enumerable.Range(0, 18).Select(i => Resources.Load<AudioClip>($"Sounds/Tiles/cuha_{i:00}")).Where(c => c).ToArray();
-            }
+            LoadKnocks();
             if (game == RoomRules.Tavla) BuildBoard();
         }
 
         Die[] Pair(int key)
         {
             if (dicePairs.TryGetValue(key, out var pair)) return pair;
-            int count = 2;
+            int count = game == RoomRules.KizmaBirader ? 1 : 2;
             pair = new Die[count];
             for (int i = 0; i < count; i++) pair[i] = NewDie(new Vector3(0, -5, 0));
             return dicePairs[key] = pair;
@@ -148,6 +201,7 @@ namespace Okey.Game
             var rot = SeatRot(seat);
             Vector3 hand, aim;
             if (game == RoomRules.Tavla) { hand = c + rot * new Vector3(-.12f, .16f, -.24f); aim = rot * new Vector3(.25f, -.1f, 1.1f); }
+            else if (game == RoomRules.KizmaBirader) { hand = SeatPoint(seat, new Vector3(-.5f, Felt + .15f, -1.04f)); aim = rot * new Vector3(1.25f, -.05f, .1f); }
             else { hand = SeatPoint(seat, new Vector3(0, Felt + .17f, -.82f)); aim = rot * new Vector3(0, -.05f, game == RoomRules.BuyukZar ? .95f : 1.25f); }
 
             var bodies = new Rigidbody[values.Length];
@@ -274,7 +328,7 @@ namespace Okey.Game
 
         void CueDice(int seat, int code, string message)
         {
-            if (code < ParlorHost.DiceCueBase) return;
+            if (code < ParlorHost.DiceCueBase || code >= ParlorHost.BoardCueBase) return;
             var kind = (Okey.Core.Dice.DiceEventKind)(code - ParlorHost.DiceCueBase - 1);
             if (kind is Okey.Core.Dice.DiceEventKind.Moved or Okey.Core.Dice.DiceEventKind.Hit or Okey.Core.Dice.DiceEventKind.BoreOff && wood != null && wood.Length > 0)
                 Play(wood[Random.Range(0, wood.Length)], kind == Okey.Core.Dice.DiceEventKind.Hit ? .9f : .6f, Random.Range(1.05f, 1.2f));

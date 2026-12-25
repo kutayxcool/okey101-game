@@ -24,8 +24,9 @@ namespace Okey.Game
             bool on = prefs.tableOverlays && v.IsCasino && v.casino != null;
             RouletteFlash(v, on && v.game == RoomRules.Roulette);
             if (on && v.game == RoomRules.Blackjack) BlackjackBadges(v);
+            if (v.IsCasino && v.casino != null && v.game == RoomRules.Poker) TellBadges(v);
             MeldPoints();
-            DiceBadges(v, prefs.tableOverlays && v.IsParlor && v.parlor != null && RoomRules.IsDiceGame(v.game));
+            DiceBadges(v, prefs.tableOverlays && v.IsParlor && v.parlor != null && ShowsDie(v));
             EndBadges();
         }
 
@@ -58,11 +59,11 @@ namespace Okey.Game
         }
 
         // world: dünyadaki nokta; lift: ekranda yukarı kaydırma (px); size: yazı boyu.
-        void ShowBadge(string key, Vector3 world, string text, string bg, string ink, int size, float lift, float alpha = 1f)
+        Badge ShowBadge(string key, Vector3 world, string text, string bg, string ink, int size, float lift, float alpha = 1f)
         {
-            if (resume && resume.activeSelf) return; // menü açıkken rozetler menünün üstüne binmesin
+            if (resume && resume.activeSelf) return null; // menü açıkken rozetler menünün üstüne binmesin
             var screen = app.board?.WorldToScreen(world);
-            if (!screen.HasValue) return;
+            if (!screen.HasValue) return null;
             if (!badges.TryGetValue(key, out var b) || !b.rect)
             {
                 b = badges[key] = new Badge();
@@ -86,6 +87,21 @@ namespace Okey.Game
             b.rect.GetComponent<CanvasGroup>().alpha = alpha;
             if (!b.rect.gameObject.activeSelf) b.rect.gameObject.SetActive(true);
             b.rect.SetAsLastSibling();
+            return b;
+        }
+
+        // İki rozet üst üste biniyorsa ortalarından yana doğru eşit açılır.
+        static void Separate(Badge a, Badge b)
+        {
+            const float gap = 6;
+            if (a == null || b == null) return;
+            if (a.rect.anchoredPosition.x > b.rect.anchoredPosition.x) (a, b) = (b, a);
+            Vector2 pa = a.rect.anchoredPosition, pb = b.rect.anchoredPosition;
+            float need = (a.rect.sizeDelta.x + b.rect.sizeDelta.x) * .5f + gap - (pb.x - pa.x);
+            if (need <= 0 || Mathf.Abs(pa.y - pb.y) >= (a.rect.sizeDelta.y + b.rect.sizeDelta.y) * .5f + gap) return;
+            float y = Mathf.Max(pa.y, pb.y); // yan yana aynı hizada okunsun
+            a.rect.anchoredPosition = new Vector2(pa.x - need * .5f, y);
+            b.rect.anchoredPosition = new Vector2(pb.x + need * .5f, y);
         }
 
         // ---------- Zar: zarlar durunca her zarın üstünde gelen sayı ----------
@@ -113,8 +129,20 @@ namespace Okey.Game
             if (worlds == null) return;
             float left = diceShowUntil - Time.unscaledTime;
             float alpha = Mathf.Clamp01(left / .35f);
+            const float lift = 68;
+            Badge first = null, last = null;
             for (int i = 0; i < worlds.Length && i < diceShown.Length; i++)
-                ShowBadge("zar" + i, worlds[i], diceShown[i].ToString(), "F7F2E6F4", "1B1510", 30, 46, alpha);
+            {
+                last = ShowBadge("zar" + i, worlds[i], diceShown[i].ToString(), "F7F2E6F4", "1B1510", 34, lift, alpha);
+                Separate(first, last);
+                first ??= last;
+            }
+            // Karşı koltuğun zarları bildirim şeridinin dibine düşer; sayılar o zaman zarların altında durur.
+            var strip = (RectTransform)toast.transform.parent;
+            float edge = strip.localPosition.y - strip.rect.height * strip.pivot.y - 6;
+            if (first == null || first.rect.localPosition.y + first.rect.rect.height * .5f <= edge) return;
+            first.rect.anchoredPosition -= new Vector2(0, 2 * lift);
+            if (last != first) last.rect.anchoredPosition -= new Vector2(0, 2 * lift);
         }
 
         // ---------- Rulet ----------
@@ -195,6 +223,20 @@ namespace Okey.Game
                     : o is BjOutcome.Win ? "1F6B3AEE" : "101512D8";
                 string word = OutcomeText(o);
                 ShowBadge("el" + i, table.BjHandWorld(v.me, i, mine.Count, hand.cards.Length), word == null ? total : total + "  ·  " + word, bg, "F3EEE2", 18, 70);
+            }
+        }
+
+        // Poker, Blöf Okuma yeteneği: yüzü okunan rakibin adının üstünde ne sezildiği.
+        void TellBadges(Snapshot v)
+        {
+            var c = v.casino;
+            var table = app.board?.Casino;
+            if (table == null || c.tells == null || c.stage >= (int)PokerStage.HandOver) return;
+            for (int s = 0; s < c.tells.Length && s < v.chairs.Length; s++)
+            {
+                if (c.tells[s] == 0 || s == v.me || c.Has(s, CasinoInfo.Folded) || !c.Has(s, CasinoInfo.InHand)) continue;
+                bool calm = c.tells[s] > 0;
+                ShowBadge("yuz" + s, table.NameWorld(s), calm ? "rahat görünüyor" : "eli titriyor", calm ? "1F6B3AE6" : "8A3A1EE6", "F8F0DC", 16, 42);
             }
         }
 

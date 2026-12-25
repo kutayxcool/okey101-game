@@ -1,0 +1,74 @@
+{
+ "materials": [
+  {
+   "name": "Hanim_Skin",
+   "atlas": "Bas",
+   "color": "ffffff",
+   "smooth": 0.34,
+   "metal": 0
+  },
+  {
+   "name": "Hanim_Eye",
+   "atlas": "Bas",
+   "color": "ffffff",
+   "smooth": 0.86,
+   "metal": 0
+  },
+  {
+   "name": "Hanim_Hair",
+   "atlas": "Bas",
+   "color": "7a4a30",
+   "smooth": 0.46,
+   "metal": 0
+  },
+  {
+   "name": "Hanim_Metal",
+   "atlas": "Bas",
+   "color": "e3ae45",
+   "smooth": 0.72,
+   "metal": 0.85
+  },
+  {
+   "name": "Hanim_Jacket",
+   "atlas": "Govde",
+   "color": "9c3348",
+   "smooth": 0.22,
+   "metal": 0
+  },
+  {
+   "name": "Hanim_Shirt",
+   "atlas": "Govde",
+   "color": "f6efe6",
+   "smooth": 0.2,
+   "metal": 0
+  },
+  {
+   "name": "Hanim_Hand",
+   "atlas": "Govde",
+   "color": "ffffff",
+   "smooth": 0.34,
+   "metal": 0
+  },
+  {
+   "name": "Hanim_Pants",
+   "atlas": "Govde",
+   "color": "2e2a34",
+   "smooth": 0.16,
+   "metal": 0
+  },
+  {
+   "name": "Hanim_Shoes",
+   "atlas": "Govde",
+   "color": "2a1a20",
+   "smooth": 0.6,
+   "metal": 0
+  },
+  {
+   "name": "Hanim_Sole",
+   "atlas": "Govde",
+   "color": "1c1417",
+   "smooth": 0.5,
+   "metal": 0
+  }
+ ]
+}

@@ -1,0 +1,88 @@
+{
+ "materials": [
+  {
+   "name": "Hoca_Skin",
+   "atlas": "Bas",
+   "color": "ffffff",
+   "smooth": 0.34,
+   "metal": 0
+  },
+  {
+   "name": "Hoca_Eye",
+   "atlas": "Bas",
+   "color": "ffffff",
+   "smooth": 0.86,
+   "metal": 0
+  },
+  {
+   "name": "Hoca_Hair",
+   "atlas": "Bas",
+   "color": "ffffff",
+   "smooth": 0.36,
+   "metal": 0
+  },
+  {
+   "name": "Hoca_Hat",
+   "atlas": "Bas",
+   "color": "f6f2e8",
+   "smooth": 0.1,
+   "metal": 0
+  },
+  {
+   "name": "Hoca_Jacket",
+   "atlas": "Govde",
+   "color": "b9a27c",
+   "smooth": 0.1,
+   "metal": 0
+  },
+  {
+   "name": "Hoca_Trim",
+   "atlas": "Govde",
+   "color": "8f7a58",
+   "smooth": 0.12,
+   "metal": 0
+  },
+  {
+   "name": "Hoca_Shirt",
+   "atlas": "Govde",
+   "color": "f7f3ea",
+   "smooth": 0.14,
+   "metal": 0
+  },
+  {
+   "name": "Hoca_Metal",
+   "atlas": "Govde",
+   "color": "5b4128",
+   "smooth": 0.5,
+   "metal": 0
+  },
+  {
+   "name": "Hoca_Hand",
+   "atlas": "Govde",
+   "color": "ffffff",
+   "smooth": 0.34,
+   "metal": 0
+  },
+  {
+   "name": "Hoca_Pants",
+   "atlas": "Govde",
+   "color": "6b5f4d",
+   "smooth": 0.1,
+   "metal": 0
+  },
+  {
+   "name": "Hoca_Shoes",
+   "atlas": "Govde",
+   "color": "4a3224",
+   "smooth": 0.5,
+   "metal": 0
+  },
+  {
+   "name": "Hoca_Sole",
+   "atlas": "Govde",
+   "color": "2a1a12",
+   "smooth": 0.3,
+   "metal": 0
+  }
+ ]
+}

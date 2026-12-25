@@ -5,7 +5,7 @@ namespace Okey.Game
 {
     internal static class HouseSounds
     {
-        internal enum Cue { Creak, Scrape, Hum, Seal, Step, Static, Jingle, Murmur }
+        internal enum Cue { Creak, Scrape, Hum, Seal, Step, Static, Jingle, Murmur, Knock }
         static readonly Dictionary<Cue,AudioClip> clips = new();
         const int Rate = 22050;
 
@@ -37,7 +37,7 @@ namespace Okey.Game
             if (clips.TryGetValue(cue,out var clip) && clip) return clip;
             float length = cue switch
             {
-                Cue.Murmur => 4, Cue.Hum => 1, Cue.Jingle => .8f,
+                Cue.Murmur => 4, Cue.Hum => 1, Cue.Jingle => .8f, Cue.Knock => .82f,
                 Cue.Creak => .46f, Cue.Scrape => .38f, Cue.Static => .14f, _ => .23f
             };
             var data = new float[Mathf.RoundToInt(Rate*length)];
@@ -71,6 +71,17 @@ namespace Okey.Game
                         phase+=(121+18*Tone(t*1.75f)+9*Tone(t*4.5f))/Rate;
                         float voice=.35f*Tone(phase)+.19f*Tone(phase*2)+.12f*Tone(phase*5)+noise*.2f;
                         sample=voice*Mathf.Abs(Tone(2.75f*t)) * Mathf.Clamp01(1+Tone(.75f*t)*1.4f);
+                        break;
+                    case Cue.Knock:
+                        // Tahtaya üç vuruş: tok gövde sesi ve kısa bir çıt.
+                        sample=0;
+                        for (int k=0;k<3;k++)
+                        {
+                            float w=t-k*.23f;
+                            if (w<0) continue;
+                            float hit=Mathf.Exp(-34*w);
+                            sample+=(.62f*Tone(148*w)+.34f*Tone(262*w)+.16f*Tone(431*w)+noise*1.1f*Mathf.Exp(-120*w))*hit*(k==1 ? .82f : 1);
+                        }
                         break;
                     case Cue.Static:
                         sample=white*.76f;

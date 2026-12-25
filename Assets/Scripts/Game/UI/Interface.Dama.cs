@@ -58,7 +58,7 @@ namespace Okey.Game
             if (helpers) helpers.gameObject.SetActive(false);
             if (pauseModeLabel)
                 pauseModeLabel.text = $"Türk Daması  •  {(d.maxCapture ? "Resmi (En Çok Taş)" : "Serbest Yeme")}  •  {(d.oneVsOneDraw ? "1v1 Beraberlik" : "1v1 Devam")}";
-            if (pauseControls && !pauseControls.text.StartsWith("Türk Daması"))
+            if (pauseControls && !pauseControls.Said().StartsWith("Türk Daması"))
                 pauseControls.text =
                     "Türk Daması  ·  Kendi taşına sol tıkla, parlayan yeşil hedef kareye sol tıkla\n" +
                     "Yoz taş ileri, sola ve sağa 1 kare yürür (geri ve çapraz yok)\n" +

@@ -5,9 +5,10 @@ namespace Okey.Game
 {
     internal struct HouseSpot
     {
-        public string Prompt;
+        public string Prompt, Leave;  // Leave: kalkma tuşunun yazısı, boşsa "Kalk"
         public Transform Target;
         public Vector3 EyePos, EyeEuler;
+        public CasinoMachine Machine; // kumar makinesinin taburesi: tuşlar makineye gider
     }
 
     internal sealed class HouseLayout
@@ -28,6 +29,7 @@ namespace Okey.Game
         public readonly List<HouseSpot> Seats = new(), Beds = new();
         public Transform FridgeDoor, TvBody, TvScreen, CeilingRoot;
         public Light FridgeLight;
+        public Transform Tap; // mutfak musluğu
         public Vector2 TvScreenSize;
         public readonly List<Transform> FridgeBeers = new(), CabinetDoors = new(),
             Drawers = new(), RoomDoors = new();
@@ -42,5 +44,27 @@ namespace Okey.Game
         public readonly List<Light> SkyLights = new();
         public Transform StreetLamps;
         public Light WindowLight;
+        // Kariyerde satın alınan eşya evi değiştirir: (CareerGoods sırası, eşya evde mi). Kariyersiz evde hiçbiri çağrılmaz.
+        public readonly List<(int id, System.Action<bool> set)> Goods = new();
+        public readonly List<(Transform at, float width)> Windows = new();
+        public readonly List<Transform> Bulbs = new();
+        public readonly List<Renderer> Grounds = new(); // evin döşemesi: oyuncu başka zemin seçince gizlenir
+
+        /// <summary>Eşya alınınca kalkan eski parça.</summary>
+        public Transform Worn(int id, Transform part)
+        {
+            Goods.Add((id, own => { if (part) part.gameObject.SetActive(!own); }));
+            return part;
+        }
+
+        /// <summary>Eşya alınınca görünen yeni parça.</summary>
+        public Transform Fresh(int id, Transform part)
+        {
+            part.gameObject.SetActive(false);
+            Goods.Add((id, own => { if (part) part.gameObject.SetActive(own); }));
+            return part;
+        }
+        // Kendi sözü olan kapılar: (açarken, kapatırken).
+        public readonly Dictionary<Transform, (string open, string close)> DoorPrompts = new();
     }
 }

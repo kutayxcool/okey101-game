@@ -3,7 +3,7 @@ using static Okey.Game.Shapes;
 
 namespace Okey.Game
 {
-    internal sealed class PlayerFigure
+    internal sealed partial class PlayerFigure
     {
         const int Skin = 0xd89568, Dark = 0x2e211c, Grey = 0xb2a798;
         readonly Transform root, head, right, left;
@@ -23,6 +23,8 @@ namespace Okey.Game
         public Vector3 LeftReach;
         public float LeftUntil;
         float cheerFrom, cheerUntil, sighFrom, sighUntil;
+        /// <summary>Bilek güreşinde kilitli sağ kol: dirsek ve el (koltuk uzayında), eğim ve gövdenin öne yüklenmesi (derece).</summary>
+        public (Vector3 elbow, Vector3 hand, float roll, float lean)? Brace;
         Vector3? leftHand; // boş duran sol elin geçici hedefi
         public Transform Grip => figure?.Grip ?? right;
         public Vector3 TileOffset => figure == null ? new(-.067f, .019f, .064f) : new(-.042f, .037f, .035f);
@@ -31,17 +33,21 @@ namespace Okey.Game
         public Vector3 TorsoWorld => root.TransformPoint(new Vector3(0, 1.28f, -1.78f));
         public Vector3 CigaretteWorld => cigarette.Body.position;
         public int Avatar { get; }
+        readonly bool woman;
+        /// <summary>Bu figür hâlâ koltuktaki kişiye uyuyor mu?</summary>
+        public bool Fits(Chair c) => Avatar == c.avatar && woman == Cosmetics.Woman(c.look);
         public Transform RootObject => root;
 
-        public PlayerFigure(Transform seat, int style, bool local)
+        public PlayerFigure(Transform seat, int style, bool local, int look = 0)
         {
             this.local = local;
             Avatar = style;
+            woman = Cosmetics.Woman(look);
             root = Root(seat, "Oyuncu");
             tea = new Tea(root);
             cigarette = new Cigarette(root);
             rosary = new Rosary(root);
-            figure = SeatedFigure.Create(root, style, local);
+            figure = SeatedFigure.Create(root, style, local, SeatedFigure.BodyScale, look);
             if (figure != null) return;
             style %= 4;
             int jacket = new[] { 0x614331, 0x314057, 0x21606b, 0x242225 }[style];
@@ -126,6 +132,7 @@ namespace Okey.Game
             tea.Sync(c.sip);
             cigarette.Sync(c.cig, c.cigLit);
             cigarette.SetButts(c.butts);
+            SyncTreat(c);
             if (previous != null)
             {
                 if ((previous.sip > 0 && c.sip == 0) || (previous.prop == PropState.TeaClink && c.prop == PropState.Rest && c.sip == 0))
@@ -214,7 +221,7 @@ namespace Okey.Game
             var glassCenter = local ? mouth : mouth - sip * new Vector3(0, .05f, -.03f);
             tea.Glass.localPosition = Vector3.Lerp(Tea.Rest, Vector3.Lerp(Hand, glassCenter, toMouth), teaLift);
             tea.Glass.localRotation = Quaternion.Slerp(Quaternion.identity, sip, teaLift * toMouth);
-            tea.Tick(state == PropState.TeaMouth, teaClink);
+            tea.Tick(state == PropState.TeaMouth, teaClink, local);
 
             var cigMouth = local ? Eye + Board.CameraLift + ClampedMouthGaze * new Vector3(-.05f, -.11f, .27f) : mouth;
             var cigHand = new Vector3(-.30f, 1.15f, -1.30f);
@@ -279,8 +286,10 @@ namespace Okey.Game
                 glass.localPosition = Vector3.Lerp(glass.localPosition, Tea.Rest, t);
                 glass.localRotation = Quaternion.Slerp(glass.localRotation, Quaternion.identity, t);
             }
-            tea.Tick(drinking, teaClink);
+            tea.Tick(drinking, teaClink, local);
 
+            if (state != PropState.Rest) biteAt = -9;
+            var treatHand = TreatHand(Time.deltaTime);
             // Solve left arm in seat space (never camera-turret rotated) so looking left/down never twists the arm backward!
             if (teaClink)
             {
@@ -315,7 +324,7 @@ namespace Okey.Game
             }
             else if (!teaHeld)
             {
-                figure.MoveLeft(leftHand ?? rest, leftHand.HasValue ? t * .7f : t);
+                figure.MoveLeft(treatHand ?? leftHand ?? rest, treatHand.HasValue ? t * .8f : leftHand.HasValue ? t * .7f : t, treatHand.HasValue ? 22 : 0);
             }
 
             // Apply articulated finger pose for Left hand!
@@ -323,6 +332,7 @@ namespace Okey.Game
                 : cigHeld ? HandPose.CigarettePinch
                 : state == PropState.RosaryPull ? HandPose.RosaryPull
                 : state == PropState.RosaryHand ? HandPose.RosaryHold
+                : treatHand.HasValue ? HandPose.CigarettePinch
                 : HandPose.Relaxed;
             figure.PoseLeftFingers(leftPose, t);
 
@@ -375,6 +385,7 @@ namespace Okey.Game
             if (figure != null)
             {
                 float cheer = Mood(cheerFrom, cheerUntil), sigh = Mood(sighFrom, sighUntil);
+                figure.Feel(cheer - sigh);
                 leftHand = Time.time < LeftUntil ? LeftReach : null;
                 if (cheer > 0)
                 {
@@ -384,8 +395,14 @@ namespace Okey.Game
                     if (!reaching) rightBlend = t * .7f;
                 }
                 var look = local ? Look : Look + new Vector2(13f * sigh * Mathf.Sin((Time.time - sighFrom) * 7.4f), 9f * cheer - 11f * sigh);
-                figure.Pose(look, reaching ? rightBlend : t, reaching ? Reach : default, (local ? .4f : 1f) * (5f * sigh - 17f * cheer));
+                figure.Pose(look, reaching ? rightBlend : t, reaching ? Reach : default, (local ? .4f : 1f) * (5f * sigh - 17f * cheer) + (Brace is { } held && cheer <= 0 ? held.lean : 0));
                 MoveSeatedProps(c.prop, t);
+                if (Brace is { } lockUp && !reaching && !lighting && cheer <= 0)
+                {
+                    figure.BraceRight(lockUp.elbow, lockUp.hand, lockUp.roll);
+                    figure.PoseRightFingers(HandPose.Clasp, t);
+                    return;
+                }
                 figure.MoveRight(b, rightBlend);
                 figure.PoseRightFingers(c.heldSlot >= 0 || lighting ? HandPose.TileGrip : HandPose.Relaxed, t);
                 return;

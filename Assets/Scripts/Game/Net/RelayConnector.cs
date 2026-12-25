@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Unity.Netcode.Transports.UTP;
+using Unity.Networking.Transport.Relay;
 using Unity.Services.Authentication;
 using Unity.Services.Core;
 using Unity.Services.Relay;
@@ -16,6 +17,7 @@ namespace Okey.Game
     public static class RelayConnector
     {
         public const int MaxRemotePlayers = 3; // 4 seats including host
+        internal const string BadCode = "Geçersiz masa kodu";
         const string Protocol = "dtls";
 
         public static string NormalizeCode(string code) =>
@@ -53,6 +55,24 @@ namespace Okey.Game
                 alloc.ConnectionData, alloc.HostConnectionData, true);
         }
 
+        // Ortak mahalle masalardan ayrı bir hat kullanır (TownWire); kendi relay odası vardır.
+        internal static async Task<(RelayServerData data, string code)> TownHostAsync()
+        {
+            await EnsureSignedInAsync();
+            var alloc = await RelayService.Instance.CreateAllocationAsync(MaxRemotePlayers);
+            string code = await RelayService.Instance.GetJoinCodeAsync(alloc.AllocationId);
+            var ep = Endpoint(alloc.ServerEndpoints);
+            return (new RelayServerData(ep.Host, (ushort)ep.Port, alloc.AllocationIdBytes, alloc.ConnectionData, alloc.ConnectionData, alloc.Key, true), NormalizeCode(code));
+        }
+
+        internal static async Task<RelayServerData> TownJoinAsync(string code)
+        {
+            await EnsureSignedInAsync();
+            var alloc = await RelayService.Instance.JoinAllocationAsync(code);
+            var ep = Endpoint(alloc.ServerEndpoints);
+            return new RelayServerData(ep.Host, (ushort)ep.Port, alloc.AllocationIdBytes, alloc.ConnectionData, alloc.HostConnectionData, alloc.Key, true);
+        }
+
         static RelayServerEndpoint Endpoint(System.Collections.Generic.List<RelayServerEndpoint> endpoints) =>
             endpoints?.FirstOrDefault(e => e.ConnectionType == Protocol)
             ?? throw new InvalidOperationException("Relay DTLS uç noktası bulunamadı.");
@@ -65,7 +85,7 @@ namespace Okey.Game
             {
                 string reason = relay.Reason.ToString();
                 if (reason.Contains("JoinCode") || reason.Contains("NotFound") || reason.Contains("InvalidRequest"))
-                    return "Geçersiz masa kodu";
+                    return BadCode;
                 if (reason.Contains("Full") || reason.Contains("Capacity"))
                     return "Masa dolu";
                 if (reason.Contains("Network") || reason.Contains("Transport"))
