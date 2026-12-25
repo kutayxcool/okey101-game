@@ -25,20 +25,20 @@ namespace Okey.Game
             Surface(g, 0, 18 * k, 30 * k, 8 * k, "8A5A32FF", radius: 3, rimHex: "00000033", gradient: .2f);
         }
 
-        void TripChips(Transform p, int mask, float x, float y, float width, int unknown = 0)
+        void TripChips(Transform p, int mask, float x, float y, float width, int unknown = 0, int loved = 0, bool small = false)
         {
             float at = x - width / 2;
             for (int i = 0; i < CareerState.Trips.Length; i++)
             {
                 if ((mask >> i & 1) == 0) continue;
                 var t = CareerState.Trips[i];
-                bool fresh = (unknown >> i & 1) == 1;
+                bool fresh = (unknown >> i & 1) == 1, heart = (loved >> i & 1) == 1;
                 string name = Lang.T(t.Name);
-                float w = 34 + name.Length * 10.5f;
-                if (at + w > x + width / 2) { at = x - width / 2; y -= 36; }
-                var chip = Surface(p, at + w / 2, y, w, 30, Hex(t.Color), radius: 15, rimHex: "00000040", gradient: .14f);
-                Label(chip, name + (fresh ? " ★" : ""), 0, 0, 16, w - 10, "1A1410", 26, FontStyle.Bold);
-                at += w + 8;
+                float w = small ? 16 + name.Length * 7.2f + (heart ? 12 : 0) : 34 + name.Length * 10.5f + (heart ? 12 : 0);
+                if (at + w > x + width / 2) { at = x - width / 2; y -= small ? 24 : 36; }
+                var chip = Surface(p, at + w / 2, y, w, small ? 21 : 30, Hex(t.Color), radius: small ? 10 : 15, rimHex: "00000040", gradient: .14f);
+                Label(chip, name + (fresh ? " ★" : heart ? " ♥" : ""), 0, 0, small ? 12 : 16, w - (small ? 4 : 10), "1A1410", small ? 20 : 26, FontStyle.Bold);
+                at += w + (small ? 5 : 8);
             }
         }
 

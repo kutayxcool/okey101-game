@@ -44,7 +44,7 @@ namespace Okey.Game
             Put(g, "Lamba boynu", Tube(new[] { P(-.29f, .03f, -.185f), P(-.29f, .26f, -.19f), P(-.26f, .37f, -.17f), P(-.20f, .40f, -.11f), P(-.17f, .385f, -.075f) }, .006f, 8), steel);
             Put(g, "Lamba başlığı", Turned(new Vector2(62, -10), new Vector2(58, 0), new Vector2(26, 42), new Vector2(12, 52), new Vector2(0, 54), new Vector2(0, 48), new Vector2(22, 38), new Vector2(54, -2)), steel, P(-.17f, .335f, -.06f));
             Ball(g, P(-.17f, .338f, -.06f), P(.05f, .05f, .05f), 0xffe6b0, true);
-            me.glow = HouseRoom.Lamp(g, P(-.12f, .30f, .02f), .85f, new Color(1, .82f, .56f), 1.5f);
+            me.glow = HouseRoom.Lamp(g, P(-.10f, .32f, .10f), .50f, new Color(1, .82f, .56f), 1.5f);
             me.glow.shadows = LightShadows.None;
             me.goods = Root(g, "Malzeme");
 

@@ -30,9 +30,11 @@ namespace Okey.Core.Career
         public int met;                 // tanışılanlar, bit bit
         public int[] favour, day, tries, known, bought;
         public List<BuyerOrder> orders = new List<BuyerOrder>();
-        public int orderDay = -1;
+        public int orderDay = -1, toldDay = -1;
         public int sold;                // elden satılan paket
         public int tipDay = -1;
+        public int inviteDay = -1, inviteBuyer, inviteVenue;
+        public bool invitePaid;
     }
 
     public enum Sale { Closed, Refused, Fed, Done }
@@ -54,7 +56,7 @@ namespace Okey.Core.Career
             return new[]
             {
                 // Bizim Sokak, Çiçek Sokağı, Bahçe Sokağı
-                new Buyer("Berber Selami", "Berber", H + Side, 26, 270, 9, 19, 0, Brew.Tea, 0, 2, (3, 1, 0), Trip.Giggle, Trip.Feather),
+                new Buyer("Berber Selami", "Berber", H + Side, 28.6f, 270, 9, 19, 0, Brew.Tea, 0, 2, (3, 1, 0), Trip.Giggle, Trip.Feather),
                 new Buyer("Postacı Hüsnü", "Emekli postacı", H - Side, 46, 90, 8, 18, 0, Brew.Tea, 0, 2, (1, 2, 0), Trip.Slow, Trip.Retro),
                 new Buyer("Manav Şükran", "Manav", H + Side, -34, 270, 8, 20, 0, Brew.Lokum, 0, 2, (2, 5, 1), Trip.Rainbow, Trip.Bubble),
                 new Buyer("Öğrenci Tolga", "Öğrenci", H - Side, -70, 90, 13, 23, 0, Brew.Coffee, 0, 3, (7, 0, 0), Trip.Bouncy, Trip.Disco),
@@ -76,7 +78,7 @@ namespace Okey.Core.Career
                 new Buyer("Kalfa Murat", "Kuyumcu kalfası", RichCity.BazaarX + 2.2f, -20, 270, 9, 19, 18, Brew.Coffee, 2, 2, (0, 1, 0), Trip.Glitter, Trip.Eagle),
                 new Buyer("Rehber Selin", "Turist rehberi", RichCity.BazaarX - 2.2f, -62, 90, 10, 19, 17, Brew.Tea, 1, 3, (2, 5, 1), Trip.Bubble, Trip.Giggle),
                 new Buyer("Forkliftçi Yaşar", "Depocu", 88, RichCity.DepotZ - 7.4f, 180, 7, 18, 20, Brew.Tea, 0, 4, (3, 5, 0), Trip.Giant, Trip.Dragon),
-                new Buyer("Kamyoncu Cemil", "Kamyoncu", RichCity.DepotRoad + Side, -140, 270, 6, 23, 22, Brew.Coffee, 1, 4, (6, 3, 0), Trip.Bouncy, Trip.Dragon),
+                new Buyer("Kamyoncu Cemil", "Kamyoncu", RichCity.DepotX - 20, RichCity.DepotZ - .8f, 180, 6, 23, 22, Brew.Coffee, 1, 4, (6, 3, 0), Trip.Bouncy, Trip.Dragon),
                 // Altın Cadde ve Fener Yolu
                 new Buyer("Vale Koray", "Vale", 30, S + Side, 180, 18, 4, 26, Brew.Coffee, 1, 3, (7, 4, 0), Trip.Disco, Trip.Feather),
                 new Buyer("Terzi Mualla", "Moda terzisi", 78, S + Side, 180, 11, 21, 30, Brew.Lokum, 2, 2, (2, 4, 3), Trip.Tiny, Trip.Glitter),
@@ -111,6 +113,8 @@ namespace Okey.Core.Career
         public int KnownBuyers => CountTrips(Shoppers.met);
         public int Regard(int buyer) => Shoppers.favour[buyer];
         public int HandSold => Shoppers.sold;
+        /// <summary>Siparişlerin telefona yazıldığı son gün.</summary>
+        public int Shouted { get => Shoppers.toldDay; set => Shoppers.toldDay = value; }
         /// <summary>Müşterinin sevdiği bilinen hâller, bit bit.</summary>
         public int KnownLikes(int buyer) => Shoppers.known[buyer];
         public bool BuyerOpen(int buyer) => Data.fame >= Buyers[buyer].Fame;
@@ -179,6 +183,8 @@ namespace Okey.Core.Career
             foreach (var t in Buyers[buyer].Feels) if ((trips >> (int)t & 1) == 1) Shoppers.known[buyer] |= 1 << (int)t;
         }
 
+        /// <summary>Sohbette kendi zevkini söyler: en sevdiği hâl öğrenilir.</summary>
+        public void HearTaste(int buyer) => Shoppers.known[buyer] |= 1 << (int)Buyers[buyer].Feels[0];
         void Warm(int buyer, int by) => Shoppers.favour[buyer] = Math.Max(0, Math.Min(100, Shoppers.favour[buyer] + by));
 
         /// <summary>Pazarlık: fiyat söylenir, müşteri alır ya da almaz. roll 0–1 arası zardır.</summary>
@@ -291,6 +297,46 @@ namespace Okey.Core.Career
             if (roll > .30f + Shoppers.favour[buyer] * .004f) return Rumour.None;
             Shoppers.tipDay = Data.day;
             return ((int)(roll * 1000) % 3) switch { 0 => Rumour.Gold, 1 => Rumour.Stone, _ => Rumour.Taste };
+        }
+
+        /// <summary>Tüyo: bulunmamış en yakın taşın yeri, bedava. Dönen: taşın sırası, kalmadıysa −1.</summary>
+        public int StoneTip(Func<int, float> far)
+        {
+            int best = -1;
+            for (int i = 0; i < StoneCount; i++) if (!HasStone(i) && (best < 0 || far(i) < far(best))) best = i;
+            if (best >= 0) (Bazaar.hint, Bazaar.hintDay) = (best, Data.day);
+            return best;
+        }
+
+        // ---------- Masaya davet ----------
+
+        public const int InviteFavour = 25;
+        /// <summary>Bugün geçerli davet: çağıran müşterinin sırası, yoksa −1.</summary>
+        public int Inviter => Shoppers.inviteDay == Data.day && !Shoppers.invitePaid ? Shoppers.inviteBuyer : -1;
+        public CareerVenue InviteVenue => (CareerVenue)Shoppers.inviteVenue;
+        /// <summary>Davetli masada kazanınca müşterinin verdiği: ünle büyür.</summary>
+        public int InvitePrize => (150 + Data.fame * 4) / 5 * 5;
+
+        /// <summary>Hatırı sayılan müşteri günde bir kez masaya çağırabilir.</summary>
+        public bool Invite(int buyer, float roll)
+        {
+            var b = Shoppers;
+            if (!Running || b.favour[buyer] < InviteFavour || b.inviteDay == Data.day || roll > .5f) return false;
+            (b.inviteDay, b.inviteBuyer, b.invitePaid) = (Data.day, buyer, false);
+            b.inviteVenue = (int)(Data.fame >= 50 ? CareerVenue.RiskRich : Data.fame >= 20 ? CareerVenue.Beylerbeyi : CareerVenue.Cicek);
+            return true;
+        }
+
+        /// <summary>Davetli olunan yerde masa kazanıldı: müşteri sözünü tutar. Dönen para, davet yoksa 0.</summary>
+        public int InviteWon(CareerVenue venue)
+        {
+            if (Inviter < 0 || venue != InviteVenue) return 0;
+            Shoppers.invitePaid = true;
+            Warm(Shoppers.inviteBuyer, 8);
+            Note("Nakit");
+            Data.money += InvitePrize;
+            Note("Davet");
+            return InvitePrize;
         }
 
         /// <summary>Tüyo: henüz bilinmeyen bir zevki öğretir. Dönen: müşterinin sırası, kalmadıysa −1.</summary>

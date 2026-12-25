@@ -28,7 +28,7 @@ namespace Okey.Game
         Light lamp;
         AudioSource voice;
         AudioLowPassFilter muffle;
-        float laugh = 3, hic = 2, meow = 4, puff, step, jolt, badge, fall;
+        float laugh = 3, hic = 2, meow = 4, puff, step, jolt, badge, fall, twinkle;
         Vector3 last;
         bool any;
 
@@ -137,7 +137,7 @@ namespace Okey.Game
             colour.colorFilter.value = tint;
             rim.color.overrideState = true;
             rim.color.value = frost > .01f ? Color.Lerp(Color.black, new Color(.80f, .94f, 1), frost) : disco ? Color.HSVToRGB(Mathf.Repeat(t * .35f, 1), .8f, .7f) : Color.black;
-            Set(rim.intensity, Mathf.Max(Mathf.Max(.34f * retro, .40f * frost), Mathf.Max(.44f * On(Trip.Disco), .34f * On(Trip.Tiny))));
+            Set(rim.intensity, Mathf.Max(Mathf.Max(.34f * retro, 0.56f * frost), Mathf.Max(.44f * On(Trip.Disco), .34f * On(Trip.Tiny))));
             Set(rim.smoothness, .45f);
             Set(bend.intensity, deep * (.18f * Mathf.Sin(t * .9f)) - .28f * On(Trip.Tiny) + .22f * On(Trip.Giant) + .10f * On(Trip.Slow) * Mathf.Sin(t * .5f));
             Set(bend.scale, 1 + .06f * deep + .08f * Mathf.Max(On(Trip.Tiny), On(Trip.Giant)));
@@ -253,7 +253,7 @@ namespace Okey.Game
                 }
             tex.SetPixels(dots);
             tex.Apply(true, true);
-            float clear = art switch { Art.Steam => .42f, Art.Flame => .85f, _ => 1 };
+            float clear = art switch { Art.Steam => .60f, Art.Flame => .85f, _ => 1 };
             m = Bootstrap.Transparent(Bootstrap.Current.unlit, new Color((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f, clear));
             m.SetTexture("_BaseMap", tex);
             // Alev ile yıldız ışık gibi üst üste biner.
@@ -319,8 +319,8 @@ namespace Okey.Game
                 // Alev soluğu: her üç saniyede bir uzun bir nefes.
                 if (On(Trip.Dragon) > .4f && Mathf.Repeat(t, 3) < .8f)
                     for (int i = 0; i < 4; i++) Puff(mouth, ahead * Random.Range(2.4f, 4.4f) + Random.insideUnitSphere * .45f, Random.Range(.4f, .75f), .07f, .62f, 1.4f, Draw(Art.Flame, flame[Random.Range(0, 3)]), Random.Range(-90f, 90f));
-                if (On(Trip.Frost) > .4f && Mathf.Repeat(t, 2.6f) < .45f)
-                    Puff(mouth, ahead * Random.Range(.5f, .9f) + Random.insideUnitSphere * .12f, Random.Range(.8f, 1.3f), .06f, .38f, .35f, Draw(Art.Steam, 0xe8f6ff), 20);
+                if (On(Trip.Frost) > .4f && Mathf.Repeat(t, 2.6f) < .9f)
+                    Puff(mouth, ahead * Random.Range(.5f, .9f) + Random.insideUnitSphere * .12f, Random.Range(1.1f, 1.7f), .10f, .62f, .35f, Draw(Art.Steam, 0xe8f6ff), 20);
                 if (On(Trip.Bubble) > .4f && Mathf.Repeat(t, 1.9f) < .7f && Random.value < .7f)
                     Puff(mouth, ahead * Random.Range(.5f, 1.1f) + Random.insideUnitSphere * .25f, Random.Range(1.8f, 3), .05f, Random.Range(.10f, .24f), .30f, Draw(Art.Bubble, tones[Random.Range(0, 3)]));
             }
@@ -330,12 +330,41 @@ namespace Okey.Game
                 fall = Random.Range(.25f, .5f);
                 Puff(eye.position + ahead * Random.Range(1.2f, 2.6f) + eye.right * Random.Range(-1.2f, 1.2f) + Vector3.up * .9f, new Vector3(Random.Range(-.3f, .3f), -.35f, 0), Random.Range(2.4f, 3.4f), .13f, .15f, -.12f, Draw(Art.Down, 0xfaf6ec), Random.Range(-70f, 70f));
             }
-            if (On(Trip.Glitter) > .3f && step > .10f)
+            if (On(Trip.Glitter) > .3f && (step > .10f || (twinkle -= dt) <= 0))
             {
-                step = 0;
+                (step, twinkle) = (0, .16f);
                 var foot = HouseMode.Walker.transform.position;
-                for (int i = 0; i < 3; i++) Puff(foot + new Vector3(Random.Range(-.45f, .45f), Random.Range(.1f, 1.5f), Random.Range(-.45f, .45f)) + ahead * .7f, Random.insideUnitSphere * .3f, Random.Range(.9f, 1.7f), .05f, .13f, -.4f, Draw(Art.Star, sparkle[Random.Range(0, 4)]), Random.Range(-120f, 120f));
+                for (int i = 0; i < 3; i++) Puff(foot + new Vector3(Random.Range(-.45f, .45f), Random.Range(.1f, 1.5f), Random.Range(-.45f, .45f)) * 1.4f + new Vector3(ahead.x, 0, ahead.z).normalized * 1.3f, Random.insideUnitSphere * .3f, Random.Range(1.1f, 2), .07f, .20f, -.4f, Draw(Art.Star, sparkle[Random.Range(0, 4)]), Random.Range(-120f, 120f));
             }
+        }
+
+        // ---------- Malı tadan müşteri ----------
+
+        /// <summary>Müşterinin ağzından ve üstünden çıkanlar; saniyede on dört kez çağrılır.</summary>
+        internal void Breathe(Vector3 mouth, Vector3 ahead, Vector3 foot, int mask, float size, float age)
+        {
+            bool Has(Trip k) => (mask >> (int)k & 1) == 1;
+            if (Has(Trip.Dragon) && Mathf.Repeat(age + 1.4f, 2.4f) < 1.2f)
+                for (int i = 0; i < 4; i++) Puff(mouth, (ahead * Random.Range(1.6f, 3) + Random.insideUnitSphere * .4f + Vector3.up * .3f) * size, Random.Range(.4f, .7f), .06f * size, .5f * size, 1.4f, Draw(Art.Flame, flame[Random.Range(0, 3)]), Random.Range(-90f, 90f));
+            if (Has(Trip.Frost) && Mathf.Repeat(age + 1.4f, 2.2f) < 1) Puff(mouth, (ahead * .7f + Random.insideUnitSphere * .15f) * size, Random.Range(.8f, 1.3f), .06f, .40f * size, .4f, Draw(Art.Steam, 0xe8f6ff), 20);
+            if ((Has(Trip.Bubble) || Has(Trip.Deep)) && Random.value < .45f) Puff(mouth, ahead * Random.Range(.3f, .8f) + Random.insideUnitSphere * .3f, Random.Range(1.6f, 2.8f), .05f, Random.Range(.10f, .26f) * size, .35f, Draw(Art.Bubble, tones[Random.Range(0, 3)]));
+            if (Has(Trip.Glitter) || Has(Trip.Rainbow))
+                for (int i = 0; i < 2; i++) Puff(foot + new Vector3(Random.Range(-.5f, .5f), Random.Range(.2f, 1.9f), Random.Range(-.5f, .5f)) * size, Random.insideUnitSphere * .3f, Random.Range(.8f, 1.4f), .10f, .30f, -.3f, Draw(Art.Star, sparkle[Random.Range(0, 4)]), Random.Range(-120f, 120f));
+            if (Has(Trip.Feather) && Random.value < .12f) Puff(foot + Vector3.up * 1.7f * size + Random.insideUnitSphere * .4f, new Vector3(Random.Range(-.3f, .3f), .1f, 0), 2.6f, .12f, .14f, -.2f, Draw(Art.Down, 0xfaf6ec), Random.Range(-70f, 70f));
+        }
+
+        /// <summary>Müşterinin hâlinin sesi ve ekrandaki sözü.</summary>
+        internal void Speak(Vector3 at, int mask)
+        {
+            if (!HouseMode.Eye || HouseHud.Frozen) return;
+            float far = (at - HouseMode.Eye.transform.position).magnitude, gain = Mathf.Clamp01(1.2f - far / 14) * .5f;
+            if (gain <= 0) return;
+            bool Has(Trip k) => (mask >> (int)k & 1) == 1;
+            var ui = Bootstrap.Current.UI;
+            if (Has(Trip.Giggle)) { Say(CitySounds.Giggle, gain); ui.Comic("Ha ha!", "FFD23A"); }
+            else if (Has(Trip.Meow)) { Say(PetSounds.Clip(Voice.Meow), gain); ui.Comic("Miyav!", "FFA868"); }
+            else if (Has(Trip.Hiccup)) { Say(CitySounds.Hiccup, gain); ui.Comic("Hık!", "8AE0A0"); }
+            else if (Has(Trip.Giant)) Say(CitySounds.Thud, gain);
         }
 
         // ---------- Kartal Göz: kayıp taşların ve şişelerin üstünde ince bir ışık ----------
@@ -368,8 +397,8 @@ namespace Okey.Game
                     {
                         if (!on) continue;
                         beams[i] = Root(transform, "Kartal gözü ışığı");
-                        Box(beams[i], new(0, 4.6f, 0), new(.045f, 8, .045f), 0xffffff, true);
-                        Ball(beams[i], new(0, .95f, 0), new(.17f, .30f, .17f), 0xffffff, true);
+                        Box(beams[i], new(0, 4.6f, 0), new(.10f, 8, .10f), 0xffffff, true);
+                        Ball(beams[i], new(0, .95f, 0), new(.26f, .44f, .26f), 0xffffff, true);
                         foreach (var c in beams[i].GetComponentsInChildren<Collider>()) Destroy(c);
                         foreach (var r in beams[i].GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
                         StreetBuilder.SetLayer(beams[i], StreetBuilder.Outside);

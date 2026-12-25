@@ -992,11 +992,21 @@ namespace Okey.Game
             if (Table >= 0) Bootstrap.Current.Leave();
         }
 
+        // Müşterinin davet ettiği masada kazanınca söz verdiği para gelir.
+        void Invited(CareerVenue venue)
+        {
+            int who = S.Inviter, pay = S.InviteWon(venue);
+            if (pay == 0) return;
+            MoneyChanged();
+            ui.Toast($"{CareerState.Buyers[who].Name}: “Helal olsun, sözüm söz.” +{Interface.Cash(pay)}");
+        }
+
         // Kumar masasının hesabı: kazanç, ün ve müdavimle geçen eller.
         string LeaveCasino()
         {
             int bet = S.Data.pendingStake, peak = S.SessionPeak, rounds = S.SessionRounds, who = tables[Table].Regular;
             LastFame = S.LeaveCasino(out long net, out bool fled);
+            if (net > 0 && !fled) Invited(tables[Table].Venue);
             if (who >= 0 && rounds >= CareerState.RegularRounds && !fled)
             {
                 bool again = S.WantsRematch(who, out int asked) && peak >= asked;
@@ -1041,6 +1051,7 @@ namespace Okey.Game
             if (bout != Bout.None) CupLine = BoutLine(net);
             else if (cup != null) CupLine = cup.Cup.round == 2 ? net > 0 ? "Kupa senin!" : $"Finali {cup.CupRival} aldı" : net > 0 ? $"Tur senin! {cup.CupRival} elendi" : $"{cup.CupRival} seni eledi";
             LastFame = S.Finish(net);
+            if (net > 0 && Table >= 0) Invited(tables[Table].Venue);
             int who = CareerMode.RegularAtTable;
             if (who >= 0)
             {

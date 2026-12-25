@@ -429,6 +429,7 @@ namespace Okey.Game
             Grid("i_emlak", "Emlak", () => EstateApp(), EstateNews ? -1 : 0);
             Grid("i_borsa", "Borsa", MarketApp);
             Grid("i_rakip", "Rakipler", RivalsApp, RivalNews ? -1 : 0);
+            Grid("i_musteri", "Müşteriler", () => BuyersApp(), OpenOrders);
             var dock = Glass(p, 0, -H / 2 + 76, W - 28, 116, null);
             float y1 = -H / 2 + 86;
             void Dock(int k, string art, string name, Action open, int badge = 0) => Icon(art, name, open, -W / 2 + 13 + cell * (k + .5f), y1, badge);

@@ -149,6 +149,28 @@ namespace Okey.Tests
             Assert.AreEqual(warm - 10, s.Regard(0));
         }
 
+        [Test] public void DavetliMasaOder()
+        {
+            var s = Stocked(Brew.Tea, 1, 1);
+            Assert.IsFalse(s.Invite(2, 0));
+            Assert.AreEqual(0, s.InviteWon(CareerVenue.RiskRich));
+            s.Data.buyers.favour[2] = 40;
+            Assert.IsFalse(s.Invite(2, .9f));
+            Assert.IsTrue(s.Invite(2, .1f));
+            Assert.AreEqual(2, s.Inviter);
+            Assert.AreEqual(0, s.InviteWon(CareerVenue.Cicek));
+            long money = s.Data.money;
+            int pay = s.InviteWon(s.InviteVenue);
+            Assert.Greater(pay, 0);
+            Assert.AreEqual(money + pay, s.Data.money);
+            Assert.AreEqual(48, s.Regard(2));
+            Assert.AreEqual(0, s.InviteWon(s.InviteVenue));
+            Assert.IsFalse(s.Invite(2, .1f));
+            s.Data.day++;
+            Assert.AreEqual(-1, s.Inviter);
+            Assert.IsTrue(s.Invite(2, .1f));
+        }
+
         [Test] public void DedikoduGundeBir()
         {
             var s = Stocked(Brew.Tea, 1, 1);

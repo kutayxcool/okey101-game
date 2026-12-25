@@ -8372,3 +8372,141 @@ Duydum, elinde	I hear you have
 paket varmış. Getir, tartalım.	packs. Bring them, let's weigh them.
 Hık!	Hic!
 Miyav!	Meow!
+Antikacı Belkıs	Belkıs the Collector
+Antrenör	Coach
+Ağ örücüsü	Net weaver
+Ağcı Rüstem	Rüstem the Net Weaver
+Bekçi Ramazan	Ramazan the Watchman
+Davet	Invitation
+Depocu	Warehouse hand
+Dokumacı Gülizar	Gülizar the Weaver
+Emekli kaptan	Retired captain
+Emekli postacı	Retired postman
+Emekli öğretmen	Retired teacher
+Forkliftçi Yaşar	Yaşar the Forklift Driver
+Garson Erdal	Erdal the Waiter
+Gece bekçisi	Night watchman
+Gitarist Onur	Onur the Guitarist
+Halı dokumacısı	Carpet weaver
+Hemşire	Nurse
+Kalfa Murat	Murat the Journeyman
+Kamyoncu	Trucker
+Kamyoncu Cemil	Cemil the Trucker
+Kaptan Nejat	Captain Nejat
+Kayıkçı	Boatman
+Kayıkçı Halim	Halim the Boatman
+Koleksiyoncu	Collector
+Koşucu Pelin	Pelin the Runner
+Kunduracı	Shoemaker
+Kunduracı Vahit	Vahit the Shoemaker
+Kuyumcu kalfası	Jeweller's journeyman
+Makam şoförü	Chauffeur
+Manav Şükran	Şükran the Greengrocer
+Moda terzisi	Fashion tailor
+Motor tamircisi	Motorbike mechanic
+Motorcu Barlas	Barlas the Biker
+Postacı Hüsnü	Hüsnü the Postman
+Rehber Selin	Selin the Guide
+Ressam	Painter
+Ressam Haluk	Haluk the Painter
+Sahaf çırağı	Bookseller's apprentice
+Seramik ustası	Ceramics master
+Seramikçi Defne	Defne the Potter
+Simitçi Cafer	Cafer the Simit Seller
+Sokak çalgıcısı	Street musician
+Terzi Mualla	Mualla the Tailor
+Tesisatçı	Plumber
+Tesisatçı Bekir	Bekir the Plumber
+Turist rehberi	Tour guide
+Vale Koray	Koray the Valet
+Çiçekçi Nermin	Nermin the Florist
+Öğrenci	Student
+Öğrenci Tolga	Tolga the Student
+Öğretmen Ferhunde	Ferhunde the Teacher
+Şoför Naci	Naci the Chauffeur
+{0}  ·  konuş	{0}  ·  talk
+{0}  ·  siparişini bekliyor	{0}  ·  waiting for the order
+{0}  ·  tanış	{0}  ·  meet
+Adet	Count
+Almaz	Won't buy
+Bana usta işi getir, parasını düşünme.	Bring me masterwork and don't worry about the money.
+Belki alır	Might buy
+Bir paket tattır  ·  bedava	Give a free sample
+Bir paket ver, tadına baksın. Beğenirse müşterin olur; beğenmezse yarın yine denersin.	Hand over a pack to try. If they like it they become a customer; if not, try again tomorrow.
+Biraz insaf! Fiyatı kır, konuşalım.	Have some mercy! Drop the price and we'll talk.
+Bu, istediği mal değil ya da adedi yetmiyor.	This is not what they asked for, or there isn't enough of it.
+Bugünlük aldım alacağımı. Yarın yine uğra.	I've got all I need for today. Come by tomorrow.
+Bugünlük tattığım yeter. Yarın başka bir şeyle gel.	That's enough tasting for today. Bring something else tomorrow.
+Bunun içinde ne var böyle? Bir daha isterim!	What did you put in this? I want more!
+Büyük ihtimalle alır	Will probably buy
+Cebim almaz onu. Başka bir şey söyle.	My pocket can't take that. Name another price.
+Efsane olmayanı ağzıma sürmem, kusura bakma.	I only touch legendary goods, no offence.
+Gel gel, yanımda yerin hazır. Bugün ne pişirdin?	Come, come, there's always room for you. What did you cook today?
+Geri dön	Go back
+Hatır	Regard
+Hay maşallah, ayaklarım yerden kesildi!	Good heavens, my feet left the ground!
+Hemen alır	Will buy at once
+Kalitesine pek bakmam, gönlüm hoş olsun yeter.	I don't fuss over quality, as long as it makes me happy.
+Kendi malını yapacakmışsın diye duydum. Evdeki ocağın başına geç, ilk paketi bana getir.	I hear you're going to make your own goods. Go to your stove at home and bring me the first pack.
+Kendi malını yapıyormuşsun diye duydum. Tadına bakmadan para vermem.	I hear you make your own goods. I don't pay before I taste.
+Kulağıma geldi: yarın altın düşermiş. Benden duymadın.	A little bird told me gold drops tomorrow. You didn't hear it from me.
+Kulağıma geldi: yarın altın yukarı dönermiş. Benden duymadın.	A little bird told me gold goes up tomorrow. You didn't hear it from me.
+Mal sat	Sell goods
+Malın iyisinden anlarım. Aceleye gelmiş işi bana getirme.	I know good stuff when I see it. Don't bring me rushed work.
+O paraya ben evde kendim pişiririm.	For that money I'd cook it at home myself.
+Ooo, ustam gelmiş! Senin malın başka, kimseye söyletmem.	Ooh, the master is here! Nobody's goods are like yours.
+Saat geçti: gelmene sevinir ama az öder.	You're late: they'll be glad you came but pay less.
+Selam! Geçen seferkinin tadı damağımda kaldı.	Hello! I can still taste the last one.
+Seni buralarda görüyorum ama tanışmadık. Ne satıyorsun bakalım?	I see you around but we haven't met. What are you selling?
+Seninkini tattıktan sonra başkasınınkini ağzıma sürmüyorum.	Since I tried yours I won't touch anyone else's.
+Sevdiği	Likes
+Siparişi ver	Hand over the order
+Sohbet et	Chat
+Tam da seni düşünüyordum. Çantanda ne var?	I was just thinking of you. What's in your bag?
+Tam istediği mal. Siparişe fazlasını öder.	Exactly what they asked for. Orders pay extra.
+Tanesi	Each
+Tattır	Give a taste
+Tattırınca öğrenirsin	You'll learn once they taste
+Teslim et	Deliver
+Vay! Bu tam benlik.	Wow! This is so me.
+Yeni yüz! Bir şey ikram edeceksen dururum, yoksa işim var.	A new face! I'll stop if you're offering something, otherwise I'm busy.
+Yine geldin, iyi ettin. Ne var elinde?	You're back, good. What have you got?
+Yok, anlaşamayacağız. Bugünlük bu kadar, yarın gel.	No, we won't agree. That's it for today, come tomorrow.
+Zor alır	Unlikely to buy
+Aynı anda en çok {0} sipariş alınır.	You can take at most {0} orders at once.
+Bugünlük aldı	Done buying for today
+Defter	Notebook
+Henüz müşterin yok. Defterden birini seç, yanına git ve bir paket tattır.	No customers yet. Pick someone from the notebook, go to them and offer a pack.
+Müşteriler	Customers
+Rafında hazır	Ready on your shelf
+Rafında uygun mal yok	Nothing suitable on your shelf
+Sipariş senin. Vaktinde götürürsen fazlasını öder.	The order is yours. Deliver on time and they pay extra.
+Siparişi al	Take the order
+Siparişler sabah dokuzda düşer.	Orders come in at nine in the morning.
+Tanışmadınız: bir paket tattır.	You haven't met: offer a pack.
+Yol tarifi  ·  önce mal hazırla	Directions  ·  cook the goods first
+Şimdilik sipariş yok. Hatırı artan müşteri daha sık arar.	No orders for now. Customers who like you call more often.
+tanıdık	acquaintances
+paket sattın	packs sold
+Benlik değil bu. Yarın başka bir şeyle gel.	Not my thing. Bring something else tomorrow.
+Geç oldu ama getirdin ya, sağ ol.	Late, but you brought it. Thanks.
+Helal olsun, sözüm söz.	Well played, a promise is a promise.
+{0} paket {1} lazım. En geç {2} gibi getir, yerimi biliyorsun.	I need {0} packs of {1}. Bring them by {2}, you know where I am.
+{0} paket {1} lazım, içinde {2} hâli olsun. En geç {3} gibi getir.	I need {0} packs of {1} with the {2} effect. Bring them by {3}.
+Siparişim hazır mı? {0} paket {1} demiştim.	Is my order ready? I asked for {0} packs of {1}.
+Siparişim hazır mı? {0} paket {1} demiştim, {2} yapanından.	Is my order ready? I asked for {0} packs of {1}, the {2} kind.
+Bugün {0} tarafında masa kuruluyor, yerin hazır. Orada bir masa kazan, üstüne {1} da benden.	There's a table at {0} today and a seat for you. Win one there and I'll add {1}.
+Geçen gün yerde bir okey taşı parladı, haritana işaretledim.	The other day an Okey tile was glinting on the ground; I marked it on your map.
+Sana bir sır: {0} en çok {1} hâline bayılır. Götür, elinden kapar.	A little secret: {0} is mad about the {1} effect. Bring some and it's gone in a second.
+Benim gönlüm {0} ister. İçinde {1} hâli de varsa tamamdır.	My heart wants {0}. If it has the {1} effect too, that's perfect.
+{0} artık müşterin!	{0} is your customer now!
+{0}: “Benlik değil bu. Yarın başka bir şeyle gel.”	{0}: “Not my thing. Bring something else tomorrow.”
+Bugün {0} paket daha alır. Fiyatı sen söyle.	Wants {0} more packs today. Name your price.
+{0} {1} paket aldı: {2}. “{3}”	{0} bought {1} packs: {2}. “{3}”
+{0} siparişini aldı: {1}. “{2}”	{0} got the order: {1}. “{2}”
+Teklif et  ·  {0}	Make the offer  ·  {0}
+Teslim et  ·  {0}	Deliver  ·  {0}
+{0} / {1} tanıdık  ·  {2} paket sattın	{0} / {1} acquaintances  ·  {2} packs sold
+{0}  ·  en geç {1}	{0}  ·  by {1}
+Bugün {0} paket alır	Wants {0} packs today
+{0}: “Helal olsun, sözüm söz.” +{1}	{0}: “Well played, a promise is a promise.” +{1}
