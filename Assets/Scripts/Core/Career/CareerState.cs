@@ -67,6 +67,8 @@ namespace Okey.Core.Career
         public BazaarData bazaar;
         public HillData hill;
         public StreetData street;
+        public CraftData craft;
+        public BuyerData buyers = new BuyerData();
         public int stones;                                 // bulunan kayıp okey taşları, bit bit
         public TitleData city;                             // şehir şampiyonası
         public RivalData rival;                            // mahalledeki rakip patron

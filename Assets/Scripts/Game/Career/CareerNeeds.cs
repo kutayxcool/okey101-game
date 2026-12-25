@@ -83,6 +83,7 @@ namespace Okey.Game
                     runner.Ui.CareerHud();
                 };
             }
+            if (tap) CraftCorner.Build(tap.parent, new(5.56f, .905f, -3.34f), -90, runner);
             var fridge = home.FridgeDoor ? home.FridgeDoor.parent : null;
             if (!fridge) return;
             // Üst rafta annenin bıraktığı köfte tabağı: her sabah yenilenir.

@@ -94,7 +94,9 @@ namespace Okey.Game
                 string act = dish == Dishes.Beer ? "Aç" : dish == Dishes.Cigarettes ? "Yak" : d.Food > 0 ? "Ye" : d.Kind == DishKind.Extra && dish != Dishes.Energy ? "Kullan" : "İç";
                 Action(cell, $"{act}: {(dish == Dishes.Cigarettes ? "sigara" : dish == Dishes.Pill ? "hap" : d.Name)}", -44, () => careerRunner.Needs.Use(dish), x: 0, w: 142, bg: Pine, h: 30, fontSize: 13);
             }
-            Action(p, "Kapat", -high / 2 + 48, CloseCareerPage, x: 14, w: 170, bg: Crimson, h: 40, fontSize: 17);
+            bool goods = s.StockCount > 0;
+            Action(p, "Kapat", -high / 2 + 48, CloseCareerPage, x: goods ? 114 : 14, w: 170, bg: Crimson, h: 40, fontSize: 17);
+            if (goods) Action(p, $"El emeğin  ·  {s.StockCount}", -high / 2 + 48, () => StockPage(() => BagPage()), x: -86, w: 200, bg: Teal, h: 40, fontSize: 17);
         }
 
         // ---------- Tezgâh ----------

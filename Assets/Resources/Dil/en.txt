@@ -8162,3 +8162,213 @@ Günaydın, hayırlı sabahlar!	Good morning to you!
 Eski Yokuş'taki Yangın Kulesi'nin en tepesinde.	At the very top of the Fire Tower on the Old Hill.
 Halka Sokağı'nın kuzeyinde, bahçe duvarının dibinde.	In the north of Ring Lane, at the foot of the garden wall.
 Sahil Parkı'nda, şehrin adını yazan büyük harflerin arkasında.	In the Seaside Park, behind the big letters of the city's name.
+Kuş Gibi	Featherlight
+Cüce	Tiny
+Dev	Giant
+Ağır Çekim	Slow Motion
+Kahkaha	Giggles
+Baş Aşağı	Upside Down
+Miyav	Meow
+Simli	Glittery
+Disko	Disco
+Hıçkırık	Hiccups
+Zıpzıp	Bouncy
+Kartal Göz	Eagle Eye
+Ejderha	Dragon
+Buz Gibi	Ice Cold
+Eski Film	Old Movie
+Baloncuk	Bubbles
+Su Altı	Underwater
+Kuş Gibi Çay	Featherlight Tea
+Kuş Gibi Kahve	Featherlight Coffee
+Kuş Gibi Lokum	Featherlight Delight
+Kuş Gibi Akide	Featherlight Candy
+Cüce Çay	Tiny Tea
+Cüce Kahve	Tiny Coffee
+Cüce Lokum	Tiny Delight
+Cüce Akide	Tiny Candy
+Dev Çay	Giant Tea
+Dev Kahve	Giant Coffee
+Dev Lokum	Giant Delight
+Dev Akide	Giant Candy
+Gökkuşağı Çay	Rainbow Tea
+Gökkuşağı Kahve	Rainbow Coffee
+Gökkuşağı Lokum	Rainbow Delight
+Gökkuşağı Akide	Rainbow Candy
+Ağır Çekim Çay	Slow Motion Tea
+Ağır Çekim Kahve	Slow Motion Coffee
+Ağır Çekim Lokum	Slow Motion Delight
+Ağır Çekim Akide	Slow Motion Candy
+Kahkaha Çay	Giggles Tea
+Kahkaha Kahve	Giggles Coffee
+Kahkaha Lokum	Giggles Delight
+Kahkaha Akide	Giggles Candy
+Baş Aşağı Çay	Upside Down Tea
+Baş Aşağı Kahve	Upside Down Coffee
+Baş Aşağı Lokum	Upside Down Delight
+Baş Aşağı Akide	Upside Down Candy
+Miyav Çay	Meow Tea
+Miyav Kahve	Meow Coffee
+Miyav Lokum	Meow Delight
+Miyav Akide	Meow Candy
+Simli Çay	Glittery Tea
+Simli Kahve	Glittery Coffee
+Simli Lokum	Glittery Delight
+Simli Akide	Glittery Candy
+Disko Çay	Disco Tea
+Disko Kahve	Disco Coffee
+Disko Lokum	Disco Delight
+Disko Akide	Disco Candy
+Hıçkırık Çay	Hiccups Tea
+Hıçkırık Kahve	Hiccups Coffee
+Hıçkırık Lokum	Hiccups Delight
+Hıçkırık Akide	Hiccups Candy
+Zıpzıp Çay	Bouncy Tea
+Zıpzıp Kahve	Bouncy Coffee
+Zıpzıp Lokum	Bouncy Delight
+Zıpzıp Akide	Bouncy Candy
+Kartal Göz Çay	Eagle Eye Tea
+Kartal Göz Kahve	Eagle Eye Coffee
+Kartal Göz Lokum	Eagle Eye Delight
+Kartal Göz Akide	Eagle Eye Candy
+Ejderha Çay	Dragon Tea
+Ejderha Kahve	Dragon Coffee
+Ejderha Lokum	Dragon Delight
+Ejderha Akide	Dragon Candy
+Buz Gibi Çay	Ice Cold Tea
+Buz Gibi Kahve	Ice Cold Coffee
+Buz Gibi Lokum	Ice Cold Delight
+Buz Gibi Akide	Ice Cold Candy
+Eski Film Çay	Old Movie Tea
+Eski Film Kahve	Old Movie Coffee
+Eski Film Lokum	Old Movie Delight
+Eski Film Akide	Old Movie Candy
+Baloncuk Çay	Bubbles Tea
+Baloncuk Kahve	Bubbles Coffee
+Baloncuk Lokum	Bubbles Delight
+Baloncuk Akide	Bubbles Candy
+Su Altı Çay	Underwater Tea
+Su Altı Kahve	Underwater Coffee
+Su Altı Lokum	Underwater Delight
+Su Altı Akide	Underwater Candy
+Acı biber	Hot pepper
+Akide	Candy
+Antep fıstığı	Pistachio
+Attığın her adımda sim dökülür	Glitter falls with every step you take
+Ayakların yere zor değer, koşar gibi yürürsün	Your feet barely touch the ground; walking feels like running
+Ağzından buhar çıkar, kenarlar buz tutar	Your breath steams and the edges freeze over
+Ağzından köpük köpük baloncuk çıkar	Bubbles pour out of your mouth
+Bal	Honey
+Başını çevirmen bile film gibi yavaşlar	Even turning your head slows down like a film
+Boyun diz hizasına iner, dünya devleşir	You shrink to knee height and the world turns giant
+Damla sakızı	Mastic
+Deniz tuzu	Sea salt
+Dünya tepetaklak döner	The world flips on its head
+El emeği	Handmade goods
+Gül suyu	Rose water
+Havuç özü	Carrot extract
+Her şey siyah beyaz, çizik çizik	Everything is black and white and scratchy
+Hindistan cevizi	Coconut
+Işıklar senin için yanıp söner	The lights flash just for you
+Kahve	Coffee
+Kahve harmanı	Coffee blend
+Kakule	Cardamom
+Kap doldu.	The pot is full.
+Karanfil	Clove
+Kayıp taşlar ve boş şişeler uzaktan parlar	Lost tiles and empty bottles glow from afar
+Kedi otu	Catnip
+Konuşunca miyavlarsın, sokağın kedileri peşine düşer	You meow when you talk, and the street cats follow you
+Lokum	Turkish delight
+Lokum hamuru	Delight paste
+Malzeme	Ingredients
+Mavi kelebek çiçeği	Blue butterfly pea
+Nefesin alev alev çıkar	You breathe fire
+Olmadık yerde gülme tutar	You burst out laughing at the worst moments
+Raf dolu: önce mal sat.	The shelf is full: sell something first.
+Renkler durmadan yer değiştirir	The colours keep trading places
+Safran	Saffron
+Sesler boğuklaşır, dünya dalgalanır	Sounds go dull and the world ripples
+Sıradan	Plain
+Usta işi	Masterwork
+Tarçın	Cinnamon
+Tavana değersin, herkes aşağıda kalır	You touch the ceiling and everyone else is down there
+Yürüdükçe zıplarsın	You bounce as you walk
+Zencefil	Ginger
+{0} kalmadı.	Out of {0}.
+{0} yetmiyor.	Not enough {0}.
+Çay harmanı	Tea blend
+Çay yaprağı	Tea leaves
+Çiğ kahve	Green coffee
+Üç adımda bir hık	A hic every third step
+Şeker şurubu	Sugar syrup
+Adını yazıp değiştirebilirsin	Type to rename it
+Akideyi Kes	Cut the Candy
+Aktarın Katkıları	The Herbalist's Shelf
+Bir tane dene	Try one
+Biraz aceleye geldi.	A bit rushed.
+Boşluk'a basılı tut: ateş harlanır, bırak: söner. İbreyi yeşil aralıkta tut.	Hold Space to raise the flame, let go to lower it. Keep the needle in the green.
+Bu karışım hiç denenmedi. Ne çıkacağını pişince görürsün.	Nobody has tried this mix. You will see what it does once it is cooked.
+Buradan alınan katkı kuryeyle gelir, dörtte bir pahalıdır; Kapalı Çarşı'daki Aktar Safiye ucuza verir.	Ingredients bought here come by courier and cost a quarter more; Safiye the herbalist in the Grand Bazaar is cheaper.
+Demini Tuttur	Get the Brew Right
+Dene	Try
+Fena değil.	Not bad.
+Geç  ·  sıradan çıkar	Skip  ·  comes out plain
+Harla	Turn it up
+Her katkı kendi hâlini ekler, kaptaki bazı hâlleri de başka bir hâle çevirir. Sıra önemlidir.	Each ingredient adds its own effect and turns some effects in the pot into others. Order matters.
+Her paketi önce kendin dene: ne sattığını bil.	Try every pack yourself first: know what you sell.
+Kabı boşalt	Empty the pot
+Kap	The Pot
+Kat	Add
+Katkılar	Ingredients
+Kavurmayı Yakala	Catch the Roast
+Kaçtı	Missed
+Kepçe işaretin üstünden geçerken Boşluk'a bas. Sekiz vuruş.	Press Space as the ladle passes the mark. Eight strokes.
+Kıs	Turn it down
+Kıyısından	Just barely
+Lokumu Karıştır	Stir the Delight
+Ocağa dön	Back to the stove
+Ocağın Başı	At the Stove
+Parti Hazır	Batch Ready
+Pişir  ·  {0} {1}	Cook  ·  {0} {1}
+Raf	The Shelf
+Raf  ·  {0} / {1}	Shelf  ·  {0} / {1}
+Raf boş. Ocağın başına geç.	The shelf is empty. Get cooking.
+Rafa bak	See the shelf
+Sade: hiçbir hâl bırakmaz, ucuza gider.	Plain: it does nothing special and sells cheap.
+Sade: hiçbir hâl bırakmaz.	Plain: it does nothing special.
+Sat  ·  {0}	Sell  ·  {0}
+Tadı yerinde, bir hâl bırakmadı.	Tastes fine, does nothing special.
+Tam demini alıyor	Brewing just right
+Tam isabet!	Perfect!
+Toptancı Tezgâhı	The Wholesaler
+Usta elinden çıkmış gibi!	Like a master made it!
+Yandı!	Burnt!
+Yeni Tarif!	New Recipe!
+Çekirdek tam kahverengiyken Boşluk'a bas. Üç tava var, her biri daha hızlı.	Press Space when the beans are a perfect brown. Three pans, each faster.
+Çizgi bıçağın altına gelince Boşluk'a bas. Yedi kesik.	Press Space when the line is under the knife. Seven cuts.
+Çok iyi oldu.	Very good.
+“Azı şifa, çoğu macera. Ne karıştırdığını bana sorma.”	“A little heals, a lot is an adventure. Don't ask me what you mixed.”
+★: daha önce hiç denemediğin hâl	★: an effect you have never tried
+El emeğin  ·  {0}	Your goods  ·  {0}
+Ocağın başına geç	Go to the stove
+Ocağın başına geç  ·  rafta {0} paket	Go to the stove  ·  {0} packs on the shelf
+Evde mal yapan bana getirsin, toptan alırım. Fiyatım düşüktür ama param peşindir.	If you make goods at home, bring them to me; I buy wholesale. My price is low but I pay on the spot.
+Kapalı Çarşı'nın şifacısı	Healer of the Grand Bazaar
+Kendi harmanını yapanlar buradan alır. Naneyle limonu aynı kaba koy da gör, evdeki ocak yeter.	Everyone who makes their own blend buys here. Put mint and lemon in one pot and see; your stove at home will do.
+Malımı toptan sat	Sell my goods wholesale
+Ocak için katkı al	Buy ingredients
+Tatlı al	Buy sweets
+Tatlının toptancısı	Wholesaler of sweets
+Çay ve ot al	Buy tea and herbs
+Etkisi altındasın	Under the influence
+dk	min
+paket	packs
+paket rafa girdi	packs on the shelf
+tanesi	each
+paket daha alır. Müşteriye elden satarsan daha çok kazanırsın.	more packs he will take. Selling to customers by hand earns more.
+Defterinde	Your notebook has
+tarif olmuş. Sırayı değiştir, aynı malzemeden başka şey çıkar.	recipes now. Change the order and the same ingredients give something else.
+Duydum, elinde	I hear you have
+paket varmış. Getir, tartalım.	packs. Bring them, let's weigh them.
+Hık!	Hic!
+Miyav!	Meow!

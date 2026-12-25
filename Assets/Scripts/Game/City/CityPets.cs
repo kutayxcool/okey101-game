@@ -62,6 +62,8 @@ namespace Okey.Game
         float Next(float a, float b) => a + (float)rand.NextDouble() * (b - a);
         internal string Title => title;
         internal bool Awake => gameObject.activeSelf;
+        // Tanıdığının, kediyse miyavlayanın da peşine düşer.
+        bool Follows => S.PetFriend(id) || !dog && S.Feels(Trip.Meow);
 
         internal static StreetPet Make(Transform root, int id, CareerRunner runner)
         {
@@ -142,7 +144,7 @@ namespace Okey.Game
             if (food && food.gameObject.activeSelf && Time.time > bowl) food.gameObject.SetActive(false);
             rig.Happy = Mathf.Max(0, rig.Happy - Time.deltaTime);
             if (rig.Mood == PetMood.Walk) Walk(me, far);
-            else if (Time.time > until || S.PetFriend(id) && rig.Happy <= 0 && far is > 2.2f and < 7 && Time.time > looked) Decide(me, far);
+            else if (Time.time > until || Follows && rig.Happy <= 0 && far is > 2.2f and < 7 && Time.time > looked) Decide(me, far);
             rig.Pose(transform, me, far < 4.5f, Time.deltaTime);
         }
 
@@ -151,7 +153,7 @@ namespace Okey.Game
             looked = Time.time + 1.2f;
             // Tanıdığına gelir; yerinden çok uzaklaşmaz.
             float leash = dog ? 13 : 6;
-            if (S.PetFriend(id) && far is > 2.2f and < 7)
+            if (Follows && far is > 2.2f and < 7)
             {
                 var side = (transform.localPosition - me); side.y = 0;
                 var to = me + side.normalized * (dog ? 1.5f : 1.1f);

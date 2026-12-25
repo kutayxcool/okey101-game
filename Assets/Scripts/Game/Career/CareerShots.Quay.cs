@@ -111,6 +111,8 @@ namespace Okey.Game
             }
             Check(most >= 4 && stuck * 8 <= seen, $"yayalar yürüyor: en çok {most}, sıkışan {stuck} / {seen}");
             // Selam: en yakın yayanın önüne geçilir.
+            yield return Stand(new Vector3(RichCity.Home + 4.8f, Apartman.StreetY + 1.75f, -70), new Vector3(RichCity.Home + 4.8f, Apartman.StreetY + 1.4f, -110), .2f);
+            yield return new WaitForSeconds(6);
             var folk = CityCrowd.Current.Folks.OrderBy(f => (f.Frame.position - HouseMode.Eye.transform.position).sqrMagnitude).FirstOrDefault();
             if (folk != null)
             {

@@ -19,6 +19,32 @@ namespace Okey.Game
             return clips[name] = c;
         }
 
+        /// <summary>Kahkaha hâlinin gülüşü: altı kısa "hi", perdesi inerek.</summary>
+        internal static AudioClip Giggle => Make("Kıkırdama", 1.5f, (t, i) =>
+        {
+            float sum = 0;
+            for (int k = 0; k < 6; k++)
+            {
+                float u = t - .06f - k * .19f;
+                if (u < 0 || u > .15f) continue;
+                float f = 430 - k * 24 + 60 * Mathf.Sin(u * 21), env = Mathf.Sin(Mathf.PI * u / .15f);
+                float hiss = Mathf.Sin(i * 12.9898f) * 43758.547f;
+                hiss = (hiss - Mathf.Floor(hiss)) * 2 - 1;
+                float a = 2 * Mathf.PI * f * u;
+                sum += env * env * (.42f * Mathf.Sin(a) + .24f * Mathf.Sin(2 * a) + .20f * Mathf.Sin(5 * a) + .10f * Mathf.Sin(6 * a) + (u < .04f ? .22f * hiss : .03f * hiss));
+            }
+            return sum * .7f;
+        });
+        /// <summary>Devin adımı: tok, kısa bir güm.</summary>
+        internal static AudioClip Thud => Make("Dev adımı", .42f, (t, i) => Mathf.Exp(-t * 11) * Mathf.Clamp01(t * 260) * (.85f * Mathf.Sin(2 * Mathf.PI * (62 * t - 48 * t * t)) + .18f * Mathf.Sin(2 * Mathf.PI * 118 * t) * Mathf.Exp(-t * 30)));
+        internal static AudioClip Hiccup => Make("Hıçkırık", .34f, (t, i) =>
+        {
+            // Kısa, yukarı kayan bir "hık"; sonunda gırtlak kapanır.
+            if (t > .20f) return 0;
+            float f = 240 + 1500 * t, a = 2 * Mathf.PI * (240 * t + 750 * t * t);
+            return Mathf.Clamp01(t * 90) * Mathf.Clamp01((.20f - t) * 45) * (.5f * Mathf.Sin(a) + .26f * Mathf.Sin(2 * a) + .14f * Mathf.Sin(3 * a)) * (f > 0 ? .8f : 0);
+        });
+
         /// <summary>Aracın sürüş sesi: motorlar 0–2, arabalar 4–8; bisiklette zincir, scooter'da elektrik ıslığı.</summary>
         internal static AudioClip Drive(int model)
         {

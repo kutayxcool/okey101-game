@@ -16,6 +16,8 @@ namespace Okey.Game
         internal bool DriveFast;
         /// <summary>Kariyer: açlık, yorgunluk ve içki yürüyüşü değiştirir. Pace hız çarpanı, Stagger 0–1 yalpalama.</summary>
         internal static float Pace = 1, Stagger;
+        /// <summary>Denenen malın hâli: Rise gözü alçaltır ya da yükseltir, Drag bakışı, Quick adımı yavaşlatıp hızlandırır.</summary>
+        internal static float Rise, Drag = 1, Quick = 1;
         Vector3 ground;
         float falling;
 
@@ -68,7 +70,7 @@ namespace Okey.Game
 
         void Look(float bob)
         {
-            view.localPosition = Vector3.up * (1.62f + bob);
+            view.localPosition = Vector3.up * (1.62f + bob + Rise);
             view.localRotation = Quaternion.Euler(pitch,0,0);
         }
 
@@ -78,7 +80,7 @@ namespace Okey.Game
             if (keys != null && keys.escapeKey.wasPressedThisFrame) HouseHud.Toggle();
             if (HouseHud.Paused || !InputEnabled) return;
             Cursor.lockState = CursorLockMode.Locked;
-            var delta = (Mouse.current?.delta.ReadValue() ?? Vector2.zero) * Bootstrap.Current.settings.sensitivity * CityScope.Slow;
+            var delta = (Mouse.current?.delta.ReadValue() ?? Vector2.zero) * Bootstrap.Current.settings.sensitivity * CityScope.Slow * Drag;
             transform.Rotate(0,delta.x,0);
             pitch = Mathf.Clamp(pitch - delta.y,-85,85);
             Vector3 move = default;
@@ -88,7 +90,7 @@ namespace Okey.Game
                 if (keys.sKey.isPressed) move -= transform.forward;
                 if (keys.dKey.isPressed) move += transform.right;
                 if (keys.aKey.isPressed) move -= transform.right;
-                move = move.normalized * (keys.shiftKey.isPressed ? 4.2f : 2.6f) * Pace;
+                move = move.normalized * (keys.shiftKey.isPressed ? 4.2f : 2.6f) * Pace * Quick;
                 if (Stagger > .02f && move != default)
                 {
                     // Yalpalar: ayak yana kayar, baş ağır ağır döner.

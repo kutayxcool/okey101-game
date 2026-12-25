@@ -224,6 +224,7 @@ namespace Okey.Game
             Door.Init(this, layout);
             Needs = gameObject.AddComponent<CareerNeeds>();
             Needs.Init(this, layout);
+            CareerTrips.Begin(transform);
             Phone = gameObject.AddComponent<Phone>();
             Phone.Init(this);
             Venues = gameObject.AddComponent<CareerVenues>();

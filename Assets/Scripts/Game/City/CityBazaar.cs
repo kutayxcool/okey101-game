@@ -41,13 +41,37 @@ namespace Okey.Game
             }
             Keeper("Kuyumcu Narin", P(10.5f, .12f, 8.6f), 180, 2, 1, 2, "Kuyumcu Narin'le konuş", _ => ui.GoldPage());
             Keeper("Halıcı Şevket", P(12.4f, .12f, -8.95f), 0, 0, 5, 0, "Halıcı Şevket'le konuş", who => Rugs(runner, who));
-            Keeper("Aktar Safiye", P(-10.5f, .12f, 8.6f), 180, 2, 4, 3, "Aktar Safiye'yle konuş", _ => ui.CounterPage("Aktar Safiye", "Neren ağrıyorsa onun otu bende. Aldığın çantana girer.", Dishes.Herbs, pack: true));
-            Keeper("Lokumcu Hamdi", P(-10.5f, .12f, -8.6f), 0, 1, 3, 0, "Lokumcu Hamdi'yle konuş", _ => ui.CounterPage("Lokumcu Hamdi", "Tadına bakmadan geçmek yok. Aldığın çantana girer.", Dishes.Sweets, pack: true));
+            Keeper("Aktar Safiye", P(-10.5f, .12f, 8.6f), 180, 2, 4, 3, "Aktar Safiye'yle konuş", who => Herbs(runner, who));
+            Keeper("Lokumcu Hamdi", P(-10.5f, .12f, -8.6f), 0, 1, 3, 0, "Lokumcu Hamdi'yle konuş", who => Sweets(runner, who));
             Keeper("Antikacı Yakup", P(-8.7f, .12f, 14.5f), 90, 3, 2, 0, "Antikacı Yakup'la konuş", who => Antiques(runner, who));
             StreetBuilder.SetLayer(live, StreetBuilder.Outside);
         }
 
         static System.Func<Vector3> Face(Bystander who) => () => who.transform.position + Vector3.up * 1.55f;
+
+        // Aktar hem hazır ot satar hem ocağın katkılarını.
+        static void Herbs(CareerRunner runner, Bystander who)
+        {
+            var ui = runner.Ui;
+            string line = S.RecipeBook.Count == 0 ? "Kendi harmanını yapanlar buradan alır. Naneyle limonu aynı kaba koy da gör, evdeki ocak yeter."
+                : $"{Lang.T("Defterinde")} {S.RecipeBook.Count} {Lang.T("tarif olmuş. Sırayı değiştir, aynı malzemeden başka şey çıkar.")}";
+            ui.Talk("Aktar Safiye", "Kapalı Çarşı'nın şifacısı", new[] { line }, Face(who),
+                new TalkOption("Ocak için katkı al", () => ui.ExtrasPage(null), "24563A"),
+                new TalkOption("Çay ve ot al", () => ui.CounterPage("Aktar Safiye", "Neren ağrıyorsa onun otu bende. Aldığın çantana girer.", Dishes.Herbs, pack: true)),
+                new TalkOption("Kolay gelsin", ui.CloseCareerPage));
+        }
+
+        // Lokumcu kendi tatlısını satar, bizim malı toptan alır.
+        static void Sweets(CareerRunner runner, Bystander who)
+        {
+            var ui = runner.Ui;
+            string line = S.StockCount == 0 ? "Evde mal yapan bana getirsin, toptan alırım. Fiyatım düşüktür ama param peşindir."
+                : $"{Lang.T("Duydum, elinde")} {S.StockCount} {Lang.T("paket varmış. Getir, tartalım.")}";
+            ui.Talk("Lokumcu Hamdi", "Tatlının toptancısı", new[] { line }, Face(who),
+                new TalkOption("Malımı toptan sat", () => ui.StockPage(null, true), "24563A", off: S.StockCount == 0),
+                new TalkOption("Tatlı al", () => ui.CounterPage("Lokumcu Hamdi", "Tadına bakmadan geçmek yok. Aldığın çantana girer.", Dishes.Sweets, pack: true)),
+                new TalkOption("Kolay gelsin", ui.CloseCareerPage));
+        }
 
         static void Rugs(CareerRunner runner, Bystander who)
         {

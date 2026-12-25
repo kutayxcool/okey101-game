@@ -177,12 +177,13 @@ namespace Okey.Game
 
         void Enter(Vector3 me, Transform eye)
         {
-            for (int k = 0; k < 10; k++)
+            for (int k = 0; k < 28; k++)
             {
                 int road = dice.Next(RichCity.Roads.Length), side = dice.Next(2) * 2 - 1;
-                float n = Line(road).length, trim = Trim(road);
-                if (n < trim * 2 + 2) continue;
-                float at = trim + (n - 2 * trim) * (float)dice.NextDouble();
+                // Yolun oyuncuya en yakın yerinin iki yanından bir nokta: uzun yolda boşuna uzak yer denenmez.
+                var (a, dir, n) = Line(road);
+                float trim = Trim(road), at = Vector2.Dot(new Vector2(me.x, me.z) - a, dir) + ((float)dice.NextDouble() * 2 - 1) * 55;
+                if (at < trim || at > n - trim) continue;
                 var p = Spot(road, at, side, 0);
                 float far = new Vector2(p.x - me.x, p.y - me.z).magnitude;
                 if (far is < 16 or > 55 || Closed(p)) continue;

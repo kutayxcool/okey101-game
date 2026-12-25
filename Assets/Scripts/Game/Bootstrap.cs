@@ -76,7 +76,7 @@ namespace Okey.Game
             if (!smokeBillboard) smokeBillboard = Transparent(unlit, new Color(.78f, .79f, .80f, .24f));
         }
 
-        static Material Transparent(Shader shader, Color tint)
+        internal static Material Transparent(Shader shader, Color tint)
         {
             var m = new Material(shader);
             m.SetColor("_BaseColor", tint);
