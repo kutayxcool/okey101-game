@@ -43,22 +43,34 @@ namespace Okey.Core.Career
         public const float HarbourX = -8, HarbourHalf = 14;                             // evin sokağının ucundaki balıkçı limanı
         public const float GalleryFrom = RichX + 56, GalleryTo = GalleryFrom + 28;      // Altın Cadde'nin güneyindeki araba galerisi, x
 
+        public const float BazaarX = 64, BazaarZ = -41.5f;                              // Kapalı Çarşı'nın ortası
+        public const float DepotX = 67, DepotZ = -92;                                   // Depolar'ın avlusu
+        public const float PassFrom = -95, PassTo = -90.6f;                             // Bizim Sokak'tan çarşıya giden geçidin ağzı, z
+        public const float EastFrom = -44, EastTo = -39.6f;                             // Fener Yolu'ndan çarşıya giden geçit, z
+        public const float DepotRoad = 106.8f, Lane = 30.8f;                            // depoların araç yolu ve arka geçit, x
+        public const float RaceZ = -76;                                                 // yarış çizgisi
+
         public static readonly (float x, float z)[] Nodes =
         {
             (Home, Coast), (Home, North), (Home, South), (West, South), (West, North),
             (SquareX + 4.55f, South), (SquareX + 4.55f, SquareZ + 20), (SquareX + 4.55f, SquareZ + 6),
-            (WestEnd, Coast), (East, Coast), (East, South), (FenerX, Coast), (FenerX, Coast - 21)
+            (WestEnd, Coast), (East, Coast), (East, South), (FenerX, Coast), (FenerX, Coast - 21),
+            (Home, (PassFrom + PassTo) / 2), (Lane, (PassFrom + PassTo) / 2), (33.8f, BazaarZ), (BazaarX, BazaarZ), (East, (EastFrom + EastTo) / 2),
+            (BazaarX, DepotZ - 2), (DepotRoad, DepotZ - 12.5f), (DepotRoad, South), (BazaarX, -13),
+            (Lane, -71.4f), (35.1f, -71.4f), (35.1f, -52), (33.8f, -52)
         };
 
         public static readonly Road[] Roads =
         {
-            new(0, 1, 3.5f, "Bizim Sokak"), new(1, 2, 3.5f, "Bizim Sokak"), new(2, 5, 3.5f, "Çınaraltı Caddesi"), new(5, 3, 3.5f, "Çınaraltı Caddesi"),
+            new(0, 1, 3.5f, "Bizim Sokak"), new(1, 13, 3.5f, "Bizim Sokak"), new(13, 2, 3.5f, "Bizim Sokak"), new(2, 5, 3.5f, "Çınaraltı Caddesi"), new(5, 3, 3.5f, "Çınaraltı Caddesi"),
             new(3, 4, 3.5f, "Bahçe Sokağı"), new(4, 1, 3, "Çiçek Sokağı"), new(5, 6, 0, "Çınaraltı Meydanı"), new(6, 7, 0, "Çınaraltı Meydanı"),
-            new(0, 8, 3.4f, "Sahil Yolu"), new(0, 11, 3.4f, "Sahil Yolu"), new(11, 9, 3.4f, "Sahil Yolu"), new(9, 10, 3.5f, "Fener Yolu"), new(10, 2, 3.7f, "Altın Cadde"),
-            new(11, 12, 0, "Fener Burnu")
+            new(0, 8, 3.4f, "Sahil Yolu"), new(0, 11, 3.4f, "Sahil Yolu"), new(11, 9, 3.4f, "Sahil Yolu"), new(9, 17, 3.5f, "Fener Yolu"), new(17, 10, 3.5f, "Fener Yolu"), new(10, 20, 3.7f, "Altın Cadde"), new(20, 2, 3.7f, "Altın Cadde"),
+            new(11, 12, 0, "Fener Burnu"),
+            new(13, 14, 0, "Kervan Geçidi"), new(14, 22, 0, "Kervan Geçidi"), new(22, 23, 0, "Kervan Geçidi"), new(23, 24, 0, "Kervan Geçidi"), new(24, 25, 0, "Kervan Geçidi"), new(25, 15, 0, "Kervan Geçidi"), new(15, 16, 0, "Kapalı Çarşı"), new(16, 17, 0, "Kapalı Çarşı"),
+            new(16, 18, 0, "Kapalı Çarşı"), new(18, 19, 3.4f, "Depolar"), new(19, 20, 3.4f, "Depo Yolu"), new(16, 21, 0, "Çeşme Avlusu")
         };
 
-        public enum Place { Home, Salon, Cicek, Dealer, Square, Beylerbeyi, Rich, Fener, Station, Works, Clinic, Gallery, Harbour, Cabs, Estate, Small, Garden, Villa }
+        public enum Place { Home, Salon, Cicek, Dealer, Square, Beylerbeyi, Rich, Fener, Station, Works, Clinic, Gallery, Harbour, Cabs, Estate, Small, Garden, Villa, Race, Bazaar, Depots }
 
         /// <summary>Yol tarifi istenebilen yerler: kapılarının önündeki nokta.</summary>
         public static readonly Spot[] Spots =
@@ -81,6 +93,9 @@ namespace Okey.Core.Career
             new("Küçük Ev", East - 7, (SmallFrom + SmallTo) / 2, 0xD8A860, CareerPlace.Fener, false),
             new("Bahçeli Ev", East + 7, (GardenFrom + GardenTo) / 2, 0x6A9A4A, CareerPlace.Fener, false),
             new("Boğaz Villası", East + 7, (VillaFrom + VillaTo) / 2, 0x4A9AC8, CareerPlace.Fener, false),
+            new("Yarış Çizgisi", Home + 4.4f, RaceZ, 0xB8322A, CareerPlace.Home, false),
+            new("Kapalı Çarşı", BazaarX, BazaarZ + 2, 0xC8862A, CareerPlace.Home, false),
+            new("Depolar", DepotX + 30, DepotZ - 12.5f, 0x4E7A8A, CareerPlace.RiskRich, false),
         };
 
         /// <summary>Bütün semtler aynı şehirdedir: aralarında yürünür, ekran kararmaz. Yalnız nezarethane ayrı durur.</summary>

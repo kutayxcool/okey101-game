@@ -364,7 +364,7 @@ namespace Okey.Game
             if (Time.unscaledTime > nameAt)
             {
                 nameAt = Time.unscaledTime + .25f;
-                street.text = CityStation.Over(p) ? "Benzinlik" : CityWorks.Over(p) ? "Sanayi Sitesi" : CityHospital.Over(p) ? "Hastane" : CityGallery.Over(p) ? "Altın Galeri" : CityHarbour.Over(p) ? "Balıkçı Limanı" : CityTaxi.Over(p) ? "Fener Taksi" : CityEstate.Over(p) ? "RichCity Emlak" : CityHomes.Over(p, out var home) ? CareerState.Homes[(int)home].Name : RichCity.NameAt(p.x, p.z) ?? runner.Places.Current switch { CareerPlace.Meydan => "Çınaraltı Meydanı", CareerPlace.Beylerbeyi => "Beylerbeyi", CareerPlace.RiskRich => "Risk - Rich", CareerPlace.Fener => "Fener Burnu", _ => "Bizim Sokak" };
+                street.text = CityBazaar.Over(p) ? "Kapalı Çarşı" : CityDepots.Over(p) ? "Depolar" : CityStation.Over(p) ? "Benzinlik" : CityWorks.Over(p) ? "Sanayi Sitesi" : CityHospital.Over(p) ? "Hastane" : CityGallery.Over(p) ? "Altın Galeri" : CityHarbour.Over(p) ? "Balıkçı Limanı" : CityTaxi.Over(p) ? "Fener Taksi" : CityEstate.Over(p) ? "RichCity Emlak" : CityHomes.Over(p, out var home) ? CareerState.Homes[(int)home].Name : RichCity.NameAt(p.x, p.z) ?? runner.Places.Current switch { CareerPlace.Meydan => "Çınaraltı Meydanı", CareerPlace.Beylerbeyi => "Beylerbeyi", CareerPlace.RiskRich => "Risk - Rich", CareerPlace.Fener => "Fener Burnu", _ => "Bizim Sokak" };
                 way.text = CityMap.GoalName == null ? "" : CityMap.Left >= 1000 ? $"{CityMap.Left / 1000:N1} km" : $"{Mathf.RoundToInt(CityMap.Left / 10) * 10} m";
             }
             if (!riding) return;
@@ -424,7 +424,7 @@ namespace Okey.Game
             }
         }
 
-        static readonly string[] letters = { "E", "B", "Ç", "V", "M", "K", "R", "F", "Y", "S", "H", "A", "L", "T", "O", "1", "2", "3" };
+        static readonly string[] letters = { "E", "B", "Ç", "V", "M", "K", "R", "F", "Y", "S", "H", "A", "L", "T", "O", "1", "2", "3", "P", "Ş", "D" };
 
         void Pins(Vector2 here, float heading)
         {

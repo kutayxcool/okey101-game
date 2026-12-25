@@ -183,7 +183,10 @@ namespace Okey.Tests
         public void EveryDishIsListedOnce()
         {
             Assert.AreEqual(Dishes.Menu.Length, new System.Collections.Generic.HashSet<int>(Dishes.Menu).Count);
-            Assert.AreEqual(Dishes.All.Length - 1, Dishes.Menu.Length, "Çay yalnız ocakta");
+            // Telefonda olmayan her yiyecek bir esnafın tezgâhındadır; çay ocaktadır.
+            var sold = new System.Collections.Generic.HashSet<int>(Dishes.Menu) { Dishes.Tea };
+            foreach (var shop in new[] { Dishes.Herbs, Dishes.Sweets, Dishes.Bakery, Dishes.Pickles, Dishes.SimitCart, Dishes.Mussels, Dishes.FishBread, Dishes.IceCream }) sold.UnionWith(shop);
+            Assert.AreEqual(Dishes.All.Length, sold.Count);
             foreach (var d in Dishes.All) Assert.Greater(d.Price, 0, d.Name);
             Assert.AreEqual(CareerState.DrunkNames.Length, 5);
         }

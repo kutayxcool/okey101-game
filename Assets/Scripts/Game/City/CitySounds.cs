@@ -213,6 +213,12 @@ namespace Okey.Game
         /// <summary>İstasyon ararken duyulan cızırtı.</summary>
         internal static AudioClip Static => Make("Cızırtı", 1.2f, (t, i) => ((float)dice.NextDouble() * 2 - 1) * (.35f + .3f * Mathf.Sin(2 * Mathf.PI * 3.1f * t)) + .12f * Mathf.Sin(2 * Mathf.PI * (700 + 420 * Mathf.Sin(2 * Mathf.PI * 1.7f * t)) * t));
         /// <summary>Yarışın geri sayımı ve kalkışı.</summary>
+        /// <summary>Kayıp taşın çınlaması: üç küçük cam tınısı.</summary>
+        internal static AudioClip Glint => Make("Taş çınlaması", 1.2f, (t, i) =>
+        {
+            float Ting(float u, float f) => u < 0 ? 0 : (Mathf.Sin(2 * Mathf.PI * f * u) + .35f * Mathf.Sin(2 * Mathf.PI * f * 2.76f * u)) * Mathf.Exp(-5.5f * u) * Mathf.Min(1, u * 400);
+            return (Ting(t, 1568) + Ting(t - .11f, 1976) + Ting(t - .22f, 2637)) * .22f;
+        });
         internal static AudioClip Ready => Make("Geri sayım", .22f, (t, i) => Mathf.Sin(2 * Mathf.PI * 620 * t) * .5f * Mathf.Clamp01(Mathf.Min(t, .22f - t) * 90));
         internal static AudioClip Go => Make("Kalkış", .7f, (t, i) => (Mathf.Sin(2 * Mathf.PI * 1240 * t) + .4f * Mathf.Sin(2 * Mathf.PI * 1860 * t)) * .4f * Mathf.Clamp01(t * 90) * Mathf.Exp(-3.2f * t));
         internal static AudioClip Siren => Make("Siren", 2, (t, i) =>

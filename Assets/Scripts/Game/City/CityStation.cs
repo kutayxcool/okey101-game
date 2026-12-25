@@ -116,10 +116,10 @@ namespace Okey.Game
         }
 
         /// <summary>Arsanın arkası: duvarın üstünden görünen ağaçlar ve arka sokağın apartmanları.</summary>
-        internal static void Backdrop(Transform g, float half, float deep, System.Random r)
+        internal static void Backdrop(Transform g, float half, float deep, System.Random r, bool houses = true)
         {
-            Building(g, "Arka sokak evi", P(-half * .52f, 0, -deep - 4.2f), 0, half * .96f, 8, 4, 0xcdbba0, r);
-            Building(g, "Arka sokak evi", P(half * .47f, 0, -deep - 4.8f), 0, half * 1.02f, 8, 3, 0xb9c0b4, r);
+            if (houses) Building(g, "Arka sokak evi", P(-half * .52f, 0, -deep - 4.2f), 0, half * .96f, 8, 4, 0xcdbba0, r);
+            if (houses) Building(g, "Arka sokak evi", P(half * .47f, 0, -deep - 4.8f), 0, half * 1.02f, 8, 3, 0xb9c0b4, r);
             foreach (float x in new[] { -half * .8f, -half * .1f, half * .62f }) Tree(g, P(x, 0, -deep - 1.9f), r);
         }
 

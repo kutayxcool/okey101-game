@@ -7939,3 +7939,133 @@ Aracında	In your vehicle
 {0} ile git	Ride with {0}
 [W] Gaz   ·   [S] Fren   ·   [Boşluk] El freni   ·   [V] Kamera   ·   [F] Korna   ·   [Q] Radyo   ·   [E] İn	[W] Throttle   ·   [S] Brake   ·   [Space] Hand brake   ·   [V] Camera   ·   [F] Horn   ·   [Q] Radio   ·   [E] Get off
 Yarışı bıraktın	You quit the race
+Aktar Safiye	Safiye the Herbalist
+Aktar Safiye'yle konuş	Talk to Safiye the Herbalist
+Antikacı Yakup	Yakup the Antiquarian
+Antikacı Yakup'la konuş	Talk to Yakup the Antiquarian
+Bakacağım	I'll look
+Bekçi Halit	Halit the Watchman
+Bekçi Halit'le konuş	Talk to Halit the Watchman
+Bekçi Halit: “Depo 1'in kirası birikti, sahibi görünmüyor. Yakında kiraya çıkar.”	Halit: “Rent is piling up on Depot 1 and the owner is nowhere. It'll be up for lease soon.”
+Bekçi Halit: “Gece burada bir ben varım, bir de Pamuk. O da kedi.”	Halit: “At night it's just me and Pamuk here. And Pamuk is a cat.”
+Bekçi Halit: “Kafesi soran oluyor. Sahibini ben de bilmem, sormam da.”	Halit: “People ask about the cage. I don't know whose it is, and I don't ask.”
+Bekçi Halit: “Zeliha'ya şişe getiren çok, çuvalı doldurup getiren az.”	Halit: “Plenty bring Zeliha bottles. Few bring her a full sack.”
+Birinin yerini söyle  ·  {0}	Tell me where one is  ·  {0}
+Bugünkü çayını içtin ama sohbetin kapısı açık.	You've had today's tea, but the door to a chat is open.
+Buyur otur, çayın geldi. Halı bakmak bedava, çay ondan da bedava.	Have a seat, your tea is here. Looking at rugs is free, and the tea is even freer.
+Depolar	The Depots
+Eski okey takımlarının peşinde	On the trail of old okey sets
+Eyvallah usta	Thanks, chief
+Halıcı Şevket	Şevket the Rug Seller
+Halıcı Şevket'le konuş	Talk to Şevket the Rug Seller
+Hurdacı Zeliha	Zeliha the Scrap Dealer
+Hurdacı Zeliha'yla konuş	Talk to Zeliha the Scrap Dealer
+Kapalı Çarşı	Grand Bazaar
+Kayıp taş	Lost tile
+Kuyumcu Narin	Narin the Goldsmith
+Kuyumcu Narin'le konuş	Talk to Narin the Goldsmith
+Kuyumcular fısıldaşıyor: yarın altın düşermiş. Ben duyduğumu söylerim.	The goldsmiths are whispering: gold drops tomorrow, they say. I only repeat what I hear.
+Lokumcu Hamdi	Hamdi the Confectioner
+Lokumcu Hamdi'yle konuş	Talk to Hamdi the Confectioner
+Neren ağrıyorsa onun otu bende. Aldığın çantana girer.	Wherever it hurts, I have the herb for it. What you buy goes in your bag.
+Otuz taş, bir masa! Ustam görse ağlardı. Bu takımın yanına senin adın yazıldı.	Thirty tiles, one table! My master would have wept. Your name is written beside this set.
+Söylediğin taş neredeydi?	Where was that tile again?
+Tadına bakmadan geçmek yok. Aldığın çantana girer.	No passing by without a taste. What you buy goes in your bag.
+Ustamın okey takımı bu şehre dağıldı: tam otuz taş. Köşede bucakta parlayan bir taş görürsen al, her birine para veririm.	My master's okey set got scattered across this city: thirty tiles in all. If you see one glinting in a corner, grab it. I pay for each.
+Zeliha {0} şişeye {1} verdi.	Zeliha paid {1} for {0} bottles.
+Zeliha: “Sokaktaki boş şişeleri topla getir, tanesine {0}. Çuvalı doldurursan fazlasını veririm.”	Zeliha: “Collect empty bottles off the streets, {0} apiece. Fill the sack and I'll pay extra.”
+{0} Haritana işaretledim, gerisi gözüne kalmış.	{0} I marked it on your map, the rest is up to your eyes.
+{0} taş bulmuşsun, {1} tane kaldı. Her beşinci taşın ödülü büyür, takım tamam olunca {2} benden.	You've found {0} tiles, {1} to go. Every fifth tile pays more, and {2} is on me when the set is complete.
+Çarşıda konuşuluyor: yarın altın yukarı dönermiş. Ben halıcıyım, günahı söyleyenin boynuna.	Word in the bazaar is that gold turns up tomorrow. I just sell rugs, so blame whoever said it.
+Çuvaldaki {0} şişeyi sat	Sell the {0} bottles in the sack
+Üç kuşaktır aynı dükkânda	Three generations in the same shop
+Boş şişeyi al  ·  çuval {0}/{1}	Pick up the empties  ·  sack {0}/{1}
+Kayıp okey taşını al	Take the lost okey tile
+Kayıp taş {0}: {1}/{2}  ·  {3}	Lost tile {0}: {1}/{2}  ·  {3}
+Takım tamam! Otuz taşın hepsi sende: {0}.	The set is complete! You have all thirty tiles: {0}.
+Çuval doldu: Depolar'da Zeliha alır	Sack is full: Zeliha at the Depots buys them
+Çuval doldu: Zeliha dolu çuvala fazlasını verir.	Sack is full: Zeliha pays extra for a full one.
+Şişe çuvalda. Dolunca Depolar'daki Zeliha'ya götür.	Bottle's in the sack. When it's full, take it to Zeliha at the Depots.
+Elinde altın yok	You have no gold
+Elinde {0} gram, bozdursan {1}	You hold {0} grams, worth {1} if you cash in
+Gramı bugün {0}	{0} per gram today
+Gramı bugün {0}, düne göre {1} aşağıda	{0} per gram today, {1} below yesterday
+Gramı bugün {0}, düne göre {1} yukarıda	{0} per gram today, {1} above yesterday
+Parası neyse	All I can
+{0} gram  ·  {1}	{0} g  ·  {1}
+{0} ödemiştin: {1} kârdasın	You paid {0}: {1} up
+{0} ödemiştin: {1} zarardasın	You paid {0}: {1} down
+“Altın beklemeyi bilene kazandırır.”	“Gold pays those who know how to wait.”
+Geri dönüşüm	Recycling
+İpucu	Hint
+Akide şekeri	Rock candy
+Aktardan, sıcak; ayıltır	From the herbalist, hot; sobers you up
+Antep fıstığı bol	Loaded with pistachios
+Bakır güğümden, buz gibi	Ice cold from the copper jug
+Bir kaşığı ayağa kaldırır	One spoonful gets you on your feet
+Demirhindi şerbeti	Tamarind sherbet
+Fıstıklı lokum	Pistachio delight
+Güllü lokum	Rose delight
+Kuru yemiş külahı	Cone of mixed nuts
+Leblebi, fındık, kuru üzüm	Chickpeas, hazelnuts, raisins
+Nane limon	Mint and lemon tea
+Tarçınlı, karanfilli	With cinnamon and cloves
+Zencefil macunu	Ginger paste
+Çifte kavrulmuş	Double roasted
+Yarış Çizgisi	Race Line
+Kervan Geçidi	Caravan Passage
+Çeşme Avlusu	Fountain Court
+Depo Yolu	Depot Road
+Bahisli yarış, beş rakip, iki halka	Races for stakes, five rivals, two rings
+Kuyumcu, halıcı, aktar, lokumcu ve antikacı	Goldsmith, rugs, herbs, sweets and antiques
+Hurdacı Zeliha: çuvaldaki şişeler paraya döner	Zeliha the scrap dealer turns your bottles into cash
+Hep açık   ·   aracınla gel	Always open   ·   bring your ride
+Hep açık   ·   altının gramı {0}	Always open   ·   gold {0} per gram
+Hep açık   ·   çuvalında {0} şişe	Always open   ·   {0} bottles in your sack
+Hepsini	All of it
+Kendi sokağında, evinin karşı kaldırımında duvarın dibinde.	On your own street, by the wall on the pavement across from home.
+Veysel Usta'nın arsasında, en arkadaki hurdaların yanında.	In Master Veysel's lot, next to the scrap at the very back.
+Bahçe Sokağı'nın ortasında, batı kaldırımında.	Halfway down Garden Street, on the west pavement.
+Çiçek Sokağı'nda, güney kaldırımının duvar dibinde.	On Flower Street, by the wall of the south pavement.
+Çınaraltı Meydanı'nın batı köşesinde.	In the west corner of Çınaraltı Square.
+Ulu çınarın arkasında, meydanda.	Behind the great plane tree, in the square.
+Çınaraltı Meydanı'nın doğu köşesinde.	In the east corner of Çınaraltı Square.
+Sahil Yolu'nda, Beylerbeyi Kahvehanesi'nin yanında.	On Coast Road, beside the Beylerbeyi Coffeehouse.
+Sahil Yolu'nun bittiği yerde, bariyerin dibinde.	Where Coast Road ends, at the foot of the barrier.
+Beylerbeyi rıhtımının ucunda, su kenarında.	At the end of the Beylerbeyi quay, by the water.
+Balıkçı iskelesinin en ucunda, fenerin altında.	At the very end of the fishing pier, under the lantern.
+Kordonda, denize bakan bankların arkasında.	On the promenade, behind the benches facing the sea.
+Fener Burnu'nun bahçesinde, batı çitinin dibinde.	In the Lighthouse Point gardens, by the west fence.
+Fener Burnu'ndaki sarayın yanında, çiçek tarhının ucunda.	Beside the palace at Lighthouse Point, at the end of the flower bed.
+Emlak ofisinin yan duvarında.	By the side wall of the estate office.
+Taksi durağının arka köşesinde.	In the back corner of the taxi stand.
+Bahçeli evin arka bahçesinde.	In the back garden of the Garden House.
+Boğaz Villası'nın bahçe duvarında.	By the garden wall of the Bosphorus Villa.
+Hastanenin yanındaki çimenlikte.	On the lawn beside the hospital.
+Benzinliğin arka köşesinde.	In the back corner of the petrol station.
+Sanayi sitesinin avlusunda, tezgâhların yanında.	In the industrial estate's yard, near the workbenches.
+Küçük evin arka bahçesinde.	In the back garden of the Little House.
+Altın Galeri'nin salonunda, arka camın önünde.	In the Golden Gallery showroom, by the rear window.
+Risk - Rich'in kapısının yanında, saksıların arasında.	By the door of Risk - Rich, among the planters.
+Kervan Geçidi'nde, sedirin yanında.	In Caravan Passage, next to the bench.
+Kapalı Çarşı'nın ortasındaki şadırvanın kenarında.	On the rim of the fountain in the middle of the Grand Bazaar.
+Kuyumcu Narin'in dükkânında, tezgâhın öte yanında.	In Narin the Goldsmith's shop, on the far side of the counter.
+Çeşme Avlusu'nun köşesinde.	In the corner of Fountain Court.
+Depolar'da, konteynerlerin arasındaki dar geçitte.	At the Depots, in the narrow gap between the containers.
+Depo 2'nin içinde, rafların sonunda.	Inside Depot 2, at the end of the shelves.
+Peynirli poğaça	Cheese pastry
+Fırından yeni çıktı	Fresh out of the oven
+Ay çöreği	Crescent bun
+Cevizli, tarçınlı	With walnuts and cinnamon
+Köy ekmeği	Village bread
+Taş fırından, dumanı üstünde	From the stone oven, still steaming
+Turşu suyu	Pickle juice
+Acılısı dünü unutturur	The spicy one makes you forget yesterday
+Karışık turşu	Mixed pickles
+Küçük bir kavanoz	A small jar
+Midye dolma	Stuffed mussels
+On tane, bol limonlu	Ten of them, plenty of lemon
+Balık ekmek	Fish sandwich
+Izgara uskumru, soğanlı	Grilled mackerel with onions
+Maraş dondurması	Maraş ice cream
+Külahı kapmak marifet ister	Catching the cone takes skill

@@ -11,7 +11,8 @@ namespace Okey.Game
         internal static readonly string[] DishArt =
         {
             "y_simit", "y_tost", "y_corba", "y_lahmacun", "y_doner", "y_pide", "y_adana", "y_kahvalti", "y_su", "y_ayran", "y_gazoz", "y_soda", "y_kahve", "y_bira", "y_altili",
-            "y_sigara", "y_iskembe", "y_enerji", "y_baklava", "y_kurabiye", "y_ilac", "y_cay"
+            "y_sigara", "y_iskembe", "y_enerji", "y_baklava", "y_kurabiye", "y_ilac", "y_cay",
+            "y_nane", "y_zencefil", "y_kuruyemis", "y_gullokum", "y_fistiklokum", "y_akide", "y_demirhindi", "y_pogaca", "y_aycoregi", "y_ekmek", "y_tursusuyu", "y_tursu", "y_midye", "y_balikekmek", "y_dondurma"
         };
         readonly (RectTransform fill, Image color, Text name)[] needBars = new (RectTransform, Image, Text)[3];
         const float NeedWide = 72;

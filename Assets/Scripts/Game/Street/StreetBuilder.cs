@@ -190,7 +190,7 @@ namespace Okey.Game
                 Box(s, new(x, 12.86f, -24.96f), new(.5f, .1f, .16f), 0x3c3e40);
                 Lamp(lights, new(x, 12.4f, -24.6f), 1.1f, new Color(1, .86f, .64f), 5.5f);
             }
-            foreach (var (z, w, floors, color) in new[] { (17f, 13f, 4, 0xc9b8a3), (2f, 13f, 3, 0xb9b7b0), (-13f, 14f, 5, 0xd7c7b0), (-29f, 14f, 3, 0xcfb79a), (-45f, 14f, 4, 0xbfc4c9), (-61f, 14f, 5, 0xd9c2a7), (-78f, 14f, 3, 0xc9b8a3) })
+            foreach (var (z, w, floors, color) in new[] { (17f, 13f, 4, 0xc9b8a3), (2f, 13f, 3, 0xb9b7b0), (-13f, 14f, 5, 0xd7c7b0), (-29f, 14f, 3, 0xcfb79a), (-45f, 14f, 4, 0xbfc4c9), (-61f, 14f, 5, 0xd9c2a7) }) // güneyi Kervan Geçidi'dir
                 Building(s, "Arka apartman", new(25, 0, z), -90, w, 9, floors, color, r);
             Slab(s, new(16.5f, .9f, -6), new(.2f, 1.8f, 62), Brick, 1.5f, false, "Arka bahçe duvarı");
             foreach (var (x, z) in new[] { (13f, 6f), (19.5f, -3f), (12.5f, -12f), (20f, -20f), (13.5f, -27f) }) Tree(s, new(x, 0, z), r);

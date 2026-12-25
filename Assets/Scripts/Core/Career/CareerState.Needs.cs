@@ -44,7 +44,22 @@ namespace Okey.Core.Career
             new Dish("Komşulara baklava", DishKind.Extra, 400, 0, 0, 0, "Kapı kapı dağıtılır: günde bir kez +2 ün"),
             new Dish("Şans kurabiyesi", DishKind.Extra, 60, 6, 0, 0, "İçinden söz çıkar, bazen para"),
             new Dish("Ağrı kesici", DishKind.Extra, 50, 0, 0, 0, "Akşamdan kalmalığı geçirir"),
-            new Dish("Çay", DishKind.Drink, 10, 0, 14, -2, "Tavşan kanı")
+            new Dish("Çay", DishKind.Drink, 10, 0, 14, -2, "Tavşan kanı"),
+            new Dish("Nane limon", DishKind.Drink, 45, 0, 24, -16, "Aktardan, sıcak; ayıltır"),
+            new Dish("Zencefil macunu", DishKind.Extra, 130, 12, 0, -28, "Bir kaşığı ayağa kaldırır"),
+            new Dish("Kuru yemiş külahı", DishKind.Food, 85, 27, 0, 0, "Leblebi, fındık, kuru üzüm"),
+            new Dish("Güllü lokum", DishKind.Food, 70, 24, 0, 0, "Çifte kavrulmuş"),
+            new Dish("Fıstıklı lokum", DishKind.Food, 120, 38, 0, 0, "Antep fıstığı bol"),
+            new Dish("Akide şekeri", DishKind.Food, 35, 12, 0, 0, "Tarçınlı, karanfilli"),
+            new Dish("Demirhindi şerbeti", DishKind.Drink, 60, 4, 42, 0, "Bakır güğümden, buz gibi"),
+            new Dish("Peynirli poğaça", DishKind.Food, 40, 21, 0, 0, "Fırından yeni çıktı"),
+            new Dish("Ay çöreği", DishKind.Food, 55, 26, 0, 0, "Cevizli, tarçınlı"),
+            new Dish("Köy ekmeği", DishKind.Food, 60, 36, 0, 0, "Taş fırından, dumanı üstünde"),
+            new Dish("Turşu suyu", DishKind.Drink, 50, 0, 24, -24, "Acılısı dünü unutturur"),
+            new Dish("Karışık turşu", DishKind.Food, 65, 16, 6, -8, "Küçük bir kavanoz"),
+            new Dish("Midye dolma", DishKind.Food, 90, 28, 0, 0, "On tane, bol limonlu"),
+            new Dish("Balık ekmek", DishKind.Food, 150, 47, 0, 0, "Izgara uskumru, soğanlı"),
+            new Dish("Maraş dondurması", DishKind.Food, 80, 15, 14, 0, "Külahı kapmak marifet ister")
         };
         /// <summary>Uygulamada satılanlar; çay yalnız ocakta içilir.</summary>
         public static readonly int[] Menu = { 0, 1, 2, 3, 4, 5, 6, 7, 16, 8, 9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 20 };
@@ -54,6 +69,17 @@ namespace Okey.Core.Career
         public static readonly int[] Market = { Water, Ayran, Energy, Simit, Beer, Cigarettes, Pill };
         /// <summary>Hastanenin eczanesi.</summary>
         public static readonly int[] Chemist = { Pill, Water, Soda, Energy };
+
+        /// <summary>Kapalı Çarşı'nın aktarı ve lokumcusu.</summary>
+        public static readonly int[] Herbs = { 22, 23, 24, Tea };
+        public static readonly int[] Sweets = { 25, 26, 27, 28 };
+        /// <summary>Yokuş mahallesinin fırını ve turşucusu, kordonun satıcıları.</summary>
+        public static readonly int[] Bakery = { 29, 30, 31, Simit };
+        public static readonly int[] Pickles = { 32, 33, Ayran };
+        public static readonly int[] SimitCart = { Simit, 29, Tea };
+        public static readonly int[] Mussels = { 34 };
+        public static readonly int[] FishBread = { 35, 32, Ayran };
+        public static readonly int[] IceCream = { 36, Water };
 
         public static readonly string[] Fortunes =
         {

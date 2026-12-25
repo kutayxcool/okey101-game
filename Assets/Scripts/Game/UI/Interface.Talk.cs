@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Okey.Core;
 using Okey.Core.Career;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -40,7 +41,7 @@ namespace Okey.Game
             bar.pivot = new Vector2(.5f, 0);
             bar.anchoredPosition = new Vector2(0, 26);
             bar.GetComponent<Image>().raycastTarget = true;
-            float nameWide = Mathf.Max(190, 40 + who.Length * 13);
+            float nameWide = Mathf.Max(190, 40 + Lang.T(who).Length * 13);
             var plate = Surface(bar, -470 + 34 + nameWide / 2, 103, nameWide, 40, "7A2A1EFF", radius: 10, rimHex: "FFD79A99", shadow: false, gradient: .2f);
             Label(plate, who, 0, 1, 21, nameWide - 16, Cream, 36, FontStyle.Bold);
             if (!string.IsNullOrEmpty(role)) { var r = Label(bar, role, -470 + 34 + nameWide + 14 + 200, 84, 16, 400, "D8BE94", 26, FontStyle.Italic); r.alignment = TextAnchor.MiddleLeft; }

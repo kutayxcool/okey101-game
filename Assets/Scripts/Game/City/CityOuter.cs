@@ -28,6 +28,7 @@ namespace Okey.Game
             Houses2(s, r);
             Shore(s, lamps, r);
             Lots(s, r);
+            Lanes(s, lamps, r);
             Furniture2(s, lamps, r);
             RoadWorks(s, lamps, W(RichCity.WestEnd + 1.2f, 0, Cz), 90, "KÖPRÜ YOLU", "Karşı kıyı yakında açılıyor");
         }
@@ -131,7 +132,7 @@ namespace Okey.Game
         {
             (-1, RichCity.StationFrom, RichCity.StationTo, null, null), (1, RichCity.ClinicFrom, RichCity.ClinicTo, null, null), (-1, RichCity.WorksFrom, RichCity.WorksTo, null, null),
             (1, RichCity.CabsFrom, RichCity.CabsTo, null, null), (-1, RichCity.EstateFrom, RichCity.EstateTo, null, null), (-1, RichCity.SmallFrom, RichCity.SmallTo, null, null),
-            (1, RichCity.GardenFrom, RichCity.GardenTo, null, null)
+            (1, RichCity.GardenFrom, RichCity.GardenTo, null, null), (-1, RichCity.EastFrom, RichCity.EastTo, null, null)
         };
 
         static void Houses2(Transform s, System.Random r)
@@ -156,7 +157,7 @@ namespace Okey.Game
             Row(Sz + 5.5f, 0 + 180, Hx + 15.4f, RichWest - 12.4f, 2);
             Block(RichWest - 12.4f, RichWest, Sz + 5.5f, Sz + 19.5f, 5, 0xc8b088, south: true, east: true);
             Block(RichEast + .1f, RichEast + 11.6f, Sz + 5.5f, Sz + 19.5f, 5, 0xb8bcc4, south: true, west: true);
-            Row(Sz + 5.5f, 180, RichEast + 11.6f, Ex - 15.5f, 1);
+            // Köşe binasının yanı Depo Yolu'dur.
             Block(Ex - 15.5f, Ex - 5.5f, Sz + 5.5f, Sz + 19.5f, 4, 0xd9b1a3, south: true, east: true);
             Row(Sz - 6.4f, 0, Hx + 3.5f, RichCity.RichX - 16, 3, 9);
             Row(Sz - 6.4f, 0, RichCity.GalleryTo, Ex + 15.5f, 2, 9);
@@ -287,7 +288,7 @@ namespace Okey.Game
             }
             Column(Hx, 27, Cz - 8, 16);
             Column(Ex, Sz + 12, Cz - 6, 18.5f);
-            foreach (var (x, z, yaw) in new[] { (KahveEast + 5, Cz + 3.85f, 90f), (-4f, Cz + 3.85f, 90f), (Ex + 3.95f, Cz + 1, 180f), (Hx + 13, Sz + 4.3f, 90f), (RichCity.RichX - 12, Sz - 4.3f, 270f), (Ex - 22, Sz + 4.3f, 90f), (Ex + 3.95f, Sz, 180f), (12.6f, Sz - 4.3f, 270f), (95f, Sz - 4.3f, 270f), (116.5f, Sz - 4.3f, 270f), (-23.2f, Cz + 11.5f, 180f), (-98f, Cz - 3.7f, 270f), (-126f, Cz + 3.7f, 90f) })
+            foreach (var (x, z, yaw) in new[] { (KahveEast + 5, Cz + 3.85f, 90f), (-4f, Cz + 3.85f, 90f), (Ex + 3.95f, Cz + 1, 180f), (Hx + 13, Sz + 4.3f, 90f), (RichCity.RichX - 12, Sz - 4.3f, 270f), (Ex - 26.8f, Sz + 4.3f, 90f), (Ex + 3.95f, Sz, 180f), (12.6f, Sz - 4.3f, 270f), (95f, Sz - 4.3f, 270f), (116.5f, Sz - 4.3f, 270f), (-23.2f, Cz + 11.5f, 180f), (-98f, Cz - 3.7f, 270f), (-126f, Cz + 3.7f, 90f) })
                 StreetLamp(s, lamps, W(x, Walk, z), yaw, false);
             foreach (float z in new[] { 24f, 48f, 78f }) Tree(s, W(Hx - 4.4f, Walk, z), r);
             foreach (float z in new[] { 36f, 64f }) Tree(s, W(Hx + 4.3f, Walk, z), r);

@@ -20,7 +20,7 @@ namespace Okey.Game
         /// <summary>Çizgiye çıkıldıysa bitene kadar.</summary>
         internal static bool On => Current && Current.Now is Step.Line or Step.Count or Step.Run;
 
-        const float LineZ = -76, Lane = 1.25f;                  // başlangıç çizgisi ve iki yarışçının yol ortasına uzaklığı
+        const float LineZ = RichCity.RaceZ, Lane = 1.25f;                  // başlangıç çizgisi ve iki yarışçının yol ortasına uzaklığı
         static readonly int[] motors = { 0, 1, 1, 2, 2 }, cars = { 5, 6, 7, 8, 9 };
 
         CareerRunner runner;

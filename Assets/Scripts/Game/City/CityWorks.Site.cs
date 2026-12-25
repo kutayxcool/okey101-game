@@ -54,7 +54,7 @@ namespace Okey.Game
                 Box(g, P(x, 2.56f, -4.8875f), P(.2f, .08f, 8.975f), Pine);
             }
             Slab(g, P(0, 1.32f, -17.9f), P(27.6f, 2.4f, .2f), Brick, 1.5f, true, "Arka duvar");
-            CityStation.Backdrop(g, Half, Deep, r);
+            CityStation.Backdrop(g, Half, Deep, r, false); // arkası Depolar'ın avlusudur
         }
 
         static void Gate(Transform g, Transform night)

@@ -43,6 +43,8 @@ namespace Okey.Game
             CityTaxi.Build(root, s, lamps, runner);
             CityEstate.Build(root, s, lamps, runner);
             CityHomes.Build(root, s, lamps, runner);
+            CityBazaar.Build(root, s, lamps, runner);
+            CityDepots.Build(root, s, lamps, runner);
             foreach (var lamp in lamps.GetComponentsInChildren<Light>()) lamp.Only(lamp.cullingMask & ~(1 << Apartman.Inside));
 
             StreetBuilder.SetLayer(s, StreetBuilder.Outside);
@@ -54,6 +56,8 @@ namespace Okey.Game
             CityJobs.Begin(root, runner);
             CityPolice.Begin(root, runner);
             CityRace.Begin(root, runner);
+            CityStones.Begin(root, runner);
+            CityBottles.Begin(root, runner);
             CityWeather.Begin(root, runner);
             return root;
         }
@@ -162,7 +166,8 @@ namespace Okey.Game
             // Bizim Sokak'ın güneyi: batı sırasında Veysel Usta'nın arsası (CityYard) boş bırakılır.
             Row(e - 5.5f, 90, -82, CityYard.North, 2);
             Row(e - 5.5f, 90, CityYard.South, South + 15.5f, 2);
-            Row(e + 5.4f, -90, -82, South + 19, 5);
+            Row(e + 5.4f, -90, -82, RichCity.PassTo, 1);         // arası Kervan Geçidi
+            Row(e + 5.4f, -90, RichCity.PassFrom, South + 19, 4);
             // Bahçe Sokağı.
             Row(w + 5.5f, -90, North - 15, South + 15.5f, 6);
             Row(w - 5.5f, 90, South - 5.7f, North + 5, 9);
@@ -204,7 +209,7 @@ namespace Okey.Game
             StreetLamp(s, lamps, P(w - 3.95f, Walk, North + 1), 0, false);
             StreetLamp(s, lamps, P(w - 3.95f, Walk, South + 1), 0, false);
             StreetLamp(s, lamps, P(e + 3.0f, Walk, South - 4), 270, false);
-            foreach (float z in new[] { -94f, -138f, -149f }) Tree(s, P(e + 4.3f, Walk, z), r);
+            foreach (float z in new[] { -100f, -138f, -149f }) Tree(s, P(e + 4.3f, Walk, z), r);
             foreach (float z in new[] { -90f, -104f, -133f, -145f }) Tree(s, P(e - 4.3f, Walk, z), r);
             // Bahçe Sokağı ağaçlıktır.
             for (float z = -58; z > South + 14; z -= 11) Tree(s, P(w - 4.4f, Walk, z), r);
@@ -219,7 +224,7 @@ namespace Okey.Game
                 hit.center = P(0, .7f, 0);
                 hit.size = P(4.3f, 1.4f, 1.8f);
             }
-            foreach (float z in new[] { -91f, -111f, -124f, -143f }) Parked(e + 2.5f, z, 90);
+            foreach (float z in new[] { -101f, -111f, -124f, -143f }) Parked(e + 2.5f, z, 90);
             foreach (float z in new[] { -64f, -76f, -83f, -101f, -114f, -127f, -146f }) Parked(w - 2.5f, z, -90);
             foreach (float x in new[] { -61f, -74f, -95f, -108f }) Parked(x, North + 2.0f, 180);
             Container(s, P(w - 2.8f, 0, -93), 90, r);

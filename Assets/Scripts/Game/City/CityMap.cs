@@ -9,6 +9,12 @@ namespace Okey.Game
     {
         internal const float X0 = -174, Z0 = -232, Wide = 340, Tall = 452;     // ev kökünün yerelinde metre
         const int Scale = 4;
+        // Depolar'ın damları ve konteynerleri, avlunun ortasına göre.
+        static readonly (float, float, float, float, int)[] Sheds =
+        {
+            (-32, -15, 6, 17.6f, 0x7a8a8c), (-1, 15.5f, 6, 17.6f, 0x86989a), (16.5f, 32, 6, 17.6f, 0x7a8a8c),
+            (-31.8f, -25.8f, -17.5f, -11.3f, 0x953e2e), (-24.4f, -18.4f, -17.5f, -11.3f, 0x3b687f), (-17, -11, -17.5f, -11.3f, 0xcd872a), (-3.6f, 2.4f, -17.5f, -11.3f, 0x207369), (3.8f, 9.8f, -17.5f, -11.3f, 0x8e5240)
+        };
         static Texture2D picture;
 
         /// <summary>Noktanın resimdeki yeri, sol alttan 0–1.</summary>
@@ -113,7 +119,8 @@ namespace Okey.Game
             Row(-6.1f, 4.5f, -82, 18, 9, false);
             Row(-27.5f, -17, -42, 18, 5, false);
             Row(-27.5f, -17, -82, -56, 2, false);
-            Row(e + 5.4f, e + 15, so + 19, -82, 5, false);
+            Row(e + 5.4f, e + 15, so + 19, RichCity.PassFrom, 4, false);
+            Row(e + 5.4f, e + 15, RichCity.PassTo, -82, 1, false);
             Row(e - 15.5f, e - 5.5f, CityYard.North, -82, 2, false);
             Row(e - 15.5f, e - 5.5f, so + 6.8f, CityYard.South, 3, false);
             Row(west + 5.5f, west + 15.5f, so + 6.8f, no - 5, 8, false);
@@ -130,18 +137,18 @@ namespace Okey.Game
                 float home = e, x2 = RichCity.East - StreetBuilder.Offset.x, cz = RichCity.Coast, k = -StreetBuilder.Offset.x;
                 Row(home - 15.5f, home - 5.5f, 18, cz - 5.6f, 6, false);
                 Row(home + 5.4f, home + 15.4f, 18, cz - 5.6f, 6, false);
-                Row(20.5f, 29.5f, -85, 23, 7, false);
+                Row(25, 34, -68, 23, 6, false);
                 Row(RichCity.WestEnd + 1 + k, home - 15.6f, cz - 14.6f, cz - 5.6f, 5, true);
                 Row(x2 - 15.5f, x2 - 5.5f, so + 5.5f, -98, 4, false);
                 Row(x2 - 15.5f, x2 - 5.5f, -70, RichCity.SmallFrom, 1, false);
-                Row(x2 - 15.5f, x2 - 5.5f, RichCity.SmallTo, -20, 2, false);
+                Row(x2 - 15.5f, x2 - 5.5f, RichCity.EastTo, -20, 2, false);
                 Row(x2 - 15.5f, x2 - 5.5f, 6, RichCity.EstateFrom, 1, false);
                 Row(x2 + 5.5f, x2 + 15.5f, so - 15, -44, 9, false);
                 Row(x2 + 5.5f, x2 + 15.5f, -8, RichCity.CabsFrom, 2, false);
                 Row(x2 + 5.5f, x2 + 15.5f, RichCity.CabsTo, RichCity.GardenFrom, 1, false);
                 Row(x2 + 5.5f, x2 + 15.5f, RichCity.GardenTo, RichCity.VillaFrom, 1, false);
                 Row(home + 15.4f, RichCity.RichX - 9 + k, so + 5.5f, so + 15.5f, 3, true);
-                Row(RichCity.RichX + 49.5f + k, x2 - 15.5f, so + 5.5f, so + 15.5f, 2, true);
+                Row(RichCity.RichX + 49.5f + k, RichCity.DepotRoad - 4.4f + k, so + 5.5f, so + 15.5f, 1, true);
                 Row(home + 3.5f, RichCity.GalleryFrom + k, so - 15.4f, so - 6.4f, 9, true);
                 Row(RichCity.GalleryTo + k, x2 + 15.5f, so - 15.4f, so - 6.4f, 2, true);
                 // Altın Galeri: taş avlu, siyah salon, altın saçak.
@@ -181,6 +188,36 @@ namespace Okey.Game
                 Fill(x2 + 17.1f, x2 + 27.4f, 80, 96, 0xdcd4c4);
                 Fill(x2 + 17.5f, x2 + 27.5f, 101.4f, 107, 0x39afbe);
                 Dot(x2 + 10.5f, 91, 3.8f, 0x8ec0d0);
+                // Arka geçitler, Kapalı Çarşı ve Depolar. x burada evinkidir.
+                void G(float x0, float x1, float z0, float z1, int rgb) => Fill(x0, x1, z0, z1, rgb, false);
+                const float bzx = RichCity.BazaarX, bzz = RichCity.BazaarZ, dx = RichCity.DepotX, dz = RichCity.DepotZ, road = RichCity.DepotRoad;
+                const int Path = 0xa89c86, Tent = 0xa85a3c, Lead = 0x6d7680;
+                G(RichCity.Home + 5.4f, RichCity.Lane + 2.4f, RichCity.PassFrom, RichCity.PassTo, Path);
+                G(RichCity.Lane - 2.4f, RichCity.Lane + 2.4f, RichCity.PassTo, -69.2f, Path);
+                G(RichCity.Lane + 2.4f, 37.6f, -73.6f, -69.2f, Path);
+                G(32.6f, 37.6f, -69.2f, bzz - 9.8f, Path);
+                G(32.2f, bzx - 28, bzz - 9.8f, bzz + 2.6f, Path);
+                G(bzx + 28, RichCity.East - 5.5f, RichCity.EastFrom, RichCity.EastTo, Path);
+                G(bzx - 2.6f, bzx + 2.6f, dz + 18, bzz - 22, Path);
+                G(bzx - 9, bzx + 9, bzz + 22, -4.5f, Path);
+                Dot(bzx + 4.6f, -10.2f, 3.4f, 0x4e7a44, false);
+                G(bzx - 28.4f, bzx + 28.4f, bzz - 9.6f, bzz + 9.6f, Tent);
+                G(bzx - 9.6f, bzx + 9.6f, bzz - 22.4f, bzz + 22.4f, Tent);
+                for (float u = -24.5f; u <= 24.5f; u += 3.5f) foreach (int s in new[] { -1, 1 })
+                {
+                    if (Mathf.Abs(u) > 7) Dot(bzx + u, bzz + s * 6.2f, 1.2f, Lead, false);
+                    if (Mathf.Abs(u) is > 7 and < 22) Dot(bzx + s * 6.2f, bzz + u, 1.2f, Lead, false);
+                }
+                G(bzx - 28.4f, bzx + 28.4f, bzz - 2.2f, bzz + 2.2f, 0xc8863e);
+                G(bzx - 2.2f, bzx + 2.2f, bzz - 22.4f, bzz + 22.4f, 0xc8863e);
+                Dot(bzx, bzz, 7, Lead, false);
+                Dot(bzx, bzz, 4.6f, 0x8a949e, false);
+                Dot(bzx, bzz, 1, 0xf2c84a, false);
+                G(dx - 33, dx + 33, dz - 18, dz + 18, 0x8d8a84);
+                G(road - 3.6f, road + 3.6f, dz - 7, so + 3.8f, Lane);
+                G(road - 3.6f, road + 3.6f, so + 3.8f, -99, Lane);
+                G(dx + 33, road - 3.6f, dz - 16.5f, dz - 8.5f, Lane);
+                foreach (var (x0, x1, z0, z1, c) in Sheds) G(dx + x0, dx + x1, dz + z0, dz + z1, c);
                 // Balıkçı limanı: rıhtım, kollu iskele ve üç taka.
                 float lx = RichCity.HarbourX + k, lz = cz + 9;
                 Fill(lx - 13.5f, lx + 13.5f, lz, lz + 9, 0xb8b0a0);
@@ -197,7 +234,7 @@ namespace Okey.Game
             Dot(sx - 11, sz + 12, 5.6f, 0x4e7a44);
             for (float z = -58; z > so + 14; z -= 11) Dot(west - 4.4f, z, 1.5f, 0x4e7a44);
             foreach (float x in new[] { -66f, -82f, -100f, -116f }) Dot(x, no + 4, 1.5f, 0x4e7a44);
-            foreach (float z in new[] { -94f, -138f, -149f }) Dot(e + 4.3f, z, 1.5f, 0x4e7a44);
+            foreach (float z in new[] { -100f, -138f, -149f }) Dot(e + 4.3f, z, 1.5f, 0x4e7a44);
             foreach (float z in new[] { -90f, -104f, -133f, -145f }) Dot(e - 4.3f, z, 1.5f, 0x4e7a44);
             var t = new Texture2D(w, h, TextureFormat.RGBA32, true) { name = "RichCity haritası", wrapMode = TextureWrapMode.Clamp, anisoLevel = 4 };
             t.SetPixels32(px);
