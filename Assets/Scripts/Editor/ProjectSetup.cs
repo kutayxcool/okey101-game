@@ -61,7 +61,7 @@ namespace Okey.EditorTools
             }
             QualitySettings.SetQualityLevel(current, false);
             PlayerSettings.companyName = PlayerSettings.productName = "Kıraathane";
-            PlayerSettings.bundleVersion = "1.30.0";
+            PlayerSettings.bundleVersion = "1.31.0";
             PlayerSettings.runInBackground = true;
             AssignApplicationIcon();
             var settings = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0]);
@@ -328,16 +328,17 @@ namespace Okey.EditorTools
 
     public static class BuildTools
     {
+        static string OutputDir => System.Environment.GetEnvironmentVariable("OKEY_BUILD_DIR") is { Length: > 0 } dir ? dir : "Builds/Windows";
+
         [MenuItem("Okey/Windows Derle")]
         public static void BuildWindows()
         {
             PlayerSettings.companyName = PlayerSettings.productName = "Kıraathane";
-            PlayerSettings.bundleVersion = "1.30.0";
+            PlayerSettings.bundleVersion = "1.31.0";
             ProjectSetup.FogVariants();
             AssetDatabase.SaveAssets();
             // Oyun açıkken de derlenebilsin: OKEY_BUILD_DIR verilirse çıktı oraya yazılır.
-            string dir = System.Environment.GetEnvironmentVariable("OKEY_BUILD_DIR");
-            if (string.IsNullOrEmpty(dir)) dir = "Builds/Windows";
+            string dir = OutputDir;
             Directory.CreateDirectory(dir);
             var report = BuildPipeline.BuildPlayer(new[] { ProjectSetup.Main }, Path.Combine(dir, "Kiraathane.exe"),
                 BuildTarget.StandaloneWindows64, BuildOptions.None);
@@ -348,7 +349,7 @@ namespace Okey.EditorTools
         [MenuItem("Okey/Windows Sürüm Paketi (.zip)")]
         public static string PackageWindowsRelease()
         {
-            const string buildDir = "Builds/Windows";
+            string buildDir = OutputDir;
             if (!File.Exists(Path.Combine(buildDir, "Kiraathane.exe"))) BuildWindows();
 
             string version = string.IsNullOrWhiteSpace(PlayerSettings.bundleVersion) ? "1.0.0" : PlayerSettings.bundleVersion.Trim();
@@ -364,6 +365,8 @@ namespace Okey.EditorTools
                 {
                     string name = Path.GetFileName(entry);
                     if (name.IndexOf("BackUpThisFolder", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                    // Oyunun eski adıyla derlenmiş dosyalar aynı klasörde kalmış olabilir.
+                    if (name.StartsWith("Okey101", System.StringComparison.OrdinalIgnoreCase)) continue;
                     string dest = Path.Combine(stageDir, name);
                     if (name == "RadioMusic")
                     {
