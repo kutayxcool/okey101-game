@@ -283,6 +283,7 @@ namespace Okey.Game
             // Bekleyen sabah işlenene kadar kendi saatimiz eski günün sonunda durur.
             if (S.Data.day == Day) S.SetClock(Minute); else if (S.Data.day < Day) S.SetClock(CareerState.DayEnd);
             Letters();
+            ShareOut();
             Report();
             Walkers();
             WatchShops();
@@ -336,11 +337,28 @@ namespace Okey.Game
                 Debug.Log($"OKEY mahalle para {m.from} {m.amount} {(MailKind)m.kind}");
                 var kind = (MailKind)m.kind;
                 Ui.Toast(kind == MailKind.Share ? $"{m.note}: payına {Interface.Cash(m.amount)} düştü."
-                    : kind == MailKind.Refund ? $"{Interface.Cash(m.amount)} hesabına geri yattı ({m.note})." : $"{m.from} sana {Interface.Cash(m.amount)} gönderdi.");
+                    : kind == MailKind.Refund ? $"{Interface.Cash(m.amount)} hesabına geri yattı ({m.note})." : kind == MailKind.Split ? $"{m.from} kazancını bölüştü: {Interface.Cash(m.amount)}" : $"{m.from} sana {Interface.Cash(m.amount)} gönderdi.");
             }
             letters.Clear();
             ScreenSound.Play("para", .8f);
             Runner.MoneyChanged();
+        }
+
+        const float SplitEvery = 150;
+        float splitAt;
+
+        /// <summary>El emeği kazancı birkaç dakikada bir, o an mahallede olan arkadaşlara bölüştürülür.</summary>
+        internal void ShareOut(bool now = false)
+        {
+            if (Lost || S == null || !now && Time.unscaledTime < splitAt || S.Seated) return;
+            splitAt = Time.unscaledTime + SplitEvery;
+            var friends = Friends.ToList();
+            long each = S.TakePot(friends.Count);
+            if (each <= 0) return;
+            foreach (int m in friends) Send(TownTag.Money, new TownPay { to = m, amount = each, kind = (int)MailKind.Split });
+            Runner.MoneyChanged();
+            Ui.Toast($"Kazancını bölüştün: arkadaş başına {Interface.Cash(each)}");
+            Debug.Log($"OKEY mahalle bölüşme {friends.Count} x {each}");
         }
 
         /// <summary>Bankadan arkadaşa para.</summary>

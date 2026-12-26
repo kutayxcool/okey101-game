@@ -36,7 +36,8 @@ namespace Okey.Game
             me.runner = runner;
             Current = me;
             for (int i = 0; i < Spots.Length; i++) me.stones[i] = me.Make(i);
-            me.voice = CitySounds.Loop(me.gameObject, null, Hear + 3);
+            // Ses kendi nesnesinde gezer; taşların bağlı olduğu düğüm yerinden oynamaz.
+            me.voice = CitySounds.Loop(Group(me.transform, "Çınlama", Vector3.zero).gameObject, null, Hear + 3);
             me.voice.loop = false;
             StreetBuilder.SetLayer(me.transform, StreetBuilder.Outside);
         }
@@ -127,7 +128,12 @@ namespace Okey.Game
             }
             if (close < 0 || Time.time < ring || KiraathanePeople.Quiet) return;
             ring = Time.time + Mathf.Lerp(1.1f, 2.8f, best / Hear);
-            voice.transform.position = stones[close].At.position;
+            Ring(close);
+        }
+
+        internal void Ring(int i)
+        {
+            voice.transform.position = stones[i].At.position;
             voice.PlayOneShot(CitySounds.Glint, .5f * KiraathanePeople.Volume);
         }
     }

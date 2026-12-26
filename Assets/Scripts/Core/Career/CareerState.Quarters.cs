@@ -78,7 +78,7 @@ namespace Okey.Core.Career
         public int Sway(Quarter q) => Turf.sway[(int)q];
         public string SwayTitle(Quarter q) => SwayTitles[Math.Min(3, Sway(q) / 25)];
         /// <summary>Semtte adın ağırlaştıkça mal da pahalıya gider: en çok yüzde 12.</summary>
-        public float SwayWorth(Quarter q) => 1 + Sway(q) * .0012f;
+        public float SwayWorth(Quarter q) => (1 + Sway(q) * .0012f) * PearlWorth(q);
 
         // Semtte iş yapıldı. Yetmiş beşe ilk varış şehirde duyulur.
         void Spread(Quarter area, int by)
@@ -87,6 +87,7 @@ namespace Okey.Core.Career
             int q = (int)area;
             t.busy[q] = Data.day;
             t.sway[q] = Math.Max(0, Math.Min(100, t.sway[q] + by));
+            Squeeze(area, by);
             if (t.sway[q] < 75 || (t.crowned >> q & 1) == 1) return;
             t.crowned |= 1 << q;
             AddFame(SwayFame);
@@ -116,7 +117,7 @@ namespace Okey.Core.Career
 
         public int SellerStock(int i) { int n = 0; foreach (var p in Turf.sellers[i].goods) n += p.count; return n; }
         /// <summary>Saatte sattığı paket: semtte sözün geçtikçe hızlanır.</summary>
-        public float SellerPace(int i) => i == Counter ? 1.4f : .35f + Sway(Sellers[i].Area) * .011f;
+        public float SellerPace(int i) => i == Counter ? 1.4f : (.35f + Sway(Sellers[i].Area) * .011f) * PearlPace(Sellers[i].Area);
         /// <summary>Müşteriden aldığı fiyat; payı bundan düşülür.</summary>
         public int SellerPrice(int i, Packs p) => Math.Max(5, (int)Math.Round(PackPrice(p) * SwayWorth(Sellers[i].Area) * (i == Counter ? 1.1f : .95f) / 5) * 5);
         public int SellerShare(int i, Packs p) => SellerPrice(i, p) * (100 - Sellers[i].Cut) / 100;
@@ -144,7 +145,8 @@ namespace Okey.Core.Career
             var o = Turf.sellers[i];
             long got = o.owed;
             if (!Running || got + o.under <= 0) return 0;
-            long under = o.under;
+            long under = DealShare(o.under);
+            got = DealShare(got);
             Hot.dirty += under;
             (o.owed, o.under) = (0, 0);
             if (got > 0)
@@ -152,6 +154,7 @@ namespace Okey.Core.Career
                 Note("Nakit");
                 Data.money += got;
                 Note("Satıcılar");
+                Pool(got);
             }
             return got + under;
         }

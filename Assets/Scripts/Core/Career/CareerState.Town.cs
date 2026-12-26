@@ -92,13 +92,40 @@ namespace Okey.Core.Career
             Note("Nakit");
             Data.money += mail.amount;
             var kind = (MailKind)mail.kind;
-            Note(kind == MailKind.Share ? "Ortaklık payı: " + mail.note : kind == MailKind.Refund ? "Geri gelen pay" : mail.from + " gönderdi");
+            Note(kind == MailKind.Share ? "Ortaklık payı: " + mail.note : kind == MailKind.Refund ? "Geri gelen pay" : kind == MailKind.Split ? "Bölüşülen kazanç" : mail.from + " gönderdi");
+            if (kind == MailKind.Split) return; // sık gelir, telefonu doldurmasın
             Receive("Banka", kind switch
             {
                 MailKind.Share => $"{mail.note} dünkü kazancından payına {mail.amount:N0} düştü.",
                 MailKind.Refund => $"{mail.amount:N0} hesabına geri yattı ({mail.note}).",
                 _ => $"{mail.from} sana {mail.amount:N0} gönderdi."
             });
+        }
+
+        // ---------- Kazancı bölüşme ----------
+
+        /// <summary>El emeği kazancı arkadaşlarla nasıl bölüşülsün: herkes kendi payı için karar verir.</summary>
+        public static readonly string[] SplitNames = { "Kendime kalsın", "Yarısını bölüştür", "Eşit bölüştür" };
+        public int Split
+        {
+            get => Math.Max(0, Math.Min(SplitNames.Length - 1, Data.split));
+            set { Data.split = Math.Max(0, Math.Min(SplitNames.Length - 1, value)); if (Data.split == 0) Data.splitPot = 0; }
+        }
+
+        void Pool(long pay) { if (InTown && Split > 0) Data.splitPot += pay; }
+
+        /// <summary>Biriken kazançtan mahalledeki her arkadaşa düşen pay; cepten çıkar. Arkadaş yoksa kazanç kendine kalır.</summary>
+        public long TakePot(int friends)
+        {
+            long pot = Data.splitPot;
+            Data.splitPot = 0;
+            if (pot <= 0 || friends <= 0 || Seated) return 0;
+            long each = Math.Min(Split == 1 ? pot / 2 / friends : pot / (friends + 1), Data.money / friends);
+            if (each <= 0) return 0;
+            Note("Nakit");
+            Data.money -= each * friends;
+            Note("Bölüşülen kazanç");
+            return each;
         }
 
         // ---------- Ortak mekân ----------

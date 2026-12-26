@@ -23,11 +23,12 @@ namespace Okey.Game
         /// <summary>Sınama: memur gelmesin (false) ya da hemen gelsin (true).</summary>
         internal bool? Send;
 
+        static readonly RaycastHit[] blocks = new RaycastHit[16];
         readonly Queue<Vector3> trail = new();
         readonly List<Vector3> back = new();
         AudioSource whistle;
         Vector3 lastFoot, lastMark;
-        float copNext = 30, since, react, lost, calm, glance, pace, told;
+        float copNext = 30, hail, since, react, lost, calm, glance, pace, told;
         int packs;
 
         bool CopDue(float hour)
@@ -60,12 +61,19 @@ namespace Okey.Game
             if (far > 30) return false;
             if (far < .6f) return true;
             d /= far;
-            return !Physics.Raycast(head + d * .3f, d, out var hit, far - .55f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
-                || hit.collider.transform == HouseMode.Walker.transform || hit.distance > far - .9f;
+            int n = Physics.RaycastNonAlloc(head + d * .3f, d, blocks, far - .9f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+            {
+                // Direğin, ağacın ya da ayakta duran birinin arkasına saklanılmaz.
+                var size = blocks[i].collider.bounds.size;
+                if (blocks[i].collider.transform != HouseMode.Walker.transform && Mathf.Max(size.x, size.z) > 1.1f) return false;
+            }
+            return true;
         }
 
         bool Patrol(One o, Vector3 me, Transform eye)
         {
+            o.Hello.Off = Duty != Beat.Walk || Doubt > .02f;
             var frame = o.F.Frame;
             var p = frame.localPosition;
             float dt = Time.deltaTime;
@@ -96,15 +104,15 @@ namespace Okey.Game
                     Doubt = Mathf.Clamp01(Doubt + (rate > 0 ? rate : -.14f) * dt);
                     o.Halt = Doubt > .3f;
                     Meter(Doubt > .02f ? "Polis seni süzüyor" : null, Doubt);
-                    if (Doubt >= 1) { Hail(foot, riding); return true; }
+                    if (Doubt >= 1) { hail = far; Hail(foot, riding); return true; }
                     return Step(o, me, eye);
 
                 case Beat.Call:
-                    Follow(o, foot, dt, 2.1f, far > 1.7f);
+                    Follow(o, foot, dt, 2.4f, far > 1.7f);
                     Meter("Memur yanına geliyor  ·  dur ya da kaç", 1);
                     if (far < 1.9f && Sees) { Catch(); break; }
                     if (riding) { Radio(); break; }
-                    if (Time.time > react && (pace > 3.3f || far > 9) || Time.time > since + CallFor) Run();
+                    if (Time.time > react && (pace > 3.3f || far > hail + 2.5f) || Time.time > since + CallFor + hail * .5f) Run();
                     break;
 
                 case Beat.Chase:
@@ -157,7 +165,8 @@ namespace Okey.Game
 
         void Whistle(One o)
         {
-            if (!whistle) whistle = HouseSounds.Source(transform);
+            // Kaynak kendi nesnesinde durur: yeri değişince yayalar yerinden oynamasın.
+            if (!whistle) whistle = HouseSounds.Source(HouseRoom.Group(transform, "Düdük", Vector3.zero));
             whistle.transform.position = o.F.Frame.position;
             whistle.spatialBlend = .4f;
             whistle.PlayOneShot(CitySounds.Whistle, .7f * KiraathanePeople.Volume);
@@ -267,6 +276,9 @@ namespace Okey.Game
             if (d.sqrMagnitude > .002f) o.F.Frame.localRotation = Quaternion.RotateTowards(o.F.Frame.localRotation, Quaternion.LookRotation(d), dt * 420);
         }
 
+        /// <summary>Sınama: memur bir anlığına yerin altında kalır, oyuncuyu göremez.</summary>
+        internal void Dip() { if (cop != null) (cop.F.Frame.localPosition, Sees) = (cop.F.Frame.localPosition + Vector3.down * 6, false); }
+
         /// <summary>Sınama: aramadan kaçılır.</summary>
         internal void Flee() { Bootstrap.Current.UI.CloseCareerPage(); Verdict(true); }
 
@@ -276,6 +288,19 @@ namespace Okey.Game
             if (cop == null) return false;
             cop.F.Frame.localPosition = transform.InverseTransformPoint(HouseMode.Root.TransformPoint(at));
             cop.F.Frame.localRotation = Quaternion.Euler(0, yaw, 0);
+            // Yürüyüşü de o kaldırımdan, baktığı yöne sürer.
+            var here = cop.F.Frame.localPosition;
+            var ahead = cop.F.Frame.localRotation * Vector3.forward;
+            for (int r = 0; r < RichCity.Roads.Length; r++)
+            {
+                var (a, way, n) = Line(r);
+                var d = new Vector2(here.x, here.z) - a;
+                float along = Vector2.Dot(d, way), across = d.x * way.y - d.y * way.x;
+                if (RichCity.Roads[r].Foot || along < 0 || along > n || Mathf.Abs(Mathf.Abs(across) - RichCity.Roads[r].Half - 1.45f) > .8f) continue;
+                (cop.Road, cop.At, cop.Side, cop.Dir) = (r, along, across > 0 ? 1 : -1, way.x * ahead.x + way.y * ahead.z > 0 ? 1 : -1);
+                (cop.Shift, cop.Want, cop.Y, cop.Speed) = (0, 0, here.y, 0);
+                break;
+            }
             Duty = Beat.Walk;
             (Doubt, calm) = (0, 0);
             return true;

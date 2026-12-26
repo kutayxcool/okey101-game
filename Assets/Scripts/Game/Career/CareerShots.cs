@@ -60,6 +60,7 @@ namespace Okey.Game
             Directory.CreateDirectory(folder);
             CareerMode.Volatile = true;
             Interface.IgnoreFocus = true;
+            Hands();
             while (Bootstrap.Current?.UI == null || !Bootstrap.Current.MenuReady) yield return null;
             yield return new WaitForSecondsRealtime(.5f);
             var app = Bootstrap.Current;

@@ -231,7 +231,7 @@ namespace Okey.Game
             var away = Enumerable.Range(0, t.Folk.Length).Where(m => !folk.Contains(m)).Select(t.NameOf).ToArray();
             var shops = t.Shops.Where(s => s.owner != t.Me || s.partners.Count > 0).Take(4).ToArray();
             float extra = (ask != null || mine != null ? 104 : 0) + (away.Length > 0 ? 28 : 0) + shops.Length * 28;
-            float h = 270 + folk.Count * 66 + extra;
+            float h = 332 + folk.Count * 66 + extra;
             var p = CareerPaper(840, h, "Mahalle", CloseCareerPage);
             townOpen = true;
             float y = (h - 40) / 2 - 92;
@@ -265,6 +265,15 @@ namespace Okey.Game
                 }, x: 314, w: 116, bg: Walnut, h: 40, fontSize: 16);
                 y -= 66;
             }
+            // El emeği kazancı: herkes kendi payına karar verir.
+            CareerLine(p, "El emeği kazancım", y + 6, 19, 200, NotebookRed, FontStyle.Bold, x: -250);
+            var money = CareerMode.State;
+            for (int i = 0; i < CareerState.SplitNames.Length; i++)
+            {
+                int to = i;
+                Action(p, CareerState.SplitNames[i], y + 6, () => { money.Split = to; CareerMode.Save(); TownPanel(); }, x: -48 + i * 182, w: 174, bg: money.Split == i ? Pine : Walnut, h: 38, fontSize: 16);
+            }
+            y -= 62;
             if (away.Length > 0) { CareerLine(p, "Şu an yok: " + string.Join(", ", away.Take(8)), y + 14, 17, 720, NotebookMuted); y -= 28; }
             foreach (var s in shops)
             {

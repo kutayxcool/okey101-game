@@ -67,15 +67,22 @@ namespace Okey.Game
                 crowd.Send = false;
                 crowd.Post(Foot(his), his > me ? 180 : 0);
             }
-            yield return Bring(20, 11);
+            var root = crowd.transform.localPosition;
+            // Çınlayan taş da yerinde kalır.
+            var tile = CityStones.Current.Seat(3);
+            CityStones.Current.Ring(3);
+            CityStones.Current.Ring(3);
+            Check((CityStones.Current.Seat(3) - tile).magnitude < .01f, "çınlayan taş yerinde");
+            yield return Bring(-58, -67);
             float seen = 0;
-            for (float t = 0; t < 1.4f; t += Time.deltaTime) { crowd.Post(Foot(11), 0); yield return null; }
+            for (float t = 0; t < 1.4f; t += Time.deltaTime) { crowd.Post(Foot(-67), 0); yield return null; }
             for (float t = 0; t < 2.2f; t += Time.deltaTime) { seen = Mathf.Max(seen, crowd.Doubt); yield return null; }
             Check(seen > .2f, $"şüphe yükseldi {seen:F2} görüyor={crowd.Sees}");
             yield return Shot("c1_suphe");
             for (float t = 0; crowd.Duty == CityCrowd.Beat.Walk && t < 12; t += Time.deltaTime) yield return null;
             Check(crowd.Chased, $"durdurdu: {crowd.Duty}");
             yield return new WaitForSeconds(.7f);
+            Check(crowd.transform.localPosition == root && crowd.OfficerAt is { } near && (near - HouseMode.Walker.transform.position).magnitude < 14, "düdük kalabalığı yerinden oynatmadı");
             yield return Shot("c2_dur");
             for (float t = 0; crowd.Duty == CityCrowd.Beat.Call && t < 9; t += Time.deltaTime) yield return null;
             Check(crowd.Duty == CityCrowd.Beat.Talk, $"yanına geldi: {crowd.Duty}");
@@ -84,7 +91,7 @@ namespace Okey.Game
             // Kaçış: koşarak uzaklaşılır, memur izden gelir.
             crowd.Flee();
             HouseMode.Walker.DriveFast = true;
-            yield return WalkAt(Foot(44), 9);
+            yield return WalkAt(Foot(-34), 9);
             HouseMode.Walker.DriveFast = false;
             Check(crowd.Duty == CityCrowd.Beat.Chase, $"kovalıyor: {crowd.Duty}");
             var chaser = HouseMode.Root.InverseTransformPoint(crowd.OfficerAt ?? Vector3.zero);
@@ -102,6 +109,7 @@ namespace Okey.Game
                 float k = (HouseMode.Walker.transform.position - CityBins.At(i).position).magnitude;
                 if (k < d) (d, bin) = (k, CityBins.At(i));
             }
+            crowd.Dip();
             yield return Stand(Bin(new Vector3(0, 1.62f, 1.6f)), Bin(new Vector3(0, .8f, 0)), .3f);
             for (float t = 0; crowd.Sees && t < 3; t += Time.deltaTime) yield return null;
             var enter = HouseInteraction.Instance.Aimed();
@@ -142,7 +150,7 @@ namespace Okey.Game
 
             // Yakalanma: tutanak ve nezarethane.
             Pack(12, 2);
-            yield return Bring(30, 22);
+            yield return Bring(-62, -70);
             for (float t = 0; crowd.Duty != CityCrowd.Beat.Talk && t < 22; t += Time.deltaTime) yield return null;
             Check(crowd.Duty == CityCrowd.Beat.Talk, $"yine durdurdu: {crowd.Duty}");
             yield return new WaitForSecondsRealtime(3);

@@ -338,9 +338,16 @@ namespace Okey.Game
             };
         }
 
+        const int Marked = 300;
+        static Vector2 mark;
+        /// <summary>Sınama: fare yerine dokunulan nokta.</summary>
+        internal static Vector2? Pointer;
+        Tap mapTap;
+        internal void TapMap() { if (mapTap) mapTap.Press(); }
+
         /// <summary>
         /// RichCity'nin haritası, bütün yerler tek sayfada: seçilen yerin durumu, yol tarifi ve taksi; bırakılan aracı getirtme.
-        /// pick yerin RichCity.Spots sırası, 100 ve üstü araçlardır.
+        /// pick yerin RichCity.Spots sırasıdır; 100 ve üstü araçlar, 200 ve üstü yapılacak işler, Marked oyuncunun işaretidir.
         /// </summary>
         internal void CityApp(int pick = -1)
         {
@@ -361,6 +368,20 @@ namespace Okey.Game
                 }
             }
             var pins = new List<(int n, string name, Vector2 at, string hue)>();
+            // Boş bir yere dokunulunca oraya işaret konur.
+            map.raycastTarget = true;
+            var ground = mapTap = Tap.On(map, () =>
+            {
+                var canvas = map.canvas;
+                var from = Pointer ?? (UnityEngine.InputSystem.Mouse.current?.position.ReadValue() ?? default);
+                if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(map.rectTransform, from, canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera, out var at)) return;
+                mark = new Vector2(CityMap.X0 + (at.x / W + .5f) * CityMap.Wide, CityMap.Z0 + (at.y / mapH + .5f) * CityMap.Tall);
+                CityApp(Marked);
+            }, null);
+            ground.Hover = 1;
+            var todos = TodoHud.Now;
+            for (int i = 0; i < todos.Count; i++) if (todos[i].Placed) pins.Add((200 + i, todos[i].Goal, Px(todos[i].X, todos[i].Z), todos[i].Color.ToString("X6")));
+            if (pick == Marked) pins.Add((Marked, "İşaretin", Px(mark.x, mark.y), "E0523E"));
             for (int i = 0; i < RichCity.Spots.Length; i++) pins.Add((i, RichCity.Spots[i].Name, Px(RichCity.Spots[i].X, RichCity.Spots[i].Z), RichCity.Spots[i].Color.ToString("X6")));
             for (int i = 0; i < S.Rides.Count; i++) if (S.Rides[i] != CityRides.Riding) pins.Add((100 + i, CareerState.RideModels[S.Rides[i].model].Name, Px(S.Rides[i].x, S.Rides[i].z), "3A3F48"));
             // Adlar birbirinin ve iğnelerin üstüne binmesin: her ad, çevresindeki boş yere yazılır; seçilen ve oturulan ev önce yer
@@ -419,13 +440,25 @@ namespace Okey.Game
             }
             if (pick < 0)
             {
-                Say("RichCity", "Bir yere dokun, köşe haritası seni götürsün.", joined ? "Mavi nokta sensin" : "Şu an nezarethanedesin", joined ? green : soft);
+                Say("RichCity", "Bir yere dokun ya da boş yere işaret koy.", joined ? "Mavi nokta sensin" : "Şu an nezarethanedesin", joined ? green : soft);
                 if (CityMap.GoalName != null) ScreenKit.Btn(info.transform, 0, goY, W - 48, high, $"Yol tarifini kapat   {CityMap.GoalName}", ScreenKit.Hex("8A3A44"), () => { CityMap.Forget(); CityApp(); }, 20, 18);
                 return;
             }
             float x1, z1;
             string goal;
-            if (pick >= 100)
+            if (pick == Marked)
+            {
+                (x1, z1, goal) = (mark.x, mark.y, "İşaretin");
+                Say(goal, RichCity.NameAt(x1, z1) is { } near ? $"{near} üzerinde" : "Yolun dışında, en yakın yoldan götürür", "Başka yere dokunursan işaret oraya gider", amber);
+            }
+            else if (pick >= 200)
+            {
+                if (pick - 200 >= todos.Count) { CityApp(); return; }
+                var todo = todos[pick - 200];
+                (x1, z1, goal) = (todo.X, todo.Z, todo.Goal);
+                Say(goal, todo.Title == goal ? "" : todo.Title, todo.Note, todo.Urgent ? red : amber);
+            }
+            else if (pick >= 100)
             {
                 var ride = S.Rides[pick - 100];
                 (x1, z1, goal) = (ride.x, ride.z, CareerState.RideModels[ride.model].Name);
@@ -444,7 +477,7 @@ namespace Okey.Game
                 }
             }
             int far = joined ? Mathf.RoundToInt(RichCity.Length(RichCity.Route(me.x, me.z, x1, z1)) / 10) * 10 : 0;
-            bool fetch = pick >= 100;
+            bool fetch = pick is >= 100 and < 200;
             float wide = fetch ? (W - 58) / 2 : W - 48;
             var go = ScreenKit.Btn(info.transform, fetch ? -wide / 2 - 5 : 0, goY, wide, high, !joined ? "Buradan yol tarif edilmez" : fetch ? "Yol tarifi" : $"Yol tarifi   {far} m", ScreenKit.Hex("2A7AE0"), () =>
             {

@@ -17,7 +17,9 @@ namespace Okey.Game
             cityHud = CityHud.Create(this, careerRoot, careerRunner);
             JobCard = JobHud.Create(this, careerRoot);
             RaceHud.Create(this, careerRoot);
+            TodoList = TodoHud.Create(this, careerRoot);
         }
+        internal TodoHud TodoList { get; private set; }
         internal JobHud JobCard { get; private set; }
 
         internal static RectTransform CityRect(Transform p, float x, float y, float w, float h) => Rect(p, x, y, w, h);
@@ -445,6 +447,16 @@ namespace Okey.Game
             if (TownLife.On)
                 foreach (int m in TownLife.Current.Friends)
                     if (TownLife.Current.Person(m) is { } a && RichCity.Joined((CareerPlace)a.Pose.Place)) Put(m, a.Pose.At.x, a.Pose.At.z, "3AA0F0", TownLife.Current.NameOf(m)[..1], 20, true);
+            // Yapılacak işlerin yeri ve Siyah İnci'nin açık tezgâhları.
+            foreach (var t in TodoHud.Now)
+            {
+                if (!t.Placed || CityMap.GoalName == t.Goal) continue;
+                var (mark, edge) = TodoHud.MarkOf(t);
+                Put((t.Kind, t.Goal), t.X, t.Z, t.Color.ToString("X6"), mark, 20, edge);
+            }
+            if (S.PearlOn)
+                for (int q = 0; q < CareerState.QuarterCount; q++)
+                    if (S.StandOpen((Quarter)q)) Put(CareerState.PearlMen[q].Name, CareerState.PearlMen[q].X, CareerState.PearlMen[q].Z, "7A3AB0", "◆", 17, false);
             spare.Clear();
             foreach (var (k, r) in pins) if (!used.Contains(k)) spare.Add(k);
             foreach (var k in spare) { if (pins[k]) Destroy(pins[k].gameObject); pins.Remove(k); }

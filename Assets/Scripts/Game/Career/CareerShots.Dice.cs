@@ -23,16 +23,32 @@ namespace Okey.Game
         static Button ButtonNamed(string label) => Object.FindObjectsByType<Button>()
             .FirstOrDefault(b => b.isActiveAndEnabled && b.GetComponentInChildren<Text>() is { } t && t.Said().Contains(label));
 
+        // Denemenin kendi faresi: pencere arkadayken de çalışır, bilgisayar başındakinin faresi araya giremez.
+        static Mouse hand;
+        static void Hands()
+        {
+            if (hand != null) return;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            if (Keyboard.current != null) InputSystem.EnableDevice(Keyboard.current);
+            var real = Mouse.current;
+            hand = InputSystem.AddDevice<Mouse>("DenemeFaresi");
+            if (real != null) InputSystem.DisableDevice(real);
+            hand.MakeCurrent();
+        }
+
         static void Point(Vector2 at, bool down)
         {
+            Hands();
             var state = new MouseState { position = at };
             if (down) state = state.WithButton(MouseButton.Left);
-            InputSystem.QueueStateEvent(Mouse.current, state);
+            InputSystem.QueueStateEvent(hand, state);
         }
 
         // Düğmenin ortasına gider, basar, bırakır; tıklama düğmeye ulaştı mı?
         static IEnumerator Press(string label)
         {
+            // Konuşma sürüyorsa cevaplar gelene kadar geçilir.
+            for (int i = 0; i < 12 && Object.FindFirstObjectByType<TalkBox>() is { } talk && talk && !talk.Asking; i++) { talk.Next(); yield return new WaitForSecondsRealtime(.2f); }
             var b = ButtonNamed(label);
             Check(b, $"“{label}” düğmesi ekranda");
             if (!b) yield break;
@@ -45,15 +61,21 @@ namespace Okey.Game
             Debug.Log($"OKEY kariyer tıklama “{label}” yer={at} imleç={Cursor.lockState} üstte={(hits.Count > 0 ? PathOf(hits[0].gameObject.transform) : "boş")} toplam={hits.Count}");
             bool fired = false;
             b.onClick.AddListener(() => fired = true);
-            Point(at, true);
-            yield return new WaitForSecondsRealtime(.1f);
-            Point(at, false);
-            yield return new WaitForSecondsRealtime(.15f);
+            for (int i = 0; i < 4 && !fired && b; i++)
+            {
+                Point(at, false);
+                yield return null;
+                Point(at, true);
+                yield return new WaitForSecondsRealtime(.1f);
+                Point(at, false);
+                yield return new WaitForSecondsRealtime(.15f);
+            }
             Check(fired, $"“{label}” düğmesine basıldı");
         }
 
         static IEnumerator Tap(Key key)
         {
+            Hands();
             InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState(key));
             yield return new WaitForSecondsRealtime(.1f);
             InputSystem.QueueStateEvent(Keyboard.current, new KeyboardState());
@@ -82,9 +104,7 @@ namespace Okey.Game
         {
             var app = Bootstrap.Current;
             var data = CareerMode.State.Data;
-            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
-            InputSystem.EnableDevice(Mouse.current);
-            InputSystem.EnableDevice(Keyboard.current);
+            Hands();
             int spot = Runner.Tables.ToList().FindIndex(t => t.Game == RoomRules.BuyukZar);
             bool MyTurn() => app.View?.parlor != null && app.View.parlor.turnSeat == app.View.me && ButtonNamed("Zar At");
 

@@ -254,10 +254,10 @@ namespace Okey.Game
         // ---------- Hâllerin ekrandaki şakası ----------
 
         /// <summary>Çizgi roman sözü: "Hık!", "Miyav!", "Ha ha!". Fırlar, yaylanır, yükselip söner.</summary>
-        internal void Comic(string text, string hue, float wait = 0)
+        internal void Comic(string text, string hue, float wait = 0, bool high = false)
         {
             if (!careerRoot || careerPage) return;
-            var t = Label(careerRoot, text, UnityEngine.Random.Range(-330f, 330f), UnityEngine.Random.Range(-200f, -60f), 46, 420, hue + "FF", 80, FontStyle.Bold);
+            var t = Label(careerRoot, text, UnityEngine.Random.Range(-330f, 330f), high ? UnityEngine.Random.Range(60f, 170f) : UnityEngine.Random.Range(-200f, -60f), high ? 64 : 46, 420, hue + "FF", 80, FontStyle.Bold);
             t.gameObject.name = "Söz";
             var edge = t.gameObject.AddComponent<Outline>();
             edge.effectColor = new Color(.10f, .05f, .03f, .95f);

@@ -33,7 +33,7 @@ namespace Okey.Core.Career
         public string data = "";                               // VenueData, json
     }
 
-    public enum MailKind { Money, Share, Refund }
+    public enum MailKind { Money, Share, Refund, Split }
 
     [Serializable]
     public sealed class TownMail

@@ -104,9 +104,9 @@ namespace Okey.Game
             CareerRow(p, 128, "Elindeki kayıt dışı para", Cash(s.Dirty), NotebookRed, 560);
             CareerRow(p, 88, "Kasalardan bugün geçebilecek", Cash(s.WashLeft), NotebookGreen, 560);
             CareerRow(p, 48, "Günlük sınırın", Cash(s.WashLimit), NotebookInk, 560);
-            CareerLine(p, s.WashLimit == 0 ? "Bu para bir kasadan geçmeden harcanmaz. Eski Şekerci, kahvehane ya da bir işyeri alınca buradan geçirirsin."
-                : "Her mekânının ve işyerinin kasası kendi boyunca para örter. Yüzde onu vergiye gider, kalanı cebine girer.", -14, 18, 580, NotebookInk, FontStyle.Italic);
-            CareerLine(p, "Kayıt dışı parayla ocak başında kaçak ana malzeme de alınır.", -66, 16, 580, NotebookMuted, FontStyle.Italic);
+            NoteLabel(p, s.WashLimit == 0 ? "Bu para bir kasadan geçmeden harcanmaz. Eski Şekerci, kahvehane ya da bir işyeri alınca buradan geçirirsin."
+                : "Her mekânının ve işyerinin kasası kendi boyunca para örter. Yüzde onu vergiye gider, kalanı cebine girer.", 0, -10, 17, 580, NotebookInk, 62, FontStyle.Italic);
+            CareerLine(p, "Kayıt dışı parayla ocak başında kaçak ana malzeme de alınır.", -68, 16, 580, NotebookMuted, FontStyle.Italic);
             long all = Math.Min(s.Dirty, s.WashLeft);
             void Go(long amount)
             {

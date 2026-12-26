@@ -266,6 +266,18 @@ namespace Okey.Game
             float Ting(float u, float f) => u < 0 ? 0 : (Mathf.Sin(2 * Mathf.PI * f * u) + .35f * Mathf.Sin(2 * Mathf.PI * f * 2.76f * u)) * Mathf.Exp(-5.5f * u) * Mathf.Min(1, u * 400);
             return (Ting(t, 1568) + Ting(t - .11f, 1976) + Ting(t - .22f, 2637)) * .22f;
         });
+        // Çizgi film yumruğu: tok bir vuruş, üstünde kısa bir şaplak.
+        internal static AudioClip Smack => Make("Yumruk", .34f, (t, i) =>
+        {
+            float low = Mathf.Sin(2 * Mathf.PI * (150 * t - 170 * t * t)) * Mathf.Exp(-17 * t), slap = ((float)dice.NextDouble() - .5f) * Mathf.Exp(-60 * t);
+            return (low * .75f + slap * .9f) * Mathf.Clamp01(t * 900);
+        });
+        internal static AudioClip Swipe => Make("Savurma", .20f, (t, i) =>
+        {
+            airy = i == 0 ? 0 : airy + (((float)dice.NextDouble() - .5f) - airy) * (.10f + .5f * t / .20f);
+            return airy * 1.1f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / .20f));
+        });
+        static float airy;
         // Memurun düdüğü: içinde bilyesi titreyen iki kısa üfleme.
         internal static AudioClip Whistle => Make("Düdük", .85f, (t, i) =>
         {

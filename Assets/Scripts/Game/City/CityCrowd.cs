@@ -14,6 +14,8 @@ namespace Okey.Game
         float until = -1;
         int seed;
         bool done;
+        /// <summary>Görevdeki memura selam verilmez.</summary>
+        internal bool Off;
         internal bool Busy => Time.time < until;
 
         internal static Greeting Attach(Folk who, int seed)
@@ -26,7 +28,7 @@ namespace Okey.Game
             hit.size = new Vector3(.62f, 1.8f, .62f);
             var act = who.Frame.gameObject.AddComponent<HouseInteractable>();
             act.Prompt = "Selam ver";
-            act.Available = () => !g.done;
+            act.Available = () => !g.done && !g.Off;
             act.Use = g.Hello;
             return g;
         }

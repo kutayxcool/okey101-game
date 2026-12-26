@@ -67,6 +67,8 @@ namespace Okey.Game
             CitySellers.Begin(root, runner);
             CityCrowd.Begin(root);
             CityBins.Build(root);
+            CityPearl.Begin(root, runner);
+            CityBikers.Begin(root, runner);
             CityWeather.Begin(root, runner);
             return root;
         }

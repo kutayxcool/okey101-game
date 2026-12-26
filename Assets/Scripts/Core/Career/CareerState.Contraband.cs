@@ -66,6 +66,7 @@ namespace Okey.Core.Career
             Note("Nakit");
             Data.money += pay;
             Note("El emeği");
+            Pool(pay);
         }
 
         // ---------- Kasadan geçirme ----------

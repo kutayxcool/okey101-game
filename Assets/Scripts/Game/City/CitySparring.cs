@@ -1,3 +1,4 @@
+using System;
 using Okey.Core.Career;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -6,80 +7,80 @@ using Round = Okey.Core.Career.PearlPractice;
 
 namespace Okey.Game
 {
-    // Mahallede ücretsiz refleks antrenmanı. Bir seferde yalnızca en yakın antrenör sahnede.
+    // Yumruk kavgasının sahnesi. Siyah İnci şehre yayılmadan önce ve şehri bıraktıktan sonra beş semtte ücretsiz antrenmandır; arada
+    // CityPearl aynı sahneyi tezgâhın başında, semt için kurar. Kuralları PearlPractice.cs'tedir.
     internal sealed class CitySparring : MonoBehaviour
     {
-        static readonly (string name, float x, float z, int style, int level)[] coaches =
-        {
-            ("Çakal Nuri", RichCity.Home - 5.3f, 34, 5, 0),
-            ("Kısa Tayfun", RichCity.HillX - 9, RichCity.HillZ - 5.4f, 6, 1),
-            ("Kantar Sabri", 82, RichCity.DepotZ - 5.6f, 3, 2),
-            ("Dalga Metin", 26, RichCity.Coast - 5.2f, 1, 3),
-            ("Kadife Ferit", 96, RichCity.South + 5.4f, 4, 4)
-        };
+        internal static CitySparring Current { get; private set; }
+        static CareerState S => CareerMode.State;
 
-        int index = -1;
+        int index = -1, rival;
         float scan, lean, guard, clock, impact;
-        bool scored;
-        Folk partner;
+        bool scored, stakes;
+        Action<bool, bool> done;            // kazandı mı, geçti mi
+        Folk coach, partner;
         Round round;
         Transform eye, hands, left, right, leftSleeve, rightSleeve, stars, burst;
-        Vector3 savedPos, seat;
+        Vector3 savedPos, coachSeat, seat;
         Quaternion savedRot, facing;
-        float savedClip, savedFov;
+        float savedClip, savedFov, over;
         Camera cam;
-        GUIStyle label;
-        string score;
-        static readonly Color gold = new(1, .8f, .31f);
-        static readonly Color cyan = new(.41f, .97f, .91f);
+        AudioSource sound;
+        /// <summary>Sınama: kavganın içindeki hareket ve yumruk.</summary>
+        internal (Round.Move move, int punch)? Force;
+        internal Round Now => round;
+        internal Folk Coach => coach;
+
+        void Awake() => Current = this;
 
         void FindCoach(Vector3 position)
         {
-            Vector3 here = transform.InverseTransformPoint(position);
+            var here = transform.InverseTransformPoint(position);
             int found = -1;
             float best = 32 * 32;
-            for (int i = 0; i < coaches.Length; i++)
-            {
-                var c = coaches[i];
-                float dx = c.x - here.x, dz = c.z - here.z;
-                float d = dx * dx + dz * dz;
-                if (d < best) { best = d; found = i; }
-            }
-            if (index == found && partner != null && partner.Frame) return;
+            // Şehirde Siyah İnci varken bu adamlar tezgâhlarının başındadır.
+            if (!S.PearlOn)
+                for (int i = 0; i < CareerState.PearlMen.Length; i++)
+                {
+                    var c = CareerState.PearlMen[i];
+                    float dx = c.X - here.x, dz = c.Z - here.z, d = dx * dx + dz * dz;
+                    if (d < best) { best = d; found = i; }
+                }
+            if (index == found && coach != null && coach.Frame) return;
             if (index != found) ClearCoach();
             if (found < 0) return;
-            var coach = coaches[found];
-            seat = CityBuyers.Settle(transform, coach.x, coach.z);
-            if (seat.y < -.02f) return; // Şehir parçası henüz hazır olmayabilir.
-            partner = Folk.Create(transform, coach.style, 0, 830 + found);
-            if (partner == null) return;
+            var man = CareerState.PearlMen[found];
+            coachSeat = CityBuyers.Settle(transform, man.X, man.Z);
+            if (coachSeat.y < -.02f) return; // Şehir parçası henüz hazır olmayabilir.
+            coach = CityPearl.Dress(transform, found);
+            if (coach == null) return;
             index = found;
-            var frame = partner.Frame;
-            frame.name = coach.name;
-            frame.localPosition = seat;
-            var trigger = frame.gameObject.AddComponent<BoxCollider>();
-            trigger.isTrigger = true;
-            trigger.center = new Vector3(0, .95f, 0);
-            trigger.size = new Vector3(.7f, 1.85f, .7f);
-            var action = frame.gameObject.AddComponent<HouseInteractable>();
-            action.Prompt = coach.name + "  ·  Refleks antrenmanı  " + (coach.level + 1) + "/5";
-            action.Use = StartRound;
-            StreetBuilder.SetLayer(frame, StreetBuilder.Outside);
+            coach.Frame.localPosition = coachSeat;
+            coach.Frame.localRotation = Quaternion.Euler(0, man.Yaw, 0);
+            var action = coach.Frame.gameObject.AddComponent<HouseInteractable>();
+            action.Prompt = $"{man.Name}  ·  yumruk antrenmanı  {man.Level + 1}/5";
+            action.Use = () =>
+            {
+                if (round != null || coach == null || !coach.Frame || HouseHud.Paused) return;
+                var to = HouseMode.Eye.transform.position - coach.Frame.position;
+                to.y = 0;
+                Begin(coach, found, to.sqrMagnitude > .01f ? Quaternion.LookRotation(to) : coach.Frame.rotation, null);
+            };
         }
 
-        void StartRound()
+        /// <summary>Kavgayı kurar. finish verilirse sonucu ona bildirir ve bir tur sürer; verilmezse antrenmandır.</summary>
+        internal void Begin(Folk man, int quarter, Quaternion look, Action<bool, bool> finish)
         {
-            if (round != null || partner == null || !partner.Frame || HouseHud.Paused || !HouseMode.Eye) return;
+            if (round != null || man == null || !man.Frame || !HouseMode.Eye) return;
+            (partner, rival, facing, done, stakes) = (man, quarter, look, finish, finish != null);
+            seat = man.Frame.localPosition;
             cam = HouseMode.Eye;
             eye = cam.transform;
             savedPos = eye.localPosition;
             savedRot = eye.localRotation;
             savedClip = cam.nearClipPlane;
             savedFov = cam.fieldOfView;
-            Vector3 to = eye.position - partner.Frame.position;
-            to.y = 0;
-            facing = to.sqrMagnitude > .01f ? Quaternion.LookRotation(to) : partner.Frame.rotation;
-            hands = Group(eye, "Antrenman", Vector3.zero);
+            hands = Group(eye, "Yumruklar", Vector3.zero);
             left = Group(hands, "Sol", Vector3.zero);
             right = Group(hands, "Sağ", Vector3.zero);
             BrawlGear.Fist(left, -1, 0xcf925f, 0x254661);
@@ -94,26 +95,40 @@ namespace Okey.Game
             StreetBuilder.SetLayer(hands, StreetBuilder.Outside);
             cam.nearClipPlane = Mathf.Min(savedClip, .035f);
             cam.fieldOfView = 62;
-            HouseHud.OpenModal(Leave);
+            HouseHud.OpenModal(() => Quit(false), true);
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+            Bootstrap.Current.UI.BrawlShow(CareerState.PearlMen[quarter].Name, Round.Goal, stakes);
             Restart();
             Pose(0);
         }
 
         void Restart()
         {
-            round = new Round(coaches[index].level, System.Environment.TickCount);
-            guard = lean = clock = impact = 0;
+            round = new Round(CareerState.PearlMen[rival].Level, Environment.TickCount);
+            guard = lean = clock = impact = over = 0;
             scored = false;
-            SetScore();
+            Bootstrap.Current.UI.BrawlScore(0, 0);
         }
 
-        void SetScore() => score = "SEN    " + round.Hero + "     /     " + round.Rival +
-            "    " + coaches[index].name + "      ·      İlk 5";
+        // Kavgadan çıkış: antrenmanda ayrılmak, semt kavgasında pes etmek ya da geçmek.
+        void Quit(bool skipped)
+        {
+            if (round == null) return;
+            bool won = skipped ? UnityEngine.Random.Range(0, 100) < S.BrawlOdds((Quarter)rival) : round.Phase == Round.Step.Finished && round.Hero == Round.Goal;
+            var tell = done;
+            Leave();
+            tell?.Invoke(won, skipped);
+        }
+        /// <summary>Sınama: kavga geçilir.</summary>
+        internal void Skip() => Quit(true);
 
         void Leave()
         {
             if (round == null) return;
             round = null;
+            done = null;
+            Bootstrap.Current.UI.BrawlHide();
             if (hands) Destroy(hands.gameObject);
             if (stars) Destroy(stars.gameObject);
             if (partner != null && partner.Frame)
@@ -121,7 +136,7 @@ namespace Okey.Game
                 partner.Frame.localPosition = seat;
                 partner.LeftGoal = partner.RightGoal = null;
                 partner.Hands = FolkHands.Swing;
-                partner.Bend = 0;
+                partner.Bend = partner.Mood = 0;
             }
             if (cam)
             {
@@ -134,50 +149,59 @@ namespace Okey.Game
 
         void ClearCoach()
         {
-            Leave();
-            partner?.Free();
-            partner = null;
+            if (partner == coach) Leave();
+            coach?.Free();
+            coach = null;
             index = -1;
         }
 
-        void OnDisable() => ClearCoach();
+        void OnDisable()
+        {
+            Leave();
+            ClearCoach();
+        }
 
         void Update()
         {
-            if (!HouseMode.Eye || !HouseMode.Eye.isActiveAndEnabled || !CareerMode.Active)
+            if (!HouseMode.Eye || !HouseMode.Eye.isActiveAndEnabled || !CareerMode.Active || S == null)
             {
-                if (partner != null) ClearCoach();
+                Leave();
+                if (coach != null) ClearCoach();
                 return;
             }
             if (round == null)
             {
                 if (HouseHud.Paused) return;
-                Vector3 view = HouseMode.Eye.transform.position;
+                var view = HouseMode.Eye.transform.position;
                 if (Time.time >= scan) { FindCoach(view); scan = Time.time + .45f; }
-                if (partner == null || !partner.Frame) return;
-                Vector3 delta = view - partner.Frame.position;
+                if (coach == null || !coach.Frame) return;
+                var delta = view - coach.Frame.position;
                 delta.y = 0;
-                if (delta.sqrMagnitude > .01f && delta.sqrMagnitude < 49)
-                    partner.Frame.rotation = Quaternion.RotateTowards(partner.Frame.rotation,
-                        Quaternion.LookRotation(delta), Time.deltaTime * 190);
-                partner.Look = delta.sqrMagnitude < 25 ? view : (Vector3?)null;
-                partner.Tick(Time.deltaTime, 0);
+                if (delta.sqrMagnitude is > .01f and < 49) coach.Frame.rotation = Quaternion.RotateTowards(coach.Frame.rotation, Quaternion.LookRotation(delta), Time.deltaTime * 190);
+                coach.Look = delta.sqrMagnitude < 25 ? view : null;
+                coach.Tick(Time.deltaTime, 0);
                 return;
             }
-
-            if (cam != HouseMode.Eye || !partner.Frame || !HouseHud.Paused) { Leave(); return; }
+            if (cam != HouseMode.Eye || partner == null || !partner.Frame || !HouseHud.Paused) { Quit(false); return; }
             var k = Keyboard.current;
             var m = Mouse.current;
-            if (k == null || !Application.isFocused) return;
-            if (round.Phase == Round.Step.Finished && (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame)) Restart();
-            bool a = k.aKey.isPressed, d = k.dKey.isPressed;
-            var move = k.spaceKey.isPressed ? Round.Move.Guard : a && d ? Round.Move.Both :
-                a ? Round.Move.Left : d ? Round.Move.Right : Round.Move.Wait;
-            int punch = m != null && m.leftButton.wasPressedThisFrame ? -1 :
-                m != null && m.rightButton.wasPressedThisFrame ? 1 : 0;
+            if (Force == null && (k == null || !Application.isFocused)) return;
+            bool a = false, d = false, space = false;
+            int punch = 0;
+            if (k != null)
+            {
+                (a, d, space) = (k.aKey.isPressed || k.leftArrowKey.isPressed, k.dKey.isPressed || k.rightArrowKey.isPressed, k.spaceKey.isPressed);
+                if (round.Phase == Round.Step.Finished && !stakes && (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame)) Restart();
+                if (stakes && round.Phase != Round.Step.Finished && k.gKey.wasPressedThisFrame) { Quit(true); return; }
+            }
+            if (m != null) punch = m.leftButton.wasPressedThisFrame ? -1 : m.rightButton.wasPressedThisFrame ? 1 : 0;
+            var move = space ? Round.Move.Guard : a && d ? Round.Move.Both : a ? Round.Move.Left : d ? Round.Move.Right : Round.Move.Wait;
+            if (Force is { } f) (move, punch) = f;
             float dt = Mathf.Min(.1f, Time.unscaledDeltaTime);
             int before = round.Hero + round.Rival;
+            var was = round.Phase;
             round.Tick(dt, move, punch);
+            if (was != round.Phase) Turn();
             guard = Mathf.MoveTowards(guard, move == Round.Move.Guard ? 1 : 0, 10 * dt);
             lean = Mathf.MoveTowards(lean, move == Round.Move.Left ? -1 : move == Round.Move.Right ? 1 : 0, 9 * dt);
             clock += dt;
@@ -186,11 +210,45 @@ namespace Okey.Game
             {
                 impact = .55f;
                 scored = round.Hit;
-                SetScore();
+                Sound(CitySounds.Smack, scored ? .9f : .7f);
+                Bootstrap.Current.UI.BrawlScore(round.Hero, round.Rival);
+                Bootstrap.Current.UI.Comic(scored ? words[round.Hero % words.Length] : ouch[round.Rival % ouch.Length], scored ? "FFD23A" : "FF6A4A", high: true);
             }
             Pose(dt);
+            Cue();
+            if (round.Phase != Round.Step.Finished || !stakes) return;
+            over += dt;
+            if (over > 1.5f) Quit(false);
         }
 
+        static readonly string[] words = { "KÜT!", "PAT!", "ÇAT!", "GÜM!", "TAK!" }, ouch = { "UF!", "AY!", "OF!" };
+
+        void Turn()
+        {
+            if (round.Phase == Round.Step.Swing) Sound(CitySounds.Swipe, .5f);
+            if (round.Phase == Round.Step.Finished) ScreenSound.Play(round.Hero == Round.Goal ? "kazan2" : "klik", .9f);
+        }
+
+        void Sound(AudioClip clip, float gain)
+        {
+            if (!sound) { sound = HouseSounds.Source(transform); sound.spatialBlend = 0; }
+            sound.PlayOneShot(clip, gain * KiraathanePeople.Volume);
+        }
+
+        void Cue()
+        {
+            var ui = Bootstrap.Current.UI;
+            float left = round.Phase is Round.Step.Signal or Round.Step.Opening ? 1 - round.Progress : 0;
+            switch (round.Phase)
+            {
+                case Round.Step.Ready: ui.BrawlCue("Hazırlan", "FFF6E0", left); break;
+                case Round.Step.Signal: ui.BrawlCue(round.Side < 0 ? "D  ›  sağa kaç" : "A  ‹  sola kaç", "FFD23A", left, round.Side < 0 ? 1 : -1); break;
+                case Round.Step.Opening: ui.BrawlCue(round.Perfect ? "Tam zamanında!  Vur, iki sayı" : "Şimdi vur!", "6AF2D8", left); break;
+                case Round.Step.Swing: ui.BrawlCue("Şimdi vur!", "6AF2D8", 0); break;
+                case Round.Step.Reset: ui.BrawlCue(round.Hit ? round.Perfect ? "Harika!  +2" : "İsabet  +1" : impact > 0 ? "Yedin!" : "Toparlan", round.Hit ? "9BE36A" : impact > 0 ? "FF8A6A" : "FFF6E0", 0); break;
+                default: ui.BrawlCue(round.Hero == Round.Goal ? "Kazandın!" : "Yere serildin!", round.Hero == Round.Goal ? "9BE36A" : "FF8A6A", 0); break;
+            }
+        }
 
         void Pose(float dt)
         {
@@ -199,27 +257,35 @@ namespace Okey.Game
             float lunge = round.Phase == Round.Step.Signal ? Mathf.SmoothStep(0, 1, (round.Progress - .72f) / .28f)
                 : round.Phase == Round.Step.Opening ? 1 - Mathf.SmoothStep(0, 1, round.Progress * 4)
                 : !scored ? 1 - Mathf.Clamp01(t * 5) : 0;
+            // Son: yenilen sersemler ve çöker, yeniliyorsan sen geriye savrulursun.
+            bool ended = round.Phase == Round.Step.Finished, won = ended && round.Hero == Round.Goal;
+            float fall = Mathf.SmoothStep(0, 1, over / .9f);
             var frame = partner.Frame;
             frame.rotation = facing;
             frame.localPosition = seat;
-            Vector3 at = frame.position;
-            Vector3 front = frame.forward;
-            eye.SetPositionAndRotation(at + front * (1.04f + (scored ? 0 : recoil * .075f))
-                + Vector3.up * 1.55f + frame.right * (-.19f * lean),
-                Quaternion.LookRotation(-front) * Quaternion.Euler(6, -7 * lean, -6 * lean + (scored ? 0 : round.Side * recoil * 4)));
-            frame.position = at + front * (.11f * lunge - (scored ? .16f * recoil : 0));
+            var at = frame.position;
+            var front = frame.forward;
+            float down = ended && !won ? fall : 0;
+            eye.SetPositionAndRotation(at + front * (1.04f + (scored ? 0 : recoil * .075f) + down * .5f) + Vector3.up * (1.55f - down * 1.05f) + frame.right * (-.19f * lean),
+                Quaternion.LookRotation(-front) * Quaternion.Euler(6 - down * 48, -7 * lean, -6 * lean + (scored ? 0 : round.Side * recoil * 4) + down * 11));
+            frame.position = at + front * (.11f * lunge - (scored ? .16f * recoil : 0) - (won ? .12f * fall : 0));
             partner.Hands = FolkHands.Fist;
             partner.Look = eye.position;
-            partner.Mood = scored ? -recoil : .3f;
-            partner.Bend = lunge * 10 - (scored ? 9 * recoil : 0);
-            partner.LeftGoal = new Vector3(-.22f, 1.34f, .24f + (round.Side > 0 ? .47f * lunge : 0));
-            partner.RightGoal = new Vector3(.22f, 1.34f, .24f + (round.Side < 0 ? .47f * lunge : 0));
+            partner.Mood = scored || won ? -1 : .3f;
+            partner.Bend = lunge * 10 - (scored ? 9 * recoil : 0) + (won ? 26 * fall + 5 * Mathf.Sin(clock * 5) * fall : 0);
+            if (won) partner.LeftGoal = partner.RightGoal = null;
+            else
+            {
+                partner.LeftGoal = new Vector3(-.22f, 1.34f, .24f + (round.Side > 0 ? .47f * lunge : 0));
+                partner.RightGoal = new Vector3(.22f, 1.34f, .24f + (round.Side < 0 ? .47f * lunge : 0));
+            }
+            if (won) partner.Hands = FolkHands.Chin;
             partner.Tick(dt, 0);
             float swing = round.Phase == Round.Step.Swing ? round.Progress * round.Progress :
                 round.Phase == Round.Step.Reset && round.Hit ? 1 - Mathf.SmoothStep(0, 1, t / .26f) : 0;
             Arm(left, -1, round.Hand == -1 ? swing : 0);
             Arm(right, 1, round.Hand == 1 ? swing : 0);
-            stars.gameObject.SetActive(scored && impact > 0);
+            stars.gameObject.SetActive(scored && impact > 0 || won);
             stars.localRotation = Quaternion.Euler(0, clock * 270, 0);
             burst.gameObject.SetActive(scored && t < .16f);
             burst.localScale = Vector3.one * (.6f + t * 2);
@@ -237,56 +303,11 @@ namespace Okey.Game
                 -side * (13 + swing * 5), side * (21 + block * 12 - swing * 19));
             // Manşet ileri uzanırken dirseğin arkasını da omuza kadar kapat.
             var sleeve = side < 0 ? leftSleeve : rightSleeve;
-            Vector3 elbow = arm.localPosition + arm.localRotation * (Vector3.back * .37f);
-            Vector3 shoulder = new Vector3(side * .27f, -.32f, -.03f);
+            var elbow = arm.localPosition + arm.localRotation * (Vector3.back * .37f);
+            var shoulder = new Vector3(side * .27f, -.32f, -.03f);
             sleeve.localPosition = (elbow + shoulder) * .5f;
             sleeve.localRotation = Quaternion.LookRotation(elbow - shoulder);
             sleeve.localScale = new Vector3(.139f, .139f, Vector3.Distance(elbow, shoulder) + .16f);
-        }
-
-        void Panel(float y, float width, string text, Color ink, int size)
-        {
-            float scale = Mathf.Min(Screen.width / 960f, Screen.height / 600f);
-            var rect = new Rect((Screen.width - width * scale) * .5f, y, width * scale, (size + 22) * scale);
-            GUI.color = new Color(.035f, .07f, .12f, .92f);
-            GUI.DrawTexture(rect, Texture2D.whiteTexture);
-            GUI.color = Color.white;
-            label.fontSize = Mathf.Max(10, Mathf.RoundToInt(size * scale));
-            label.normal.textColor = ink;
-            GUI.Label(rect, text, label);
-        }
-
-        void OnGUI()
-        {
-            if (round == null || Event.current.type != EventType.Repaint) return;
-            label ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
-            Color was = GUI.color;
-            int depth = GUI.depth;
-            GUI.depth = -200;
-            Panel(Screen.height * .05f, 540, score, gold, 21);
-            string line = round.Phase switch
-            {
-                Round.Step.Ready => "HAZIRLAN",
-                Round.Step.Signal => round.Side < 0 ? "D   ›   SAĞA KAÇ" : "A   ‹   SOLA KAÇ",
-                Round.Step.Opening => round.Perfect ? "TAM ZAMANINDA  ·  TIKLA   +2" : "ŞİMDİ TIKLA",
-                Round.Step.Swing => "VUR!",
-                Round.Step.Reset => round.Hit ? (round.Perfect ? "HARİKA!   +2" : "İSABET   +1")
-                    : impact > 0 ? "RAKİP   +1" : "HAZIR",
-                _ => round.Hero == Round.Goal ? "KAZANDIN!" : "TUR BİTTİ"
-            };
-            Panel(Screen.height * .70f, 500, line, round.Phase == Round.Step.Opening ? cyan : Color.white, 26);
-            if (round.Phase == Round.Step.Signal || round.Phase == Round.Step.Opening)
-            {
-                float width = Mathf.Min(Screen.width / 960f, Screen.height / 600f) * 500;
-                GUI.color = round.Phase == Round.Step.Signal ? gold : cyan;
-                GUI.DrawTexture(new Rect((Screen.width - width) * .5f, Screen.height * .70f + width * .096f,
-                    width * (1 - round.Progress), 5), Texture2D.whiteTexture);
-            }
-            Panel(Screen.height * .87f, 830, round.Phase == Round.Step.Finished ?
-                "Enter   Tekrar oyna       Esc   Ayrıl" :
-                "A / D   Sıyrıl       Boşluk   Son anda gard       Sol / sağ tık   Karşılık ver       Esc   Ayrıl", gold, 17);
-            GUI.color = was;
-            GUI.depth = depth;
         }
     }
 }

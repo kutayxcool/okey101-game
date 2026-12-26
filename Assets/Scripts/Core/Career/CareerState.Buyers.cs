@@ -138,7 +138,7 @@ namespace Okey.Core.Career
         public int Appetite(int buyer)
         {
             BuyerDay(buyer);
-            return Shoppers.tries[buyer] <= 0 || !Knows(buyer) ? 0 : Math.Max(0, Buyers[buyer].Most + Shoppers.favour[buyer] / 40 + (Sway(QuarterOf(buyer)) >= 50 ? 1 : 0) - Shoppers.bought[buyer]);
+            return Shoppers.tries[buyer] <= 0 || !Knows(buyer) || Lured(buyer) ? 0 : Math.Max(0, Buyers[buyer].Most + Shoppers.favour[buyer] / 40 + (Sway(QuarterOf(buyer)) >= 50 ? 1 : 0) - Shoppers.bought[buyer]);
         }
 
         /// <summary>Malın müşteriye uygunluğu, 0–1: ailesi, bıraktığı hâller ve kalitesi.</summary>
@@ -227,7 +227,7 @@ namespace Okey.Core.Career
                 Stale();
                 b.orderDay = Data.day;
                 var fans = new List<int>();
-                for (int i = 0; i < BuyerCount; i++) if (Knows(i) && b.favour[i] >= OrderFavour && !b.orders.Exists(o => o.buyer == i)) fans.Add(i);
+                for (int i = 0; i < BuyerCount; i++) if (Knows(i) && !Lured(i) && b.favour[i] >= OrderFavour && !b.orders.Exists(o => o.buyer == i)) fans.Add(i);
                 var dice = new Random(Data.day * 7919 + 13);
                 int n = Math.Min(fans.Count, Math.Min(5, 1 + KnownBuyers / 4));
                 for (int k = 0; k < n; k++)

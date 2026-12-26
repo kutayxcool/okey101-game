@@ -11,7 +11,7 @@ namespace Okey.Game
         static readonly (float x, float z, float yaw)[] spots =
         {
             (12, -91.2f, 180), (29.0f, -80, 90), (36.9f, -60, 270), (106, -43.3f, 0), (RichCity.BazaarX - 7.6f, -10, 90),
-            (RichCity.Home - 4.75f, -38, 90), (RichCity.East - 4.75f, 9.6f, 90), (RichCity.West + 4.75f, -84, 270), (98, RichCity.South + 4.95f, 180), (20, RichCity.Coast - 4.7f, 180)
+            (RichCity.Home - 4.75f, -38, 90), (RichCity.East - 4.75f, 9.6f, 90), (RichCity.West + 4.75f, -64, 270), (98, RichCity.South + 4.95f, 180), (20, RichCity.Coast - 4.75f, 0)
         };
 
         sealed class Bin

@@ -123,7 +123,7 @@ namespace Okey.Game
                 case TownTag.Money:
                     var pay = TownMsg.Read<TownPay>(bytes);
                     // Alıcısı kalmamış para gönderene geri döner.
-                    if (!Town.Send(m, pay.to, pay.amount, (MailKind)Mathf.Clamp(pay.kind, 0, 2), pay.note)) Town.Refund(m, pay.amount, "alıcı bulunamadı");
+                    if (!Town.Send(m, pay.to, pay.amount, (MailKind)Mathf.Clamp(pay.kind, 0, 3), pay.note)) Town.Refund(m, pay.amount, "alıcı bulunamadı");
                     Deliver();
                     Save();
                     break;

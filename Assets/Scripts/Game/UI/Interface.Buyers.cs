@@ -41,6 +41,14 @@ namespace Okey.Game
                     new TalkOption("Kolay gelsin", CloseCareerPage));
                 return;
             }
+            if (s.Lured(id))
+            {
+                bool shut = s.Patience(id) <= 0;
+                Talk(b.Name, b.Trade, new[] { say ?? (shut ? "Tattım ya bugün. Yarın yine getir, bakarız." : "Kusura bakma, bu aralar Siyah İnci'den alıyorum. Yeni bir şey yaptıysan tadına bakarım.") }, BuyerFace(id),
+                    new TalkOption("Bir paket tattır  ·  bedava", () => SamplePage(id), "24563A", off: shut || s.CarryCount == 0),
+                    new TalkOption("Sen bilirsin", CloseCareerPage));
+                return;
+            }
             say ??= s.Appetite(id) <= 0 ? "Bugünlük aldım alacağımı. Yarın yine uğra." : Pick(s.Regard(id) >= 50 ? pals : friends, id);
             var options = new List<TalkOption>();
             if (s.OrderOf(id) is { } o)
@@ -157,7 +165,8 @@ namespace Okey.Game
             if (all.Count == 0) { BuyerTalk(id); return; }
             var b = CareerState.Buyers[id];
             var p = CareerPaper(1100, 640, b.Name, () => BuyerTalk(id));
-            CareerLine(p, "Bir paket ver, tadına baksın. Beğenirse müşterin olur; beğenmezse yarın yine denersin.", 208, 18, 1000, NotebookInk, FontStyle.Italic, x: 0);
+            bool back = s.Lured(id);
+            CareerLine(p, back ? "Bir paket ver, eski tadı hatırlasın. Beğenirse sana döner; beğenmezse yarın yine denersin." : "Bir paket ver, tadına baksın. Beğenirse müşterin olur; beğenmezse yarın yine denersin.", 208, 18, 1000, NotebookInk, FontStyle.Italic, x: 0);
             DealShelf(p, id, all, () => SamplePage(id));
             BuyerCard(p, id);
             var o = all[dealPick];
@@ -165,13 +174,13 @@ namespace Okey.Game
             TripChips(p, s.RecipeBook[o.recipe].trips, 268, -8, 440, 0, s.KnownLikes(id));
             Action(p, "Tattır", -130, () =>
             {
-                int trips = s.RecipeBook[o.recipe].trips, done = s.GiveSample(id, o.recipe, o.grade, UnityEngine.Random.value);
+                int trips = s.RecipeBook[o.recipe].trips, done = back ? s.WinBack(id, o.recipe, o.grade, UnityEngine.Random.value) : s.GiveSample(id, o.recipe, o.grade, UnityEngine.Random.value);
                 if (done < 0) { BuyerTalk(id); return; }
                 CareerMode.Save();
                 CloseCareerPage();
                 CityBuyers.Current?.Taste(id, trips);
                 ScreenSound.Play(done == 1 ? "kazan2" : "klik", .8f);
-                Toast(done == 1 ? $"{b.Name} artık müşterin!" : $"{b.Name}: “Benlik değil bu. Yarın başka bir şeyle gel.”");
+                Toast(done == 1 ? back ? $"{b.Name} sana döndü!" : $"{b.Name} artık müşterin!" : $"{b.Name}: “Benlik değil bu. Yarın başka bir şeyle gel.”");
             }, x: 268, w: 260, bg: Pine, h: 52, fontSize: 21);
             Action(p, "Geri", -262, () => BuyerTalk(id), x: 268, w: 180, bg: Crimson, h: 40, fontSize: 17);
         }

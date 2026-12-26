@@ -386,7 +386,10 @@ namespace Okey.Game
             // Açık renkli kâğıtta beyaz yazılar okunsun.
             ScreenKit.Plate(p, 0, 0, W, H, new Color(.02f, .03f, .1f, S.Phone.paper is 2 or 5 ? .34f : .10f), 0);
             var big = ScreenKit.Shade(ScreenKit.Txt(p, S.Clock, 0, H / 2 - 112, W - 40, 96, 80, Color.white));
-            ScreenKit.Shade(ScreenKit.Txt(p, DayLine, 0, H / 2 - 172, W - 40, 30, 20, Color.white, heavy: true));
+            // Gün satırı aynı zamanda yapılacaklar listesinin kapısıdır.
+            int jobs = TodoHud.Now.Count;
+            var pill = Glass(p, 0, H / 2 - 173, jobs > 0 ? 330 : 240, 34, TodoApp);
+            ScreenKit.Shade(ScreenKit.Txt(pill, jobs > 0 ? $"{DayLine}  ·  {jobs} {Okey.Core.Lang.T("iş")}  ›" : DayLine, 0, 0, jobs > 0 ? 320 : 230, 30, 19, Color.white, heavy: true));
             // Hesap ve borç bir bakışta görünür.
             float top = H / 2 - 246;
             var purse = Glass(p, -W / 4 + 4, top, W / 2 - 26, 84, () => BankApp());

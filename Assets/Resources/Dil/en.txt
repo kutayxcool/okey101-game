@@ -8674,7 +8674,7 @@ Zulandaki mal yerinde duruyor. Sabaha kadar nezarethanedesin.	The goods in your 
 Bandrollü	Stamped
 Kaçak	Bootleg
 kayıt dışı	off the books
-Kaçak mal bir buçuk katına gider ama parası kasadan geçmeden harcanmaz. Üstünde taşırken polise dikkat et.	Bootleg goods sell for half as much again, but the money must go through a till first. Watch out for police while carrying them.
+Kaçak mal bir buçuk katına gider ama parası kasadan geçmeden harcanmaz. Üstünde taşırken polise dikkat et.	Bootleg sells for half as much again, but its money must go through a till. Mind the police.
 Toptancı kaçak mal almaz	The wholesaler won't take bootleg goods
 Dükkânın tezgâhına kaçak mal konmaz.	Bootleg goods can't go on the shop counter.
 Vitrine kaçak mal konmaz, fatura soran olur.	Bootleg goods can't go in the case, someone might ask for an invoice.
@@ -8697,3 +8697,160 @@ Bugün {0} kasadan geçer	{0} can go through the tills today
 Geçirecek bir kasan yok	You have no till to run it through
 Kasalar bugünlük doldu	The tills are full for today
 Kayıt dışı para	Off-the-books money
+Altın Cadde'de iki çeşit esnaf olur: bizimkiler ve gidenler.	There are two kinds of traders on Golden Avenue: ours, and gone.
+Bu aralar Siyah İnci'den alıyorum, kusura bakma. Hem ucuz hem ışıklı. Yeni bir şey yaparsan tattır, bakarız.	I'm buying from the Black Pearl these days, sorry. Cheap and shiny. If you make something new, let me taste it.
+Burası artık İnci'nin sokağı. Sen git evinde kaynat, evinde iç.	This is the Pearl's street now. Go brew at home, drink at home.
+Dalga Metin	Wavy Metin
+Deniz bizim, kordon bizim, martılar bile bizim. Simit atacaksan izin al.	The sea is ours, the promenade is ours, even the gulls are ours. Ask before you throw them simit.
+Elden mal satıyormuşsun, kulağımıza geldi. Bu şehirde şeker de bizim, çay da bizim. Tezgâhlar bu sabah açılıyor, haberin olsun.	Word is you sell by hand. In this city the sugar is ours and so is the tea. Our stands open this morning, just so you know.
+Kadife Ferit	Velvet Ferit
+Kantar Sabri	Scales Sabri
+Kavga ikimize de zarar. Satıcılarının topladığının yüzde {0}'sini ver, yolunu kesmeyelim, müşterine karışmayalım. Tezgâhlardan birine uğra, konuşalım.	Fighting hurts us both. Give us {0} percent of what your sellers collect and we leave your road and your customers alone. Drop by one of the stands and let's talk.
+Kısa Tayfun	Shorty Tayfun
+Siyah İnci'nin tezgâhı	Black Pearl's stand
+Siyah İnci'ye verilen	Paid to the Black Pearl
+Tamam, bu şehir senin. Tezgâhları topladık, kimsenin yolunu da kesmeyiz artık. (+{0} ün)	Fine, the city is yours. We packed up the stands and we won't stop anyone again. (+{0} fame)
+Tartı bende, söz bende. Malının gramını bile bilirim.	I hold the scales, so I do the talking. I know your goods to the gram.
+Yokuşu çıkan yorulur, yorulan bizden alır. Sen niye çıkıyorsun?	Whoever climbs the hill gets tired, whoever gets tired buys from us. Why are you climbing?
+{0} semtine de tezgâh kurduk. Kolay gelsin demeye uğrarsın artık.	We set up a stand in {0} too. Come by and wish us luck.
+Çakal Nuri	Foxy Nuri
+%{0} olsun	Make it {0}%
+Akıllı adamsın. Yarın yine bekleriz.	Smart move. See you again tomorrow.
+Anlaşmayı boz	Break the deal
+Anlaşmayı konuşalım	Let's talk about the deal
+Anlaştık  ·  %{0}	Deal  ·  {0}%
+Bizim mal parlak kâğıtta. Seninkini kim sarıyor, bakkal mı?	Ours comes in shiny paper. Who wraps yours, the grocer?
+Bu semtten geçen malın üçte biri bizimdir. Çantayı şöyle bir aç bakalım.	A third of whatever passes through here is ours. Let's have a look in that bag.
+Cebin boş. O zaman malla ödersin.	Your pockets are empty. Then you pay in goods.
+Demek öyle. Bu lafı patrona ben iletirim, sen de arkanı kolla.	So that's how it is. I'll tell the boss. You watch your back.
+Doğru söylüyorsun, sen eski esnafsın. Görmedim say, geç.	Fair enough, you're an old hand here. I didn't see you. Go on.
+Dövüş	Fight
+El sıkıştık. Müşterilerin de sana döner, bugünden tezi yok.	We have a deal. Your customers will come back to you, starting today.
+Geç  ·  yarı kazanç	Skip  ·  half the prize
+Giden mal	Goods lost
+Gözünü açtığında adam tezgâhının başına dönmüştü.	When you opened your eyes, he was back behind his stand.
+Gözünü açtığında çantan hafiflemişti.	When you opened your eyes, your bag felt lighter.
+Güzel anlattın ama karnım tok. Mal mı, para mı?	Nice story, but I've heard it. Goods or cash?
+Lafla geçiştir	Talk your way out
+Mal sattıkça da ağırlıkları azalır, tek yol yumruk değil.	Selling goods weakens their hold too. Fists aren't the only way.
+Malı ver  ·  {0} {1}	Hand over goods  ·  {0} {1}
+Müşterilerinden biri dün buradaydı. Adını söylemem, ayıp olur.	One of your customers was here yesterday. I won't say who, that would be rude.
+O kadarına patron güler. Yüzde yirmi, ya da bildiğin gibi.	The boss would laugh at that. Twenty percent, or suit yourself.
+Ortak sayılırız artık. Payımız yüzde {0}, bugüne kadar {1} geldi. Kimse yolunu kesmez.	We're practically partners now. Our cut is {0} percent, {1} so far. Nobody will stop you.
+Para konuşur, biz susarız. Geç bakalım.	Money talks, we hush. Off you go.
+Parasını ver  ·  {0}	Pay cash  ·  {0}
+Patron diyor ki, iki ocak bir şehre çok. Hangisi söner sence?	The boss says two stoves are too many for one city. Which one goes out, you think?
+Satıcılarının topladığının yüzde {0} kadarı bizim olur. Yolunu kesmeyiz, müşterine karışmayız, tezgâh da büyütmeyiz.	We take {0} percent of what your sellers collect. In return: no stops, no stolen customers, no bigger stands.
+Semtte mal sattıkça ağırlıkları daha da azalır.	The more you sell here, the weaker their hold gets.
+Sen bilirsin. Sonra teklif etmedi deme.	Suit yourself. Don't say we never offered.
+Tezgâh Devrildi!	Stand Down!
+Tezgâhtan kalan	Left on the stand
+Tezgâhı topla, yoksa ben toplarım!	Pack up this stand or I will!
+Ucuza veriyoruz, çünkü acelemiz yok. Senin var.	We sell cheap because we're in no hurry. You are.
+Vay, dili de varmış. Sıva kolları o zaman, bakalım yumruğun da var mı.	Well, it talks. Roll up your sleeves then, let's see if you can punch too.
+Yere Serildin	Knocked Down
+Yoluma gideyim	I'll be on my way
+Yumruğunu göster	Show your fists
+{0} arkasına bakmadan kaçtı. Üç gün bu semte uğrayamazlar.	{0} ran without looking back. They can't come back here for three days.
+İtiş kakış arasında tezgâh devrildi. Yarın yine kurarlar.	The stand tipped over in the scuffle. They'll set it up again tomorrow.
+A / D  Sıyrıl     Boşluk  Son anda gard     Sol / sağ tık  Vur     Enter  Yeni tur     Esc  Ayrıl	A / D  Dodge     Space  Guard late     Left / right click  Punch     Enter  New round     Esc  Leave
+A / D  Sıyrıl     Boşluk  Son anda gard     Sol / sağ tık  Vur     G  Geç     Esc  Pes et	A / D  Dodge     Space  Guard late     Left / right click  Punch     G  Skip     Esc  Give up
+A  ‹  sola kaç	A  ‹  dodge left
+D  ›  sağa kaç	D  ›  dodge right
+GÜM!	BOOM!
+Harika!  +2	Perfect!  +2
+Hazırlan	Get ready
+KÜT!	THUD!
+PAT!	BAM!
+TAK!	THWACK!
+ÇAT!	CRACK!
+UF!	OOF!
+AY!	OW!
+OF!	UGH!
+Tam zamanında!  Vur, iki sayı	Just in time!  Punch for two
+Toparlan	Shake it off
+Yedin!	You got hit!
+Yere serildin!	You're down!
+{0}  ·  yumruk antrenmanı  {1}/5	{0}  ·  boxing practice  {1}/5
+İsabet  +1	Hit  +1
+Şimdi vur!	Punch now!
+Bir paket ver, eski tadı hatırlasın. Beğenirse sana döner; beğenmezse yarın yine denersin.	Give a pack to bring back the old taste. If they like it, they return to you; if not, try again tomorrow.
+Kusura bakma, bu aralar Siyah İnci'den alıyorum. Yeni bir şey yaptıysan tadına bakarım.	Sorry, I'm buying from the Black Pearl these days. If you made something new, I'll taste it.
+Sen bilirsin	Suit yourself
+Tattım ya bugün. Yarın yine getir, bakarız.	I already tasted today. Bring some tomorrow and we'll see.
+{0} sana döndü!	{0} is back with you!
+Siyah İnci anlaşma teklif ediyor. Tezgâhlardan birine uğrayıp konuşabilirsin.	The Black Pearl is offering a deal. Drop by one of the stands to talk.
+Siyah İnci ile anlaşman var: satıcılarının hesabından %{0} gidiyor. Bugüne kadar {1}.	You have a deal with the Black Pearl: {0}% of your sellers' takings go to them. {1} so far.
+Siyah İnci şehri bıraktı. Tezgâhlar kalktı, meydan senin.	The Black Pearl left the city. The stands are gone, it's all yours.
+Siyah İnci'den alıyor	Buys from the Pearl
+tezgâhı açık	stand open
+tezgâhı devrildi, {0} gün yok	stand down for {0} days
+tezgâhı yok	no stand
+Hop! Bir dakika bekle bakayım.	Hey! Hold on a minute.
+{0}  ·  anlaşma teklifi var	{0}  ·  offers a deal
+Bugün {0} tarafında mola veriyoruz, {1}.00 ile {2}.00 arası oradayız. {3} hâli olan malı iyi paraya alırız, {4} paket yeter.	We're stopping at {0} today, from {1}:00 to {2}:00. We pay well for anything with the {3} effect, {4} packs will do.
+Bıyık Cengiz	Whiskers Cengiz
+Kartal Rüstem	Eagle Rüstem
+Rüzgâr Kardeşliği	Brotherhood of the Wind
+Rüzgâr Selda	Windy Selda
+Açık bir tezgâha uğrayıp konuş	Drop by an open stand and talk
+Bir masa kazan, üstüne {0} dolar al	Win a table and get ${0} on top
+Geç kaldın, yine de bekliyor	You're late, still waiting
+Haftalık borç: {0} dolar	Weekly debt: ${0}
+Malı bitti, uğrayıp bırak	Out of goods, drop some off
+Motorcular {0} tarafında	Bikers at {0}
+Saat {0}.00 gibi gelirler	They arrive around {0}:00
+Saat {0}.{1} olmadan götür	Deliver before {0}:{1}
+Siyah İnci anlaşma teklif ediyor	The Black Pearl offers a deal
+Süresi doldu	Overdue
+Tefeciye borç: {0} dolar	Owed to the loan shark: ${0}
+Telefonda Müşteriler'den al	Accept it in Customers on your phone
+Uğrayıp hesabı al	Drop by to collect
+Yarın sabah tahsil edilecek	Collected tomorrow morning
+Yeni bir sipariş var	You have a new order
+{0} mal bekliyor	{0} needs goods
+{0} paket daha alırlar, saat {1}.00 olunca giderler	They take {0} more packs and leave at {1}:00
+{0} seni masaya bekliyor	{0} is waiting at the table
+{0} yeni sipariş var	{0} new orders
+{0}: {1} dolar hazır	{0}: ${1} ready
+{0}: {1} paket {2}	{0}: {1} packs of {2}
+Bölüşülen kazanç	Shared earnings
+Eşit bölüştür	Split evenly
+Kendime kalsın	Keep it
+Yarısını bölüştür	Share half
+Biz pazarlık bilmeyiz, gaz biliriz. Fiyat belli, uyarsa ver.	We don't haggle, we ride. The price is the price, take it if it suits you.
+Bu hâli taşıyan mala %{0} fazla verirler, ötekine %{1} az.	They pay {0}% more for goods with this effect, {1}% less for the rest.
+Bugün aradıkları	Today's wish
+Bugün canımız {0} çekiyor. O hâli taşıyan malın paketine fazla veririz.	We're in the mood for {0} today. We pay extra for packs with that effect.
+Bugünlük bu kadar alırlar.	That's all they take today.
+Geçen sefer aldığımız mal iki tepe gitti, üçüncüde güldürdü. Yine var mı?	Your last batch lasted two hills and had us laughing on the third. Got more?
+Hayırlı yolculuklar	Ride safe
+Heybe  ·  {0} / {1}	Saddlebag  ·  {0} / {1}
+Heybeler doldu, eline sağlık. Üç gün sonra başka yerde görüşürüz.	The saddlebags are full, well made. See you somewhere else in three days.
+Mal göster	Show goods
+Motorcular yola çıktı.	The bikers have left.
+Motorcular {0} paket aldı: {1}	The bikers took {0} packs: {1}
+Pazarlık yok: yandaki okla bir paket, çift okla hepsini ver.	No haggling: the arrow gives one pack, the double arrow gives them all.
+Yol uzun, mola kısa. Çantanda ne var, göster bakalım.	Long road, short break. Let's see what's in the bag.
+Yolunuz açık olsun	Safe travels
+Çantan boş	Your bag is empty
+Yapılacaklar	To Do
+Bugünlük işin yok. Sipariş alınca, satıcının hesabı birikince ya da motorcular gelince burada görünür.	Nothing to do today. Orders you accept, sellers with money and visiting bikers show up here.
+Buradan yol tarif edilmez.	No directions from here.
+Ekranın solunda da göster  (L)	Also show on the left  (L)
+Başka yere dokunursan işaret oraya gider	Tap elsewhere to move the marker
+Bir yere dokun ya da boş yere işaret koy.	Tap a place, or tap anywhere to drop a marker.
+Yolun dışında, en yakın yoldan götürür	Off the road, guides you by the nearest one
+{0} üzerinde	On {0}
+İşaretin	Your marker
+{0}  ·  toptan mal alıyorlar	{0}  ·  buying in bulk
+El emeği kazancım	My handmade earnings
+Kazancını bölüştün: arkadaş başına {0}	You shared your earnings: {0} per friend
+{0} kazancını bölüştü: {1}	{0} shared earnings: {1}
+Yapılacaklar listesi açık.	To-do list is on.
+Yapılacaklar listesi kapalı. L ile geri gelir, telefonda hep durur.	To-do list is off. L brings it back; it is always on your phone.
+iş	to do
+%{0} olsun  %{1} olasılık	Make it {0}%  ({1}% chance)
+Ceza	Fine
+Görünür	Shown
+Gizli	Hidden

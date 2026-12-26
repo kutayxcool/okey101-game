@@ -69,6 +69,8 @@ namespace Okey.Core.Career
         public StreetData street;
         public CraftData craft;
         public ContrabandData contraband;                 // kaçak mal ve kayıt dışı para
+        public PearlData pearl;                           // Siyah İnci'nin şehre yayılması
+        public BikerData bikers;                          // motorcuların son uğrayışı
         public BuyerData buyers = new BuyerData();
         public QuarterData quarters = new QuarterData();
         public int stones;                                 // bulunan kayıp okey taşları, bit bit
@@ -76,6 +78,8 @@ namespace Okey.Core.Career
         public RivalData rival;                            // mahalledeki rakip patron
         public TvData tv;                                  // televizyon: son kanal ve bilgi yarışması
         public int graceDay;                               // ortak mahalleye hafta ortasında gelenin atladığı ödeme sabahı
+        public int split;                                  // ortak mahallede el emeği kazancının bölüşülmesi, SplitNames sırasıyla
+        public long splitPot;                              // arkadaşlara daha bölüştürülmemiş kazanç
         public long escrow;                                // cevap bekleyen ortaklık teklifi için ayrılan para
         public int[] faced, tamed;                         // seviyeli rakiplerle bugün oynanan ve kazanılan maçlar (Challengers sırası)
         public OpenData open;                              // hafta sonu turnuvası
@@ -389,6 +393,8 @@ namespace Okey.Core.Career
             EstateMorning();
             WorksMorning();
             QuarterMorning();
+            PearlMorning();
+            BikersMorning();
             Data.faced = null;
             Data.diceToday = Data.casinoToday = 0;
             AtCasino = false;

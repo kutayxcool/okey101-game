@@ -342,6 +342,7 @@ namespace Okey.Game
                 if (keys.tabKey.wasPressedThisFrame) ui.ToggleCareerBook();
                 if (keys.tKey.wasPressedThisFrame) { if (S.InCell) ui.Toast("Telefonun emanette. Sabah çıkarken geri verirler."); else Phone.Toggle(); }
                 if (keys.yKey.wasPressedThisFrame && TownLife.On) ui.ToggleTown();
+                if (keys.lKey.wasPressedThisFrame && !HouseHud.Paused) { TodoHud.On = !TodoHud.On; ui.Toast(TodoHud.On ? "Yapılacaklar listesi açık." : "Yapılacaklar listesi kapalı. L ile geri gelir, telefonda hep durur."); }
                 if (keys.cKey.wasPressedThisFrame) { if (S.InCell) ui.Toast("Çantan emanette. Sabah çıkarken geri verirler."); else ui.ToggleBag(); }
                 if (keys.hKey.wasPressedThisFrame)
                 {

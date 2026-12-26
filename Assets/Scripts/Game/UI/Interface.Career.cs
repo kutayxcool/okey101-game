@@ -199,7 +199,9 @@ namespace Okey.Game
             var s = CareerMode.State;
             careerCard.gameObject.SetActive(!CareerMode.AtTable && s.Running && !DecorEditor.Current && !finale);
             careerDay.text = (s.Free ? $"{s.Data.day + 1}. gün" : $"{s.Week}. hafta") + $"  ·  {s.DayName}  ·  {s.Clock}";
-            careerFame.text = s.NextTitleFame == 0 ? $"{s.TitleName}  ·  Ün {s.Fame}" : $"{s.TitleName}  ·  Ün {s.Fame} / {s.NextTitleFame}";
+            // Sağında kayıt dışı para yazıyorsa unvana yer kalmaz.
+            string goal = s.NextTitleFame == 0 ? "" : $" / {s.NextTitleFame}";
+            careerFame.text = s.Dirty > 0 ? $"{Lang.T("Ün")} {s.Fame}{goal}" : $"{s.TitleName}  ·  Ün {s.Fame}{goal}";
             careerMoney.text = s.Chips > 0 ? "Fiş " + Cash(s.Chips) : "Cebinde " + Cash(s.Money);
             careerUnder.text = s.Dirty > 0 ? $"{Lang.T("Kaçak")} {Cash(s.Dirty)}" : "";
             bool last = s.DaysLeft == 1;

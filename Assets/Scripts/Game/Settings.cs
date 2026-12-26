@@ -146,9 +146,16 @@ namespace Okey.Game
             }
         }
 
+        // Deneme turları (-okey…) hoparlörden ses çıkarmaz; ses dinlenecekse -okeySesli verilir.
+        static readonly bool Quiet = Array.Exists(Environment.GetCommandLineArgs(), a => a.StartsWith("-okey"))
+            && !Array.Exists(Environment.GetCommandLineArgs(), a => a is "-okeySesli" or "-okeyVoiceTest");
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void Hush() { if (Quiet) AudioListener.volume = 0; }
+
         public void ApplyAudio()
         {
-            AudioListener.volume = Mathf.Clamp01(volume);
+            AudioListener.volume = Quiet ? 0 : Mathf.Clamp01(volume);
             if (Bootstrap.Current?.MenuMusic != null)
             {
                 Bootstrap.Current.MenuMusic.SetVolumeScale(Mathf.Clamp01(musicVolume));

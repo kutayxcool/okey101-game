@@ -26,7 +26,7 @@ $P = (Get-Location).Path
 & $U -batchmode -quit -projectPath $P -executeMethod Okey.EditorTools.ProjectSetup.Run -logFile "$P\Logs\setup.log"
 # EditMode testleri (-quit KULLANMA)
 & $U -batchmode -projectPath $P -runTests -testPlatform EditMode -testResults "$P\Logs\editmode-results.xml" -logFile "$P\Logs\tests.log"
-# Windows derlemesi -> Builds\Windows\Okey101.exe
+# Windows derlemesi -> Builds\Windows\Kiraathane.exe
 & $U -batchmode -quit -projectPath $P -executeMethod Okey.EditorTools.BuildTools.BuildWindows -logFile "$P\Logs\build.log"
 # Hepsi + iki kopyalı LAN denemesi
 .\Tools\Verify-Lan.ps1
@@ -34,7 +34,7 @@ $P = (Get-Location).Path
 
 - Başarı ölçütleri: kurulum günlüğünde `OKEY kurulum tamamlandı`, `error CS` yok; test XML'inde `failed="0"` (şu an 40 test); derleme günlüğünde `OKEY Windows Succeeded errors=0`.
 - Komutlar uzun sürer (kurulum/derleme birkaç dakika). Zaman aşımını en az 15–25 dakika tut.
-- İki kopyalı yerel deneme argümanları: kurucu `-okeyHost -okeyAutoStart -name A`, katılan `-okeyJoin 127.0.0.1 -name B`. `-okeyAutoStart` en az 2 insan bağlanınca başlatır. Görüntüsüz: `-batchmode -nographics -okeySmoke -okeySceneTest`. Günlükte `OKEY ` ile başlayan satırlara bak.
+- İki kopyalı yerel deneme argümanları: kurucu `-okeyHost -okeyAutoStart -name A`, katılan `-okeyJoin 127.0.0.1 -name B`. `-okeyAutoStart` en az 2 insan bağlanınca başlatır. Görüntüsüz: `-batchmode -nographics -okeySmoke -okeySceneTest`. Günlükte `OKEY ` ile başlayan satırlara bak. `-okey…` seçenekleriyle açılan oyun hoparlörden ses çıkarmaz; ses dinlenecekse `-okeySesli` eklenir.
 
 ## Bilinen tuzaklar
 - Kum havuzlu (sandbox) ajanlarda Unity lisans servisine bağlanılamayabilir ("Licensing initialization failed"). O zaman Unity toplu komutları çalışmaz; kullanıcıdan komutu kendi terminalinde çalıştırmasını iste. Testleri Unity dışında Mono ile koşturmak `mono.exe` çökme penceresi açabilir; tercih etme.
