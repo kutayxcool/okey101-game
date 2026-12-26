@@ -176,7 +176,7 @@ namespace Okey.Core.Career
         public string DayName => DayNames[Data.day % 7];
         /// <summary>Ödeme sabahına kalan gün: pazartesi 7, pazar 1.</summary>
         public int DaysLeft => 7 - Data.day % 7 + (Graced ? 7 : 0);
-        public bool Seated => Data.pendingStake > 0;
+        public bool Seated => Data.pendingStake > 0 || fun;
 
         public string Clock
         {
@@ -232,6 +232,7 @@ namespace Okey.Core.Career
             else if (Seated) reason = "Zaten bir masadasın.";
             else if (!Offers(venue, game)) reason = "Bu oyun burada oynanmıyor.";
             else if (!IsOpen(venue)) reason = ClosedReason(venue);
+            else if (ForFun(venue, stake)) return true;
             else if (IsDice(game) && DiceLeft == 0) reason = $"Bugünlük zar hakkın bitti (günde {DiceLimit} maç). Yarın gel.";
             else if (Data.money < min) reason = $"Masaya en az {min} koymalısın. Sabahki parayı bekle.";
             else if (stake < min) reason = $"En az bahis {min}.";
@@ -247,6 +248,7 @@ namespace Okey.Core.Career
         public bool Sit(int game, int stake, CareerVenue venue = CareerVenue.Cicek, int floor = int.MaxValue)
         {
             if (!CanPlay(game, stake, out _, venue, floor)) return false;
+            if (ForFun(venue, stake)) return SitFree(game, venue);
             Data.money -= stake;
             Data.pendingStake = stake;
             Data.lastStake = stake;
@@ -267,6 +269,7 @@ namespace Okey.Core.Career
         public int Finish(int net)
         {
             if (!Seated) return 0;
+            if (fun) { fun = false; return 0; }
             int stake = Data.pendingStake;
             if (Bouting != Bout.None)
             {
@@ -308,6 +311,7 @@ namespace Okey.Core.Career
         public void Forfeit()
         {
             if (!Seated) return;
+            if (fun) { fun = false; return; }
             if (Bouting != Bout.None) { EndBout(-Data.pendingStake, true); return; }
             if (CupSeat != null)
             {
@@ -328,6 +332,7 @@ namespace Okey.Core.Career
         public void Refund(int game)
         {
             if (!Seated) return;
+            if (fun) { fun = false; Unspent(TableMinutes(game)); return; }
             if (Bouting != Bout.None) { UndoBout(); return; }
             Unface();
             int took = CupSeat != null ? CupMinutes(game) : TableMinutes(game);

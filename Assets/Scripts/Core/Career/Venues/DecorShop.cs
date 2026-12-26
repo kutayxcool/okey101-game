@@ -99,7 +99,19 @@ namespace Okey.Core.Career
         public static readonly string[] MusicNames = { "Radyo kapalı", "Eski plak", "Boğaz havası", "Yavaş caz", "Kına gecesi", "Gece yolu" };
 
         public const int CardTable = 0, FirstTables = 5, Blackjack = 35, Roulette = 36, Poker = 37, Barbut = 38, Signed = 39,
-            Slot = 45, Wheel = 46, Baccarat = 47, RaffleCar = 53, Showcase = 55;
+            Slot = 45, Wheel = 46, Baccarat = 47, RaffleCar = 53, Showcase = 55,
+            Pool = 56, Dartboard = 57, HomePoker = 58, HomeBlackjack = 59, HomeRoulette = 60;
+
+        /// <summary>Mekân katalogunda çıkmayan, yalnız eve alınan eşyanın türü.</summary>
+        public const int HomeKindOnly = 9;
+        /// <summary>Salona sığmayan, yalnız arka odaya konan masa.</summary>
+        public static bool IsBig(int id) => (uint)id < Items.Length && Items[id].Kind == HomeKindOnly;
+        /// <summary>Masanın tek oyunu; oyunu oyuncu seçiyorsa -1, masa değilse -2.</summary>
+        public static int GameOf(int id) => id switch
+        {
+            Pool => RoomRules.Bilardo, Dartboard => RoomRules.Dart, HomePoker => RoomRules.Poker, HomeBlackjack => RoomRules.Blackjack, HomeRoulette => RoomRules.Roulette,
+            _ => IsTable(id) ? -1 : -2
+        };
 
         public static readonly DecorGood[] Items =
         {
@@ -164,6 +176,12 @@ namespace Okey.Core.Career
             new DecorGood("Kadife loca koltuğu", DecorGroup.Seat, DecorMount.Floor, 9000, 2.6f, 1.2f, 0x1c2c6a, 0xc89048, kind: 2),
             // Oyuncunun kendi malını satan vitrin.
             new DecorGood("El emeği vitrini", DecorGroup.Ornament, DecorMount.Floor, 1800, 1.24f, .56f, 0x5a3018, 0xc89a48),
+            // Yalnız eve, arka odaya: arkadaşlarla eğlencesine oynanan büyük masalar.
+            new DecorGood("Bilardo masası", DecorGroup.Table, DecorMount.Floor, 9000, 3.2f, 2.2f, kind: HomeKindOnly),
+            new DecorGood("Dart köşesi", DecorGroup.Table, DecorMount.Floor, 1800, 1.3f, 2.9f, kind: HomeKindOnly),
+            new DecorGood("Ev tipi poker masası", DecorGroup.Table, DecorMount.Floor, 5500, 3.1f, 2.5f, 0x1f4a6a, 0x3a1c12, kind: HomeKindOnly),
+            new DecorGood("Ev tipi yirmibir masası", DecorGroup.Table, DecorMount.Floor, 5000, 2.6f, 2.5f, 0x1f5a3a, 0x4a2414, kind: HomeKindOnly),
+            new DecorGood("Ev tipi rulet masası", DecorGroup.Table, DecorMount.Floor, 7500, 3.5f, 2.6f, 0x6a1c28, 0x4a2414, kind: HomeKindOnly),
         };
 
         public static bool IsTable(int id) => (uint)id < Items.Length && Items[id].Group == DecorGroup.Table;

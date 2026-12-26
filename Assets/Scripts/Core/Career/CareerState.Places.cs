@@ -17,7 +17,7 @@ namespace Okey.Core.Career
 
         public static readonly string[] PlaceNames = { "Bizim Sokak", "Beylerbeyi Kahvehanesi", "Risk - Rich", "Çınaraltı Meydanı", "Fener Burnu", "Nezarethane" };
         public static readonly string[] VenueNames =
-            { "Çiçek Kıraathanesi", "Beylerbeyi Kahvehanesi", "Beylerbeyi'nin alt katı", "Risk - Rich", "Risk - Rich VIP", "Senin mekânın", "Bilardo Salonu", "Mutfak masası" };
+            { "Çiçek Kıraathanesi", "Beylerbeyi Kahvehanesi", "Beylerbeyi'nin alt katı", "Risk - Rich", "Risk - Rich VIP", "Senin mekânın", "Bilardo Salonu", "Evin" };
 
         // Açılış ve kapanış, günün 08:00'inden sayılan dakikayla (24:00'ten sonra artmaya devam eder).
         static readonly (int open, int close)[] Hours =
@@ -36,9 +36,10 @@ namespace Okey.Core.Career
             new[] { RoomRules.Okey, RoomRules.Pisti, RoomRules.Batak, RoomRules.Tavla, RoomRules.Satranc, RoomRules.Dama, RoomRules.BuyukZar, RoomRules.Barbut, RoomRules.Poker,
                 RoomRules.Tombala, RoomRules.KizmaBirader, RoomRules.Blof, RoomRules.BilekGuresi, RoomRules.AmiralBatti },
             new[] { RoomRules.Bilardo, RoomRules.Dart },
-            // Evde yalnızca misafirle oynanır (ortak mahalle).
+            // Evde eğlencesine oynanır; bahis yalnız arkadaşlar arasında konur.
             new[] { RoomRules.Okey, RoomRules.Pisti, RoomRules.Batak, RoomRules.Tavla, RoomRules.Satranc, RoomRules.Dama, RoomRules.BuyukZar, RoomRules.Barbut, RoomRules.Tombala,
-                RoomRules.KizmaBirader, RoomRules.Blof, RoomRules.BilekGuresi, RoomRules.AmiralBatti }
+                RoomRules.KizmaBirader, RoomRules.Blof, RoomRules.BilekGuresi, RoomRules.AmiralBatti,
+                RoomRules.Bilardo, RoomRules.Dart, RoomRules.Poker, RoomRules.Blackjack, RoomRules.Roulette } // son beşi arka odanın kendi masalarında
         };
 
         /// <summary>Oyuncunun kendi masasında kurabildiği oyunlar. Poker yalnız gizli kattadır.</summary>

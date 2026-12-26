@@ -153,7 +153,8 @@ namespace Okey.Game
 
         static string AddHint => CareerMode.AtTable ? "" : " Ayarlar'dan fiş ekleyebilirsin.";
         // Kariyerde para birimi dolardır; masa yalnızca bu bilgisayarda açıktır.
-        public static string Money(long v) => (CareerMode.AtTable ? "$" : "₺") + v.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"));
+        // Evde fasulyeyle oynanan masada para işareti yazılmaz.
+        public static string Money(long v) => (!CareerMode.AtTable ? "₺" : CareerMode.State.Beans ? "" : "$") + v.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"));
 
         public int Wallet(int s)
         {

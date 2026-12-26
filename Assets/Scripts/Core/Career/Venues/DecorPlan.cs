@@ -269,6 +269,7 @@ namespace Okey.Core.Career
                 if (!inside) { reason = "Duvara giriyor."; return false; }
                 if (good.Airy && !sky) { reason = "Bu yalnız açık havaya, bahçeye ya da terasa konur."; return false; }
             }
+            if (DecorShop.IsBig(item.id) && item.level != HomePieces.BackRoom) { reason = "Bu masa buraya sığmaz, arka odaya koy."; return false; }
             if (!House && good.Group == DecorGroup.Gamble && item.level != Cellar) { reason = "Kumar masası göz önünde durmaz, gizli kata koy."; return false; }
             if (good.Group == DecorGroup.Table && item.level == Cellar) { reason = "Gizli kata yalnız kumar masası konur."; return false; }
             if (good.Mount == DecorMount.Rug)

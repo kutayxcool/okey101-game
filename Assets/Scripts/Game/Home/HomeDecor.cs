@@ -172,6 +172,7 @@ namespace Okey.Game
             var body = DecorBody.Make(goods, item);
             Put(body);
             Bodies.Add(body);
+            BackRoom.Current.Serve(body);
             return body;
         }
 
@@ -261,7 +262,7 @@ namespace Okey.Game
                             if (across && Mathf.Abs(mid - at) < .1f && b > from && a < to) holes.Add((a, b, 0, 2.1f));
                         }
                         if (x) foreach (var (side, wx, wide) in HomePieces.Windows) if (side == -n && Mathf.Abs(at) > 4 && wx > from && wx < to) holes.Add((wx - wide / 2, wx + wide / 2, .9f, 2.2f));
-                        if (!x && n > 0 && at < -5 && r.Z0 is > .3f and < .4f) holes.Add((.4f, 1.4f, 0, 2.1f)); // dış kapı
+                        if (!x && (n > 0 ? at < -5 : at > 5) && r.Z0 is > .3f and < .4f) holes.Add((.4f, 1.4f, 0, 2.1f)); // dış kapı, arka odanın kapısı
                         list.Add(new DecorSkin.Plane { AlongX = x, At = at + n * Off, From = from, To = to, N = n, Y0 = 0, Y1 = High, Holes = holes.ToArray() });
                     }
             return list;
@@ -361,7 +362,7 @@ namespace Okey.Game
 
         // ---------- Düzenleme ----------
 
-        internal static bool Inside(Vector3 p) => Mathf.Abs(p.x) < 5.98f && Mathf.Abs(p.z) < 4.48f && p.y is > -.3f and < 2.6f;
+        internal static bool Inside(Vector3 p) => Mathf.Abs(p.x) < 5.98f && Mathf.Abs(p.z) < 4.48f && p.y is > -.3f and < 2.6f || BackRoom.Holds(p);
 
         /// <summary>Düzenleme bitti: çöpler toplanır, eşyanın içinde kalan oyuncu boş yere çekilir.</summary>
         internal void Arranged()
@@ -375,6 +376,8 @@ namespace Okey.Game
             {
                 bool room = false;
                 foreach (var r in HomePieces.Rooms) room |= p.x > r.X0 + .3f && p.x < r.X1 - .3f && p.y > r.Z0 + .3f && p.y < r.Z1 - .3f;
+                var far = HomePieces.Back;
+                room |= p.x > far.X0 + .3f && p.x < far.X1 - 1.2f && p.y > far.Z0 + .3f && p.y < far.Z1 - .3f;
                 foreach (var b in Bodies) if (DecorShop.Of(b.Item.id).Mount == DecorMount.Floor && Over(b.Item, p, .28f)) return false;
                 return room;
             }
@@ -408,9 +411,20 @@ namespace Okey.Game
         internal override float Cut => 2.3f;
         internal override DecorFace[] Faces => Skins;
         internal override string First(DecorFace face) => "İlk hâli";
+        // Arka oda aynı yüksekliktedir ama ayrı bakılır: büyük masalar yalnız oraya konur.
+        internal override IReadOnlyList<int> Levels { get; } = new[] { 0, HomePieces.BackRoom };
+        internal override string LevelName(int level) => level == 0 ? "Ev" : "Arka oda";
+        internal override float Height(int level) => 0;
+        internal override int Standing(float y) => BackRoom.Holds(HouseMode.Root.InverseTransformPoint(HouseMode.Eye.transform.position)) ? HomePieces.BackRoom : 0;
         internal override IReadOnlyList<Rect> Rooms(int level)
         {
             var list = new List<Rect>();
+            if (level == HomePieces.BackRoom)
+            {
+                var b = HomePieces.Back;
+                list.Add(Rect.MinMaxRect(b.X0, b.Z0, b.X1, b.Z1));
+                return list;
+            }
             foreach (var r in HomePieces.Rooms) list.Add(Rect.MinMaxRect(r.X0, r.Z0, r.X1, r.Z1));
             foreach (var r in HomePieces.Doorways) list.Add(Rect.MinMaxRect(r.X0 - .001f, r.Z0 - .001f, r.X1 + .001f, r.Z1 + .001f));
             return list;

@@ -174,13 +174,14 @@ namespace Okey.Game
             badgeShowing = true;
             while (newBadges.Count > 0)
             {
-                // Karanlık ekranda ve finalde beklesin.
-                while (careerRoot && (careerFade.alpha > .3f || finale)) yield return null;
+                // Karanlık ekranda, finalde ve açık sayfanın üstünde beklesin.
+                while (careerRoot && (careerFade.alpha > .3f || finale || HouseHud.Paused)) yield return null;
                 if (!careerRoot) break;
                 var (id, name, note) = newBadges.Dequeue();
                 var b = CareerBadges.All[id];
                 var card = Surface(careerRoot, 0, 0, 430, 92, "1A1410F2", radius: 16, rimHex: b.Tier == 2 ? "F5C04ADD" : b.Tier == 1 ? "C8D2E0BB" : "C98A4ABB", shadow: true, gradient: .08f);
                 card.anchorMin = card.anchorMax = card.pivot = new Vector2(.5f, 1);
+                card.localScale = Vector3.one * .78f;
                 var ray = ScreenKit.Pic(card, "isin", -168, 0, 150, 150);
                 ray.material = ScreenKit.Glow;
                 ray.color = ScreenKit.Hex(b.Tier == 2 ? "F5C04A" : b.Tier == 1 ? "A8C0E0" : "D98A4A", .55f);

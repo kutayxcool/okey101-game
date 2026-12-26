@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using Okey.Core;
 using Okey.Core.Career;
+using Okey.Core.Sport;
 using UnityEngine;
 using static Okey.Game.Shapes;
 using static Okey.Game.HouseRoom;
@@ -33,8 +35,51 @@ namespace Okey.Game
                 case 52: d.A = New("düz", a, glow: 2.0f); d.B = New("düz", b, glow: 2.0f); NeonCards(g, d); break;
                 case 53: d.B = New("düz", b, .62f, .4f); RaffleCar(g, d, a); break;
                 case DecorShop.Showcase: d.A = New("ahşap", a); d.B = New("düz", b, .7f, .5f); CraftGear.Showcase(g, d.A.M, d.B.M, d.Cells); break;
+                case DecorShop.Pool: HomePool(g, d); break;
+                case DecorShop.Dartboard: HomeDart(g, d); break;
+                case DecorShop.HomePoker: d.A = New("çuha", a); d.B = New("ahşap", b, .55f); Gamble(g, d, RoomRules.Poker); break;
+                case DecorShop.HomeBlackjack: d.A = New("çuha", a); d.B = New("ahşap", b, .55f); Gamble(g, d, RoomRules.Blackjack); break;
+                case DecorShop.HomeRoulette: d.A = New("çuha", a); d.B = New("ahşap", b, .55f); Gamble(g, d, RoomRules.Roulette); break;
                 case 54: d.A = New("kadife", a); d.B = New("düz", b, .62f, .4f); Booth(g, d); break;
             }
+        }
+
+        // ---------- Arka odanın masaları ----------
+
+        static void HomePool(Transform g, DecorBody d)
+        {
+            var table = SportKit.Table(g, PoolSpec.Eight, default, 0, SportHall.ClothOf(0), SportHall.WoodOf(0));
+            SportKit.Racked(table, PoolSpec.Eight);
+            d.Top = .82f;
+            // Istaka masanın üstünde, iki banda yatık bekler.
+            var cue = SportKit.Cue(g);
+            cue.localPosition = P(.95f, .868f, .30f);
+            cue.localRotation = Quaternion.Euler(0, -97, 0) * cue.localRotation;
+            StreetKit.Blocker(g, P(0, .45f, 0), P(2.56f, .9f, 1.44f));
+        }
+
+        // Duvar istemeyen dart köşesi: ayaklı pano, lamba, paspas ve atış çizgisi. Pano oynanırken de yerinde kalır.
+        static void HomeDart(Transform g, DecorBody d)
+        {
+            float back = BackRoom.ThrowLine + SportKit.Oche;
+            var wood = Finish(0x5b3822, .4f);
+            Soft(g, P(0, 1.33f, back + .075f), P(1.24f, 2.6f, .07f), .012f, wood);
+            foreach (int k in new[] { -1, 1 })
+            {
+                Soft(g, P(k * .60f, 1.33f, back + .04f), P(.07f, 2.64f, .15f), .012f, Finish(0x3a2215, .5f));
+                Soft(g, P(k * .60f, .05f, back - .06f), P(.08f, .10f, .5f), .014f, Finish(0x3a2215, .5f));
+            }
+            StreetKit.Blocker(g, P(0, 1.3f, back + .05f), P(1.28f, 2.6f, .14f));
+            var live = BackRoom.Station(g);
+            var (board, _, _) = SportHall.Furnish(live, RoomRules.Dart, 0, false);
+            for (int k = 0; k < 3; k++)
+            {
+                var (x, y) = DartBoard.Middle(new[] { 20, 5, 19 }[k], k == 2 ? 3 : 1);
+                var dart = SportKit.Dart(board, 0xb8322a);
+                dart.localPosition = P((float)x, (float)y, 0);
+            }
+            Weld(live, 0);
+            d.Moving.Add(live);
         }
 
         static void Dress(Transform g, Material from, Material to)

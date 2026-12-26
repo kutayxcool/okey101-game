@@ -144,6 +144,7 @@ namespace Okey.Game
             me.voice = HouseSounds.Source(live);
             me.Doors();
             me.Rooms();
+            me.BackDoor();
             me.Board();
             me.Refresh();
             return me;
@@ -370,6 +371,28 @@ namespace Okey.Game
                 fire.volume = .45f;
             }
             if (kind == HomeKind.Villa) gameObject.AddComponent<VillaNight>().Begin(runner, live);
+        }
+
+        // Arka oda her evde vardır: iç duvardaki kapı ekran bir an kararıp o odaya geçirir.
+        void BackDoor()
+        {
+            // Kapının duvardaki yeri; yaw: kapının önünde duranın geldiği yön (kapıdan odaya bakan).
+            var (at, yaw) = kind switch { HomeKind.Small => (P(3.375f, .24f, -10.45f), -90f), HomeKind.Garden => (P(4.385f, .24f, -7.15f), -90f), _ => (P(-10.2f, .24f, -17.215f), 180f) };
+            const float W = .9f, H = 2.12f;
+            int wood = kind switch { HomeKind.Small => 0xd9c29a, HomeKind.Garden => 0xf0e4cc, _ => 0x5a3a2a };
+            var frame = Group(live, "Arka oda kapısı", at, yaw);
+            var leaf = Leaf(at + Quaternion.Euler(0, yaw, 0) * P(0, 0, .035f), yaw, W, H, wood, false);
+            leaf.parent.name = "Arka oda kanadı";
+            foreach (int s in new[] { -1, 1 }) Block(frame, P(s * (W / 2 + .035f), (H + .07f) / 2, .03f), P(.07f, H + .07f, .09f), Finish(Darker(wood, .72f), .4f), 0);
+            Block(frame, P(0, H + .035f, .03f), P(W + .14f, .07f, .09f), Finish(Darker(wood, .72f), .4f), 0);
+            var act = Spot("Arka oda", at + Quaternion.Euler(0, yaw, 0) * P(0, 1.1f, .1f), kind == HomeKind.Villa ? P(.95f, 2.1f, .3f) : P(.3f, 2.1f, .95f));
+            act.Prompt = "Arka odaya geç";
+            act.Blocked = () => Mine ? null : ForSale;
+            act.Use = () =>
+            {
+                var stand = at + Quaternion.Euler(0, yaw, 0) * P(0, 0, .75f);
+                BackRoom.Current.Come(kind, CityHomes.There(kind, stand.x, stand.y, stand.z), CityHomes.Turn(kind) + yaw);
+            };
         }
 
         // ---------- Tabela ----------

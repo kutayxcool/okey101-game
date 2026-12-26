@@ -12,7 +12,7 @@ namespace Okey.Game
     public sealed partial class Interface
     {
         RectTransform venueCard, venueOrders;
-        Text venueTitle, venueState, venuePot, venueTray;
+        Text venueSeats, venueTill, venueTitle, venueState, venuePot, venueTray;
         Image venuePotFill;
         string venueShown = "";
 
@@ -37,33 +37,17 @@ namespace Okey.Game
             if (v.IsHouse) { HouseHudCard(v); return; }
             if (!venueCard)
             {
-                venueCard = Surface(careerRoot, 0, 0, 262, 206, HudGlass, radius: 12, rimHex: HudRim, gradient: .04f);
-                venueCard.SetSiblingIndex(careerCard.GetSiblingIndex() + 1);
-                venueCard.anchorMin = venueCard.anchorMax = venueCard.pivot = new Vector2(0, 1);
-                venueCard.anchoredPosition = new Vector2(14, TownLife.On ? -212 : -180);
-                Surface(venueCard, -127, 45, 3, 90, HudAccent, radius: 1, rimHex: null, gradient: 0f);
-                Text Line(float y, int size, string color, float h, FontStyle style = FontStyle.Normal)
-                {
-                    var t = Label(venueCard, "", 4, y, size, 238, color, h, style);
-                    t.alignment = TextAnchor.MiddleLeft;
-                    return t;
-                }
-                venueTitle = Line(86, 14, HudAccent, 22, FontStyle.Bold);
-                venueState = Line(64, 13, Cream, 22, FontStyle.Bold);
-                venuePot = Line(41, 13, HudText, 22);
-                Box(venueCard, 4, 27, 238, 5, "FFFFFF22");
-                venuePotFill = Box(venueCard, 4, 27, 238, 5, "E0862CFF").GetComponent<Image>();
-                venuePotFill.rectTransform.pivot = new Vector2(0, .5f);
-                venuePotFill.rectTransform.anchoredPosition = new Vector2(-115, 27);
-                venueTray = Line(8, 13, HudText, 22);
-                venueOrders = Rect(venueCard, 0, -46, 250, 90);
-                // Kart sipariş sayısına göre uzar; içindekiler üst kenara bağlıdır.
-                foreach (RectTransform c in venueCard)
-                {
-                    if (c.anchorMin != c.anchorMax) continue;
-                    c.anchorMin = c.anchorMax = new Vector2(.5f, 1);
-                    c.anchoredPosition += new Vector2(0, -103);
-                }
+                venueCard = HudCard("Dükkân", 84);
+                venueTitle = HudLine(venueCard, 13, 12, HudAccent, 124, false, FontStyle.Bold);
+                venueState = HudLine(venueCard, 13, 11, Cream, 56, true, FontStyle.Bold);
+                venueSeats = HudLine(venueCard, 29, 11, HudText, 100);
+                venueTill = HudLine(venueCard, 29, 11, HudText, 80, true);
+                venuePot = HudLine(venueCard, 45, 11, HudText, 120);
+                venueTray = HudLine(venueCard, 45, 11, HudText, 60, true);
+                venuePotFill = HudBar(venueCard, 56, -HudW / 2 + 12, HudW - 24);
+                venueOrders = Rect(venueCard, 0, 0, HudW, 60);
+                venueOrders.anchorMin = venueOrders.anchorMax = new Vector2(.5f, 1);
+                venueOrders.anchoredPosition = new Vector2(0, -62);
                 venueShown = "";
             }
             venueCard.gameObject.SetActive(true);
@@ -82,30 +66,34 @@ namespace Okey.Game
             if (text == venueShown) return;
             venueShown = text;
             venueTitle.text = v.Name;
-            venueState.text = $"{(v.D.open ? "Açık" : "Kapalı")}  ·  {seated} müşteri  ·  Puan {stars}";
+            venueState.text = v.D.open ? "Açık" : "Kapalı";
             venueState.color = ColorOf(v.D.open ? "9BE3B0" : "FF9E94");
+            bool foul = v.D.dirt > Venue.FoulDirt;
+            venueSeats.text = foul ? "Yerler kirli" : $"{seated} müşteri  ·  ★ {stars}";
+            venueSeats.color = ColorOf(foul ? "FFC98A" : HudText);
+            venueTill.text = $"Kasada {Cash(v.D.till)}";
             venuePot.text = v.Brewing ? "Çay demleniyor" : v.D.pot == 0 ? "Demlik boş" : $"Demlikte {v.D.pot} bardak" + (v.PotStale ? ", bayatladı" : "");
             venuePot.color = ColorOf(!v.Brewing && (v.D.pot == 0 || v.PotStale) ? "FF9E94" : HudText);
             float pot = v.Brewing ? 1 - (v.D.brewAt - v.D.clock) / VenueMenu.BrewMinutes : (float)v.D.pot / VenueMenu.PotCups;
-            venuePotFill.rectTransform.sizeDelta = new Vector2(238 * Mathf.Clamp01(pot), 5);
+            venuePotFill.rectTransform.sizeDelta = new Vector2((HudW - 24) * Mathf.Clamp01(pot), 3);
             venuePotFill.color = ColorOf(v.Brewing ? "7FB8E8" : v.PotStale ? "8A5A3A" : "E0862C");
-            venueTray.text = $"Tepsi {v.Tray.Count} / {Venue.TrayRoom}  ·  Kasa {Cash(v.D.till)}" + (v.D.dirt > Venue.FoulDirt ? "  ·  Yerler kirli" : "");
+            venueTray.text = $"Tepsi {v.Tray.Count}/{Venue.TrayRoom}";
             for (int i = venueOrders.childCount - 1; i >= 0; i--) UnityEngine.Object.Destroy(venueOrders.GetChild(i).gameObject);
             if (want.Count == 0)
             {
-                var none = Label(venueOrders, v.D.open ? "Bekleyen sipariş yok" : "Açmak için kapıdaki levhayı çevir", 4, 26, 13, 238, HudMuted, 22);
+                var none = Label(venueOrders, v.D.open ? "Bekleyen sipariş yok" : "Açmak için kapıdaki levhayı çevir", 0, -9, 11, HudW - 24, HudMuted, 20);
                 none.alignment = TextAnchor.MiddleLeft;
-                venueCard.sizeDelta = new Vector2(262, 136);
+                venueCard.sizeDelta = new Vector2(HudW, 82);
                 return;
             }
-            venueCard.sizeDelta = new Vector2(262, want.Count > 4 ? 206 : 164);
+            venueCard.sizeDelta = new Vector2(HudW, want.Count > 4 ? 124 : 96);
             int n = 0;
             foreach (var (item, count) in want)
             {
                 if (n == 8) break;
-                float x = -92 + n % 4 * 61, y = 22 - n / 4 * 44;
-                Icon(venueOrders, VenueIcons.Item(item), x - 11, y, 38);
-                var c = Label(venueOrders, "×" + count, x + 26, y - 2, 15, 32, Cream, 24, FontStyle.Bold);
+                float x = -78 + n % 4 * 47, y = -15 - n / 4 * 28;
+                Icon(venueOrders, VenueIcons.Item(item), x - 2, y, 25);
+                var c = Label(venueOrders, "×" + count, x + 23, y - 1, 12, 24, Cream, 18, FontStyle.Bold);
                 c.alignment = TextAnchor.MiddleLeft;
                 n++;
             }

@@ -181,15 +181,16 @@ namespace Okey.Game
                 pouch.SetAsFirstSibling();
                 pouchKey = -1;
             }
+            pouch.localScale = Vector3.one * GraphicsLook.HudScale;
             if (key == pouchKey) return;
             pouchKey = key;
             for (int i = pouch.childCount - 1; i >= 0; i--) UnityEngine.Object.Destroy(pouch.GetChild(i).gameObject);
-            const float Side = 50, Step = 56;
+            const float Side = 38, Step = 43;
             int cells = Mathf.Min(PouchCells, Mathf.Max(3, carry.Count));
             for (int i = 0; i < cells; i++)
             {
                 bool held = i == pouchPick;
-                var cell = Surface(pouch, (i - (cells - 1) / 2f) * Step, Side / 2 + (held ? 5 : 0), Side, Side, HudGlass, radius: 10, rimHex: held ? "FFC44AFF" : HudRim, gradient: .05f);
+                var cell = Surface(pouch, (i - (cells - 1) / 2f) * Step, Side / 2 + (held ? 4 : 0), Side, Side, "0A0E0C96", radius: 8, rimHex: held ? "FFC44AFF" : HudRim, gradient: .05f);
                 cell.GetComponent<Image>().raycastTarget = false;
                 if (i < carry.Count)
                 {
@@ -198,21 +199,21 @@ namespace Okey.Game
                     // Kâğıda sarılı, iplikle bağlı paket.
                     // Kaçak malın ipi kırmızıdır.
                     string cord = s.IsHot(o.recipe) ? "E03A2AFF" : "F0E0B0FF";
-                    var pack = Surface(cell, 0, -1, 30, 26, BrewHues[brew] + "FF", radius: 5, rimHex: "00000055", gradient: .25f);
-                    Surface(pack, 0, 0, 30, 3, cord, radius: 0, rimHex: null, gradient: 0);
-                    Surface(pack, 0, 0, 3, 26, cord, radius: 0, rimHex: null, gradient: 0);
-                    if (o.grade >= 2) Surface(pack, 0, 0, 9, 9, o.grade == 3 ? "FFC83AFF" : "D0D8E0FF", radius: 5, rimHex: "00000055", gradient: .2f);
-                    Label(cell, o.count.ToString(), 15, -17, 13, 24, Cream, 16, FontStyle.Bold);
+                    var pack = Surface(cell, 0, -1, 23, 20, BrewHues[brew] + "FF", radius: 5, rimHex: "00000055", gradient: .25f);
+                    Surface(pack, 0, 0, 23, 2, cord, radius: 0, rimHex: null, gradient: 0);
+                    Surface(pack, 0, 0, 2, 20, cord, radius: 0, rimHex: null, gradient: 0);
+                    if (o.grade >= 2) Surface(pack, 0, 0, 7, 7, o.grade == 3 ? "FFC83AFF" : "D0D8E0FF", radius: 5, rimHex: "00000055", gradient: .2f);
+                    Label(cell, o.count.ToString(), 11, -12, 11, 20, Cream, 14, FontStyle.Bold);
                 }
-                Label(cell, (i + 1).ToString(), -18, 18, 10, 14, HudMuted, 14, FontStyle.Bold);
+                Label(cell, (i + 1).ToString(), -13, 13, 8, 12, HudMuted, 14, FontStyle.Bold);
             }
             if (InHand is { } hand)
             {
                 var r = s.RecipeBook[hand.recipe];
                 string text = $"{r.name}  ·  {Lang.T(CareerState.GradeNames[hand.grade])}  ·  {Cash(s.PackPrice(hand))}   [X] {Lang.T("tadına bak")}";
-                float w = 40 + text.Length * 7.4f;
-                var tag = Surface(pouch, cells * Step / 2 + 12 + w / 2, Side / 2, w, 30, HudGlass, radius: 9, rimHex: HudRim, gradient: .04f);
-                Label(tag, text, 0, 0, 14, w - 16, Cream, 22, FontStyle.Bold);
+                float w = 28 + text.Length * 6.2f;
+                var tag = Surface(pouch, cells * Step / 2 + 12 + w / 2, Side / 2, w, 24, "0A0E0C96", radius: 8, rimHex: "FFFFFF14", gradient: .03f);
+                Label(tag, text, 0, 0, 12, w - 12, Cream, 22, FontStyle.Bold);
             }
         }
     }

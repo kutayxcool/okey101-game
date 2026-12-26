@@ -8,7 +8,7 @@ namespace Okey.Game
     public sealed partial class Interface
     {
         RectTransform houseCard;
-        Text houseTitle, houseState, houseMoney, houseFloor, houseNote;
+        Text houseTitle, houseState, houseGuests, houseMoney, houseFloor, houseNote;
         Image houseFill;
         string houseShown = "";
 
@@ -17,27 +17,17 @@ namespace Okey.Game
         {
             if (!houseCard)
             {
-                houseCard = Surface(careerRoot, 0, 0, 286, 158, HudGlass, radius: 12, rimHex: HudRim, gradient: .04f);
-                houseCard.SetSiblingIndex(careerCard.GetSiblingIndex() + 1);
-                houseCard.anchorMin = houseCard.anchorMax = houseCard.pivot = new Vector2(0, 1);
-                houseCard.anchoredPosition = new Vector2(14, TownLife.On ? -212 : -180);
-                Surface(houseCard, -139, 0, 3, 126, HudAccent, radius: 1, rimHex: null, gradient: 0f);
-                Text Line(float y, int size, string color, FontStyle style = FontStyle.Normal)
-                {
-                    var t = Label(houseCard, "", 4, y, size, 262, color, 22, style);
-                    t.alignment = TextAnchor.MiddleLeft;
-                    return t;
-                }
-                houseTitle = Line(62, 14, HudAccent, FontStyle.Bold);
-                houseState = Line(39, 13, Cream, FontStyle.Bold);
-                houseMoney = Line(16, 13, HudText);
-                Box(houseCard, 4, 1, 262, 5, "FFFFFF22");
-                houseFill = Box(houseCard, 4, 1, 262, 5, "E0B45AFF").GetComponent<Image>();
-                houseFill.rectTransform.pivot = new Vector2(0, .5f);
-                houseFill.rectTransform.anchoredPosition = new Vector2(-127, 1);
-                houseFloor = Line(-19, 13, HudText);
-                houseNote = Line(-48, 13, HudAccent, FontStyle.Bold);
-                houseNote.rectTransform.sizeDelta = new Vector2(262, 40);
+                houseCard = HudCard("Salon", 84);
+                houseTitle = HudLine(houseCard, 13, 12, HudAccent, 124, false, FontStyle.Bold);
+                houseState = HudLine(houseCard, 13, 11, Cream, 56, true, FontStyle.Bold);
+                houseGuests = HudLine(houseCard, 29, 11, HudText, 100);
+                houseMoney = HudLine(houseCard, 29, 11, HudText, 80, true);
+                houseFill = HudBar(houseCard, 41, -HudW / 2 + 12, HudW - 24);
+                houseFill.color = ColorOf("E0B45AFF");
+                houseFloor = HudLine(houseCard, 53, 11, HudText, HudW - 24);
+                houseNote = HudLine(houseCard, 70, 11, HudAccent, HudW - 24, false, FontStyle.Bold);
+                houseNote.resizeTextForBestFit = true;
+                (houseNote.resizeTextMinSize, houseNote.resizeTextMaxSize) = (8, 11);
                 houseShown = "";
             }
             houseCard.gameObject.SetActive(true);
@@ -46,11 +36,12 @@ namespace Okey.Game
             if (text == houseShown) return;
             houseShown = text;
             houseTitle.text = v.Name;
-            houseState.text = $"{(v.D.open ? "Açık" : "Kapalı")}  ·  {v.Guests} misafir  ·  Puan {v.Stars.ToString("0.0", Turkish)}";
+            houseState.text = v.D.open ? "Açık" : "Kapalı";
             houseState.color = ColorOf(v.D.open ? "9BE3B0" : "FF9E94");
-            houseMoney.text = $"Vezne {Cash(v.D.till)}  ·  Bugün {(v.HouseToday >= 0 ? "+" : "")}{Cash(v.HouseToday)}";
-            houseFill.rectTransform.sizeDelta = new Vector2(262 * Mathf.Clamp01(v.Guests / (float)Mathf.Max(1, v.HouseRoom)), 5);
-            houseFloor.text = $"Masa {v.ServedTables}/{v.GameTables}  ·  Makine {v.WorkingMachines}/{v.Machines}" + (v.D.dirt > Venue.FoulDirt ? "  ·  Yerler kirli" : "");
+            houseGuests.text = $"{v.Guests} misafir  ·  ★ {v.Stars.ToString("0.0", Turkish)}";
+            houseMoney.text = $"Vezne {Cash(v.D.till)}";
+            houseFill.rectTransform.sizeDelta = new Vector2((HudW - 24) * Mathf.Clamp01(v.Guests / (float)Mathf.Max(1, v.HouseRoom)), 3);
+            houseFloor.text = $"Masa {v.ServedTables}/{v.GameTables}  ·  Makine {v.WorkingMachines}/{v.Machines}" + (v.D.dirt > Venue.FoulDirt ? "  ·  Kirli" : "");
             houseFloor.color = ColorOf(v.ServedTables < v.GameTables || v.H.broken > 0 ? "FFC98A" : HudText);
             houseNote.text = note;
             houseNote.color = ColorOf(tone);

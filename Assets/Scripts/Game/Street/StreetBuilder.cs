@@ -192,9 +192,11 @@ namespace Okey.Game
             }
             foreach (var (z, w, floors, color) in new[] { (17f, 13f, 4, 0xc9b8a3), (2f, 13f, 3, 0xb9b7b0), (-13f, 14f, 5, 0xd7c7b0), (-29f, 14f, 3, 0xcfb79a), (-45f, 14f, 4, 0xbfc4c9), (-61f, 14f, 5, 0xd9c2a7) }) // güneyi Kervan Geçidi'dir
                 Building(s, "Arka apartman", new(25, 0, z), -90, w, 9, floors, color, r);
-            Slab(s, new(16.5f, .9f, -6), new(.2f, 1.8f, 62), Brick, 1.5f, false, "Arka bahçe duvarı");
-            foreach (var (x, z) in new[] { (13f, 6f), (19.5f, -3f), (12.5f, -12f), (20f, -20f), (13.5f, -27f) }) Tree(s, new(x, 0, z), r);
-            foreach (float z in new[] { -4f, -17f })
+            // Duvar, apartmanımızın arka odasının iki yanından geçer.
+            Slab(s, new(16.5f, .9f, -20.85f), new(.2f, 1.8f, 32.3f), Brick, 1.5f, false, "Arka bahçe duvarı");
+            Slab(s, new(16.5f, .9f, 14.85f), new(.2f, 1.8f, 20.3f), Brick, 1.5f, false, "Arka bahçe duvarı");
+            foreach (var (x, z) in new[] { (13f, 9f), (20.5f, -3f), (12.5f, -12f), (20f, -20f), (13.5f, -27f) }) Tree(s, new(x, 0, z), r);
+            foreach (float z in new[] { -8f, -17f })
             {
                 Line(s, new(10, 2, z), new(15.8f, 1.9f, z + 1), .012f, 0xd8d8d0);
                 for (int i = 0; i < 5; i++)

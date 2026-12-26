@@ -129,6 +129,19 @@ Istakadaki taşa sol tıkla basılı tutup imleci/bakışı başka hedefe götü
 
 Göstergeler köşede ince, yarı saydam cam paneller (`HudGlass`, `HudRim`, `HudText`, `HudAccent`) ve 12–13 punto yazıyla çizilir; ipucu çubuğu, bildirim, konuşma balonları, puan tablosu, söz paneli ve oyun menüsü aynı sade stili kullanır.
 
+### Yürüyüş ekranı (kariyer)
+
+- **Küçük kartlar (`Interface.Hud.cs`):** para, saat, borç, ün ve üç ihtiyaç çubuğu 204 genişliğinde tek kartta; altına sırayla ortak dünya, ilk üç günün tuş hatırlatması, hâl (sarhoş, aç, malın etkisi), yolculuk, dükkân ve kumarhane kartları dizilir (`StackHud`, araya boşluk girmez). Yeni bir köşe kartı kendi yerini hesaplamaz, bu dizine eklenir. Gün adları kısaltılır.
+- **Boy:** Esc → Ayarlar ve Grafik → Ekran yazıları: Gizli, Küçük (×0,84), Normal, Büyük (×1,24). Kartlar, mal gözleri, küçük harita ve posta şeridi birlikte büyür (`GraphicsLook.HudScale`); etkileşim yazısı gizlide de kalır.
+- **Başarım kartı** açık bir sayfanın ve Esc'nin üstüne çıkmaz, sayfa kapanınca gelir.
+- **Esc (`PauseCard`):** Devam Et, Ayarlar ve Grafik, Ana Menüye Dön ve tuş listesi. Ayarlar yürürken de açılır.
+
+### Grafik seçenekleri (`GraphicsLook.cs`)
+
+- Her biri tek tek değişir ve hemen görünür: gölge uzaklığı (Yakın 12 m, Normal 38 m, Uzak 75 m), sıcak ve canlı renkler, ışık parıltısı, köşe gölgeleri, kenar kararması, çözünürlük ölçeği (%75, %100, %125).
+- Hazır seçimler: **Hafif** (hepsi kapalı, yakın gölge, %75), **Dengeli** (ilk açılışta gelen; kenar kararması dışında hepsi) ve **Güzel** (uzak gölge, hepsi açık). Ekran yazıları bunlara karışmaz. Düşük genel kalitede gölge ve ışık etkileri yine kapalıdır.
+- Kayıtlı URP varlığı ve sahnenin ortak profili değişmez: gölge ve ölçek varlığın çalışma anındaki kopyasından, renkler daha öncelikli ayrı bir Volume'dan gelir. Seçenekler bilgisayara aittir (`PlayerPrefs`), kariyer kaydına girmez.
+
 
 ## Kumar masaları: Yirmibir, Poker, Rulet
 
@@ -254,6 +267,12 @@ Ana menüde **Kariyer**. Kurallar `Okey.Core/Career/CareerState.cs`'tedir (motor
   - **Eski ve yeni eşya:** kariyersiz **Evim** hep dökük kalır. Eski parçalar kurulurken `HouseLayout.Worn(id, parça)`, onarımla gelenler `Fresh(id, parça)` ile işaretlenir; `CareerHome.Refresh` sahip olunan eşyaya göre açar, kapar. Yeni mobilya `HomeKit`'te ilk gerektiğinde kurulur ve eskisinin yerine oturur (geçitler değişmez). Hacze giden eşyanın yerine eskisi döner.
   - **Hayvanlar (`Creature.cs`, `HomePet.cs`):** gövde, kemikler boyunca yumuşak kapsüllerden tek yüzey olarak örülür ve kemiklere bağlanır; yürür, oturur, uyur, bakan oyuncuya döner. Yolları `HomePet.Nodes`'tadır (yeni sabit eşyayı oraya koymayın). Köpek oyuncuyu izler, kapıda karşılar; kedi kanepeye sıçrayıp uyur.
   - **Evi düzenlemek (`Core/Career/HomeDecor.cs`, `Game/Home/HomeDecor.cs`):** telefondaki **Evim**'den ya da evdeki katalogdan açılır; dükkânınkiyle aynı ekrandır (`DecorEditor`). Evin kendi parçaları (`HomePieces`, kayıtta 1000'den başlayan numaralar) taşınır ve döner, satılmaz; eskisi ile yenisi aynı yeri paylaşır, bu yüzden kanepe değişince yeni yerinde kalır. Dükkân kataloğundaki eşya da alınır, yarı fiyatına geri verilir (en çok 80 parça). Zemin, duvar, tavan ve perde değişir; duvar kaplaması için önce tamirat gerekir. Koridor, kapı önleri, buzdolabı ve tezgâh önü boş kalır. Taşınan koltuğa oturulunca televizyon aranır; hayvanlar konan eşyanın çevresinden dolaşır.
+  - **Arka oda (`Home/BackRoom.cs`, `BackRoomKit.cs`; kurallar `HomeDecor.cs`, `CareerState.Fun.cs`):** koridorun doğu ucundaki kapıdan girilir, salonun iki katı büyüklüğündedir (7,8 × 9 m) ve baştan açıktır. İki bölümü vardır: halılı oyun köşesi ve doğu duvarında dört iş tezgâhı. Evi düzenlerken ayrı bir kat gibi seçilir (`HomePieces.BackRoom = 3`, aynı yükseklikte).
+    - *Büyük masalar* yalnız buraya sığar ve yalnız evin kataloğunda satılır (`DecorShop.IsBig`): Bilardo masası 9.000, Dart köşesi 1.800, Ev tipi poker 5.500, yirmibir 5.000, rulet 7.500. Kıraathanenin küçük masaları da konabilir; onlarda ne oynanacağı oturunca seçilir.
+    - *Bahis yoktur:* bu masalarda bahis 0'dır, cep, ün ve istatistik değişmez, yalnız saat işler (`CareerState.Fun`). Poker, yirmibir ve rulette herkesin önüne 1.000 **fasulye** konur, en küçük bahis 10 fasulyedir (`Beans`, `BeanBag`, `BeanBet`); kalkınca fasulye silinir. Mutfak masasının arkadaşlar arası bahisli oyunları değişmedi.
+    - *Kimle:* boş koltuklara bot oturur; arkadaş varsa “Arkadaşlarla” masayı ona açar, bu masada da para konmaz.
+    - *Satın alınan evler:* Bahçeli ev, küçük ev ve villada iç duvardaki “Arka oda” kapısı ekran bir an kararıp aynı odaya geçirir (`BackRoom.Come`, `CareerRunner.Pass`); odanın kapısı bu durumda “Eve dön” yazar ve o eve götürür. Oda ve eşyası bütün evlerde birdir.
+    - *Denemesi:* `-okeyCareerPart arkaoda` (tek kişi) ve `mahalle.sh <klasör> <port> 12` (iki kişi); çekirdeği `TestHomeDecor` sınar.
   - **Katalog resimleri** `Assets/Resources/Katalog/<sıra>.jpg`'dir; `-okeyCareerPart ev:4` bitmiş evden yeniden çeker.
 - **Müdavimler (`CareerRegulars.cs`):** kendi masalarında adlarıyla insanın karşısına otururlar (`Match.Guest`); ilk maçta orta, rövanşta zor bot olarak oynarlar. Yenince +8 ün; ertesi sabah en az iki kat bahisle rövanş isterler. İstenen bahsi koyan rövanşa oturur: kazanırsa +18 ün, sonuç ne olursa olsun rövanş kapanır. Satranç ve damada müdavim 3, rövanşta 4 güçtedir; boş masaya her gün 0–2 güçte biri oturur.
 - **Boş masada başka oyun (`CareerState.Party.cs`):** müdavimi olmayan masada bahis sayfasının üstünden oyun seçilir: Çiçek'te Tombala, Kızma Birader, Blöf; Beylerbeyi'nde Tombala, Blöf, Bilek Güreşi, Amiral Battı (`SideGames`). Kendi kahvehanende bütün oyunlar kurulur. **Tombala gecesi:** cumartesi 19:00'dan sonra oturulan tombalada kazanana kahve bahsi kadar ek ödül verir (en çok $5.000); ödül oturulan saate bakar.

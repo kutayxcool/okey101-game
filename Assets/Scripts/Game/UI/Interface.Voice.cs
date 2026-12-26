@@ -53,12 +53,12 @@ namespace Okey.Game
             }
             while (voicePills.Count <= i)
             {
-                var p = new VoicePill { Root = Surface(voiceRoot, 0, 0, 208, 32, HudGlass, radius: 16, rimHex: HudRim, gradient: .04f) };
+                var p = new VoicePill { Root = Surface(voiceRoot, 0, 0, 150, 24, "0A0E0C96", radius: 12, rimHex: "FFFFFF14", gradient: .03f) };
                 p.Root.pivot = new Vector2(0, 1);
-                p.Root.anchoredPosition = new Vector2(0, -voicePills.Count * 38);
-                p.Name = Label(p.Root, "", 24, 0, 15, 150, Cream, 26, FontStyle.Bold);
+                p.Root.anchoredPosition = new Vector2(0, -voicePills.Count * 29);
+                p.Name = Label(p.Root, "", 16, 0, 12, 104, Cream, 20, FontStyle.Bold);
                 p.Name.alignment = TextAnchor.MiddleLeft;
-                for (int k = 0; k < 4; k++) p.Bars[k] = Surface(p.Root, -88 + k * 7, 0, 4, 8, "FFFFFF", radius: 2, rimHex: null, gradient: 0);
+                for (int k = 0; k < 4; k++) p.Bars[k] = Surface(p.Root, -61 + k * 5, 0, 3, 6, "FFFFFF", radius: 2, rimHex: null, gradient: 0);
                 voicePills.Add(p);
             }
             var pill = voicePills[i];
@@ -69,7 +69,7 @@ namespace Okey.Game
             for (int k = 0; k < 4; k++)
             {
                 float wave = .55f + .45f * Mathf.Sin(Time.unscaledTime * (9 + k * 2.3f) + k * 1.7f);
-                pill.Bars[k].sizeDelta = new Vector2(4, 5 + Mathf.Clamp01(level * 1.6f) * wave * 17);
+                pill.Bars[k].sizeDelta = new Vector2(3, 4 + Mathf.Clamp01(level * 1.6f) * wave * 12);
                 pill.Bars[k].GetComponent<Image>().color = ColorOf(color);
             }
         }

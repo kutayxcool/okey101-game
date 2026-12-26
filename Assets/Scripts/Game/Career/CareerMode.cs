@@ -471,7 +471,7 @@ namespace Okey.Game
             get
             {
                 var p = HouseMode.Root.InverseTransformPoint(HouseMode.Walker.transform.position);
-                return Mathf.Abs(p.x) < 6.1f && Mathf.Abs(p.z) < 4.6f && p.y is > -.6f and < 2.4f;
+                return Mathf.Abs(p.x) < 6.1f && Mathf.Abs(p.z) < 4.6f && p.y is > -.6f and < 2.4f || BackRoom.Holds(p);
             }
         }
 
@@ -481,8 +481,32 @@ namespace Okey.Game
             get
             {
                 var s = CareerMode.State;
+                if (BackRoom.Current && BackRoom.Current.Away && !Visiting) return true; // kendi evinin arka odasında
                 if (s.Place != s.HomePlace || Visiting) return false;
                 return s.Living == HomeKind.Flat ? InFlat : CityHomes.Inside(s.Living, HouseMode.Root.InverseTransformPoint(HouseMode.Walker.transform.position));
+            }
+        }
+
+        /// <summary>Kapıdan başka bir yere geçilir: ekran bir an kararır, yol sürmez.</summary>
+        internal void Pass(CareerPlace to, Vector3 at, float yaw)
+        {
+            if (Busy || Table >= 0) return;
+            StartCoroutine(Go());
+
+            IEnumerator Go()
+            {
+                busy = true;
+                HouseHud.SetPrompt("");
+                HouseInteraction.Instance?.Stand();
+                yield return ui.CareerFade(1, .3f);
+                S.Stroll(to);
+                places.WakeAt(to, at, yaw);
+                sky.Snap(S.Data.minute);
+                Refresh();
+                yield return null;
+                yield return null;
+                yield return ui.CareerFade(0, .35f);
+                busy = false;
             }
         }
 
@@ -764,6 +788,7 @@ namespace Okey.Game
         {
             var venue = (CareerVenue)t.venue;
             if (venue == CareerVenue.Own) return Venues.Guest(t);
+            if (venue == CareerVenue.Ev && BackRoom.Current.Guest(t) is >= 0 and var mine) return mine;
             for (int i = 0; i < tables.Count; i++)
                 if (i != floatingIndex && tables[i].Venue == venue && tables[i].Bout == Bout.None && (tables[i].At - t.at).sqrMagnitude < .3f) return i;
             if (floatingIndex < 0)
@@ -787,7 +812,7 @@ namespace Okey.Game
             playing = game;
             shared = waiting = true;
             waitNewMatch = rematch = Dropped = false;
-            Pocket = (int)Math.Min(int.MaxValue, casino ? S.Purse : S.Money);
+            Pocket = (int)Math.Min(int.MaxValue, casino ? S.PurseAt(spot.Venue) : S.Money);
             WalletShift = casino ? 0 : Pocket - StakeLedger.DefaultStartingWallet;
             var rules = casino ? S.CasinoRules(game, spot.Venue) : CareerState.RulesFor(game, stake, S.OpponentSkill(game, -1, false), to?.variant ?? spot.Variant);
             if (casino)
@@ -896,10 +921,10 @@ namespace Okey.Game
             // Önceki masanın bağlantısı tamamen kapanmadan yenisi açılamaz.
             for (float until = Time.unscaledTime + 8; !app.TableReady && Time.unscaledTime < until;) yield return null;
 
-            Pocket = (int)Math.Min(int.MaxValue, RoomRules.IsCasinoGame(game) ? S.Purse : S.Money);
             waitNewMatch = false;
             var spot = tables[table];
             bool casino = RoomRules.IsCasinoGame(game);
+            Pocket = (int)Math.Min(int.MaxValue, casino ? S.PurseAt(spot.Venue) : S.Money);
             WalletShift = casino ? 0 : Pocket - StakeLedger.DefaultStartingWallet;
             if (casino)
             {
@@ -989,7 +1014,7 @@ namespace Okey.Game
             if (leavingTable || busy || bet > 0 || betting) return;
             var spot = tables[Table];
             string why = S.RaidDue ? "" : !S.IsOpen(spot.Venue) ? "Salon kapanıyor, masa dağıldı."
-                : S.Purse < S.MinStakeAt(spot.Venue) ? (S.InRisk ? "Fişin" : "Paran") + " masanın en küçük bahsine yetmiyor." : null;
+                : S.Purse < S.CasinoFloor(spot.Venue) ? (S.Beans ? "Fasulyen" : S.InRisk ? "Fişin" : "Paran") + " masanın en küçük bahsine yetmiyor." : null;
             if (why == null) return;
             leavingTable = true;
             StartCoroutine(Rise(why, settled ? 4.2f : .6f));
@@ -1014,7 +1039,8 @@ namespace Okey.Game
         // Kumar masasının hesabı: kazanç, ün ve müdavimle geçen eller.
         string LeaveCasino()
         {
-            int bet = S.Data.pendingStake, peak = S.SessionPeak, rounds = S.SessionRounds, who = tables[Table].Regular;
+            int bet = S.InPlay, peak = S.SessionPeak, rounds = S.SessionRounds, who = tables[Table].Regular;
+            bool beans = S.Beans;
             LastFame = S.LeaveCasino(out long net, out bool fled);
             if (net > 0 && !fled) Invited(tables[Table].Venue);
             if (who >= 0 && rounds >= CareerState.RegularRounds && !fled)
@@ -1023,6 +1049,7 @@ namespace Okey.Game
                 LastFame += S.MeetRegular(who, peak, net > 0, again);
             }
             Debug.Log($"OKEY kariyer kumar masası bitti el={rounds} net={net} kaçtı={fled} ün={LastFame} para={S.Money}");
+            if (beans) return rounds == 0 ? null : net > 0 ? $"{rounds} elde {net} fasulye kazandın." : net < 0 ? $"{rounds} elde {-net} fasulye kaybettin." : $"{rounds} el oynadın, başa baş kalktın.";
             if (fled) return $"El bitmeden kalktın; {Interface.Cash(bet)} masada kaldı, ünün {CareerState.FleePenalty} düştü.";
             return rounds == 0 ? null : (net > 0 ? $"{rounds} elde {Interface.Cash(net)} kazandın" : net < 0 ? $"{rounds} elde {Interface.Cash(-net)} kaybettin" : $"{rounds} el oynadın, başa baş kalktın")
                 + (LastFame > 0 ? $", +{LastFame} ün." : ".");
@@ -1075,6 +1102,9 @@ namespace Okey.Game
         }
 
         internal bool AtRematch => rematch;
+        /// <summary>Evde eğlencesine oynanan masa: sonuçta para ve ün konuşulmaz.</summary>
+        internal static bool FunNow => CareerMode.Active && HouseMode.Root && HouseMode.Root.GetComponent<CareerRunner>() is { } r && r && r.FunTable;
+        internal bool FunTable => Table >= 0 && tables[Table].Venue == CareerVenue.Ev && (S.AtCasino ? S.Beans : S.Data.lastStake == 0);
 
         /// <summary>Aynı masada bir maç daha; bahis değişmiş olabilir.</summary>
         internal bool Rematch(int stake)
@@ -1098,7 +1128,7 @@ namespace Okey.Game
 
         internal void StandUp(bool started)
         {
-            int stake = S.Data.pendingStake;
+            int stake = S.InPlay;
             string account = null;
             bool casino = S.AtCasino && Table >= 0;
             if (Dropped)

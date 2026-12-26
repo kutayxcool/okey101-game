@@ -12,7 +12,7 @@ namespace Okey.Game
     public sealed partial class Interface
     {
         RectTransform careerRoot, careerCard, careerPage, careerBar;
-        Text careerDay, careerMoney, careerDebt, careerFame, careerUnder, careerFadeText;
+        Text careerClock, careerDay, careerMoney, careerDebt, careerFame, careerUnder, careerFadeText;
         CanvasGroup careerFade;
         bool careerBook;
 
@@ -130,24 +130,7 @@ namespace Okey.Game
             Stretch(careerRoot);
             careerRoot.gameObject.name = "Kariyer";
 
-            careerCard = Surface(careerRoot, 0, 0, 262, 158, HudGlass, radius: 12, rimHex: HudRim, gradient: .04f);
-            careerCard.anchorMin = careerCard.anchorMax = careerCard.pivot = new Vector2(0, 1);
-            careerCard.anchoredPosition = new Vector2(14, -14);
-            Surface(careerCard, -127, 0, 3, 130, HudAccent, radius: 1, rimHex: null, gradient: 0f);
-            Text Line(float y, int size, string color, float h, FontStyle style = FontStyle.Normal)
-            {
-                var t = Label(careerCard, "", 4, y, size, 238, color, h, style);
-                t.alignment = TextAnchor.MiddleLeft;
-                return t;
-            }
-            careerDay = Line(62, 14, HudAccent, 22, FontStyle.Bold);
-            careerMoney = Line(38, 22, Cream, 30, FontStyle.Bold);
-            careerDebt = Line(13, 13, HudText, 22);
-            careerFame = Line(-8, 13, HudText, 22);
-            careerUnder = Line(-8, 12, "FFB070", 22, FontStyle.Bold);
-            careerUnder.alignment = TextAnchor.MiddleRight;
-            BuildNeeds(-36);
-            Line(-64, 11, HudMuted, 18).text = "T · Telefon    Tab · Defter    C · Çanta    H · Ev";
+            BuildHud();
 
             var shade = Box(careerRoot, 0, 0, 0, 0, "000000");
             Stretch(shade);
@@ -204,17 +187,15 @@ namespace Okey.Game
             if (!careerCard) return;
             var s = CareerMode.State;
             careerCard.gameObject.SetActive(!CareerMode.AtTable && s.Running && !DecorEditor.Current && !finale);
-            careerDay.text = (s.Free ? $"{s.Data.day + 1}. gün" : $"{s.Week}. hafta") + $"  ·  {s.DayName}  ·  {s.Clock}";
-            // Sağında kayıt dışı para yazıyorsa unvana yer kalmaz.
-            string goal = s.NextTitleFame == 0 ? "" : $" / {s.NextTitleFame}";
-            careerFame.text = s.Dirty > 0 || s.Joined ? $"{Lang.T("Ün")} {s.Fame}{goal}" : $"{s.TitleName}  ·  Ün {s.Fame}{goal}";
-            careerMoney.text = s.Chips > 0 ? "Fiş " + Cash(s.Chips) : "Cebinde " + Cash(s.Money);
-            careerUnder.text = s.Dirty > 0 ? $"{Lang.T("Kaçak")} {Cash(s.Dirty)}" : s.Joined ? $"{Lang.T("Ortak")} {Cash(s.Data.kasa)}" : "";
-            careerUnder.color = ColorOf(s.Dirty > 0 ? "FFB37A" : "8FE0B0");
+            careerDay.text = (s.Free ? $"{s.Data.day + 1}. gün" : $"{s.Week}. hafta") + $"  ·  {ShortDay(s)}";
+            careerClock.text = s.Clock;
+            careerFame.text = $"Ün {s.Fame}";
+            careerMoney.text = s.Chips > 0 ? "Fiş " + Cash(s.Chips) : Cash(s.Money);
+            careerUnder.text = s.Chips > 0 ? "Nakit " + Cash(s.Money) : s.Dirty > 0 ? $"{Lang.T("Kaçak")} {Cash(s.Dirty)}" : s.Joined ? $"{Lang.T("Ortak")} {Cash(s.Data.kasa)}" : "";
+            careerUnder.color = ColorOf(s.Chips > 0 ? HudText : s.Dirty > 0 ? "FFB37A" : "8FE0B0");
             bool last = s.DaysLeft == 1;
             careerDebt.text = s.Free ? "Borcun yok" : s.Owed == 0 ? "Bu haftanın borcu ödendi"
-                : s.Chips > 0 ? $"Nakit {Cash(s.Money)}  ·  Borç {Cash(s.Owed)}"
-                : $"Borç {Cash(s.Owed)}  ·  {(last ? "yarın sabah!" : s.DaysLeft + " gün kaldı")}";
+                : $"Borç {Cash(s.Owed)}  ·  {(last ? "yarın sabah!" : s.DaysLeft + " gün")}";
             ShowNeeds();
             careerDebt.color = ColorOf(s.Owed == 0 ? "9BE3B0" : last && s.Payable + s.DailyIncome < s.Owed ? "FF9E94" : HudText);
         }
@@ -628,6 +609,7 @@ namespace Okey.Game
             if (!CareerMode.AtTable || s.Seated) yield break;
             HideCareerResult();
             var spot = careerRunner.Tables[careerRunner.Table];
+            if (careerRunner.FunTable) { FunResult(); yield break; }
             int min = s.MinStakeAt(spot.Venue), max = (int)Math.Min(s.StakeCap(spot.Game), s.Money), level = careerRunner.Level;
             bool again = !careerRunner.CupTable && (level >= 0 ? s.CanFace(careerRunner.Playing, level, out why, spot.Venue) : s.CanPlay(spot.Game, min, out why, spot.Venue));
             careerBar = Surface(careerRoot, 0, 0, 860, careerRunner.CupTable ? 54 : 108, "0C100EF4", radius: 14, rimHex: net > 0 ? "7CE6B8AA" : "F5C47866", shadow: true, gradient: .04f);
@@ -664,6 +646,20 @@ namespace Okey.Game
             }
             else Label(careerBar, why, -130, -20, 15, 560, "FFC98A", 40, FontStyle.Bold);
             Action(careerBar, "Masadan Kalk", -20, () => app.Leave(), x: 332, w: 170, bg: Crimson, h: 42, accentHex: null, fontSize: 16);
+        }
+
+        // Bahissiz maçın sonu: para satırı yoktur, isteyen bir maç daha oynar.
+        void FunResult()
+        {
+            var s = CareerMode.State;
+            careerBar = Surface(careerRoot, 0, 0, 760, 58, "0C100EF4", radius: 14, rimHex: "7CE6B8AA", shadow: true, gradient: .04f);
+            careerBar.anchorMin = careerBar.anchorMax = careerBar.pivot = new Vector2(.5f, 0);
+            careerBar.anchoredPosition = new Vector2(0, 12);
+            careerBar.GetComponent<Image>().raycastTarget = true;
+            bool mine = !careerRunner.Shared || app.Host;
+            Label(careerBar, (mine ? "Oyun bitti, eğlencesineydi" : "Yeni maçı masayı kuran başlatır") + $"     Saat {s.Clock}", -170, 0, 16, 400, HudText, 40, FontStyle.Bold);
+            if (mine) Action(careerBar, "Bir Maç Daha", 0, () => app.NewMatch(0), x: 124, w: 170, bg: Pine, h: 38, accentHex: null, fontSize: 16);
+            Action(careerBar, "Masadan Kalk", 0, () => app.Leave(), x: 290, w: 150, bg: Crimson, h: 38, accentHex: null, fontSize: 16);
         }
 
         internal void HideCareerResult()

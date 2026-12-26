@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using NUnit.Framework;
+using Okey.Core;
 using Okey.Core.Career;
 
 namespace Okey.Tests
@@ -115,6 +116,113 @@ namespace Okey.Tests
             Assert.AreEqual(DecorShop.Items[24].Name, taken[0]);
             Assert.IsFalse(s.Home.items.Exists(i => i.id == 24));
             Assert.IsTrue(s.Owns(CareerGoods.Sofa));
+        }
+
+        // ---------- Arka oda ----------
+
+        [Test]
+        public void BigTablesOnlyFitTheBackRoom()
+        {
+            var s = Rich();
+            foreach (int id in new[] { DecorShop.Pool, DecorShop.Dartboard, DecorShop.HomePoker, DecorShop.HomeBlackjack, DecorShop.HomeRoulette })
+            {
+                Assert.IsTrue(DecorShop.IsBig(id));
+                Assert.IsNull(HomePieces.Plan.Place(id, -3, -2, 0, s.SyncHome().items), DecorShop.Of(id).Name + " salona sığmamalı");
+                var item = HomePieces.Plan.Place(id, 9.8f, 0, HomePieces.BackRoom, s.Home.items);
+                Assert.IsNotNull(item, DecorShop.Of(id).Name + " arka odaya sığmalı");
+                for (int kind = 0; kind < 3; kind++) Assert.IsFalse(DecorShop.For(id, kind), "mekân kataloğunda görünmemeli");
+            }
+        }
+
+        [Test]
+        public void BackRoomHoldsSeveralTablesAndSurvivesTheSave()
+        {
+            var s = Rich();
+            int before = s.SyncHome().items.Count;
+            foreach (int id in new[] { DecorShop.Pool, DecorShop.HomePoker, DecorShop.Dartboard, 0 })
+            {
+                var item = HomePieces.Plan.Place(id, 9.8f, 0, HomePieces.BackRoom, s.Home.items);
+                Assert.IsNotNull(item, DecorShop.Of(id).Name);
+                Assert.IsTrue(s.BuyHome(item, out var why), why);
+            }
+            var again = new CareerState(s.Data).SyncHome();
+            Assert.AreEqual(before + 4, again.items.Count);
+            foreach (var i in again.items) if (i.level == HomePieces.BackRoom) Assert.IsTrue(HomePieces.Plan.Fits(i, again.items, out var why), why);
+        }
+
+        [Test]
+        public void BackRoomKeepsDoorAndBenchesOpen()
+        {
+            var none = new List<DecorItem>();
+            foreach (var (x, z) in new[] { (6.8f, .9f), (13.4f, 0f), (6.8f, 3.4f) })
+                Assert.IsFalse(HomePieces.Plan.Fits(new DecorItem { id = 9, x = x, z = z, level = HomePieces.BackRoom }, none, out _), $"{x} {z}");
+        }
+
+        [Test]
+        public void HomeGamesTouchNeitherMoneyNorFame()
+        {
+            foreach (int game in CareerState.OwnGames)
+            {
+                var s = Rich();
+                long money = s.Money;
+                int fame = s.Fame, games = s.Data.games;
+                float minute = s.Data.minute;
+                Assert.IsTrue(s.Sit(game, 0, CareerVenue.Ev), RoomRules.GameNames[game]);
+                Assert.IsTrue(s.Seated && s.Fun);
+                Assert.AreEqual(0, s.Data.pendingStake);
+                Assert.AreEqual(0, s.Finish(500));
+                Assert.IsFalse(s.Seated);
+                Assert.IsTrue(s.Sit(game, 0, CareerVenue.Ev));
+                s.Forfeit();
+                Assert.IsFalse(s.Seated);
+                Assert.AreEqual(money, s.Money);
+                Assert.AreEqual(fame, s.Fame);
+                Assert.Greater(s.Data.minute, minute, "oyun vakit alır");
+                Assert.AreEqual(games, s.Data.games, "eğlence maçı istatistiğe girmez");
+            }
+        }
+
+        [Test]
+        public void HomeCasinoRunsOnBeans()
+        {
+            foreach (int game in new[] { RoomRules.Blackjack, RoomRules.Poker, RoomRules.Roulette })
+            {
+                var s = Rich();
+                s.Data.money = 3; // parası olmayan da oynar
+                int fame = s.Fame;
+                Assert.IsTrue(s.CanJoin(game, CareerVenue.Ev, out var why), why);
+                Assert.AreEqual(CareerState.BeanBag, s.PurseAt(CareerVenue.Ev));
+                s.Join(game, CareerVenue.Ev);
+                Assert.IsTrue(s.Beans);
+                Assert.AreEqual(CareerState.BeanBag, s.Purse);
+                s.Track(800, 200);
+                Assert.AreEqual(200, s.InPlay);
+                Assert.AreEqual(0, s.Data.pendingStake, "masadaki fasulye kayda bahis diye geçmez");
+                s.Track(1500, 0);
+                s.RoundOver(game);
+                Assert.AreEqual(0, s.LeaveCasino(out long net, out bool fled));
+                Assert.AreEqual(500, net);
+                Assert.IsFalse(fled || s.Beans);
+                Assert.AreEqual(3, s.Money);
+                Assert.AreEqual(fame, s.Fame);
+                // Eli yarım bırakmanın bedeli yoktur.
+                s.Join(game, CareerVenue.Ev);
+                s.Track(900, 100);
+                s.LeaveCasino(out _, out fled);
+                Assert.IsFalse(fled);
+                Assert.AreEqual(3, s.Money);
+                Assert.AreEqual(fame, s.Fame);
+            }
+        }
+
+        [Test]
+        public void StakesStillCountElsewhere()
+        {
+            var s = Rich();
+            Assert.IsFalse(s.CanPlay(RoomRules.Okey, 0, out _, CareerVenue.Cicek));
+            Assert.IsTrue(s.Sit(RoomRules.Okey, 100, CareerVenue.Ev));
+            Assert.IsFalse(s.Fun);
+            Assert.AreEqual(1000000 - 100, s.Money);
         }
     }
 }

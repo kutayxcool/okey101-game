@@ -15,6 +15,7 @@ namespace Okey.Game
         internal const float Front = -8.5f, South = -3.19f, North = 1.75f;
         internal const int Inside = 9; // merdiven boşluğunun ışık katmanı
         internal const int DoorLayer = 10;
+        const float End = 14.13f; // arka odanın dış yüzü
         const float In = -8.35f, Wall = -6.09f, Mid = -1.99f, Edge = .25f, Half = Pitch / 2;
         const float Rise = Pitch / 18, Tread = .28f;
         const float RailX = -7.22f, East = -7.17f, West = -7.27f;
@@ -82,7 +83,7 @@ namespace Okey.Game
             var cream = Plaster(Cream);
             void Out(Vector3 min, Vector3 max, bool solid = true) => Piece(s, min, max, skin, 3.2f, solid, "Dış sıva");
             // Alt katların gövdesi ve merdivenin iki yanındaki dolu bölümler.
-            Out(new(-6.06f, StreetY, -4.6f), new(6.1f, -.12f, 4.6f));
+            Out(new(-6.06f, StreetY, -4.6f), new(End, -.12f, 4.6f));
             Out(new(Front, StreetY, -4.6f), new(-6.06f, Pitch, South));
             Out(new(Front, StreetY, North), new(-6.06f, Pitch, 4.6f));
             // Merdivenin cephe duvarı: dışı sıva, içi boya; giriş kapısı ve sahanlık pencereleri açık.
@@ -99,8 +100,9 @@ namespace Okey.Game
             for (int k = 1; k <= Below; k++) Face(.4f, 1.4f, Level(k) + 2.1f, k < Below ? Level(k + 1) + 1 : Pitch);
 
             // Dairenin sokağa bakmayan üç dış yüzü (pencere boşluklarıyla).
-            Out(new(6.07f, -.12f, -4.6f), new(6.1f, Pitch, 4.6f), false);
-            foreach (var (side, wins) in new[] { (-1, new[] { (-3.6f, 2f), (3.7f, 1.4f) }), (1, new[] { (-3.4f, 1.6f), (3.1f, 1.4f) }) })
+            // Arka odanın camları dışarıdan aydınlık görünür (BackRoomKit'in pencere yerleri).
+            Out(new(End - .03f, -.12f, -4.6f), new(End, Pitch, 4.6f), false);
+            foreach (var (side, wins) in new[] { (-1, new[] { (-3.6f, 2f), (3.7f, 1.4f), (8.18f, 1.6f), (11.78f, 1.6f) }), (1, new[] { (-3.4f, 1.6f), (3.1f, 1.4f), (8.58f, 1.6f) }) })
             {
                 float a = side < 0 ? -4.6f : 4.57f, b = a + .03f, x = -6.06f;
                 foreach (var (c, w) in wins)
@@ -111,7 +113,7 @@ namespace Okey.Game
                     Box(s, new(c, .86f, side * 4.675f), new(w + .14f, .06f, .2f), 0xbab3a3);
                     x = c + w / 2;
                 }
-                Out(new(x, -.12f, a), new(6.1f, Pitch, b), false);
+                Out(new(x, -.12f, a), new(End, Pitch, b), false);
             }
 
             // İç duvarlar: doğu (daireler), güney ve kuzey yüzleri.
@@ -486,12 +488,12 @@ namespace Okey.Game
             var stair = Root(ceiling, "Merdiven tavanı");
             Piece(stair, new(In, Pitch - .12f, South + .02f), new(-6, Pitch, North - .02f), Plaster(Darker(Cream, .92f)), 3.2f, true, "Tavan");
             var skin = Plaster(Skin);
-            Piece(t, new(-8.62f, Pitch, -4.72f), new(6.22f, Pitch + .13f, 4.72f), Plaster(0x8a7f72), 3, true, "Dam");
+            Piece(t, new(-8.62f, Pitch, -4.72f), new(End + .12f, Pitch + .13f, 4.72f), Plaster(0x8a7f72), 3, true, "Dam");
             float y0 = Pitch + .13f, y1 = Pitch + .6f;
             Piece(t, new(-8.6f, y0, -4.7f), new(-8.42f, y1, 4.7f), skin, 3.2f, false, "Korkuluk");
-            Piece(t, new(6.02f, y0, -4.7f), new(6.2f, y1, 4.7f), skin, 3.2f, false, "Korkuluk");
-            Piece(t, new(-8.42f, y0, -4.7f), new(6.02f, y1, -4.52f), skin, 3.2f, false, "Korkuluk");
-            Piece(t, new(-8.42f, y0, 4.52f), new(6.02f, y1, 4.7f), skin, 3.2f, false, "Korkuluk");
+            Piece(t, new(End - .08f, y0, -4.7f), new(End + .1f, y1, 4.7f), skin, 3.2f, false, "Korkuluk");
+            Piece(t, new(-8.42f, y0, -4.7f), new(End - .08f, y1, -4.52f), skin, 3.2f, false, "Korkuluk");
+            Piece(t, new(-8.42f, y0, 4.52f), new(End - .08f, y1, 4.7f), skin, 3.2f, false, "Korkuluk");
             Disc(t, new(-2, y0 + .55f, 1.8f), 1.1f, 1.1f, 0xdedad0);
             Disc(t, new(-.6f, y0 + .5f, 2.2f), 1, 1, 0x4a6f9a);
             Box(t, new(3.2f, y0 + .55f, -1.4f), new(.5f, 1.1f, .5f), Darker(Skin, .65f));

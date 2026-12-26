@@ -6,6 +6,7 @@ namespace Okey.Game
     internal static class HouseHud
     {
         static RectTransform root, panel, dot;
+        static GameObject settings; // Esc → Ayarlar ve Grafik
         static Text prompt, hint, marker;
         static bool paused;
         static System.Action cancelModal;
@@ -40,16 +41,6 @@ namespace Okey.Game
                 label.raycastTarget = false;
                 return label;
             }
-            void Action(string name, float y, UnityEngine.Events.UnityAction click)
-            {
-                var item = Rect(panel,name,266,48,y).gameObject;
-                var image = item.AddComponent<Image>();
-                image.color = new Color(.42f,.29f,.17f);
-                var button = item.AddComponent<Button>();
-                button.targetGraphic = image;
-                button.onClick.AddListener(click);
-                Label(item.transform,name,0,21,260);
-            }
             aim = true;
             marker = Label(root,"•",0,19,30);
             dot = marker.rectTransform;
@@ -62,23 +53,27 @@ namespace Okey.Game
             ring.raycastTarget = false;
             Progress(0);
             Focus(false);
-            prompt = Label(root,"",62,21,920);
+            prompt = Label(root,"",54,16,920);
+            prompt.fontStyle = FontStyle.Bold;
             prompt.rectTransform.anchorMin = prompt.rectTransform.anchorMax = new Vector2(.5f,0);
             prompt.gameObject.AddComponent<Shadow>();
-            hint = Label(root,"",33,16,940);
+            hint = Label(root,"",30,12,940);
+            hint.color = new Color(1,1,1,.8f);
             hint.rectTransform.anchorMin = hint.rectTransform.anchorMax = new Vector2(.5f,0);
             hint.gameObject.AddComponent<Shadow>();
-            panel = Rect(root,"Duraklat",340,238,0);
-            panel.gameObject.AddComponent<Image>().color = new Color(.068f,.051f,.04f,.94f);
-            Label(panel,"Duraklatıldı",72,29,320);
-            Action("Devam Et",5,Toggle);
-            Action("Ana Menüye Dön",-58,ui.LeaveHouse);
+            settings = null;
+            panel = ui.PauseCard(root,Toggle,() =>
+            {
+                if (!settings) settings = ui.SettingsCard(root,() => { settings.SetActive(false); panel.gameObject.SetActive(paused); });
+                settings.SetActive(true);
+                panel.gameObject.SetActive(false);
+            },ui.LeaveHouse);
             Pause(false);
         }
 
         public static void SetPrompt(string value) { if (prompt) prompt.text = value; }
         /// <summary>Elde tepsi varken yazı tepsinin üstüne çıkar.</summary>
-        internal static void LiftPrompt(bool up) { if (prompt) prompt.rectTransform.anchoredPosition = new Vector2(0,(lifted = up) ? 232 : cells ? 88 : 62); }
+        internal static void LiftPrompt(bool up) { if (prompt) prompt.rectTransform.anchoredPosition = new Vector2(0,(lifted = up) ? 232 : cells ? 66 : 54); }
         static bool lifted, cells;
         /// <summary>Alt sırada mal gözleri varken yazı onların üstünde durur.</summary>
         internal static void OverCells(bool on) { if (on == cells) return; cells = on; LiftPrompt(lifted); }
@@ -134,6 +129,7 @@ namespace Okey.Game
         {
             paused = value;
             panel.gameObject.SetActive(paused);
+            if (settings) settings.SetActive(false);
             Refresh();
         }
 

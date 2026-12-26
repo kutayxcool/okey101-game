@@ -95,6 +95,8 @@ namespace Okey.Game
             if (Runs("alt")) yield return Cellar();
             if (part == "rich") yield return RiskNight();
             if (part == "ev") yield return Evim();
+            if (part == "arkaoda") yield return BackRoomTour();
+            if (part == "ekran") yield return HudTour();
             if (part == "koltuk") yield return Seats();
             if (part == "plan") yield return Plans();
             if (part == "salon") yield return Salon();

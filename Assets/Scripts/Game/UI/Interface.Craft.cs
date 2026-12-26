@@ -238,16 +238,19 @@ namespace Okey.Game
             tripCard = null;
             if (mask == 0) return;
             int n = CareerState.CountTrips(mask);
-            tripCard = Surface(careerCard, 0, -100 - n * 13, 262, 30 + n * 26, HudGlass, radius: 12, rimHex: HudRim, gradient: .04f);
-            float y = n * 13 - 2;
-            Label(tripCard, $"{Lang.T("Etkisi altındasın")}  ·  {Mathf.CeilToInt(s.TripLeft)} {Lang.T("dk")}", 0, y, 12, 238, HudAccent, 18, FontStyle.Bold);
+            tripCard = HudCard("Hâller", 24 + n * 18);
+            HudLine(tripCard, 13, 11, HudAccent, HudW - 24, false, FontStyle.Bold).text = $"{Lang.T("Etkisi altındasın")}  ·  {Mathf.CeilToInt(s.TripLeft)} {Lang.T("dk")}";
+            float y = 14;
             for (int i = 0; i < CareerState.Trips.Length; i++)
             {
                 if ((mask >> i & 1) == 0) continue;
-                y -= 26;
-                Surface(tripCard, -112, y, 12, 12, Hex(CareerState.Trips[i].Color), radius: 6, rimHex: "FFFFFF44", gradient: .1f);
-                var t = Label(tripCard, CareerState.Trips[i].Name, 12, y, 14, 220, Cream, 22, FontStyle.Bold);
-                t.alignment = TextAnchor.MiddleLeft;
+                y += 18;
+                var dot = Surface(tripCard, 0, 0, 8, 8, Hex(CareerState.Trips[i].Color), radius: 4, rimHex: null, gradient: .1f);
+                dot.anchorMin = dot.anchorMax = new Vector2(.5f, 1);
+                dot.anchoredPosition = new Vector2(-HudW / 2 + 16, -y);
+                var t = HudLine(tripCard, y, 11, Cream, HudW - 40, false, FontStyle.Bold);
+                t.rectTransform.anchoredPosition += new Vector2(14, 0);
+                t.text = CareerState.Trips[i].Name;
             }
         }
 

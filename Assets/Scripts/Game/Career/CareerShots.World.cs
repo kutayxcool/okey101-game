@@ -53,6 +53,7 @@ namespace Okey.Game
             if (part == 9) yield return OneHome(host, friend);
             if (part == 10) yield return OneShop(host, friend);
             if (part == 11) yield return OneNight(host, friend);
+            if (part == 12) yield return OneBackRoom(host, friend);
 
             yield return Meet("bitti");
             if (host)
@@ -90,6 +91,43 @@ namespace Okey.Game
             var theirs = File.Exists(file) ? File.ReadAllText(file).Split(' ') : new string[0];
             var off = Enumerable.Range(0, mine.Length).Where(i => CareerState.WorldFields[i] != "live" && (i >= theirs.Length || theirs[i] != mine[i])).Select(i => CareerState.WorldFields[i]).ToArray();
             Check(off.Length == 0, $"dünyalar aynı: {step} {string.Join(",", off)}");
+        }
+
+        // ---------- Arka oda ----------
+
+        // Kurucu masa alır, ikisinin odasında da durur; bahissiz oyun ve fasulyeyle poker birlikte oynanır.
+        static IEnumerator OneBackRoom(bool host, int friend)
+        {
+            const float X = BackRoom.X;
+            if (host)
+            {
+                S.Data.money = 60000;
+                foreach (var (id, x, z) in new[] { (DecorShop.Pool, X + 2.5f, -2.6f), (DecorShop.HomePoker, X + 4.6f, 1f) })
+                    Check(HomePieces.Plan.Place(id, x, z, HomePieces.BackRoom, S.Home.items) is { } item && S.BuyHome(item, out _), "alındı " + DecorShop.Of(id).Name);
+                Runner.Home.Refresh();
+                Runner.MoneyChanged();
+            }
+            yield return Until(() => Runner.Home.Decor.Bodies.Exists(b => b.Item.id == DecorShop.HomePoker), "masa ikisinde de duruyor");
+            Stand(new Vector3(X + (host ? .9f : 1.9f), 1.63f, .9f), new Vector3(X + 4.6f, .9f, 1));
+            yield return Meet("arkaoda");
+            yield return Until(() => Town.Person(friend)?.Shown == true, "arka odada birbirini görüyorlar");
+            yield return new WaitForSecondsRealtime(1);
+            yield return Shot("70_arka_oda");
+            foreach (var (id, game, name) in new[] { (DecorShop.Pool, RoomRules.Bilardo, "71"), (DecorShop.HomePoker, RoomRules.Poker, "72") })
+            {
+                long money = S.Money;
+                yield return Meet(name + "kur");
+                if (host)
+                {
+                    var body = Runner.Home.Decor.Bodies.Find(b => b.Item.id == id);
+                    body.transform.Find("Oyun kur").GetComponent<HouseInteractable>().Use();
+                    yield return Shot(name + "_kagit");
+                    app.UI.CloseCareerPage();
+                    Runner.HostTable(Runner.Tables.Count - 1, 0, game);
+                }
+                yield return Round(host, friend, name, 0);
+                Check(S.Money == money && !S.Seated && !S.Beans, name + " sonrası cep aynı");
+            }
         }
 
         // ---------- Ev, para, araç, sokak ----------

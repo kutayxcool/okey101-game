@@ -8936,3 +8936,60 @@ Yanına Git	Go to Them
 Üretim, satış, servis, yolculuk: her işi birlikte yaparsınız.	Production, sales, service, travel: you do every job together.
 İnternette Aç (kodla)	Open Online (with a code)
 ❂   Dünyasına Katıl	❂   Join Their World
+Arka oda	Back room
+Arka odaya geç	Go to the back room
+Eve dön: {0}	Back home: {0}
+Oyun kur	Set up a game
+Evdeki masa	Table at home
+Bilardo masası	Pool table
+Dart köşesi	Darts corner
+Ev tipi poker masası	Home poker table
+Ev tipi yirmibir masası	Home blackjack table
+Ev tipi rulet masası	Home roulette table
+Bu masa buraya sığmaz, arka odaya koy.	This table won't fit here. Put it in the back room.
+Eğlencesine oynanır: para konmaz, cebin ve ünün değişmez.	Just for fun: no money on the table, your pocket and fame stay the same.
+Eğlencesine: para konmaz, cebin ve ünün değişmez.	Just for fun: no money, your pocket and fame stay the same.
+Eğlencesine, para konmaz	Just for fun, no money
+Herkesin önünde {0} fasulye	Everyone starts with {0} beans
+En küçük bahis {0} fasulye. Biterse kalkıp yeniden oturursun.	Smallest bet is {0} beans. If you run out, get up and sit down again.
+Arkadaşların da çağrılabilir, boş koltuklara komşular oturur.	You can invite your friends too. Neighbours take the empty seats.
+Karşına komşular oturur.	Neighbours sit across from you.
+Kazanana alkış, kaybedene çay	Applause for the winner, tea for the loser
+Oyun bitti, eğlencesineydi	Game over, it was just for fun
+Yeni maçı masayı kuran başlatır	Whoever set up the table starts the next match
+Fasulyen	Your beans
+Fasulye	Beans
+{0} elde {1} fasulye kazandın.	You won {1} beans in {0} hands.
+{0} elde {1} fasulye kaybettin.	You lost {1} beans in {0} hands.
+{0} el oynadın, başa baş kalktın.	You played {0} hands and broke even.
+SKOR	SCORE
+Gölge uzaklığı	Shadow distance
+Sıcak ve canlı renkler	Warm, vivid colours
+Işık parıltısı	Light glow
+Köşe gölgeleri	Corner shadows
+Kenar kararması	Darker edges
+Çözünürlük ölçeği	Resolution scale
+Yakın	Near
+Uzak	Far
+Hafif	Light
+Dengeli	Balanced
+Güzel	Beautiful
+Grafik ayarları…	Graphics settings…
+GRAFİK	GRAPHICS
+Genel kalite	Overall quality
+“Düşük” kalitede ışık ve gölge etkileri kapalıdır.	On “Low” quality, light and shadow effects are off.
+Ayarlar ve Grafik	Settings and Graphics
+Ekran yazıları	On-screen text
+Küçük	Small
+Büyük	Large
+T Telefon    Tab Defter    C Çanta    H Ev	T Phone    Tab Notebook    C Bag    H Home
+  ·  Kirli	  ·  Dirty
+Vezne {0}	Cashier {0}
+{0} misafir  ·  ★ {1}	{0} guests  ·  ★ {1}
+{0} müşteri  ·  ★ {1}	{0} customers  ·  ★ {1}
+Tepsi {0}/{1}	Tray {0}/{1}
+Yerler kirli	Floor is dirty
+Ün {0}	Fame {0}
+Nakit {0}	Cash {0}
+T Telefon     Tab Defter	T Phone     Tab Notebook
+C Çanta     H Eve dön	C Bag     H Go home

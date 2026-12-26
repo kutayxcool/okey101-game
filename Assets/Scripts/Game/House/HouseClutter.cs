@@ -191,15 +191,6 @@ namespace Okey.Game
         static void Hall(Transform p,HouseLayout d)
         {
             var litter=d.Worn(CareerGoods.Walls,Root(p,"Hol dağınıklığı"));
-            var front=Group(p,"Çelik kapı",new(5.9f,0,.9f),-90);
-            Solid(front,new(0,1.05f,0),new(.91f,2.1f,.075f),Iron);
-            Box(front,new(0,1.05f,.041f),new(.82f,2.01f,.02f),0x674d3e);
-            for (int i=0;i<3;i++)
-                Box(front,new(0,.41f+i*.63f,.055f),new(.61f,.49f,.016f),0x584133);
-            Ball(front,new(0,1.58f,.07f),new(.043f,.043f,.024f),Trim);
-            Box(front,new(.32f,1,.092f),new(.13f,.033f,.08f),Trim);
-            for (int i=0;i<13;i++)
-                Ball(front,new(.22f+i*.018f,1.38f-.09f*Mathf.Sin(i*.26f),.081f),new(.027f,.023f,.016f),Trim);
             for (int i=0;i<7;i++)
                 Ball(litter,new(4.79f+i%4*.26f,.062f,1.24f+i/4*.12f),new(.26f,.13f,.13f),i%2==0?Wood:Iron)
                     .localEulerAngles=new(0,i*19,0);

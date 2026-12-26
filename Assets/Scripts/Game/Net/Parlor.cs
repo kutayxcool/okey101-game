@@ -372,7 +372,7 @@ namespace Okey.Game
         {
             var info = new ParlorInfo
             {
-                game = rules.Game, turnSeat = Turn, timeLeft = TimeLeft(now), pot = pot, stake = rules.Stake,
+                game = rules.Game, turnSeat = Turn, timeLeft = TimeLeft(now), pot = pot, stake = CareerRunner.FunNow ? 0 : rules.Stake, // evdeki eğlence masasında bahis yazılmaz
                 wallet = (int[])wallet.Clone(), net = (int[])net.Clone(), winners = MatchOverNow ? Winners() : new int[0]
             };
             if (IsDice) { FillDice(info, me); return info; }

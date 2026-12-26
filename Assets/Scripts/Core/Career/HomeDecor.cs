@@ -63,6 +63,10 @@ namespace Okey.Core.Career
         };
         public static readonly string[] RoomNames = { "Salon", "Mutfak", "Koridor", "Yatak odası", "İkinci oda" };
 
+        /// <summary>Koridorun ucundaki arka oda. Ayrı bir kat sayılır (yüksekliği aynıdır): kendi kuş bakışı ve kendi masaları vardır.</summary>
+        public const int BackRoom = 3;
+        public static readonly FloorBox Back = new FloorBox(BackRoom, 6.22f, 13.94f, -4.42f, 4.42f);
+
         /// <summary>Kapı boşlukları (duvar kalınlığı boyunca).</summary>
         public static readonly FloorBox[] Doorways =
         {
@@ -114,6 +118,16 @@ namespace Okey.Core.Career
             Wall(true, 1.56f + Skin, 0, -5.94f, -1.65f, (-4.6f, -3.7f, 0, 2.05f)); // takım elbise askısı
             Wall(true, 1.56f + Skin, 0, 1.95f, 5.94f);
             Wall(false, -.06f - Skin, 270, 1.56f, 4.44f); Wall(false, .06f + Skin, 90, 1.56f, 4.44f);
+
+            // Arka oda: kapının açıldığı yer, köşe koltuğu, kitaplık ve doğu duvarındaki atölye şeridi boş kalır.
+            p.Floors.Add(Back);
+            void Shut(float x0, float x1, float z0, float z1) => p.Kept.Add(new FloorBox(BackRoom, x0, x1, z0, z1));
+            Shut(6.18f, 7.45f, .2f, 1.62f); Shut(6.18f, 7.3f, 2.1f, 4.5f); Shut(6.18f, 6.62f, -1.28f, -.06f); Shut(12.95f, 13.98f, -4.5f, 4.5f);
+            void Hang(bool alongX, float at, float yaw, float from, float to, params (float, float, float, float)[] holes) =>
+                p.Walls.Add(new WallSpan { Level = BackRoom, AlongX = alongX, At = at, Yaw = yaw, From = from, To = to, Low = 1.25f, High = High, Holes = holes });
+            Hang(true, 4.42f, 180, 6.22f, 13.94f, (7.6f, 9.56f, 0, 2.7f), (9.66f, 11.34f, 1.0f, 2.25f));                       // pencere, skor tahtası
+            Hang(true, -4.42f, 0, 6.22f, 13.94f, (7.2f, 9.16f, 0, 2.7f), (10.8f, 12.76f, 0, 2.7f), (9.66f, 10.3f, 1.45f, 2.15f)); // pencereler, saat
+            Hang(false, 6.192f, 90, -4.42f, -1.4f); Hang(false, 6.192f, 90, -1.4f, .3f, (-1.3f, 0, 0, 1.4f));
             return p;
         }
     }

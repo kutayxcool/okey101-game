@@ -14,40 +14,28 @@ namespace Okey.Game
             "y_sigara", "y_iskembe", "y_enerji", "y_baklava", "y_kurabiye", "y_ilac", "y_cay",
             "y_nane", "y_zencefil", "y_kuruyemis", "y_gullokum", "y_fistiklokum", "y_akide", "y_demirhindi", "y_pogaca", "y_aycoregi", "y_ekmek", "y_tursusuyu", "y_tursu", "y_midye", "y_balikekmek", "y_dondurma"
         };
-        readonly (RectTransform fill, Image color, Text name)[] needBars = new (RectTransform, Image, Text)[3];
-        const float NeedWide = 72;
-
-        void BuildNeeds(float y)
-        {
-            for (int i = 0; i < 3; i++)
-            {
-                float x = -81 + i * 83;
-                var t = Label(careerCard, new[] { "Tokluk", "Su", "Ayık" }[i], x, y + 9, 11, NeedWide, HudMuted, 16);
-                t.alignment = TextAnchor.MiddleLeft;
-                var rail = Surface(careerCard, x, y - 5, NeedWide, 7, "FFFFFF22", radius: 3, rimHex: null, gradient: 0);
-                var fill = Surface(rail, 0, 0, NeedWide, 7, "FFFFFF", radius: 3, rimHex: null, gradient: 0);
-                fill.anchorMin = fill.anchorMax = fill.pivot = new Vector2(0, .5f);
-                fill.anchoredPosition = Vector2.zero;
-                needBars[i] = (fill, fill.GetComponent<Image>(), t);
-            }
-        }
+        readonly Image[] needBars = new Image[3];
+        const float NeedWide = 36;
 
         void ShowNeeds()
         {
             var s = CareerMode.State;
-            if (!needBars[0].fill) return;
+            if (!needBars[0]) return;
             void Bar(int i, float value, string tone)
             {
-                needBars[i].fill.sizeDelta = new Vector2(Mathf.Max(3, NeedWide * Mathf.Clamp01(value / 100)), 7);
-                needBars[i].color.color = ColorOf(tone);
+                needBars[i].rectTransform.sizeDelta = new Vector2(Mathf.Max(3, NeedWide * Mathf.Clamp01(value / 100)), 3);
+                needBars[i].color = ColorOf(tone);
             }
             string Tone(float v, string full) => v < CareerState.DireNeed ? "FF5A4A" : v < CareerState.LowNeed ? "FFB03A" : full;
             Bar(0, s.Food, Tone(s.Food, "E8B45A"));
             Bar(1, s.Thirst, Tone(s.Thirst, "5AB8F0"));
             int stage = s.DrunkStage;
-            Bar(2, s.Drunk, new[] { "7CD08A", "E8D25A", "FFA03A", "FF6A3A", "FF3A4A" }[stage]);
-            string mood = stage == 0 && s.Hungover ? "akşamdan kalma" : CareerState.DrunkNames[stage];
-            needBars[2].name.text = char.ToUpper(mood[0], Turkish) + mood.Substring(1);
+            string tone = new[] { "7CD08A", "E8D25A", "FFA03A", "FF6A3A", "FF3A4A" }[stage];
+            Bar(2, s.Drunk, tone);
+            // Ayıkken yazı çıkmaz; sarhoşluk ve akşamdan kalmalık kartın altında adıyla durur.
+            string mood = stage > 0 ? CareerState.DrunkNames[stage] : s.Hungover ? "akşamdan kalma" : "";
+            moodText.text = mood.Length == 0 ? "" : char.ToUpper(mood[0], Turkish) + mood.Substring(1);
+            moodText.color = ColorOf(stage > 0 ? tone : "FFB03A");
         }
 
         RawImage DishPic(Transform p, int dish, float x, float y, float size)

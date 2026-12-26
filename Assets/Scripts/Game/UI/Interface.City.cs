@@ -209,7 +209,8 @@ namespace Okey.Game
     /// <summary>Sol alttaki köşe haritası: yönümüze döner, hedefe giden yolu çizer; motordayken hızı, motorun sağlamlığını ve depoyu gösterir.</summary>
     internal sealed class CityHud : MonoBehaviour
     {
-        const float W = 236, H = 190;
+        const float W = 236, H = 190; // çizim ölçüsü; ekrandaki boyu Fit verir
+        const float Small = .74f;
         Interface ui;
         CareerRunner runner;
         RectTransform panel, world, picture, me, goal, speed, wear, tank, tankBack;
@@ -242,7 +243,7 @@ namespace Okey.Game
 
         void Make(RectTransform holder)
         {
-            panel = Interface.CitySurface(holder, 14 + W / 2, 14 + H / 2 + 28, W + 8, H + 8, "0A0E0CE0", 14, "FFFFFF30");
+            panel = Interface.CitySurface(holder, 14 + W / 2, 14 + H / 2 + 28, W + 6, H + 6, "0A0E0C96", 14, "FFFFFF14");
             var window = Interface.CityRect(panel, 0, 0, W, H);
             var mask = window.gameObject.AddComponent<Image>();
             mask.sprite = MenuVisuals.RoundedFill(11, 0);
@@ -260,13 +261,13 @@ namespace Okey.Game
             goal = Pin(world, "F2B81C", 22, "", Round);
             goal.gameObject.SetActive(false);
             // Sokak adı şeridi.
-            var strip = Interface.CitySurface(holder, 14 + W / 2, 14 + 11, W + 8, 24, "0A0E0CE0", 9, "FFFFFF1C");
+            var strip = Interface.CitySurface(holder, 14 + W / 2, 14 + 11, W + 6, 24, "0A0E0C96", 9, "FFFFFF14");
             street = ui.CityLabel(strip, "", 0, 0, 13, W - 12, "EEE9E0", 22, FontStyle.Bold);
             street.alignment = TextAnchor.MiddleLeft;
             way = ui.CityLabel(strip, "", 0, 0, 13, W - 12, "F2C84A", 22, FontStyle.Bold);
             way.alignment = TextAnchor.MiddleRight;
             // Hız kartı haritanın üstünde; alttaki tuş yazısına değmez.
-            speed = Interface.CitySurface(holder, 14 + 60, 14 + 28 + H + 8 + 6 + 50, 120, 100, "0A0E0CD0", 12, "FFFFFF1C");
+            speed = Interface.CitySurface(holder, 14 + 60, 14 + 28 + H + 8 + 6 + 50, 120, 100, "0A0E0C96", 12, "FFFFFF14");
             kmh = ui.CityLabel(speed, "0", 0, 26, 34, 112, "FFFFFF", 42, FontStyle.Bold);
             kmh.alignment = TextAnchor.MiddleCenter;
             var unit = ui.CityLabel(speed, "km/sa", 0, 2, 12, 112, "B5AEA2", 18);
@@ -337,6 +338,7 @@ namespace Okey.Game
 
         void LateUpdate()
         {
+            transform.localScale = Vector3.one * (Small * GraphicsLook.HudScale);
             bool riding = CityRides.Riding != null;
             var root = HouseMode.Root;
             bool on = root && runner.Places != null && runner.Places.Joined && !ui.CityHidden && (riding || !CareerRunner.InFlat) && Outdoors();

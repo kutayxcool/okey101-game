@@ -35,6 +35,7 @@ namespace Okey.Game
             tv = home.TvScreen.GetComponent<HouseTv>();
             goods = Root(HouseMode.Root, "Ev eşyaları");
             Decor = HomeDecor.Create(goods, home);
+            BackRoom.Current.Init(owner, Decor);
             Phone(Decor.Anchor(HomePieces.Phone));
             cups = TrophyCase.Build(Decor.Anchor(HomePieces.Trophies), owner);
             Park(CareerPlace.Home, HouseMode.Root.Find("Mahalle"));

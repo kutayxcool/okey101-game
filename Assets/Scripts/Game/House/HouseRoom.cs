@@ -168,7 +168,9 @@ namespace Okey.Game
             // Batı duvarı sokağa bakar: koridorun ucunda dış kapı (z .40–1.40).
             var west = Group(root,"Batı",new(-6,0,0),-90);
             Wall(west,-4.5f,.4f); Frame(west,.4f,1.4f); Wall(west,1.4f,4.5f);
-            Wall(Group(root,"Doğu",new(6,0,0),-90),-4.5f,4.5f);
+            // Doğu duvarında, koridorun öbür ucunda arka odanın kapısı.
+            var east = Group(root,"Doğu",new(6,0,0),-90);
+            Wall(east,-4.5f,.4f); Frame(east,.4f,1.4f); Wall(east,1.4f,4.5f);
             Wall(Group(root,"Ara",Vector3.zero,-90),1.5f,4.5f);
             Wall(divide,-4.5f,-1.7f); Frame(divide,-1.7f,-.7f); Wall(divide,-.7f,.3f);
             Wall(hall,-6,-2.6f); Frame(hall,-2.6f,-1.3f); Wall(hall,-1.3f,3.6f);
@@ -190,6 +192,7 @@ namespace Okey.Game
             HouseFurniture.Build(root,d);
             HouseClutter.Build(root,d);
             StreetBuilder.Build(root,d);
+            BackRoom.Build(root,d);
             return d;
         }
 

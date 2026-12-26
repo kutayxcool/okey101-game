@@ -44,7 +44,7 @@ namespace Okey.Game
                 ? $"Körler {M(c.smallBlind)} / {M(c.bigBlind)}" + (c.tournament ? $"  •  Seviye {c.level + 1}" : "")
                 : $"{(CareerMode.Active ? "En az" : "Limit")} {M(c.limit)}";
             top.text = $"{GameTitle(v.game)}   •   {limit}   •   Sıra: {turnName}\n" +
-                $"Cüzdan: {M(chair.wallet)}" + (v.game == RoomRules.Poker ? $"   •   Masada: {M(c.bank[me])}" : "");
+                $"{(CareerMode.AtTable && CareerMode.State.Beans ? "Fasulye" : "Cüzdan")}: {M(chair.wallet)}" + (v.game == RoomRules.Poker ? $"   •   Masada: {M(c.bank[me])}" : "");
             if (handScoreLabel) handScoreLabel.text = MyStatus(v);
             if (helpers) helpers.gameObject.SetActive(false);
             if (pauseModeLabel) pauseModeLabel.text = $"{GameTitle(v.game)}  •  {limit}";

@@ -122,9 +122,10 @@ namespace Okey.Game
         public void ApplyGraphics(Camera camera)
         {
             if (!camera) return;
+            GraphicsLook.Apply();
             var data = camera.GetUniversalAdditionalCameraData();
             // Renderer 1 shares the post resources but does not schedule SSAO.
-            data.SetRenderer(quality == 2 || !Bootstrap.Current?.art ? 0 : 1);
+            data.SetRenderer(quality > 0 && GraphicsLook.Is(GraphicsLook.Item.Corners) || !Bootstrap.Current?.art ? 0 : 1);
             data.renderShadows = quality > 0;
             data.renderPostProcessing = quality > 0;
             camera.allowMSAA = quality > 0 && !fxaa;

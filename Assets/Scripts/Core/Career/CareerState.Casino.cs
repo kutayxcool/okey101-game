@@ -17,10 +17,10 @@ namespace Okey.Core.Career
         /// <summary>Bu oturumda tek elde masada duran en yüksek para.</summary>
         public int SessionPeak { get; private set; }
         long sessionStart;
-        public long SessionNet => AtCasino ? Purse + Data.pendingStake - sessionStart : 0;
+        public long SessionNet => AtCasino ? Purse + InPlay - sessionStart : 0;
 
         /// <summary>Oturmak için gereken en az para: poker masasında yirmi büyük kör, diğerlerinde bir bahis.</summary>
-        public int CasinoMinimum(int game, CareerVenue venue) => MinStakeAt(venue) * (game == RoomRules.Poker ? 4 : 1);
+        public int CasinoMinimum(int game, CareerVenue venue) => CasinoFloor(venue) * (game == RoomRules.Poker ? 4 : 1);
 
         /// <summary>Bir elin oyun saatinde kaç dakika sürdüğü.</summary>
         public static int RoundMinutes(int game) => game switch
@@ -38,17 +38,20 @@ namespace Okey.Core.Career
                 : Seated || AtCasino ? "Zaten bir masadasın."
                 : !Offers(venue, game) || !RoomRules.IsCasinoGame(game) ? "Bu oyun burada oynanmıyor."
                 : !IsOpen(venue) ? ClosedReason(venue)
-                : Purse < min ? $"Bu masaya en az {min} ile oturulur." : null;
+                : PurseAt(venue) < min ? $"Bu masaya en az {min} ile oturulur." : null;
             return reason == null;
         }
 
         /// <summary>Masanın kuralları: yirmibir ve rulette en az bahis, pokerde büyük körün beş katı masa sınırıdır.</summary>
-        public RoomRules CasinoRules(int game, CareerVenue venue) => new RoomRules { Game = game, CasinoLimit = MinStakeAt(venue), PokerTournament = false, Assisted = true, Tells = Has(Skill.BluffReader) };
+        public RoomRules CasinoRules(int game, CareerVenue venue) => new RoomRules { Game = game, CasinoLimit = CasinoFloor(venue), PokerTournament = false, Assisted = true, Tells = Has(Skill.BluffReader) };
 
         public bool Join(int game, CareerVenue venue)
         {
             if (!CanJoin(game, venue, out _)) return false;
             AtCasino = true;
+            Beans = venue == CareerVenue.Ev;
+            beans = BeanBag;
+            beansOut = 0;
             SessionRounds = SessionPeak = 0;
             sessionStart = Purse;
             return true;
@@ -62,7 +65,7 @@ namespace Okey.Core.Career
         {
             if (!AtCasino) return;
             inPlay = (int)Math.Max(0, Math.Min(inPlay, total));
-            Data.pendingStake = inPlay;
+            InPlay = inPlay;
             Purse = Math.Max(0, total) - inPlay;
             SessionPeak = Math.Max(SessionPeak, inPlay);
         }
@@ -84,6 +87,13 @@ namespace Okey.Core.Career
             net = 0;
             fled = false;
             if (!AtCasino) return 0;
+            if (Beans)
+            {
+                // Fasulyeyle oynanan el: ne para ne ün; yarım bırakmanın da bedeli yok.
+                net = SessionNet;
+                Beans = AtCasino = false;
+                return 0;
+            }
             fled = Seated;
             if (fled)
             {

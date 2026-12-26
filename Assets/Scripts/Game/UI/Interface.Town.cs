@@ -138,11 +138,10 @@ namespace Okey.Game
             bedShade = null;
             bedOn = false;
             if (!TownLife.On) return;
-            townChip = Surface(careerRoot, 0, 0, 262, 28, HudGlass, radius: 10, rimHex: HudRim, gradient: .04f);
-            townChip.anchorMin = townChip.anchorMax = townChip.pivot = new Vector2(0, 1);
-            townChip.anchoredPosition = new Vector2(14, -177);
-            townChipText = Label(townChip, "", 4, 0, 12, 240, HudText, 24, FontStyle.Bold);
-            townChipText.alignment = TextAnchor.MiddleLeft;
+            townChip = HudCard("Arkadaşlar", 22);
+            townChipText = HudLine(townChip, 11, 11, HudText, HudW - 24, false, FontStyle.Bold);
+            townChipText.resizeTextForBestFit = true;
+            (townChipText.resizeTextMinSize, townChipText.resizeTextMaxSize) = (8, 11);
             var shade = Box(careerRoot, 0, 0, 0, 0, "04060B");
             Stretch(shade);
             bedShade = shade.gameObject.AddComponent<CanvasGroup>();
@@ -161,7 +160,7 @@ namespace Okey.Game
             {
                 int n = t.Friends.Count() + 1;
                 string line = t.Asked != null ? "Ortaklık teklifi var" : n > 1 ? t.World ? $"Dünyada {n} kişisiniz" : $"Mahallede {n} kişisiniz" : t.Founder && t.Online ? t.World ? $"Dünya kodu {t.Code}" : $"Mahalle kodu {t.Code}" : "Arkadaş bekleniyor";
-                townChipText.text = t.Lost ? "Bağlantı koptu, deneniyor…" : line + "   ·   Y  Arkadaşlar";
+                townChipText.text = t.Lost ? "Bağlantı koptu, deneniyor…" : line + "   ·   Y";
                 townChipText.color = ColorOf(t.Lost ? "FF9E94" : t.Asked != null ? "FFD27A" : HudText);
             }
             if (townOpen) TownPanel();
@@ -386,6 +385,50 @@ namespace Okey.Game
             Action(p, "Vazgeç", -174, CloseCareerPage, x: 20, w: 190, bg: Crimson, h: 42, fontSize: 17);
         }
 
+        /// <summary>Evdeki oyun masasında ne oynanacağı.</summary>
+        internal void FunGames(int table)
+        {
+            var town = TownLife.Current;
+            var spot = careerRunner.Tables[table];
+            if (town && town.At(CareerPlace.Home, spot.At) is { } open) { TownJoin(open); return; }
+            var games = CareerState.OwnGames;
+            int rows = (games.Length + 2) / 3;
+            var p = CareerPaper(680, 280 + rows * 46, "Evde Oyun", CloseCareerPage);
+            float y = 24 + rows * 23;
+            CareerLine(p, "Eğlencesine oynanır: para konmaz, cebin ve ünün değişmez.", y, 21, 580, NotebookGreen, FontStyle.Bold);
+            for (int i = 0; i < games.Length; i++)
+            {
+                int game = games[i];
+                Action(p, RoomRules.GameNames[game], y - 50 - i / 3 * 46, () => { spot.Game = game; FunPanel(table, game); }, x: 20 + (i % 3 - 1) * 192, w: 184, bg: Pine, h: 40, fontSize: 17);
+            }
+            Action(p, "Vazgeç", y - 62 - rows * 46, CloseCareerPage, x: 20, w: 190, bg: Crimson, h: 42, fontSize: 17);
+        }
+
+        /// <summary>Evdeki masaya bahissiz oturma kâğıdı; kumar masasında herkesin önüne aynı fasulye konur.</summary>
+        internal void FunPanel(int table, int game)
+        {
+            var town = TownLife.Current;
+            var s = CareerMode.State;
+            var spot = careerRunner.Tables[table];
+            if (town && town.At(CareerPlace.Home, spot.At) is { } open) { TownJoin(open); return; }
+            bool friends = TownLife.On && !town.Lost && town.Friends.Any(), casino = RoomRules.IsCasinoGame(game);
+            bool ok = casino ? s.CanJoin(game, CareerVenue.Ev, out var why) : s.CanPlay(game, 0, out why, CareerVenue.Ev);
+            var p = CareerPaper(640, 360, RoomRules.GameNames[game] + " Masası", CloseCareerPage);
+            CareerLine(p, casino ? $"Herkesin önünde {CareerState.BeanBag:N0} fasulye".Replace(',', '.') : CareerStakes(game, spot.Variant).Split('\n')[0], 76, 24, 540, NotebookDeep, FontStyle.Bold);
+            CareerLine(p, casino ? $"En küçük bahis {s.CasinoMinimum(game, CareerVenue.Ev)} fasulye. Biterse kalkıp yeniden oturursun." : "Eğlencesine: para konmaz, cebin ve ünün değişmez.", 42, 21, 540);
+            CareerLine(p, s.InTown || casino ? $"Saat {s.Clock}, sen oynarken de işler" : $"Saat {s.Clock}, yaklaşık {CareerTime(s.TableMinutes(game))} sürer", 10, 21, 520, NotebookGreen);
+            if (!ok)
+            {
+                CareerLine(p, why, -34, 21, 520, NotebookRed, FontStyle.Bold);
+                Action(p, "Kapat", -112, CloseCareerPage, x: 20, w: 200, bg: Crimson, h: 42, fontSize: 17);
+                return;
+            }
+            CareerLine(p, friends ? "Arkadaşların da çağrılabilir, boş koltuklara komşular oturur." : "Karşına komşular oturur.", -34, 19, 520, NotebookMuted);
+            Action(p, "Oyna", -112, () => { CloseCareerPage(); careerRunner.Sit(table, 0, game); }, x: friends ? 14 : 130, w: friends ? 170 : 210, bg: Pine, h: 44, fontSize: friends ? 17 : 18);
+            if (friends) Action(p, "Arkadaşlarla", -112, () => { CloseCareerPage(); careerRunner.HostTable(table, 0, game); }, x: 198, w: 186, bg: "B8893E", h: 44, fontSize: 17);
+            Action(p, "Vazgeç", -112, CloseCareerPage, x: friends ? -156 : -96, w: friends ? 150 : 170, bg: Crimson, h: 44, fontSize: 17);
+        }
+
         /// <summary>Arkadaşın kurduğu masaya oturma kâğıdı.</summary>
         internal void TownJoin(TownTable t)
         {
@@ -396,10 +439,12 @@ namespace Okey.Game
             bool ok = casino ? s.CanJoin(t.game, (CareerVenue)t.venue, out why) : s.CanPlay(t.game, t.stake, out why, (CareerVenue)t.venue);
             var p = CareerPaper(640, 430, $"{town.NameOf(t.owner)} masa kurdu", CloseCareerPage);
             CareerLine(p, $"{RoomRules.GameNames[t.game]}  ·  {TownPlace(t)}", 98, 24, 540, NotebookRed, FontStyle.Bold);
-            var lines = casino ? new[] { "Herkes kendi parasıyla oynar", "İstediğin elde kalkarsın" } : CareerStakes(t.game, t.variant).Split('\n');
+            bool fun = t.venue == (int)CareerVenue.Ev && (casino || t.stake == 0);
+            var lines = casino ? new[] { fun ? $"Herkesin önünde {CareerState.BeanBag} fasulye" : "Herkes kendi parasıyla oynar", "İstediğin elde kalkarsın" } : CareerStakes(t.game, t.variant).Split('\n');
+            if (fun && !casino) lines[1] = "Kazanana alkış, kaybedene çay";
             CareerLine(p, lines[0], 58, 22, 540, NotebookDeep, FontStyle.Bold);
             CareerLine(p, lines[1], 26, 21, 540);
-            CareerLine(p, casino ? $"Cebinde {Cash(s.Purse)}" : $"Bahis {Cash(t.stake)}, cebinde {Cash(s.Money)}", -14, 23, 540, NotebookGreen, FontStyle.Bold);
+            CareerLine(p, fun ? "Eğlencesine, para konmaz" : casino ? $"Cebinde {Cash(s.Purse)}" : $"Bahis {Cash(t.stake)}, cebinde {Cash(s.Money)}", -14, 23, 540, NotebookGreen, FontStyle.Bold);
             CareerLine(p, !near ? "Önce masanın olduğu yere gitmelisin." : !ok ? why : t.seated >= t.seats ? "Masa dolu." : "Boş kalan koltuklara mahalleden birileri oturur.", -58, 20, 540, near && (!ok || t.seated >= t.seats) ? NotebookRed : NotebookMuted, FontStyle.Bold);
             if (!near)
                 Action(p, t.flat >= 0 && !town.World ? "Evine Git" : "Oraya Git", -146, () => { CloseCareerPage(); town.GoTo(t); }, x: 130, w: 210, bg: Pine, h: 44, fontSize: 18);
@@ -416,7 +461,7 @@ namespace Okey.Game
             int people = seats.Count(i => !string.IsNullOrEmpty(v.chairs[i].name));
             float h = 300 + Mathf.Max(2, seats.Length) * 42, foot = -(h - 40) / 2 + 46, y = (h - 40) / 2 - 100;
             var p = CareerPaper(600, h, RoomRules.GameNames[game] + " Masası", () => app.Leave());
-            CareerLine(p, RoomRules.IsCasinoGame(game) ? "Herkes kendi parasıyla oynar" : $"Bahis {Cash(stake)}", y, 23, 500, NotebookDeep, FontStyle.Bold, x: 20);
+            CareerLine(p, careerRunner.FunTable ? "Eğlencesine, para konmaz" : RoomRules.IsCasinoGame(game) ? "Herkes kendi parasıyla oynar" : $"Bahis {Cash(stake)}", y, 23, 500, NotebookDeep, FontStyle.Bold, x: 20);
             y -= 46;
             if (v == null) CareerLine(p, TownLife.Current.Hosting || app.Host ? "Masa kuruluyor…" : "Masaya oturuluyor…", y - 20, 23, 500, x: 20);
             foreach (int i in seats)

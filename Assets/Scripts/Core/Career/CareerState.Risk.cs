@@ -16,8 +16,8 @@ namespace Okey.Core.Career
         /// <summary>Kumar için harcanabilen para: Risk - Rich'te fiş, başka yerde nakit.</summary>
         public long Purse
         {
-            get => InRisk ? Data.chips : Data.money;
-            private set { if (InRisk) Data.chips = value; else Data.money = value; }
+            get => Beans ? beans : InRisk ? Data.chips : Data.money;
+            private set { if (Beans) beans = value; else if (InRisk) Data.chips = value; else Data.money = value; }
         }
 
         // ---------- Kapı ----------
