@@ -27,7 +27,7 @@ namespace Okey.Game
 
         internal void TownPage()
         {
-            NotebookPanel("Ortak Mahalle", "EN ÇOK 4 ARKADAŞ  ·  HERKESİN CEBİ AYRI", CareerPage);
+            NotebookPanel("Ortak Mahalle", "EN ÇOK 4 ARKADAŞ  ·  HERKESİN CEBİ AYRI", WorldPage);
             string[] rules =
             {
                 "Aynı sokakta, aynı saatte yaşarsınız.",
@@ -79,7 +79,7 @@ namespace Okey.Game
                 return;
             }
             string code = RelayConnector.NormalizeCode(where);
-            if (!RelayConnector.LooksLikeCode(code)) { Toast("Mahalle kodunu ya da IP adresini kontrol et."); return; }
+            if (!RelayConnector.LooksLikeCode(code)) { Toast("Kodu ya da IP adresini kontrol et."); return; }
             PlayerPrefs.SetString(TownAddress, code);
             TownLife.Join(app, code, null);
         }
@@ -117,7 +117,7 @@ namespace Okey.Game
 
         internal void TownWaiting(string text)
         {
-            NotebookPanel("Ortak Mahalle", null, () => { if (TownLife.Current) TownLife.Current.Close(); TownPage(); });
+            NotebookPanel("Arkadaşlarla Oyna", null, () => { if (TownLife.Current) TownLife.Current.Close(); WorldPage(); });
             NoteLabel(card, text, 0, 60, 24, 540, NotebookInk, 60, FontStyle.Bold);
         }
 
@@ -160,7 +160,7 @@ namespace Okey.Game
             if (townChipText)
             {
                 int n = t.Friends.Count() + 1;
-                string line = t.Asked != null ? "Ortaklık teklifi var" : n > 1 ? $"Mahallede {n} kişisiniz" : t.Founder && t.Online ? $"Mahalle kodu {t.Code}" : "Arkadaş bekleniyor";
+                string line = t.Asked != null ? "Ortaklık teklifi var" : n > 1 ? t.World ? $"Dünyada {n} kişisiniz" : $"Mahallede {n} kişisiniz" : t.Founder && t.Online ? t.World ? $"Dünya kodu {t.Code}" : $"Mahalle kodu {t.Code}" : "Arkadaş bekleniyor";
                 townChipText.text = t.Lost ? "Bağlantı koptu, deneniyor…" : line + "   ·   Y  Arkadaşlar";
                 townChipText.color = ColorOf(t.Lost ? "FF9E94" : t.Asked != null ? "FFD27A" : HudText);
             }
@@ -169,7 +169,12 @@ namespace Okey.Game
 
         internal void TownClear()
         {
-            townOpen = false;
+            townOpen = worldOpen = false;
+            // Kurucu dünyasını kapatıp oynamayı sürdürürken köşe yazısı ve karartma kalmasın.
+            foreach (var tag in townTags.Values) if (tag) UnityEngine.Object.Destroy(tag.gameObject);
+            if (townChip) UnityEngine.Object.Destroy(townChip.gameObject);
+            if (bedShade) UnityEngine.Object.Destroy(bedShade.gameObject);
+            bedOn = false;
             townTags.Clear();
             townChip = null;
             townChipText = null;
@@ -197,18 +202,21 @@ namespace Okey.Game
                 float far = Vector3.Distance(eye.transform.position, head);
                 var at = eye.WorldToScreenPoint(head);
                 // Duvarın arkasındakinin adı görünmez.
-                if (far > 18 || at.z < .2f || Physics.Linecast(eye.transform.position, who.HeadTop - Vector3.up * .12f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
+                bool plain = far <= 18 && at.z >= .2f && !Physics.Linecast(eye.transform.position, who.HeadTop - Vector3.up * .12f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                if (!plain && far < 5) continue;
                 if (!townTags.TryGetValue(m, out var tag) || !tag)
                 {
-                    tag = townTags[m] = Label(careerRoot, "", 0, 0, 17, 260, Cream, 26, FontStyle.Bold);
+                    tag = townTags[m] = Label(careerRoot, "", 0, 0, 17, 260, Cream, 44, FontStyle.Bold);
+                    tag.supportRichText = true;
                     tag.transform.SetAsFirstSibling();
                     var edge = tag.gameObject.AddComponent<Outline>();
                     edge.effectColor = new Color(0, 0, 0, .75f);
                     edge.effectDistance = new Vector2(1.2f, -1.2f);
                 }
                 tag.gameObject.SetActive(true);
+                if (!plain) { FarTag(tag, t.NameOf(m), head, eye, far); continue; }
                 tag.text = t.NameOf(m);
-                tag.color = new Color(1, .95f, .84f, Mathf.Clamp01((18 - far) / 6));
+                tag.color = new Color(1, .95f, .84f);
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(careerRoot, at, null, out var local);
                 tag.rectTransform.anchoredPosition = local;
             }
@@ -218,13 +226,16 @@ namespace Okey.Game
 
         internal void ToggleTown()
         {
-            if (townOpen) CloseCareerPage();
-            else if (!HouseHud.Paused) TownPanel();
+            if (townOpen || worldOpen) CloseCareerPage();
+            else if (HouseHud.Paused) return;
+            else if (TownLife.On) TownPanel();
+            else OpenWorldPanel();
         }
 
         void TownPanel()
         {
             var t = TownLife.Current;
+            if (t.World) { WorldPanel(); return; }
             var ask = t.Asked;
             var mine = t.Mine;
             var folk = Enumerable.Range(0, t.Folk.Length).Where(m => t.Folk[m].here || m == t.Me).OrderBy(m => m != t.Me).ToList();
@@ -322,7 +333,8 @@ namespace Okey.Game
             CareerLine(p, t.WhereIs(m), y + 44, 21, 460, NotebookGreen, FontStyle.Bold, x: 20);
             if (open) { Action(p, "Masasına Katıl", y, () => TownJoin(table), x: 20, w: 300, bg: "B8893E", h: 44, fontSize: 18); y -= 52; }
             Action(p, "Para Gönder", y, () => TownMoney(m), x: 20, w: 300, bg: Pine, h: 44, fontSize: 18);
-            Action(p, "Evine Git", y - 52, () => { CloseCareerPage(); t.Visit(m); }, x: 20, w: 300, bg: Walnut, h: 44, fontSize: 18);
+            if (t.World) Action(p, "Ortak Hesap", y - 52, WorldPanel, x: 20, w: 300, bg: Walnut, h: 44, fontSize: 18);
+            else Action(p, "Evine Git", y - 52, () => { CloseCareerPage(); t.Visit(m); }, x: 20, w: 300, bg: Walnut, h: 44, fontSize: 18);
             Action(p, "Kapat", y - 108, CloseCareerPage, x: 20, w: 160, bg: Crimson, h: 40, fontSize: 16);
         }
 
@@ -354,7 +366,7 @@ namespace Okey.Game
 
         // ---------- Aynı masada ----------
 
-        static string TownPlace(TownTable t) => t.flat >= 0 ? TownLife.Current.NameOf(t.flat) + " evinde" : CareerState.VenueNames[Mathf.Clamp(t.venue, 0, CareerState.VenueNames.Length - 1)];
+        static string TownPlace(TownTable t) => t.flat >= 0 && TownLife.Shared ? "Evde" : t.flat >= 0 ? TownLife.Current.NameOf(t.flat) + " evinde" : CareerState.VenueNames[Mathf.Clamp(t.venue, 0, CareerState.VenueNames.Length - 1)];
 
         /// <summary>Mutfak masasında kurulacak oyunun seçimi.</summary>
         internal void HomeGames(int table)
@@ -390,7 +402,7 @@ namespace Okey.Game
             CareerLine(p, casino ? $"Cebinde {Cash(s.Purse)}" : $"Bahis {Cash(t.stake)}, cebinde {Cash(s.Money)}", -14, 23, 540, NotebookGreen, FontStyle.Bold);
             CareerLine(p, !near ? "Önce masanın olduğu yere gitmelisin." : !ok ? why : t.seated >= t.seats ? "Masa dolu." : "Boş kalan koltuklara mahalleden birileri oturur.", -58, 20, 540, near && (!ok || t.seated >= t.seats) ? NotebookRed : NotebookMuted, FontStyle.Bold);
             if (!near)
-                Action(p, t.flat >= 0 ? "Evine Git" : "Oraya Git", -146, () => { CloseCareerPage(); town.GoTo(t); }, x: 130, w: 210, bg: Pine, h: 44, fontSize: 18);
+                Action(p, t.flat >= 0 && !town.World ? "Evine Git" : "Oraya Git", -146, () => { CloseCareerPage(); town.GoTo(t); }, x: 130, w: 210, bg: Pine, h: 44, fontSize: 18);
             else if (ok && t.seated < t.seats)
                 Action(p, "Masaya Otur", -146, () => { CloseCareerPage(); careerRunner.JoinTable(t); }, x: 130, w: 210, bg: Pine, h: 44, fontSize: 18);
             Action(p, "Vazgeç", -146, CloseCareerPage, x: -96, w: 170, bg: Crimson, h: 44, fontSize: 17);

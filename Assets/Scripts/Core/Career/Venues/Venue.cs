@@ -40,10 +40,10 @@ namespace Okey.Core.Career
             D.house.look.Mend();
             D.post ??= new PostData();
             D.post.drops ??= new List<DropData>();
-            foreach (var d in D.post.drops) if (d.step == (int)DropStep.Packing) d.step = (int)DropStep.Asked; // paketlenirken kapanmış
+            if (!S.Follows) foreach (var d in D.post.drops) if (d.step == (int)DropStep.Packing) d.step = (int)DropStep.Asked; // paketlenirken kapanmış
             D.house.acts ??= new int[0];
             D.house.lured ??= "";
-            if (D.cup.playing) { D.cup.playing = false; D.cup.mine = -1; } // maç ortasında kapanmış
+            if (D.cup.playing && !S.Follows) { D.cup.playing = false; D.cup.mine = -1; } // maç ortasında kapanmış
             D.today = Whole(D.today);
             D.last = Whole(D.last);
             D.decor ??= new DecorData();

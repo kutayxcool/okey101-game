@@ -88,7 +88,7 @@ namespace Okey.Game
                 CareerLine(card, $"En iyi puanın {CareerMode.Best:N0}", row - 48, 22, 560, NotebookDeep, FontStyle.Bold, x: 0);
                 CareerLine(card, "Zor oynayışta haftalık borç 25, 40, 60 ve 100 bin", row - 78, 20, 560, NotebookMuted, x: 0);
             }
-            NoteButton(card, "Arkadaşlarla: Ortak Mahalle", -276, TownPage, w: 440, h: 50, inkHex: NotebookDeep, fontSize: 23, stamped: true, rimHex: "1B335C99");
+            NoteButton(card, "Arkadaşlarla Oyna", -276, WorldPage, w: 440, h: 50, inkHex: NotebookDeep, fontSize: 23, stamped: true, rimHex: "1B335C99");
         }
 
         internal void EnterCareer(bool fresh, int level = 0)
@@ -100,6 +100,12 @@ namespace Okey.Game
 
         void RestartCareer(int level)
         {
+            if (TownLife.Shared)
+            {
+                // Kurucu baştan başlarsa eski dünya kapanır; arkadaş ancak yeni dünyaya girebilir.
+                if (!TownLife.Current.Founder) { LeaveHouse(); return; }
+                TownLife.Current.Close();
+            }
             if (TownLife.On)
             {
                 // Mahalle sürer, içinde sıfırdan başlanır.
@@ -201,15 +207,16 @@ namespace Okey.Game
             careerDay.text = (s.Free ? $"{s.Data.day + 1}. gün" : $"{s.Week}. hafta") + $"  ·  {s.DayName}  ·  {s.Clock}";
             // Sağında kayıt dışı para yazıyorsa unvana yer kalmaz.
             string goal = s.NextTitleFame == 0 ? "" : $" / {s.NextTitleFame}";
-            careerFame.text = s.Dirty > 0 ? $"{Lang.T("Ün")} {s.Fame}{goal}" : $"{s.TitleName}  ·  Ün {s.Fame}{goal}";
+            careerFame.text = s.Dirty > 0 || s.Joined ? $"{Lang.T("Ün")} {s.Fame}{goal}" : $"{s.TitleName}  ·  Ün {s.Fame}{goal}";
             careerMoney.text = s.Chips > 0 ? "Fiş " + Cash(s.Chips) : "Cebinde " + Cash(s.Money);
-            careerUnder.text = s.Dirty > 0 ? $"{Lang.T("Kaçak")} {Cash(s.Dirty)}" : "";
+            careerUnder.text = s.Dirty > 0 ? $"{Lang.T("Kaçak")} {Cash(s.Dirty)}" : s.Joined ? $"{Lang.T("Ortak")} {Cash(s.Data.kasa)}" : "";
+            careerUnder.color = ColorOf(s.Dirty > 0 ? "FFB37A" : "8FE0B0");
             bool last = s.DaysLeft == 1;
             careerDebt.text = s.Free ? "Borcun yok" : s.Owed == 0 ? "Bu haftanın borcu ödendi"
                 : s.Chips > 0 ? $"Nakit {Cash(s.Money)}  ·  Borç {Cash(s.Owed)}"
                 : $"Borç {Cash(s.Owed)}  ·  {(last ? "yarın sabah!" : s.DaysLeft + " gün kaldı")}";
             ShowNeeds();
-            careerDebt.color = ColorOf(s.Owed == 0 ? "9BE3B0" : last && s.Money + s.DailyIncome < s.Owed ? "FF9E94" : HudText);
+            careerDebt.color = ColorOf(s.Owed == 0 ? "9BE3B0" : last && s.Payable + s.DailyIncome < s.Owed ? "FF9E94" : HudText);
         }
 
         // ---------- Karartma ----------
@@ -259,6 +266,8 @@ namespace Okey.Game
             return paper;
         }
 
+        internal bool CareerPageOpen => careerPage;
+
         internal void CloseCareerPage()
         {
             careerBook = careerCheat = townOpen = bagOpen = false;
@@ -289,7 +298,7 @@ namespace Okey.Game
                 "Bir masaya bakıp E'ye bas. Gece yatağında F ile uyu.",
                 "T ile telefonunu aç: bankadan borcunu öde, taksi çağır, ara.",
                 "H ile bulunduğun yerden doğruca eve dön; uzaktaysan yol parası kesilir.",
-                TownLife.On ? "Y ile arkadaşlarını gör: para gönder, masasına katıl, evine git." : "Paran olunca salondaki katalogdan evini onar, döşe."
+                TownLife.On ? "Y ile arkadaşlarını gör: ortak hesap, para, yanına gitme." : "Y ile dünyanı arkadaşlarına aç, birlikte oynayın."
             };
             for (int i = 0; i < lines.Length; i++)
                 CareerLine(p, lines[i], 150 - i * 34, 23, 520, style: i < 3 ? FontStyle.Bold : FontStyle.Normal);

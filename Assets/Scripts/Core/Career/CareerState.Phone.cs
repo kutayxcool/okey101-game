@@ -89,6 +89,12 @@ namespace Okey.Core.Career
         /// <summary>Son çağrıdan beri değişen parayı tek satır olarak dökümün başına yazar.</summary>
         public void Note(string what)
         {
+            if (ours)
+            {
+                KasaNote(what, Data.money - oursSeen);
+                oursSeen = Data.money;
+                return;
+            }
             var p = Data.phone;
             long change = Data.money - p.seen;
             p.seen = Data.money;
@@ -113,6 +119,7 @@ namespace Okey.Core.Career
 
         public void Receive(string from, string text)
         {
+            if (ours) Shout(from, text);
             var m = new PhoneMessage { day = Data.day, minute = (int)Data.minute, from = from, text = text };
             Data.phone.messages.Insert(0, m);
             if (Data.phone.messages.Count > MaxMessages) Data.phone.messages.RemoveAt(MaxMessages);

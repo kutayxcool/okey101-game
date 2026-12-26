@@ -209,6 +209,36 @@ namespace Okey.Game
             Arranged(site);
         }
 
+        /// <summary>Ortak dünyada arkadaş bir dükkânı değiştirdi: yeni alınan kurulur, eşyası değişenin yalnız eşyası yenilenir.</summary>
+        internal void Reshaped(Dictionary<int, bool> which)
+        {
+            Boards();
+            foreach (var kind in new List<VenueKind>(sites.Keys)) if (S.VenueOf(kind) != sites[kind].V) { Raze(sites[kind]); sites.Remove(kind); }
+            foreach (var v in S.Venues)
+            {
+                var kind = (VenueKind)v.D.kind;
+                if (!sites.TryGetValue(kind, out var site)) { Open(kind); continue; }
+                if (!which.TryGetValue(v.D.kind, out bool whole)) continue;
+                if (whole) { Rebuilt(v); continue; }
+                var bodies = site.House ? site.House.Bodies : site.Shop.Bodies;
+                foreach (var b in bodies.ToArray()) if (!v.D.decor.items.Contains(b.Item)) { if (site.House) site.House.Remove(b); else site.Shop.Remove(b); }
+                foreach (var i in v.D.decor.items) if (!bodies.Exists(b => b.Item == i)) { if (site.House) site.House.Add(i); else site.Shop.Add(i); }
+                Arranged(site);
+            }
+        }
+
+        /// <summary>Evin uzayındaki nokta bu mekânın içinde mi? Semti burada kurulmamışsa oradaki arkadaş içeride sayılır.</summary>
+        internal bool Around(Venue v, Vector3 at) => !sites.TryGetValue((VenueKind)v.D.kind, out var s) || (s.House ? Palace.Grounds(at) : s.Shop.Has(at));
+
+        /// <summary>Masadayken de ortak dünyanın dükkânları yürür.</summary>
+        internal void Keep()
+        {
+            if (Time.unscaledTime < keepAt) return;
+            keepAt = Time.unscaledTime + .5f;
+            S.RunVenues();
+        }
+        float keepAt;
+
         /// <summary>Mekânımızın önü: yerelinde +Z sokağa bakar.</summary>
         internal Transform Stand(VenueKind kind) => sites.TryGetValue(kind, out var s) ? s.House ? s.House.transform : s.Shop.transform : null;
 
@@ -260,6 +290,8 @@ namespace Okey.Game
         {
             while (v.TakeNews(out var what, out _, out int amount, out var text))
             {
+                if (v.Runs && TownLife.Shared && what is not (VenueNews.PartyIn or VenueNews.Asked or VenueNews.Served or VenueNews.Angry or VenueNews.Paid or VenueNews.PartyOut or VenueNews.Turned))
+                    TownLife.Current.Report(v, what, amount, text);
                 switch (what)
                 {
                     case VenueNews.Trouble:

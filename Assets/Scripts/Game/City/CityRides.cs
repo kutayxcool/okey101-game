@@ -73,7 +73,11 @@ namespace Okey.Game
         internal void Refresh()
         {
             for (int i = bikes.Count - 1; i >= 0; i--)
-                if (!S.Rides.Contains(bikes[i].D) && bikes[i].D != Loan) { Destroy(bikes[i].M.Root.gameObject); bikes.RemoveAt(i); }
+                if (!S.Rides.Contains(bikes[i].D) && bikes[i].D != Loan)
+                {
+                    if (bikes[i].D == on) Drop(); // ortak dünyada arkadaş satmış
+                    Destroy(bikes[i].M.Root.gameObject); bikes.RemoveAt(i);
+                }
             foreach (var d in All)
             {
                 var b = bikes.Find(x => x.D == d);
@@ -230,6 +234,7 @@ namespace Okey.Game
 
         internal void Mount(RideData d)
         {
+            if (TownLife.Shared && TownLife.Current.Rider(d.model) is >= 0 and var m1) { runner.Ui.Toast($"Bunu şimdi {TownLife.Current.NameOf(m1)} kullanıyor."); return; }
             if (on != null || TownLift.On || runner.Busy || runner.Table >= 0 || HouseInteraction.Instance && HouseInteraction.Instance.Busy) return;
             var b = bikes.Find(x => x.D == d);
             (on, bike) = (d, b.M);

@@ -20,7 +20,7 @@ namespace Okey.Game
             public Transform[] Wheels;
             public GameObject Lamps;
             public AudioSource Hum;
-            public float S, V, Waited, HonkAt, Length;
+            public float S, V, Waited, HonkAt, Length, Off;   // Off: kurucunun arabasından kaç metre gerideyiz
         }
 
         // Kapalı bir yol, mahallenin uzayında: köşeleri verilir, köşeler yayla yuvarlanır.
@@ -151,6 +151,49 @@ namespace Okey.Game
             return Open;
         }
 
+        // ---------- Ortak dünya ----------
+
+        internal string Where() { var t = ""; foreach (var c in cars) t += $"{c.S:F0}({c.Off:F1}) "; return t; }
+
+        /// <summary>Kurucudan: her arabanın yoldaki yeri ve hızı.</summary>
+        internal byte[] Pack()
+        {
+            var b = new byte[1 + cars.Count * 3];
+            b[0] = (byte)TownTag.Cars;
+            for (int i = 0; i < cars.Count; i++)
+            {
+                int s = Mathf.RoundToInt(cars[i].S * 20);
+                (b[1 + i * 3], b[2 + i * 3], b[3 + i * 3]) = ((byte)s, (byte)(s >> 8), (byte)Mathf.Clamp(cars[i].V * 20, 0, 255));
+            }
+            return b;
+        }
+
+        internal void Follow(byte[] b)
+        {
+            if (b.Length != 1 + cars.Count * 3) return;
+            for (int i = 0; i < cars.Count; i++)
+            {
+                var c = cars[i];
+                float s = (b[1 + i * 3] | b[2 + i * 3] << 8) / 20f + b[3 + i * 3] / 20f * .05f, half = c.R.Length / 2;
+                c.Off = Mathf.Repeat(s - c.S + half, c.R.Length) - half;
+            }
+        }
+
+        // Aradaki fark hızla kapanır; çok açılmışsa araba görünmediği anda yerine geçer.
+        float Pull(Car c, Vector3 me, float dt)
+        {
+            if (Mathf.Abs(c.Off) < .05f) return 0;
+            if (Mathf.Abs(c.Off) > 25 && (c.T.localPosition - me).sqrMagnitude > 45 * 45 && (c.R.Sample(c.S + c.Off, out _, out _) - me).sqrMagnitude > 45 * 45)
+            {
+                c.S = Mathf.Repeat(c.S + c.Off, c.R.Length);
+                c.Off = 0;
+                return 0;
+            }
+            float by = Mathf.Clamp(c.Off * 1.5f, -6, 6) * dt;
+            c.Off -= by;
+            return by;
+        }
+
         void Place(Car c)
         {
             c.T.localPosition = c.R.Sample(c.S, out _, out _);
@@ -235,7 +278,7 @@ namespace Okey.Game
                     c.HonkAt = Time.time + Random.Range(3.5f, 6);
                     if (!quiet) c.Hum.PlayOneShot(CitySounds.Horn(3), 2.2f);
                 }
-                if (c.Waited > 7 && blocker >= mine)
+                if (c.Waited > 7 && blocker >= mine && !(TownLife.Shared && !TownLife.Current.Founder)) // ortak aracı yalnız kurucu çeker
                 {
                     int i = mine;
                     foreach (var (d, _) in CityRides.Current.Parked)
@@ -248,7 +291,7 @@ namespace Okey.Game
                             break;
                         }
                 }
-                float step = c.V * dt;
+                float step = Mathf.Max(0, c.V * dt + Pull(c, me, dt));
                 c.S = Mathf.Repeat(c.S + step, c.R.Length);
                 Place(c);
                 foreach (var w in c.Wheels) w.Rotate(0, (w.localPosition.z > 0 ? -1 : 1) * step / .32f * Mathf.Rad2Deg, 0, Space.Self);

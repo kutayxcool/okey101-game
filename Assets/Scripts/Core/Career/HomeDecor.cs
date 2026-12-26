@@ -144,6 +144,7 @@ namespace Okey.Core.Career
         public DecorData SyncHome()
         {
             var d = Home;
+            if (Follows) return d; // ortak dünyada parçaları kurucu yerleştirir
             for (int k = 0; k < HomePieces.All.Length; k++)
             {
                 var piece = HomePieces.All[k];

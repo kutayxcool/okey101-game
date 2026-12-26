@@ -8854,3 +8854,85 @@ iş	to do
 Ceza	Fine
 Görünür	Shown
 Gizli	Hidden
+Bu haftanın borcu ödenemedi, {0} eksik kaldı.	This week's debt could not be paid, {0} was missing.
+Haftalık borç alındı: {0}.	Weekly debt collected: {0}.
+Haftalık borç alındı: {0}. Para yetmediği için evden ve dükkândan eşya gitti.	Weekly debt collected: {0}. The money fell short, so items were taken from the home and the shop.
+Ortak hesaba yatan	Paid into joint account
+Ortak hesabın eksiği	Joint account shortfall
+Ortak hesaptan çekilen	Drawn from joint account
+Ortak işler	Shared business
+haftalık borcu ödedi	paid the weekly debt
+yatırdı	paid in
+çekti	withdrew
+Bunu şimdi {0} kullanıyor.	{0} is using it right now.
+Hesabında {0}, ortak hesapta {1} var.	You have {0}, the joint account has {1}.
+Olmadı, ortak hesap az önce değişti.	That didn't work, the joint account just changed.
+Ortak Hesaba Yatır	Pay Into Joint Account
+Ortak Hesaptan Çek	Withdraw From Joint Account
+Ortak hesaba {0} yatırdın.	You paid {0} into the joint account.
+Ortak hesap	Joint account
+Ortak Hesap	Joint Account
+Ortak hesap hareketleri	Joint account history
+Ortak hesapta para yok.	The joint account is empty.
+Ortak hesaptan {0} çektin.	You withdrew {0} from the joint account.
+Ortak	Joint
+Yanında başka kimse yok.	Nobody else is here.
+Dünya açılamadı: {0}	Could not open the world: {0}
+Dünyan aynı ağa açılıyor…	Opening your world to the local network…
+Dünyan açık. Aynı ağdaki arkadaşın girebilir.	Your world is open. A friend on the same network can join.
+Dünyan açık. Kodun {0}, arkadaşın bununla girer.	Your world is open. Your code is {0}, your friend joins with it.
+Dünyan internete açılıyor…	Opening your world to the internet…
+Henüz yeri belli değil.	Their location is not known yet.
+{0} için yol haritada.	The way to {0} is on the map.
+Arkadaşına bağlanılıyor…	Connecting to your friend…
+Arkadaşına ulaşılamıyor. Cebin ve kartın duruyor, dünyası yeniden açılınca girersin.	Your friend can't be reached. Your wallet and card are safe, rejoin when their world is open again.
+Bağlantın koptu, yeniden bağlanılıyor…	Connection lost, reconnecting…
+Bağlanılamadı. Kodu ya da adresi kontrol et.	Could not connect. Check the code or address.
+Bu kod geçersiz ya da oyun kapanmış.	This code is invalid or the game has closed.
+Dünyaya geri döndün.	You are back in the world.
+Evde	At home
+{0} ayrıldı.	{0} left.
+{0} dünyana katıldı.	{0} joined the world.
+Arkadaşın dünyasını kapattı. Cebin ve kartın duruyor, yeniden açınca kaldığın yerden girersin.	Your friend closed their world. Your wallet and card are safe, you continue where you left off when it opens again.
+Bu oyuncu zaten içeride.	This player is already inside.
+Yer kalmadı, en çok dört kişi oynanır.	No room left, up to four people can play.
+Arkadaşlarla Oyna	Play with Friends
+Y ile arkadaşlarını gör: ortak hesap, para, yanına gitme.	Press Y to see your friends: joint account, money, going to them.
+Y ile dünyanı arkadaşlarına aç, birlikte oynayın.	Press Y to open your world to friends and play together.
+Dünya kodu {0}	World code {0}
+Dünya kodu   {0}	World code   {0}
+Dünyada {0} kişisiniz	{0} of you in the world
+Kodu ya da IP adresini kontrol et.	Check the code or IP address.
+Arkadaşının dünyasına katıl	Join your friend's world
+Arkadaşının kodu ya da aynı ağdaki IP adresi	Your friend's code or IP address on the same network
+Aynı Ağda Aç	Open on Local Network
+Aynı ağdaki dünyadasın	You are in a world on the local network
+Açılıyor…	Opening…
+Açınca sana bir kod verilir, arkadaşın onunla girer.	You get a code when it opens, your friend joins with it.
+Borcu Öde	Pay the Debt
+Bu haftanın borcu ortak hesaptan kapandı!	This week's debt was paid off from the joint account!
+Cebinde para yok.	You have no money on you.
+Cebinde {0}   ·   Ortak hesapta {1}	On you {0}   ·   In the joint account {1}
+Cebindeki para senin, bankadaki ortak hesap hepinizin.	The money on you is yours, the joint bank account belongs to all of you.
+Dükkânların, satıcıların ve işyerlerinin parası burada döner. Haftalık borç önce buradan alınır.	Money from shops, sellers and businesses goes through here. The weekly debt is taken from here first.
+Dünya kodu kopyalandı.	World code copied.
+Dünyadan Ayrıl	Leave World
+Dünyamı İnternette Aç	Open My World Online
+Dünyamız	Our World
+Dünyan kapandı, tek başına sürdürüyorsun.	Your world is closed, you continue on your own.
+Dünyanı aç, arkadaşların senin evine gelsin.	Open your world and let your friends come to your home.
+Dünyayı Kapat	Close World
+EN ÇOK 4 KİŞİ  ·  TEK DÜNYA	UP TO 4 PEOPLE  ·  ONE WORLD
+Eski ayrı evli mahallemi aç	Open my old separate-homes neighbourhood
+Ev, dükkân, araç ve borç ortak olur; cebiniz ayrı kalır.	Home, shops, vehicles and debt are shared; your wallets stay separate.
+Ev, dükkânlar, araçlar ve haftalık borç ortaktır.	The home, shops, vehicles and weekly debt are shared.
+Henüz gelen yok. Arkadaşın menüden “Arkadaşlarla Oyna” deyip kodunu yazar.	Nobody has joined yet. Your friend picks “Play with Friends” in the menu and enters your code.
+Kapatınca dünyan sende kalır, tek başına sürdürürsün.	When you close it, your world stays with you and you continue alone.
+Kayıtlı kariyerin yok, açınca yenisi başlar.	You have no saved career, a new one starts when you open.
+Para Ver	Give Money
+Senin dünyan: {0}. gün, {1}	Your world: day {0}, {1}
+Senin dünyan: {0}. hafta, {1}   ·   {2}	Your world: week {0}, {1}   ·   {2}
+Yanına Git	Go to Them
+Üretim, satış, servis, yolculuk: her işi birlikte yaparsınız.	Production, sales, service, travel: you do every job together.
+İnternette Aç (kodla)	Open Online (with a code)
+❂   Dünyasına Katıl	❂   Join Their World

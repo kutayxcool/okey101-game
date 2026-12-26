@@ -29,7 +29,7 @@ namespace Okey.Game
         /// <summary>Masanın olduğu yere gider.</summary>
         internal void GoTo(TownTable t)
         {
-            if (t.flat == Me) Runner.GoHome();
+            if (t.flat == Me || World && t.flat >= 0) Runner.GoHome();
             else if (t.flat >= 0) Visit(t.flat);
             else if (t.place != S.Data.place) Runner.Travel((CareerPlace)t.place);
         }

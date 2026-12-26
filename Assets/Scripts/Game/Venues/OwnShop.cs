@@ -57,6 +57,7 @@ namespace Okey.Game
             foreach (var s in standing) if (s && s.In(s.Local(p)) && s.Cafe == (CareerMode.State.Place == CareerPlace.Meydan)) return true;
             return false;
         }
+        internal bool Has(Vector3 p) => In(Local(p));
         static readonly List<OwnShop> standing = new();   // bizimki ve ortak mahallede arkadaşlarınki
         internal Vector3 Local(Vector3 p) => transform.InverseTransformPoint(HouseMode.Root.TransformPoint(p));
 

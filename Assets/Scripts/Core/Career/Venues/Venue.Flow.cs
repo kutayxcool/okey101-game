@@ -123,6 +123,7 @@ namespace Okey.Core.Career
         /// <summary>Benzetimi verilen ana (toplam dakika) kadar yürütür.</summary>
         public void Run(float to)
         {
+            if (!Runs) { Watch(to); return; }
             if (to - D.clock > 3 * 1440) D.clock = to - 1440;
             while (D.clock < to)
             {
@@ -150,7 +151,7 @@ namespace Okey.Core.Career
                 Tell(VenueNews.Brewed);
             }
             if (!Hours) { if (parties.Count > 0 || D.post.drops.Count > 0) Empty(); return; }
-            away = Present ? 0 : away + dt;
+            away = Present || Company ? 0 : away + dt;
             if (D.open && away > AwayMinutes && !RunsAlone)
             {
                 // Başında kimse kalmadı.

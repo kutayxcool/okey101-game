@@ -38,8 +38,17 @@ namespace Okey.Game
             Phone(Decor.Anchor(HomePieces.Phone));
             cups = TrophyCase.Build(Decor.Anchor(HomePieces.Trophies), owner);
             Park(CareerPlace.Home, HouseMode.Root.Find("Mahalle"));
-            if (CareerMode.InTown) GameTable();
+            if (CareerMode.InTown) Guests();
             Refresh();
+        }
+
+        bool invited;
+        /// <summary>Arkadaşlar gelebilir: mutfak masasında oyun kurulur.</summary>
+        internal void Guests()
+        {
+            if (invited) return;
+            invited = true;
+            GameTable();
         }
 
         // ---------- Evde oyun masası ----------
@@ -70,6 +79,7 @@ namespace Okey.Game
                 }
             });
             var act = hit.gameObject.AddComponent<HouseInteractable>();
+            act.Available = () => TownLife.On;
             act.DynamicPrompt = () => TownLife.On && TownLife.Current.At(CareerPlace.Home, Play) is { } open
                 ? $"{TownLife.Current.NameOf(open.owner)} seni {Okey.Core.RoomRules.GameNames[open.game]} masasına bekliyor" : "Arkadaşlarla oyun kur";
             act.Use = () => { if (!runner.Busy) runner.Ui.HomeGames(index); };

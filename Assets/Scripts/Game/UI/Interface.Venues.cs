@@ -120,11 +120,11 @@ namespace Okey.Game
             var place = spec.Shops[shop];
             // Ortak mahallede dükkân bir, iki ya da üç arkadaşla birlikte alınabilir; bedel eşit bölünür.
             partners ??= new int[0];
-            var friends = TownLife.On ? TownLife.Current.Friends.ToArray() : new int[0];
+            var friends = TownLife.On && !TownLife.Shared ? TownLife.Current.Friends.ToArray() : new int[0];
             partners = partners.Where(friends.Contains).ToArray();
             long cut = spec.Price / (partners.Length + 1), part = spec.Price - cut * partners.Length;
             bool ok = partners.Length == 0 ? s.CanBuyVenue(kind, out var why) : s.CanShareVenue(kind, part, out why);
-            bool town = TownLife.On;
+            bool town = TownLife.On && !TownLife.Shared;
             float more = town ? 10 : 0;
             var p = CareerPaper(720, 640 + more, "Satılık: " + place.Name, CloseCareerPage);
             CareerLine(p, place.Note, 200 + more / 2, 22, 600, NotebookInk, FontStyle.Italic);

@@ -27,7 +27,7 @@ namespace Okey.Game
         internal static string Kept = ""; // denemenin kendi kaydı: çıkıp yeniden girmek bununla sınanır
         static CareerRunner runner;
         static string slot;                // ortak mahallenin kaydı; tek kişilik kariyerde null
-        internal static bool InTown => slot != null;
+        internal static bool InTown => slot != null || TownLife.Shared;
         /// <summary>Evin gösterdiği eşyanın sahibi: misafirlikte arkadaşın görünüşü, yoksa kendi kariyerimiz.</summary>
         internal static CareerState HomeState { get => visited ?? State; set => visited = value; }
         internal static bool Guest => visited != null;
@@ -83,6 +83,14 @@ namespace Okey.Game
             bool fresh = saved == null || saved.Phase == CareerPhase.Lost;
             State = fresh ? CareerState.New(0) : saved;
             int missed = State.EnterTown(town.Day, town.Minute, fresh);
+            Run(ui, missed > 0 ? $"Sen yokken {missed} gün geçti; {Interface.Cash((long)State.DailyIncome * missed)} harçlığın birikti." : null);
+        }
+
+        /// <summary>Arkadaşın ortak dünyası: ev, dükkân, araç ve borç onunkiyle birdir; cebimiz ve kartımız burada saklanır.</summary>
+        internal static void BeginWorld(Interface ui, TownLife town, string[] world)
+        {
+            slot = "okey_ortak_" + town.Id;
+            State = town.Seat(Peek(slot)?.Data, world, out int missed);
             Run(ui, missed > 0 ? $"Sen yokken {missed} gün geçti; {Interface.Cash((long)State.DailyIncome * missed)} harçlığın birikti." : null);
         }
 
@@ -334,6 +342,7 @@ namespace Okey.Game
             if (pc && (Table >= 0 || Busy || !S.Running)) ClosePc();
             bool dawn = TownLife.On && TownLife.Current.Day > S.Data.day;
             if (dawn && Table < 0 && DecorEditor.Current) DecorEditor.Current.Finish();
+            if (Table >= 0 && TownLife.Shared) Venues.Keep();
             if (Table >= 0 || Busy || !S.Running) return;
             if (dawn) { Dawn(); return; }
             var keys = Keyboard.current;
@@ -341,7 +350,7 @@ namespace Okey.Game
             {
                 if (keys.tabKey.wasPressedThisFrame) ui.ToggleCareerBook();
                 if (keys.tKey.wasPressedThisFrame) { if (S.InCell) ui.Toast("Telefonun emanette. Sabah çıkarken geri verirler."); else Phone.Toggle(); }
-                if (keys.yKey.wasPressedThisFrame && TownLife.On) ui.ToggleTown();
+                if (keys.yKey.wasPressedThisFrame) ui.ToggleTown();
                 if (keys.lKey.wasPressedThisFrame && !HouseHud.Paused) { TodoHud.On = !TodoHud.On; ui.Toast(TodoHud.On ? "Yapılacaklar listesi açık." : "Yapılacaklar listesi kapalı. L ile geri gelir, telefonda hep durur."); }
                 if (keys.cKey.wasPressedThisFrame) { if (S.InCell) ui.Toast("Çantan emanette. Sabah çıkarken geri verirler."); else ui.ToggleBag(); }
                 if (keys.hKey.wasPressedThisFrame)
@@ -417,13 +426,13 @@ namespace Okey.Game
         {
             if (S.InCell) return;
             int stage = S.Data.minute >= CareerState.CloseMinute ? 3 : S.Data.minute >= CareerState.CloseMinute - 60 ? 2
-                : S.Data.minute >= 20 * 60 && !S.Free && S.DaysLeft == 1 && S.Money + S.DailyIncome < S.Owed ? 1 : 0;
+                : S.Data.minute >= 20 * 60 && !S.Free && S.DaysLeft == 1 && S.Payable + S.DailyIncome < S.Owed ? 1 : 0;
             int key = S.Data.day * 4 + stage;
             if (stage == 0 || key <= warned) return;
             warned = key;
             ui.Toast(stage switch
             {
-                1 => $"Yarın sabah ödeme var: daha {Interface.Cash(S.Owed - S.Money - S.DailyIncome)} lazım.",
+                1 => $"Yarın sabah ödeme var: daha {Interface.Cash(S.Owed - S.Payable - S.DailyIncome)} lazım.",
                 2 => "Kıraathane bir saate kadar kapanıyor.",
                 _ => "Kıraathane kapandı. Eve gidip yatakta uyuyabilirsin."
             });
@@ -1257,7 +1266,7 @@ namespace Okey.Game
                 bool go = false;
                 ui.CareerMorning(report, slept, () => go = true);
                 yield return ui.CareerFade(0, .5f);
-                while (!go) yield return null;
+                while (!go && ui.CareerPageOpen) yield return null; // kâğıt başka yoldan kapandıysa da gün başlar
                 HouseInteraction.Instance?.Stand();
             }
             else

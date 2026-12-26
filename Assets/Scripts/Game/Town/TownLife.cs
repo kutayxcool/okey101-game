@@ -66,7 +66,7 @@ namespace Okey.Game
             if (CareerMode.State != null) foreach (var r in CareerMode.State.Rides) looks[r.model] = new RideLook(r);
             return looks;
         }
-        internal RideLook RideOf(int member, int model) => (uint)member < (uint)Folk.Length && Folk[member].rides is { } own && model < own.Length ? own[model] : default;
+        internal RideLook RideOf(int member, int model) => World && S?.RideOf(model) is { } shared ? new RideLook(shared) : (uint)member < (uint)Folk.Length && Folk[member].rides is { } own && model < own.Length ? own[model] : default;
 
         /// <summary>Mahalleyi kurar ya da kayıtlı olanı yeniden açar. Hata olursa menüde söylenir.</summary>
         internal static async void Found(Bootstrap app, bool online, bool fresh, ushort port = TownWire.DefaultPort)
@@ -89,7 +89,7 @@ namespace Okey.Game
         {
             var t = Make(app);
             (t.code, t.address, t.port) = (code, address, port);
-            app.ui?.TownWaiting("Mahalleye bağlanılıyor…");
+            app.ui?.TownWaiting("Arkadaşına bağlanılıyor…");
             try { await t.Dial(); }
             catch (Exception e) { t.Failed(e); }
         }
@@ -110,7 +110,7 @@ namespace Okey.Game
             if (closing || !this) return;
             Debug.LogWarning("OKEY mahalle " + e);
             string why = e is InvalidOperationException ? e.Message : RelayConnector.Describe(e);
-            Quit(why == RelayConnector.BadCode ? "Geçersiz mahalle kodu" : why);
+            Quit(why == RelayConnector.BadCode ? "Bu kod geçersiz ya da oyun kapanmış." : why);
         }
 
         // ---------- Kopma ----------
@@ -119,12 +119,12 @@ namespace Okey.Game
         void Dropped()
         {
             if (closing) return;
-            if (Me < 0) { Quit("Mahalleye bağlanılamadı."); return; }
+            if (Me < 0) { Quit("Bağlanılamadı. Kodu ya da adresi kontrol et."); return; }
             if (Lost) return;
             lostAt = Time.unscaledTime;
             retryAt = lostAt + 1;
             Debug.Log("OKEY mahalle koptu");
-            Ui?.Toast("Mahalleyle bağlantın koptu, yeniden bağlanılıyor…");
+            Ui?.Toast("Bağlantın koptu, yeniden bağlanılıyor…");
         }
 
         async void Retry()
@@ -149,7 +149,7 @@ namespace Okey.Game
                 }
                 Ui?.LeaveHouse();
             }
-            else Ui?.TownPage();
+            else Ui?.WorldPage();
             if (!string.IsNullOrEmpty(why)) app.Toast(why);
         }
 
@@ -162,6 +162,8 @@ namespace Okey.Game
             room?.Farewell();
             foreach (var a in people.Values) a.Free();
             people.Clear();
+            HideRidden();
+            StreetOver();
             Ui?.TownClear();
             wire?.Dispose();
             if (Current == this) Current = null;
@@ -192,6 +194,7 @@ namespace Okey.Game
                 case TownTag.Morning:
                     var c = TownMsg.Read<TownClock>(bytes);
                     (Day, Minute) = (c.day, c.minute);
+                    if (World) FirstLight();
                     break;
                 case TownTag.Poses:
                     for (int i = 1; i + TownPose.Size <= bytes.Length; i += TownPose.Size) Saw(TownPose.Read(bytes, i));
@@ -207,6 +210,13 @@ namespace Okey.Game
                     var say = TownMsg.Read<TownText>(bytes);
                     Ui?.Toast($"{NameOf(say.from)}: {say.text}");
                     break;
+                case TownTag.World: WorldCame(TownMsg.Lines(bytes)); break;
+                case TownTag.Ops: if (sync != null && !stale) Merge(TownMsg.Lines(bytes)); break;
+                case TownTag.Ack: sync?.Acked(); break;
+                case TownTag.Check: if (sync != null && bytes.Length == 6) Verify(bytes[1], BitConverter.ToUInt32(bytes, 2)); break;
+                case TownTag.Whole: if (sync != null) Mend(bytes[1], TownMsg.Lines(bytes)); break;
+                case TownTag.Shout: case TownTag.News: if (S != null && sync != null) Told(bytes); break;
+                case TownTag.Cars: case TownTag.Folks: Street(bytes); break;
                 case TownTag.Voice: if (bytes.Length > 2) app.Voice.HearTown(bytes[1], bytes[2], bytes.Skip(3).ToArray()); break;
             }
         }
@@ -214,18 +224,25 @@ namespace Okey.Game
         void Welcome(TownWelcome w)
         {
             bool back = Me >= 0;
-            (Me, Id, Day, Minute) = (w.me, w.id, w.day, w.minute);
+            (Me, Id, Day, Minute, World) = (w.me, w.id, w.day, w.minute, w.world);
+            stale = back && World;
             if (back)
             {
                 lostAt = -1;
                 Debug.Log("OKEY mahalle geri dönüldü");
-                Ui?.Toast("Mahalleye geri döndün.");
+                Ui?.Toast(World ? "Dünyaya geri döndün." : "Mahalleye geri döndün.");
                 Send(TownTag.Seat, new TownFlag { on = CareerMode.AtTable });
                 if (InBed) Send(TownTag.Sleep, new TownFlag { on = true });
-                PublishShops(true);
+                if (!World) PublishShops(true);
                 return;
             }
             Debug.Log($"OKEY mahalle girildi sıra={Me} gün={Day} saat={Minute:F0}");
+            if (World)
+            {
+                // Kurucu zaten oyunda; arkadaş, dünyanın hâli gelince girer.
+                if (Founder) Ui?.WorldOpened();
+                return;
+            }
             Ui?.EnterTown();
             ShopsAgain();
         }
@@ -238,7 +255,8 @@ namespace Okey.Game
             {
                 bool was = m < before.Length && before[m].here;
                 if (m == Me || was == now[m].here || before.Length == 0) continue;
-                Ui?.Toast(now[m].here ? $"{now[m].name} mahalleye geldi." : $"{before[m].name} mahalleden ayrıldı.");
+                Ui?.Toast(World ? now[m].here ? $"{now[m].name} dünyana katıldı." : $"{before[m].name} ayrıldı."
+                    : now[m].here ? $"{now[m].name} mahalleye geldi." : $"{before[m].name} mahalleden ayrıldı.");
                 if (!now[m].here) { if (people.Remove(m, out var a)) a.Free(); if (Visiting == m) VisitOver(); }
             }
             Ui?.TownChanged();
@@ -274,7 +292,7 @@ namespace Okey.Game
             room?.Tick();
             if (Lost)
             {
-                if (Time.unscaledTime - lostAt > 70) { Quit("Mahalle kapandı. Kaydın duruyor, kurucu yeniden açınca kaldığın yerden girersin."); return; }
+                if (Time.unscaledTime - lostAt > 70) { Quit(World ? "Arkadaşına ulaşılamıyor. Cebin ve kartın duruyor, dünyası yeniden açılınca girersin." : "Mahalle kapandı. Kaydın duruyor, kurucu yeniden açınca kaldığın yerden girersin."); return; }
                 if (Time.unscaledTime >= retryAt) Retry();
             }
             else Minute = Mathf.Min(CareerState.DayEnd, Minute + Time.unscaledDeltaTime * Town.MinutesPerSecond);
@@ -283,10 +301,10 @@ namespace Okey.Game
             // Bekleyen sabah işlenene kadar kendi saatimiz eski günün sonunda durur.
             if (S.Data.day == Day) S.SetClock(Minute); else if (S.Data.day < Day) S.SetClock(CareerState.DayEnd);
             Letters();
-            ShareOut();
             Report();
             Walkers();
-            WatchShops();
+            if (World) { WorldTick(); HideRidden(); Chase(); }
+            else { ShareOut(); WatchShops(); }
             Calls();
         }
 
@@ -460,6 +478,8 @@ namespace Okey.Game
             void Walk(int m, TownAvatar a)
             {
                 bool seen = Here(m) && a.Pose.With(self) && (!CareerMode.AtTable || CareerMode.Waiting);
+                // Aynı yatağa yatan arkadaşın kafası gözümüzün içine girmesin.
+                if (seen && self.Has(TownPose.Lying) && a.Pose.Has(TownPose.Lying) && (a.Pose.At - self.At).sqrMagnitude < .6f) seen = false;
                 if (seen) a.Dress(Folk[m].avatar, Folk[m].look);
                 a.Tick(Time.deltaTime, seen, app.Voice.TownLevel(m));
             }
@@ -512,7 +532,7 @@ namespace Okey.Game
             if (!people.TryGetValue(m, out var a)) return "Geliyor…";
             var p = a.Pose;
             if (p.Driver >= 0) return p.Driver == Me ? "Aracında" : $"{NameOf(p.Driver)} ile yolda";
-            string place = p.Flat > 0 ? p.Flat - 1 == m ? "Evinde" : p.Flat - 1 == Me ? "Senin evinde" : NameOf(p.Flat - 1) + " kişisinin evinde"
+            string place = p.Flat > 0 && World ? "Evde" : p.Flat > 0 ? p.Flat - 1 == m ? "Evinde" : p.Flat - 1 == Me ? "Senin evinde" : NameOf(p.Flat - 1) + " kişisinin evinde"
                 : p.Place == (int)CareerPlace.Home ? "Sokakta" : CareerState.PlaceNames[Mathf.Clamp(p.Place, 0, CareerState.PlaceNames.Length - 1)];
             return p.Has(TownPose.Table) ? place + ", masada" : place;
         }

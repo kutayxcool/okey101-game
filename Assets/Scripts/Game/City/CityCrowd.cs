@@ -80,7 +80,7 @@ namespace Okey.Game
         {
             public Folk F;
             public Greeting Hello;
-            public int Road, Dir, Side;
+            public int Road, Dir, Side, Id, Seed;
             public float At, Pace, Speed, Want, Shift, Y, Think, Turned = -9, Owed;
             public bool Cop, Halt;
         }
@@ -164,8 +164,9 @@ namespace Okey.Game
             {
                 next = Time.time + .35f;
                 if (CopDue(hour)) Enter(me, eye, true);
-                else if (all.Count < Want(hour, CitySkies.Of(S.Data.day) == CitySkies.Kind.Rain)) Enter(me, eye);
+                else if (all.Count + Near(me) < Want(hour, CitySkies.Of(S.Data.day) == CitySkies.Kind.Rain)) Enter(me, eye);
             }
+            Guests(me, eye);
             for (int i = all.Count - 1; i >= 0; i--)
             {
                 var o = all[i];
@@ -180,6 +181,7 @@ namespace Okey.Game
         {
             foreach (var o in all) o.F.Free();
             all.Clear();
+            Alone();
             if (cop != null) CopGone();
         }
         void OnDisable() => Clear();
@@ -205,13 +207,11 @@ namespace Okey.Game
                 float from = RichCity.Roads[road].Foot && CityHill.Over(new Vector3(p.x, Apartman.StreetY, p.y)) ? CityHill.High(p.x, p.y) : .12f;
                 if (!Ground(p, from, out float y) || !Free(p, y)) continue;
                 if (far < 45 && Seen(transform.TransformPoint(new Vector3(p.x, y + 1, p.y)), eye)) continue;
-                int seed = dice.Next(1000);
-                var f = Folk.Create(transform, officer ? 3 : seed % 8, Cosmetics.Set(0, Cosmetics.Slot.Outfit, officer ? 1 : seed % 6), officer ? 903 : seed);
+                int seed = (dice.Next(1000) + (TownLife.Shared ? TownLife.Current.Me * 137 : 0)) % 1000;
+                var f = Dress(seed, officer);
                 if (f == null) return;
-                if (officer) { OwnDen.Cap(f); f.Frame.name = Officer; }
-                f.Hands = FolkHands.Swing;
                 f.Frame.localPosition = new Vector3(p.x, y, p.y);
-                var o = new One { F = f, Hello = Greeting.Attach(f, seed), Road = road, Dir = dice.Next(2) * 2 - 1, Side = side, At = at, Y = y, Pace = 1.05f + seed % 6 * .07f };
+                var o = new One { Id = nextId++ & 255, Seed = seed, F = f, Hello = Greeting.Attach(f, seed), Road = road, Dir = dice.Next(2) * 2 - 1, Side = side, At = at, Y = y, Pace = 1.05f + seed % 6 * .07f };
                 var way = Line(road).way * o.Dir;
                 f.Frame.localRotation = Quaternion.LookRotation(new Vector3(way.x, 0, way.y));
                 StreetBuilder.SetLayer(f.Frame, StreetBuilder.Outside);
@@ -232,8 +232,8 @@ namespace Okey.Game
             var frame = o.F.Frame;
             var p = frame.localPosition;
             float far = (p - me).magnitude, dt = Time.deltaTime;
-            bool seen = Seen(frame.position + Vector3.up, eye);
-            if (far > 75 || far > 50 && !seen) return false;
+            bool held = TownLife.Shared && TownLife.Current.Watched(frame.position), seen = held || Seen(frame.position + Vector3.up, eye);
+            if (!held && (far > 75 || far > 50 && !seen)) return false;
             var flat = new Vector2(me.x - p.x, me.z - p.z);
             var face = frame.localRotation * Vector3.forward;
             // Oyuncunun içinden geçilmez: önündeyken durup bakar. Selamlaşan da durur.

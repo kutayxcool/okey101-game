@@ -24,11 +24,17 @@ namespace Okey.Game
         int founder = -1;
         float clockAt, poseAt, saveAt;
         readonly bool keep;
+        readonly string key;
+        /// <summary>Kurucunun kariyeri ortak dünya olarak açık.</summary>
+        internal bool World;
+        /// <summary>Ortak dünyada: yeni gelene dünyanın hâli gider, arkadaşların değişiklikleri işlenir.</summary>
+        internal Action<int> Newcomer;
+        internal Action<int, byte[]> FromFriend;
 
         /// <param name="local">Kurucunun kendi oyununa giden iletiler.</param>
-        internal TownRoom(TownWire wire, TownData data, Action<byte[]> local, bool keep)
+        internal TownRoom(TownWire wire, TownData data, Action<byte[]> local, bool keep, string key = SaveKey)
         {
-            (this.wire, this.local, this.keep) = (wire, local, keep);
+            (this.wire, this.local, this.keep, this.key) = (wire, local, keep, key);
             Town = new Town(data);
             wire.Gone += peer => { if (members.Remove(peer, out int m)) Left(m); };
             wire.Got += (peer, bytes) => Handle(peer, bytes);
@@ -36,9 +42,9 @@ namespace Okey.Game
 
         // ---------- Kayıt ----------
 
-        internal static TownData Saved()
+        internal static TownData Saved(string key = SaveKey)
         {
-            string json = PlayerPrefs.GetString(SaveKey, "");
+            string json = PlayerPrefs.GetString(key, "");
             if (json.Length == 0) return null;
             try { return JsonUtility.FromJson<TownData>(json); }
             catch (ArgumentException) { return null; }
@@ -47,7 +53,7 @@ namespace Okey.Game
         internal void Save()
         {
             if (!keep) return;
-            PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(Town.Data));
+            PlayerPrefs.SetString(key, JsonUtility.ToJson(Town.Data));
             PlayerPrefs.Save();
         }
 
@@ -55,7 +61,7 @@ namespace Okey.Game
 
         int PeerOf(int member) { foreach (var (p, m) in members) if (m == member) return p; return -1; }
 
-        void To(int member, byte[] bytes, bool quick = false)
+        internal void To(int member, byte[] bytes, bool quick = false)
         {
             if (member == founder) { local(bytes); return; }
             int peer = PeerOf(member);
@@ -65,6 +71,12 @@ namespace Okey.Game
         void All(byte[] bytes, int except = -1, bool quick = false)
         {
             if (founder >= 0 && founder != except) local(bytes);
+            foreach (var (p, m) in members) if (m != except) wire.Send(p, bytes, quick);
+        }
+
+        /// <summary>Yalnız arkadaşlara; kurucunun kendi oyununa gitmez.</summary>
+        internal void Guests(byte[] bytes, int except = -1, bool quick = false)
+        {
             foreach (var (p, m) in members) if (m != except) wire.Send(p, bytes, quick);
         }
 
@@ -104,6 +116,7 @@ namespace Okey.Game
             if (tag == TownTag.Hello) { Enter(peer, TownMsg.Read<TownHello>(bytes)); return; }
             int m = peer < 0 ? founder : members.TryGetValue(peer, out int found) ? found : -1;
             if (m < 0) return;
+            if (tag >= TownTag.World) { if (World && peer >= 0) FromFriend(m, bytes); return; }
             switch (tag)
             {
                 case TownTag.Pose:
@@ -172,11 +185,12 @@ namespace Okey.Game
             int known = Town.Data.members.FindIndex(x => x.key == hello.key);
             if (known >= 0 && Town.Here(known) && known != founder && PeerOf(known) is var old && old >= 0) wire.Close(old);
             int m = Town.Join(hello.key, hello.name, hello.avatar, hello.look);
-            if (m < 0) { Refuse(peer, Town.Present >= Town.Crew ? "Mahalle dolu, en çok dört kişi." : "Bu oyuncu zaten mahallede."); return; }
+            if (m < 0) { Refuse(peer, Town.Present >= Town.Crew ? "Yer kalmadı, en çok dört kişi oynanır." : "Bu oyuncu zaten içeride."); return; }
             if (peer < 0) founder = m; else members[peer] = m;
             Garage(m, hello);
             Debug.Log($"OKEY mahalle giriş {Town.NameOf(m)} sıra={m} kişi={Town.Present}");
-            To(m, TownMsg.Pack(TownTag.Welcome, new TownWelcome { me = m, id = Town.Data.id, day = Town.Data.day, minute = Town.Data.minute }));
+            To(m, TownMsg.Pack(TownTag.Welcome, new TownWelcome { world = World, me = m, id = Town.Data.id, day = Town.Data.day, minute = Town.Data.minute }));
+            if (World && peer >= 0) Newcomer(m);
             Roster();
             Tables();
             Bids();
@@ -195,7 +209,11 @@ namespace Okey.Game
         internal void Farewell()
         {
             foreach (int peer in members.Keys.ToArray())
-                wire.Send(peer, TownMsg.Pack(TownTag.Refused, new TownText { text = "Kurucu mahalleyi kapattı. Kaydın duruyor, yeniden açınca kaldığın yerden girersin." }));
+                wire.Send(peer, TownMsg.Pack(TownTag.Refused, new TownText
+                {
+                    text = World ? "Arkadaşın dünyasını kapattı. Cebin ve kartın duruyor, yeniden açınca kaldığın yerden girersin."
+                        : "Kurucu mahalleyi kapattı. Kaydın duruyor, yeniden açınca kaldığın yerden girersin."
+                }));
         }
 
         void Left(int m)

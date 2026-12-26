@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using Okey.Core;
 using Okey.Core.Career;
 using UnityEngine;
 using UnityEngine.UI;
@@ -140,6 +141,14 @@ namespace Okey.Game
             string rest = S.Mobile.Balance > 0 ? $"Şans Cebimde'de {ScreenKit.Cash(S.Mobile.Balance)}" : S.Chips > 0 ? $"Elinde {ScreenKit.Cash(S.Chips)} fiş" : $"TR00 0101 {1000 + S.Data.day * 7 % 9000} 0034";
             ScreenKit.Txt(top, rest, 0, -48, c.Wide - 44, 24, 15, new Color(1, 1, 1, .75f), TextAnchor.MiddleLeft);
 
+            if (S.Joined)
+            {
+                var both = c.Card(118, ScreenKit.Hex("1F6B4A"));
+                ScreenKit.Txt(both, "Ortak hesap", -46, 36, c.Wide - 130, 26, 17, new Color(1, 1, 1, .85f), TextAnchor.MiddleLeft);
+                ScreenKit.Txt(both, ScreenKit.Cash(S.Data.kasa), 0, 6, c.Wide - 44, 34, 27, Color.white, TextAnchor.MiddleLeft, true);
+                ScreenKit.Btn(both, -(c.Wide - 30) / 4 - 2, -34, (c.Wide - 44) / 2, 38, "Yatır", ScreenKit.Hex("2FA84A"), () => KasaPage(true), 17, 12);
+                ScreenKit.Btn(both, (c.Wide - 30) / 4 + 2, -34, (c.Wide - 44) / 2, 38, "Çek", ScreenKit.Hex("12402C"), () => KasaPage(false), 17, 12);
+            }
             if (S.Dirty > 0)
             {
                 var under = c.Card(74, ScreenKit.Hex("5A2A1E"), () => { Close(true); Runner.Ui.WashPage(); });
@@ -185,7 +194,7 @@ namespace Okey.Game
                     ScreenKit.Txt(row, who, 10, 0, c.Wide - 130, 30, 20, Color.white, TextAnchor.MiddleLeft, true);
                     ScreenKit.Txt(row, "›", c.Wide / 2 - 16, 1, 20, 34, 26, soft);
                 }
-                if (!any) c.Line("Mahallede başka kimse yok.", 40, 17, soft, TextAnchor.MiddleCenter);
+                if (!any) c.Line("Yanında başka kimse yok.", 40, 17, soft, TextAnchor.MiddleCenter);
             }
             c.Title("Hesap hareketleri");
             S.Note("Diğer");
@@ -197,6 +206,30 @@ namespace Okey.Game
                 ScreenKit.Txt(row, (l.amount > 0 ? "+" : "-") + ScreenKit.Cash(Math.Abs(l.amount)), c.Wide / 2 - 72, 0, 126, 28, 18, l.amount > 0 ? green : Color.white, TextAnchor.MiddleRight, true);
             }
             if (S.Phone.lines.Count == 0) c.Line("Para hareketlerin burada görünür.", 50, 17, soft, TextAnchor.MiddleCenter);
+            if (S.Data.kasaBook == null || S.Data.kasaBook.Count == 0) return;
+            c.Title("Ortak hesap hareketleri");
+            foreach (var l in S.Data.kasaBook)
+            {
+                var row = c.Card(56, ScreenKit.Hex("14261F"), null, 6);
+                ScreenKit.Txt(row, l.who == "" ? l.what : l.who + " " + Lang.T(l.what), -44, 10, c.Wide - 120, 24, 17, Color.white, TextAnchor.MiddleLeft);
+                ScreenKit.Txt(row, When(l.day, l.minute), -44, -13, c.Wide - 120, 20, 13, soft, TextAnchor.MiddleLeft);
+                ScreenKit.Txt(row, (l.amount > 0 ? "+" : "-") + ScreenKit.Cash(Math.Abs(l.amount)), c.Wide / 2 - 72, 0, 126, 28, 18, l.amount > 0 ? green : Color.white, TextAnchor.MiddleRight, true);
+            }
+        }
+
+        void KasaPage(bool put)
+        {
+            long most = put ? S.Money : S.Data.kasa;
+            if (most <= 0) { BankApp(); Snack(put ? "Hesabında para yok." : "Ortak hesapta para yok.", true); return; }
+            string who = TownLife.On ? TownLife.Current.NameOf(TownLife.Current.Me) : Bootstrap.Current.settings.name;
+            AmountPage(put ? "Ortak Hesaba Yatır" : "Ortak Hesaptan Çek", $"Hesabında {ScreenKit.Cash(S.Money)}, ortak hesapta {ScreenKit.Cash(S.Data.kasa)} var.", 1, most, put ? Math.Min(1000, most) : most,
+                put ? "Yatır" : "Çek", BankApp, a =>
+                {
+                    bool ok = put ? S.Deposit(a, who) : S.Withdraw(a, who);
+                    Spent();
+                    BankApp();
+                    Snack(!ok ? "Olmadı, ortak hesap az önce değişti." : put ? $"Ortak hesaba {ScreenKit.Cash(a)} yatırdın." : $"Ortak hesaptan {ScreenKit.Cash(a)} çektin.", !ok);
+                });
         }
 
         /// <summary>Tutar seçilen sayfa: sayı, hızlı eklemeler ve onay.</summary>

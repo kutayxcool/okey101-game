@@ -54,7 +54,8 @@ namespace Okey.Game
         /// <summary>Saat ilerledikten sonra çağrılır; komşu gelir, bekler, açılmazsa gider.</summary>
         internal void Tick(bool atHome)
         {
-            if (S.TickDoor(atHome)) Come();
+            // Ortak dünyada zili kurucunun günü çalar; kapıdaki komşuyu evdeki herkes görür.
+            if (S.TickDoor(atHome) || atHome && S.Ringing && !guest && !talking) Come();
             lamp.enabled = guest;
             if (guest && !talking && !S.Ringing) Go();
             if (!guest || talking || knocks == 0 || Time.time < knockAt) return;

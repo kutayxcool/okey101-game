@@ -162,8 +162,8 @@ namespace Okey.Core.Career
         /// <summary>Satıcıları şimdiye kadar yürütür: çalışma saatlerinde hızınca satarlar. Mal bitince bir kez haber verirler.</summary>
         public void SellersRun()
         {
-            if (!Running) return;
-            for (int i = 0; i < Sellers.Length; i++) if (Works(i)) SellerRun(i, (int)Data.minute);
+            if (!Running || Follows) return;
+            Ours(() => { for (int i = 0; i < Sellers.Length; i++) if (Works(i)) SellerRun(i, (int)Data.minute); });
         }
 
         void SellerRun(int i, int now)

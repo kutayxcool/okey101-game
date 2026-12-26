@@ -80,6 +80,11 @@ namespace Okey.Core.Career
         public int graceDay;                               // ortak mahalleye hafta ortasında gelenin atladığı ödeme sabahı
         public int split;                                  // ortak mahallede el emeği kazancının bölüşülmesi, SplitNames sırasıyla
         public long splitPot;                              // arkadaşlara daha bölüştürülmemiş kazanç
+        public string world = "";                        // ortak dünyanın kimliği; boş: arkadaşlara hiç açılmadı
+        public long kasa;                                  // ortak dünyada bankadaki ortak hesap ve son hareketleri
+        public List<KasaLine> kasaBook = new List<KasaLine>();
+        public int worldDay, incomeDay;                    // ortak işlerin ve kendi harçlığımızın işlendiği son gün
+        [NonSerialized] public List<LiveData> live;        // dükkânların içi, o an
         public long escrow;                                // cevap bekleyen ortaklık teklifi için ayrılan para
         public int[] faced, tamed;                         // seviyeli rakiplerle bugün oynanan ve kazanılan maçlar (Challengers sırası)
         public OpenData open;                              // hafta sonu turnuvası
@@ -371,6 +376,7 @@ namespace Okey.Core.Career
             if (!Running) return new MorningReport(0, false, 0, 0, Phase);
             Forfeit();
             EndRiskNight();
+            if (Joined) return OwnMorning(slept);
             CloseVenues(Data.day);
             if (InCell) slept = false; // koğuşun ranzası dinlendirmez
             SellersNight();
@@ -398,15 +404,29 @@ namespace Okey.Core.Career
             Data.faced = null;
             Data.diceToday = Data.casinoToday = 0;
             AtCasino = false;
-            int fame = HomeFame + Homes[(int)Living].Daily + (Has(Skill.Known) ? KnownFame : 0);
+            int fame = DailyFame;
             AddFame(fame);
-            if (Free || Data.day % 7 != 0 || Data.day == Data.graceDay)
+            if (!DebtDue)
             {
                 int lender = CollectLoan();
                 PhoneMorning();
                 return new MorningReport(DailyIncome, false, 0, 0, Phase, null, fame, lender);
             }
 
+            var debt = CollectDebt(fame);
+            if (debt.Phase == CareerPhase.Lost) return debt;
+            // Haftalık borç önce gelir, tefeci kalanla yetinir, banka en sonda çeker.
+            int loanPaid = CollectLoan();
+            PhoneMorning();
+            return new MorningReport(DailyIncome, true, debt.Paid, 0, Phase, debt.Seized, fame, loanPaid, debt.Taken);
+        }
+
+        int DailyFame => HomeFame + Homes[(int)Living].Daily + (Has(Skill.Known) ? KnownFame : 0);
+        bool DebtDue => !Free && Data.day % 7 == 0 && Data.day != Data.graceDay;
+
+        // Haftalık borç kapıda alınır: cep, borsa, komşular, sonra haciz.
+        MorningReport CollectDebt(int fame)
+        {
             long sold = SellForDebt(Data.owed);
             if (sold > 0) Receive("Banka", $"Borcun için borsadaki kâğıtlarından {sold:N0} bozduruldu.");
             int paid = PayDebt(Data.owed);
@@ -424,10 +444,7 @@ namespace Okey.Core.Career
                 RecordScore();
             }
             else Data.owed = DebtFor(Week);
-            // Haftalık borç önce gelir, tefeci kalanla yetinir, banka en sonda çeker.
-            int loanPaid = CollectLoan();
-            PhoneMorning();
-            return new MorningReport(DailyIncome, true, paid, 0, Phase, seized, fame, loanPaid, taken);
+            return new MorningReport(DailyIncome, true, paid, 0, Phase, seized, fame, -1, taken);
         }
 
         // Haciz önce mekândaki eşyaya gelir, yetmezse eve. Borcu tek başına kapatan en ucuz parça, yoksa en

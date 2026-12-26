@@ -142,7 +142,11 @@ namespace Okey.Core.Career
         {
             var d = Door;
             if (!Running || Seated) return false;
-            if (d.planned != Data.day) PlanKnock();
+            if (d.planned != Data.day)
+            {
+                if (Follows) return false; // misafiri kurucu seçer
+                PlanKnock();
+            }
             if (d.ringing)
             {
                 if (Data.minute < d.leaveAt) return false;

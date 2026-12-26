@@ -12,10 +12,11 @@ namespace Okey.Game
         int asked = -1;
 
         /// <summary>Bulunulan evin sahibi; evin dışında −1.</summary>
-        internal int FlatNow => S.Place == CareerPlace.Home && CareerRunner.InFlat ? Visiting >= 0 ? Visiting : Me : -1;
+        internal int FlatNow => S.Place == CareerPlace.Home && CareerRunner.InFlat ? World ? 0 : Visiting >= 0 ? Visiting : Me : -1;
 
         internal void Visit(int m)
         {
+            if (World) { GoNear(m); return; }
             if (!Here(m) || Lost || Visiting == m) return;
             asked = m;
             Send(TownTag.AskHome, new TownHome { owner = m });

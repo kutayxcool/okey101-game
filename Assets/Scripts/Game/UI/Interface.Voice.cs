@@ -36,9 +36,9 @@ namespace Okey.Game
                 }
             }
             // Kariyerde sol üst köşe gün ve para kartınındır.
-            if (voiceRoot) voiceRoot.anchoredPosition = new Vector2(16, CareerMode.Active && !CareerMode.AtTable ? -154 : -128);
+            if (voiceRoot) voiceRoot.anchoredPosition = CareerMode.Active && !CareerMode.AtTable ? new Vector2(286, -14) : new Vector2(16, -128); // sokakta para kartının sağında
             for (int i = shown; i < voicePills.Count; i++)
-                if (voicePills[i].Root && voicePills[i].Root.gameObject.activeSelf && Time.unscaledTime > voicePills[i].Until) voicePills[i].Root.gameObject.SetActive(false);
+                if (voicePills[i].Root && voicePills[i].Root.gameObject.activeSelf && (Time.unscaledTime > voicePills[i].Until || voicePills.FindIndex(0, shown, p => p.Name.text == voicePills[i].Name.text) >= 0)) voicePills[i].Root.gameObject.SetActive(false);
         }
 
         void Pill(int i, string name, float level, string color)

@@ -190,7 +190,7 @@ namespace Okey.Game
                 Close(true);
                 Runner.Venues.Decorate();
             });
-            if (CareerMode.InTown || v.Partners > 0) Row("⚭", "3A7AC8", "Ortaklar", ShareNote(v), () => SharesPage(v, again), v.Partners > 0 ? green : null);
+            if (CareerMode.InTown && !S.InWorld || v.Partners > 0) Row("⚭", "3A7AC8", "Ortaklar", ShareNote(v), () => SharesPage(v, again), v.Partners > 0 ? green : null);
             Row("✎", "B8641A", "Rapor ve veresiye", d.tabs.Count > 0 ? $"Defterde {d.tabs.Count} kişi var" : d.earned == 0 ? "Hesabı ilk sabah çıkar" : $"Bugüne dek {ScreenKit.Cash(d.earned)} kazandırdı", () => ReportPage(v, again));
         }
 

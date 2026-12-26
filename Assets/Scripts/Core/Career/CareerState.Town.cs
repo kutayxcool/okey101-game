@@ -40,7 +40,11 @@ namespace Okey.Core.Career
         }
 
         /// <summary>Mahalleden çıkıldı; kayıt olduğu yerde durur.</summary>
-        public void LeaveTown() => InTown = false;
+        public void LeaveTown()
+        {
+            InTown = false;
+            LeaveWorld();
+        }
 
         /// <summary>Ortağı olunan mekân türleri (bit): üç mekân da böyle tamamlanabilir.</summary>
         public int PartnerIn;

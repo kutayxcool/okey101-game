@@ -8,12 +8,13 @@ using UnityEngine;
 
 namespace Okey.Game
 {
-    // İki oyunla ortak mahalle denemesi: -okeyTownShots <klasör> [-okeyTownJoin adres] -okeyPort n -okeyKey a|b -name ad
+    // İki oyunla ortak mahalle denemesi: -okeyTownShots <klasör> [-okeyTownJoin adres] -okeyPort n -okeyKey a|b -name ad [-okeyTownOnline]
     // Biri kurar öteki katılır; adımlar klasördeki dosyalarla eşleşir. İkisi de kendi görüntülerini ve denetimlerini yazar.
-    internal static class TownShots
+    internal static partial class TownShots
     {
         static string folder, who, other;
         static int errors;
+        static bool online;   // internet üzerinden: kurucu kodu klasöre yazar, arkadaş oradan okur
         static Bootstrap app;
         static TownLife Town => TownLife.Current;
         static CareerState S => CareerMode.State;
@@ -27,6 +28,7 @@ namespace Okey.Game
             folder = Of("-okeyTownShots");
             if (folder == null) return;
             string join = Of("-okeyTownJoin");
+            online = System.Array.IndexOf(args, "-okeyTownOnline") >= 0;
             (who, other) = join == null ? ("k", "a") : ("a", "k");
             var runner = new GameObject("Mahalle denemesi");
             Object.DontDestroyOnLoad(runner);
@@ -80,6 +82,7 @@ namespace Okey.Game
             var ui = app.UI;
             bool host = join == null;
             yield return new WaitForSecondsRealtime(.5f);
+            if (part >= 9) { yield return WorldPlay(join, port, part); yield break; }
             ui.CareerPage();
             yield return new WaitForSecondsRealtime(1);
             if (host) yield return Shot("00_kariyer");
@@ -87,12 +90,14 @@ namespace Okey.Game
             yield return new WaitForSecondsRealtime(.8f);
             yield return Shot("01_sayfa");
             if (!host) yield return Meet("kuruldu");
-            if (host) TownLife.Found(app, false, true, port); else TownLife.Join(app, null, join, port);
+            string code = Path.Combine(folder, "kod.txt");
+            if (host) TownLife.Found(app, online, true, port); else TownLife.Join(app, online ? File.ReadAllText(code) : null, join, port);
             yield return Until(() => TownLife.On && CareerMode.Active && Runner.Places.Ready, "mahalleye girildi");
             if (!TownLife.On) { yield return Quit(); yield break; }
             yield return new WaitForSecondsRealtime(2);
             yield return Shot("02_baslangic");
             ui.CloseCareerPage();
+            if (host && online) File.WriteAllText(code, Town.Code);
             if (host) yield return Meet("kuruldu");
             yield return Until(() => Town.Friends.Any(), "arkadaş mahallede");
             int friend = Town.Friends.FirstOrDefault();

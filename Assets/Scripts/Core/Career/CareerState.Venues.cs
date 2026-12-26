@@ -83,7 +83,7 @@ namespace Okey.Core.Career
         /// <summary>Saat ilerledikçe çağrılır: mekânlar aynı ana kadar yürür.</summary>
         public void RunVenues()
         {
-            foreach (var v in Venues) v.Run(Clock24);
+            Ours(() => { foreach (var v in Venues) v.Run(Clock24); });
         }
 
         // Günün son saatleri de işlesin: uyuyan oyuncunun dükkânı kapanışa kadar açık kalır.

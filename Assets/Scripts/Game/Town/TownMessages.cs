@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
 using System.Text;
 using Okey.Core.Career;
 using UnityEngine;
@@ -9,12 +12,16 @@ namespace Okey.Game
     internal enum TownTag : byte
     {
         Hello, Welcome, Refused, Roster, Clock, Morning, Pose, Poses, Sleep, Seat, Money, Mail,
-        Bid, Bids, Answer, BidDone, CancelBid, Table, Tables, AskHome, GiveHome, Shop, Shops, DropShops, Say, Voice, Look
+        Bid, Bids, Answer, BidDone, CancelBid, Table, Tables, AskHome, GiveHome, Shop, Shops, DropShops, Say, Voice, Look,
+        // Ortak dünya: bütün hâli, değişen satırlar, alındı haberi, karşılaştırma, tam alan, ortak mesaj, dükkân haberi, arabalar, yayalar.
+        World, Ops, Ack, Check, AskWhole, Whole, Shout, News, Cars, Folks
     }
 
     [Serializable] internal sealed class TownHello { public string key, name; public int avatar, look, version; public RideLook[] rides; }
-    [Serializable] internal sealed class TownWelcome { public int me, day; public string id; public float minute; }
+    [Serializable] internal sealed class TownWelcome { public bool world; public int me, day; public string id; public float minute; }
     [Serializable] internal sealed class TownText { public string text; public int from, number; }
+    [Serializable] internal sealed class TownShout { public string from, text; }
+    [Serializable] internal sealed class TownNews { public int kind, what, amount; public string text; }
     [Serializable] internal sealed class TownFlag { public bool on; }
     [Serializable] internal sealed class TownFolk { public string name; public int avatar, look; public bool here, asleep, seated; public RideLook[] rides; }
     [Serializable] internal sealed class TownRoster { public TownFolk[] folk = new TownFolk[0]; }
@@ -42,7 +49,7 @@ namespace Okey.Game
 
     internal static class TownMsg
     {
-        internal const int Version = 3; // 2: meydan mahallenin yanına taşındı, motordaki arkadaş görünür; 3: on araç, model ayrı yazılır
+        internal const int Version = 4; // 2: meydan mahallenin yanına taşındı, motordaki arkadaş görünür; 3: on araç, model ayrı yazılır; 4: tek ortak dünya
 
         internal static byte[] Pack(TownTag tag, object body = null)
         {
@@ -51,6 +58,39 @@ namespace Okey.Game
             bytes[0] = (byte)tag;
             Encoding.UTF8.GetBytes(json, 0, json.Length, bytes, 1);
             return bytes;
+        }
+
+        // Eşitleme satırları: tür, alan, sıkıştırıldı mı, sonra yazı. Uzun olan sıkışır, bütün dünya on kat küçülür.
+        internal static byte[] Lines(TownTag tag, int part, IEnumerable<string> lines)
+        {
+            var text = Encoding.UTF8.GetBytes(string.Join("\n", lines));
+            bool tight = text.Length > 700;
+            if (tight)
+            {
+                using var to = new MemoryStream();
+                using (var zip = new GZipStream(to, System.IO.Compression.CompressionLevel.Fastest, true)) zip.Write(text, 0, text.Length);
+                text = to.ToArray();
+            }
+            var bytes = new byte[text.Length + 3];
+            (bytes[0], bytes[1], bytes[2]) = ((byte)tag, (byte)part, (byte)(tight ? 1 : 0));
+            Buffer.BlockCopy(text, 0, bytes, 3, text.Length);
+            return bytes;
+        }
+
+        const int MostText = 16000000;
+        internal static string[] Lines(byte[] bytes)
+        {
+            if (bytes.Length <= 3) return Array.Empty<string>();
+            if (bytes[2] == 0) return Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3).Split('\n');
+            try
+            {
+                using var zip = new GZipStream(new MemoryStream(bytes, 3, bytes.Length - 3), CompressionMode.Decompress);
+                using var to = new MemoryStream();
+                var some = new byte[16384];
+                for (int n; (n = zip.Read(some, 0, some.Length)) > 0 && to.Length < MostText;) to.Write(some, 0, n);
+                return Encoding.UTF8.GetString(to.GetBuffer(), 0, (int)to.Length).Split('\n');
+            }
+            catch (InvalidDataException) { return Array.Empty<string>(); }
         }
 
         internal static T Read<T>(byte[] bytes) where T : class, new()
