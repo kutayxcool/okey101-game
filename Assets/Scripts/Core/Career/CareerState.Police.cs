@@ -10,10 +10,14 @@ namespace Okey.Core.Career
         public int stops, escapes;
         public float heat;          // 0–3: kaçtıkça artar, her sabah azalır; çarpan ceza ve kovalamacadır
         public int plead = -1;      // son rica edilen gün: günde bir kez
+        public float wanted;        // 0–300: şu an aranma puanı, her yüzü bir kademe; gözden uzakta söner
         [NonSerialized] public bool towed; // aramada mal çıktı: araç çekilecek
     }
 
     public enum StopKind { Speed, Drunk, Goods }
+
+    /// <summary>Polisin gözü önünde yapılınca aratan iş.</summary>
+    public enum Crime { Sale, Flee, Block, Speed, Fist }
 
     // Şehrin polisi: radar, akşam alkol çevirmesi, kaçınca kovalamaca.
     public sealed partial class CareerState
@@ -23,6 +27,36 @@ namespace Okey.Core.Career
         public const float ChaseFor = 40, ChaseFree = 95; // saniye ve metre: bu kadar dayanan ya da bu kadar açılan kurtulur
 
         public PoliceData Police => Data.police ??= new PoliceData();
+
+        // ---------- Aranma ----------
+
+        // Crime sırasıyla puanları; görülmeden saniyede, saklanınca daha çabuk sönen puan.
+        static readonly int[] deedPoints = { 100, 100, 100, 50, 100 };
+        public const float WantedMost = 300, CoolUnseen = 6, CoolHidden = 14, WarmSeen = 3;
+
+        /// <summary>Aranma kademesi, 0–3: memur peşinde, devriye arabası da geldi, yollar tutuldu.</summary>
+        public int Wanted => Police.wanted <= 0 ? 0 : Math.Min(3, 1 + (int)((Police.wanted - .01f) / 100));
+        /// <summary>Kademenin içinde kalan pay, 0–1.</summary>
+        public float WantedLeft => Police.wanted <= 0 ? 0 : (Police.wanted - 100 * (Wanted - 1)) / 100;
+
+        public void Commit(Crime deed) => Police.wanted = Math.Min(WantedMost, Police.wanted + deedPoints[(int)deed]);
+
+        /// <summary>Polisin göremediği süre kadar soğur, gördüğü sürece artar. Tam sönünce bir kez true döner: izini kaybettirmiştir.</summary>
+        public bool Cool(float seconds, bool seen, bool hidden)
+        {
+            if (Police.wanted <= 0) return false;
+            // Göz önünde kaçtıkça peşindekiler çoğalır.
+            if (seen) { Police.wanted = Math.Min(WantedMost, Police.wanted + seconds * WarmSeen); return false; }
+            Police.wanted -= seconds * (hidden ? CoolHidden : CoolUnseen);
+            if (Police.wanted > 0) return false;
+            Police.wanted = 0;
+            Slipped();
+            return true;
+        }
+
+        void ClearWanted() => Police.wanted = 0;
+
+        // ---------- Trafik ----------
 
         /// <summary>Hız cezası: aşılan her km için artar, kaçmış plakaya daha ağır yazılır. Sınırın biraz üstü 0'dır.</summary>
         public int SpeedFine(float kmh, int limit)
@@ -79,6 +113,7 @@ namespace Okey.Core.Career
         int PoliceMorning()
         {
             Police.heat = Math.Max(0, Police.heat - .5f);
+            ClearWanted();
             int paid = (int)Math.Min(Police.ticket, Math.Max(0, Data.money));
             if (paid == 0) return 0;
             Note("Nakit");

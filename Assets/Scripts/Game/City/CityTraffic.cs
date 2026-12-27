@@ -221,6 +221,18 @@ namespace Okey.Game
             return Fast;
         }
 
+        /// <summary>Verilen noktada, payıyla birlikte, yürüyen bir araba var mı?</summary>
+        internal bool Near(Vector3 at, float room)
+        {
+            foreach (var c in cars)
+            {
+                if (!c.T.gameObject.activeSelf || (c.T.localPosition - at).sqrMagnitude > 200) continue;
+                var p = c.T.InverseTransformPoint(transform.TransformPoint(at));
+                if (Mathf.Abs(p.x) < c.Length / 2 + room && Mathf.Abs(p.z) < .4f + room) return true;
+            }
+            return false;
+        }
+
         void Update()
         {
             if (CareerMode.AtTable) return;
@@ -240,6 +252,7 @@ namespace Okey.Game
                     var nose = Quaternion.Euler(0, a.Pose.Yaw, 0) * Vector3.forward * 1.8f;
                     foreach (int s in new[] { -1, 0, 1 }) stops.Add((at + nose * s, Broad));
                 }
+            if (CityWatch.Current) stops.AddRange(CityWatch.Current.Bodies); // devriye arabası ve barikatlar
             int mine = stops.Count;
             if (CityRides.Current) foreach (var (d, at) in CityRides.Current.Parked) stops.Add((at, CareerState.RideModels[d.model].Car ? 1.8f : Slim));
             foreach (var c in cars)

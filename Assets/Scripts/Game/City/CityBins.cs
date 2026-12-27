@@ -8,18 +8,13 @@ namespace Okey.Game
     /// <summary>Ara sokaklardaki çöp konteynerleri: polis görmeden içine giren, o gidene kadar kapağın aralığından bakar.</summary>
     internal sealed class CityBins : MonoBehaviour
     {
-        static readonly (float x, float z, float yaw)[] spots =
-        {
-            (12, -91.2f, 180), (29.0f, -80, 90), (36.9f, -60, 270), (106, -43.3f, 0), (RichCity.BazaarX - 7.6f, -10, 90),
-            (RichCity.Home - 4.75f, -38, 90), (RichCity.East - 4.75f, 9.6f, 90), (RichCity.West + 4.75f, -64, 270), (98, RichCity.South + 4.95f, 180), (20, RichCity.Coast - 4.75f, 0)
-        };
-
         sealed class Bin
         {
             public Transform T, Out;
             public Transform[] Lids;
             public HouseSpot Spot;
             public float Open;
+            public int Nook;
         }
 
         static readonly List<Bin> all = new();
@@ -30,6 +25,8 @@ namespace Okey.Game
         internal static bool Watched { get; private set; }
         internal static int Count => all.Count;
         internal static Transform At(int i) => all[i].T;
+        /// <summary>Kuytunun konteyneri; yerleşmediyse null.</summary>
+        internal static Transform AtNook(int nook) => all.Find(b => b.Nook == nook)?.T;
 
         internal static void Build(Transform root)
         {
@@ -38,12 +35,13 @@ namespace Okey.Game
             var yard = Group(root, "Çöp konteynerleri", new Vector3(-StreetBuilder.Offset.x, 0, 0));
             yard.gameObject.AddComponent<CityBins>();
             Physics.SyncTransforms();
-            foreach (var (x, z, yaw) in spots)
+            for (int n = 0; n < RichCity.Nooks.Length; n++)
             {
+                var (x, z, yaw) = RichCity.Nooks[n];
                 var turn = Quaternion.Euler(0, yaw, 0);
                 if (!Fit(yard, x, z, turn, out var at)) { Debug.Log($"OKEY konteyner sığmadı {x:F0},{z:F0}"); continue; }
                 var g = Group(yard, "Çöp konteyneri", at, yaw);
-                var b = new Bin { T = g, Lids = CraftGear.Dumpster(g) };
+                var b = new Bin { T = g, Lids = CraftGear.Dumpster(g), Nook = n };
                 // Lamba ve duvarla iç içe girmesin diye kapağın payı arkadadır.
                 b.Spot = new HouseSpot { Prompt = "", Leave = "Çık", Target = g, EyePos = g.TransformPoint(new Vector3(.1f, 1.285f, .12f)), EyeEuler = new Vector3(3, g.eulerAngles.y, 0) };
                 var act = g.gameObject.AddComponent<HouseInteractable>();
@@ -56,7 +54,7 @@ namespace Okey.Game
                 StreetBuilder.SetLayer(g, StreetBuilder.Outside);
                 all.Add(b);
             }
-            Debug.Log($"OKEY konteyner {all.Count} / {spots.Length}");
+            Debug.Log($"OKEY konteyner {all.Count} / {RichCity.Nooks.Length}");
         }
 
         // Yer doluysa duvar boyunca kayar.

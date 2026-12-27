@@ -84,7 +84,7 @@ namespace Okey.Tests
         public void SuspicionFollowsBehaviour()
         {
             var s = Fresh();
-            Assert.AreEqual(0, s.Suspicion(2, true), "kaçak yoksa bakmaz");
+            Assert.AreEqual(0, s.Suspicion(2, true), "çanta boşken bakmaz");
             int hot = CookHot(s);
             s.Load(hot, 1, 8);
             float calm = s.Suspicion(6, false);
@@ -94,30 +94,63 @@ namespace Okey.Tests
             Assert.AreEqual(0, s.Suspicion(15, true));
             // Sokağın karşısından sakin geçen fark edilmez: on metreden beş saniye.
             Assert.Less(s.Suspicion(10, false) * 5, 1);
+            // Kaçak malzeme girmemiş el emeği de yasaktır ama daha az göze batar.
+            s.BuyLeaves(Brew.Tea);
+            int clean = s.Cook(Brew.Tea, new int[0], .5f, out _);
+            s.Data.craft.bag.Clear();
+            s.Load(clean, 1, 8);
+            Assert.Greater(s.Suspicion(6, false), 0);
+            Assert.Less(s.Suspicion(6, false), calm);
         }
 
         [Test]
-        public void SearchTakesOnlyTheHotGoods()
+        public void SearchEmptiesTheBag()
         {
             var s = Fresh();
             Assert.AreEqual(SearchEnd.Clean, s.Search(.5f, out _, out _));
             int hot = CookHot(s);
             s.BuyLeaves(Brew.Tea);
             int clean = s.Cook(Brew.Tea, new int[0], .5f, out _);
-            s.Load(hot, 1, 6);
+            // Yalnız el emeği: mal gider, hafif ceza kesilir, içeri girilmez.
             s.Load(clean, 1, 4);
             long money = s.Money;
-            Assert.AreEqual(SearchEnd.Caught, s.Search(0, out int taken, out int fine));
-            Assert.AreEqual(6, taken);
-            Assert.AreEqual(money - fine, s.Money);
-            Assert.AreEqual(4, s.CarryCount);
-            Assert.AreEqual(0, s.HotCarried);
+            Assert.IsFalse(s.Jailable);
+            Assert.AreEqual(SearchEnd.Fined, s.Search(.9f, out int taken, out int light));
+            Assert.AreEqual(4, taken);
+            Assert.AreEqual(0, s.CarryCount);
+            Assert.AreEqual(money - light, s.Money);
+            // Kaçak malzemelisi çok daha ağır.
+            s.Load(hot, 1, 6);
+            s.Data.craft.bag.Add(new Packs { recipe = clean, grade = 1, count = 4 });
+            Assert.IsTrue(s.Jailable);
+            Assert.AreEqual(SearchEnd.Caught, s.Search(0, out taken, out int fine));
+            Assert.AreEqual(10, taken);
+            Assert.AreEqual(0, s.CarryCount);
+            Assert.Greater(fine, light * 3);
             // Gizli gözlü bavul yarı yarıya kurtarır.
             s.Data.craft.satchel = CareerState.Satchels.Length - 1;
-            s.Load(hot, 1, 2);
+            s.Data.craft.bag.Add(new Packs { recipe = hot, grade = 1, count = 2 });
             Assert.AreEqual(SearchEnd.Hidden, s.Search(.4f, out _, out _));
             Assert.AreEqual(2, s.HotCarried);
             Assert.AreEqual(SearchEnd.Caught, s.Search(.6f, out _, out _));
+        }
+
+        [Test]
+        public void WantedMakesTheSearchWorse()
+        {
+            var s = Fresh();
+            s.BuyLeaves(Brew.Tea);
+            int clean = s.Cook(Brew.Tea, new int[0], .5f, out _);
+            s.Load(clean, 1, 6);
+            int plain = s.HotFine;
+            s.Commit(Crime.Sale);
+            Assert.AreEqual(plain, s.HotFine, "ilk kademede ceza aynı");
+            Assert.IsTrue(s.CanTreat);
+            s.Commit(Crime.Flee);
+            Assert.Greater(s.HotFine, plain);
+            Assert.IsTrue(s.Jailable && !s.CanTreat, "ikinci kademede ikram sökmez, içeri girilir");
+            Assert.AreEqual(SearchEnd.Caught, s.Search(.9f, out _, out _));
+            Assert.AreEqual(0, s.Wanted, "yakalanınca aranma biter");
         }
 
         [Test]
@@ -130,9 +163,22 @@ namespace Okey.Tests
             s.BuyLeaves(Brew.Tea);
             int clean = s.Cook(Brew.Tea, new int[0], .5f, out _);
             s.Load(clean, 1, 2);
+            s.Commit(Crime.Sale);
             Assert.IsTrue(s.GiveTreat(0));
+            Assert.AreEqual(0, s.Wanted, "gönlü alınan memur aramayı bırakır");
             Assert.IsFalse(s.CanTreat);
             Assert.AreEqual(3, s.CarryCount);
+        }
+
+        [Test]
+        public void NightHidesTheStreetSale()
+        {
+            var s = Fresh();
+            float day = s.WitnessChance;
+            s.Data.minute = 23 * 60;
+            Assert.Less(s.WitnessChance, day);
+            s.Police.heat = 3;
+            Assert.Less(s.WitnessChance, .5f);
         }
 
         [Test]

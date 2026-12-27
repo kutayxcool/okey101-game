@@ -54,12 +54,52 @@ namespace Okey.Game
             if (s.OrderOf(id) is { } o)
             {
                 say = o.trip < 0 ? $"Siparişim hazır mı? {o.count} paket {CareerState.BrewNames[o.brew]} demiştim." : $"Siparişim hazır mı? {o.count} paket {CareerState.BrewNames[o.brew]} demiştim, {CareerState.Trips[o.trip].Name} yapanından.";
-                options.Add(new TalkOption("Siparişi ver", () => OrderPage(id), "24563A", off: s.CarryCount == 0));
+                options.Add(new TalkOption("Siparişi ver", () => Quietly(id, () => OrderPage(id)), "24563A", off: s.CarryCount == 0));
             }
-            options.Add(new TalkOption("Mal sat", () => DealPage(id), "24563A", off: s.CarryCount == 0 || s.Appetite(id) <= 0));
+            options.Add(new TalkOption("Mal sat", () => Quietly(id, () => DealPage(id)), "24563A", off: s.CarryCount == 0 || s.Appetite(id) <= 0));
             options.Add(new TalkOption("Sohbet et", () => Chat(id), "1F4F6A"));
             options.Add(new TalkOption("Kolay gelsin", CloseCareerPage));
             Talk(b.Name, b.Trade, new[] { say }, BuyerFace(id), options.ToArray());
+        }
+
+        bool openly;    // alışveriş sokağın ortasında: gören olabilir
+
+        // Elden satış kuytuda yapılır: müşteri ara sokağa çağrılır ya da göz önünde, görülme pahasına satılır.
+        void Quietly(int id, Action trade)
+        {
+            var city = CityBuyers.Current;
+            openly = city && !city.Tucked(id);
+            if (!openly) { trade(); return; }
+            var b = CareerState.Buyers[id];
+            if (city.Meeting(id))
+            {
+                Talk(b.Name, b.Trade, new[] { "Anlaştık ya, konteynerin orada buluşuyoruz. Sen önden git, ben arkandan gelirim." }, BuyerFace(id), new TalkOption("Tamam", CloseCareerPage), new TalkOption("Vazgeçtim, burada al", trade, "7A2418"));
+                return;
+            }
+            Talk(b.Name, b.Trade, new[] { "Burada mı? Karşı pencereler göz dolu. Ara sokakta buluşalım, kimse görmesin." }, BuyerFace(id),
+                new TalkOption("Ara sokakta buluşalım", () =>
+                {
+                    city.Meet(id);
+                    CloseCareerPage();
+                    Toast($"{b.Name}: “{Lang.T("Sen önden git, birlikte görünmeyelim.")}”");
+                }, "24563A"),
+                new TalkOption($"Burada, çabucak  ·  %{Mathf.RoundToInt(CareerMode.State.WitnessChance * 100)} görülür", trade, "7A2418"),
+                new TalkOption("Sonra", CloseCareerPage));
+        }
+
+        // Mal el değiştirdi: göz önündeyse biri polisi arayabilir.
+        void Handed(int id)
+        {
+            CityBuyers.Current?.Take(id);
+            if (CityMap.GoalName == CareerState.Buyers[id].Name) CityMap.Forget();
+            if (!openly || UnityEngine.Random.value >= CareerMode.State.WitnessChance) return;
+            CityWatch.Current?.Tip();
+            careerRunner.StartCoroutine(Warned());
+            System.Collections.IEnumerator Warned()
+            {
+                yield return new WaitForSeconds(3.2f);
+                Toast("Karşı pencereden biri telefona sarıldı. Buradan uzaklaş!");
+            }
         }
 
         // ---------- Sohbet: zevk, tüyo, davet ----------
@@ -254,6 +294,7 @@ namespace Okey.Game
                     dealCount = 1;
                     CloseCareerPage();
                     CityBuyers.Current?.Taste(id, trips);
+                    Handed(id);
                     Toast($"{b.Name} {n} paket aldı: {Cash(paid)}. “{Pick(liked, id + n)}”");
                     break;
                 case Sale.Refused:
@@ -293,9 +334,9 @@ namespace Okey.Game
                 ScreenSound.Play("para", .8f);
                 careerRunner.MoneyChanged();
                 CareerMode.Save();
-                if (CityMap.GoalName == b.Name) CityMap.Forget();
                 CloseCareerPage();
                 CityBuyers.Current?.Taste(id, trips);
+                Handed(id);
                 Toast($"{b.Name} siparişini aldı: {Cash(pay)}. “{(late ? "Geç oldu ama getirdin ya, sağ ol." : Pick(liked, id))}”");
             }, x: 268, w: 320, bg: Pine, h: 54, fontSize: 21).interactable = fits;
             Action(p, "Geri", -262, () => BuyerTalk(id), x: 268, w: 180, bg: Crimson, h: 40, fontSize: 17);

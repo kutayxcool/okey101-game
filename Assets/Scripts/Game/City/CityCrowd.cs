@@ -216,7 +216,7 @@ namespace Okey.Game
                 f.Frame.localRotation = Quaternion.LookRotation(new Vector3(way.x, 0, way.y));
                 StreetBuilder.SetLayer(f.Frame, StreetBuilder.Outside);
                 all.Add(o);
-                if (officer) (cop, o.Cop, Duty, Doubt, packs) = (o, true, Beat.Walk, 0, S.HotCarried);
+                if (officer) (cop, o.Cop, Duty, Doubt, packs) = (o, true, Beat.Walk, 0, S.CarryCount);
                 return;
             }
         }

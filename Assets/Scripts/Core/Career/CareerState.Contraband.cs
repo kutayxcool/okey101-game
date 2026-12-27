@@ -14,14 +14,14 @@ namespace Okey.Core.Career
         public int searches, caught, slipped, escapes;
     }
 
-    /// <summary>Üst aramasının sonu.</summary>
-    public enum SearchEnd { Clean, Hidden, Caught }
+    /// <summary>Üst aramasının sonu: Fined malı ve cezayı bırakıp yoluna gider, Caught geceyi nezarethanede geçirir.</summary>
+    public enum SearchEnd { Clean, Hidden, Fined, Caught }
 
-    // Kaçak mal: bandrolsüz ana malzemeden yapılır, yarı fiyata mal olur, bir buçuk katına satılır. Kazancı kayıt dışıdır; mekânın kasasından
-    // geçince cebe girer. Üstünde taşırken polisin gözüne batan aranır.
+    // Evde elle yapılan her mal yasaktır: sokakta taşırken polisin gözüne batan aranır, çantası boşaltılır. Kaçak ana malzemeden yapılanı daha
+    // da ağırdır: yarı fiyata mal olur, bir buçuk katına satılır, kazancı mekânın kasasından geçmeden harcanmaz, yakalanan içeri girer.
     public sealed partial class CareerState
     {
-        public const int HotFame = 8, WashCut = 10, HotFineBase = 1500, HotFineEach = 90, TreatChance = 30;
+        public const int HotFame = 8, WashCut = 10, HotFineBase = 1500, HotFineEach = 90, HomeFineBase = 250, HomeFineEach = 25, TreatChance = 30;
         public const float HotWorth = 1.5f;
 
         ContrabandData Hot
@@ -105,43 +105,61 @@ namespace Okey.Core.Career
         // ---------- Polis ----------
 
         /// <summary>
-        /// Kaçak taşıyanın devriyeyi saniyede ne kadar şüphelendirdiği; 1'e varınca durdurulur. Yakında, koşarken, üstünde tuhaf bir hâl
-        /// varken ve çanta doluyken hızlanır. 14 metreden uzakta, çantada kaçak yokken 0'dır.
+        /// Mal taşıyanın devriyeyi saniyede ne kadar şüphelendirdiği; 1'e varınca durdurulur. Yakında, koşarken, üstünde tuhaf bir hâl
+        /// varken ve çanta doluyken hızlanır; kaçak malzemeden yapılmamış mal daha az göze batar. 14 metreden uzakta, çanta boşken 0'dır.
         /// </summary>
         public float Suspicion(float metres, bool running)
         {
-            int packs = HotCarried;
+            int packs = CarryCount;
             if (packs == 0 || metres > 14) return 0;
             float k = .05f + .30f * (1 - metres / 14);
+            if (HotCarried == 0) k *= .6f;
             if (running) k *= 1.7f;
             if ((TripsNow & LoudTrips) != 0) k *= 1.6f;
             return k * (1 + Math.Min(1, packs / 60f)) * (1 + Police.heat * .25f);
         }
         const int LoudTrips = 1 << (int)Trip.Tiny | 1 << (int)Trip.Giant | 1 << (int)Trip.Giggle | 1 << (int)Trip.Meow | 1 << (int)Trip.Glitter | 1 << (int)Trip.Disco | 1 << (int)Trip.Bouncy | 1 << (int)Trip.Dragon | 1 << (int)Trip.Bubble | 1 << (int)Trip.Snore | 1 << (int)Trip.Tickle;
 
-        public int HotFine => (int)Math.Round((HotFineBase + HotFineEach * HotCarried) * (1 + Police.heat * .4f) / 50) * 50;
+        /// <summary>Çantadaki malın cezası; aranma kademesi ve polisteki iz artırır.</summary>
+        public int HotFine
+        {
+            get
+            {
+                int hot = HotCarried;
+                float sum = (hot > 0 ? HotFineBase + HotFineEach * hot : HomeFineBase) + HomeFineEach * (CarryCount - hot);
+                return (int)Math.Round(sum * (1 + Police.heat * .4f + .25f * Math.Max(0, Wanted - 1)) / 50) * 50;
+            }
+        }
+        /// <summary>Yakalanan içeri girer mi? Kaçak malzemeli mal ya da ikinci kademeden aranmak yeter.</summary>
+        public bool Jailable => HotCarried > 0 || Wanted >= 2;
         /// <summary>Gizli gözlü bavulda malın aramada görünmeme olasılığı.</summary>
         public float HideChance => Satchel == Satchels.Length - 1 ? .5f : 0;
 
-        /// <summary>Üst araması. Yakalanınca kaçak mal gider, ceza kesilir; gecesi nezarethanededir. roll 0–1 arası zardır.</summary>
+        /// <summary>Üst araması. Bulunan bütün mal gider, ceza kesilir; ağırsa gecesi nezarethanededir. roll 0–1 arası zardır.</summary>
         public SearchEnd Search(float roll, out int taken, out int fine)
         {
-            (taken, fine) = (HotCarried, 0);
+            (taken, fine) = (CarryCount, 0);
             Hot.searches++;
-            if (taken == 0) return SearchEnd.Clean;
-            if (roll < HideChance) { Hot.slipped++; taken = 0; return SearchEnd.Hidden; }
+            // Boş çantayla ama koşarak kaçan da ifadeye götürülür.
+            if (taken == 0) { ClearWanted(); return SearchEnd.Clean; }
+            if (roll < HideChance) { Hot.slipped++; taken = 0; ClearWanted(); return SearchEnd.Hidden; }
+            bool jail = Jailable;
             fine = HotFine;
-            Craft.bag.RemoveAll(p => IsHot(p.recipe));
+            Craft.bag.Clear();
             Hot.caught++;
-            Police.towed = true;
+            Police.towed = jail;
             PayStop(fine, "Kaçak mal cezası");
-            Police.heat = Math.Min(3, Police.heat + .5f);
-            return SearchEnd.Caught;
+            Police.heat = Math.Min(3, Police.heat + (jail ? .5f : .25f));
+            ClearWanted();
+            return jail ? SearchEnd.Caught : SearchEnd.Fined;
         }
 
-        /// <summary>İkram: çantadaki yasal bir paketle memurun gönlü alınır. Günde bir kez.</summary>
+        /// <summary>Sokağın ortasında yapılan satışı birinin görüp polise haber verme olasılığı; gece yarıya iner.</summary>
+        public float WitnessChance { get { float h = Data.minute / 60 % 24; return (h is >= 22 or < 6 ? .16f : .32f) + .04f * Police.heat; } }
+
+        /// <summary>İkram: çantadaki, kaçak malzeme girmemiş bir paketle memurun gönlü alınır. Günde bir kez; ikinci kademeden aranana sökmez.</summary>
         public Packs Treat { get { foreach (var p in Craft.bag) if (!IsHot(p.recipe)) return p; return null; } }
-        public bool CanTreat => Hot.treat != Data.day && Treat != null;
+        public bool CanTreat => Hot.treat != Data.day && Treat != null && Wanted < 2;
         public int TreatOdds => Math.Min(75, TreatChance + 7 * Title);
         public bool GiveTreat(float roll)
         {
@@ -149,10 +167,12 @@ namespace Okey.Core.Career
             var p = Treat;
             Hot.treat = Data.day;
             TakeCarried(p.recipe, p.grade, 1);
-            return roll * 100 < TreatOdds;
+            if (roll * 100 >= TreatOdds) return false;
+            ClearWanted();
+            return true;
         }
 
-        /// <summary>Yaya devriyeden kaçıldı: ceza yazılmaz ama polis yüzünü unutmaz.</summary>
+        /// <summary>Peşindekiler vazgeçti: ceza yazılmaz ama polis yüzünü unutmaz.</summary>
         public void Slipped()
         {
             Hot.escapes++;

@@ -10,6 +10,7 @@ namespace Okey.Game
     public sealed partial class Interface
     {
         RectTransform heat, heatFill;
+        readonly RectTransform[] heatStars = new RectTransform[3];
         Text heatText;
         string heatWas;
 
@@ -32,8 +33,22 @@ namespace Okey.Game
                 heatFill.GetComponent<Image>().raycastTarget = false;
                 heatFill.pivot = new Vector2(0, .5f);
                 heatFill.anchoredPosition = new Vector2(-180, -13);
+                // Kademe: sağda üç nişan; aranma büyüdükçe yanar.
+                for (int i = 0; i < 3; i++)
+                {
+                    heatStars[i] = Surface(heat, 218 + i * 27, 0, 22, 22, "FFFFFFFF", radius: 11, rimHex: "0B1220FF", gradient: .15f);
+                    heatStars[i].GetComponent<Image>().raycastTarget = false;
+                    Label(heatStars[i], "★", 0, 1, 14, 22, "0B1220", 20);
+                }
                 careerFade.transform.SetAsLastSibling();
                 heatWas = null;
+            }
+            int level = CareerMode.State.Wanted;
+            for (int i = 0; i < 3; i++)
+            {
+                if (heatStars[i].gameObject.activeSelf != level > 0) heatStars[i].gameObject.SetActive(level > 0);
+                bool lit = i < level && (i < level - 1 || Mathf.Repeat(Time.unscaledTime, .8f) < .5f);
+                heatStars[i].GetComponent<Image>().color = ColorOf(lit ? "FF4A3A" : "44506A");
             }
             if (heatWas != text) heatText.text = Lang.T(heatWas = text);
             k = Mathf.Clamp01(k);
@@ -69,17 +84,19 @@ namespace Okey.Game
                 var end = s.Search(UnityEngine.Random.value, out int taken, out int fine);
                 CareerMode.Save();
                 careerRunner.MoneyChanged();
-                if (end != SearchEnd.Caught)
+                if (end is SearchEnd.Clean or SearchEnd.Hidden)
                 {
                     Talk(who, role, new[] { end == SearchEnd.Hidden ? "Boş bavul… Peki, kusura bakma. İyi günler." : "Temizmiş. Kusura bakma, işimiz bu." }, at, new TalkOption("Estağfurullah", () => End(false)));
                     return;
                 }
-                var p = CareerPaper(640, 420, "Tutanak", () => Jail(fine));
-                CareerLine(p, "“Bandrol yok, fatura yok. Mal bizde kalıyor, sen de misafirimizsin.”", 104, 20, 540, NotebookInk, FontStyle.Italic);
-                CareerRow(p, 42, "Giden kaçak mal", $"{taken} {Lang.T("paket")}", NotebookRed, 460);
+                bool jail = end == SearchEnd.Caught;
+                Action close = () => { if (jail) Jail(fine); else End(false); };
+                var p = CareerPaper(640, 420, "Tutanak", close);
+                CareerLine(p, jail ? "“Bandrol yok, fatura yok. Mal bizde kalıyor, sen de misafirimizsin.”" : "“Ev yapımı, etiketsiz. Mal bizde kalıyor; bu seferlik seni bırakıyorum.”", 104, 20, 540, NotebookInk, FontStyle.Italic);
+                CareerRow(p, 42, "Giden mal", $"{taken} {Lang.T("paket")}", NotebookRed, 460);
                 CareerRow(p, 2, "Ceza", Cash(fine), NotebookRed, 460);
-                CareerLine(p, "Zulandaki mal yerinde duruyor. Sabaha kadar nezarethanedesin.", -44, 17, 540, NotebookInk, FontStyle.Normal);
-                Action(p, "Karakola", -118, () => Jail(fine), x: 0, w: 240, bg: Crimson, h: 50, fontSize: 20);
+                CareerLine(p, jail ? "Zulandaki mal yerinde duruyor. Sabaha kadar nezarethanedesin." : "Zulandaki mal yerinde duruyor. Memurlar yüzünü artık tanıyor.", -44, 17, 540, NotebookInk, FontStyle.Normal);
+                Action(p, jail ? "Karakola" : "Yoluna git", -118, close, x: 0, w: 240, bg: jail ? Crimson : Pine, h: 50, fontSize: 20);
             }
 
             void Jail(int fine)

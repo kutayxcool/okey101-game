@@ -140,6 +140,28 @@ namespace Okey.Tests
         }
 
         [Test]
+        public void SnitchingChasesTheSellerForADay()
+        {
+            var s = Spreading();
+            var q = Quarter.Altin;
+            int was = s.Grip(q);
+            Assert.IsTrue(s.CanSnitch(q));
+            Assert.IsFalse(s.CanSnitch(Quarter.Ev), "satıcısı olmayan semtte ihbar yok");
+            Assert.IsTrue(s.Snitch(q));
+            Assert.AreEqual(was - CareerState.SnitchGrip, s.Grip(q));
+            Assert.IsFalse(s.StandOpen(q));
+            Assert.AreEqual(1, s.Grudge);
+            Assert.IsFalse(s.Snitch(q), "günde bir kez");
+            s.Data.day++;
+            Assert.IsTrue(s.StandOpen(q), "ertesi gün yine köşesinde");
+            // Anlaşmalıyken ihbar eden sözünü bozmuş olur.
+            s.Data.pearl.offered = true;
+            Assert.IsTrue(s.TakeDeal());
+            Assert.IsTrue(s.Snitch(q));
+            Assert.IsFalse(s.Dealt);
+        }
+
+        [Test]
         public void LeavesTheCityWhenEveryGripIsGone()
         {
             var s = Spreading();

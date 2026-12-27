@@ -22,7 +22,9 @@ namespace Okey.Game
             public BuyerMood Mood;
             public Transform Mark;
             public Vector3 Seat;
-            public float Owed, TalkUntil;
+            public float Owed, TalkUntil, Hop = -1, Gave = -9;   // Hop: konteynerden çıkışının başı; Gave: malı aldığı an
+            public int Nook = -1;
+            public Transform Pack;
         }
 
         readonly One[] all = new One[CareerState.BuyerCount];
@@ -39,12 +41,70 @@ namespace Okey.Game
         }
 
         internal One Shown(int id) => all[id];
-        /// <summary>Müşterinin oturduğu yer, evin yerelinde.</summary>
+        /// <summary>Müşterinin durduğu yer, evin yerelinde.</summary>
         internal Vector3 Seat(int id) => HouseMode.Root.InverseTransformPoint(transform.TransformPoint(Place(id)));
+
+        // ---------- Ara sokakta buluşma ----------
+
+        const float MeetFor = 420;
+        readonly int[] nooks = Filled(), slots = new int[CareerState.BuyerCount];
+        readonly float[] until = new float[CareerState.BuyerCount];
+        static int[] Filled() { var n = new int[CareerState.BuyerCount]; System.Array.Fill(n, -1); return n; }
+
+        /// <summary>Müşteri kuytuda mı? Orada alışveriş görülmez.</summary>
+        internal bool Tucked(int id)
+        {
+            if (all[id] is { } o && o.Nook >= 0) return o.Hop < 0;
+            var p = Place(id);
+            foreach (var (x, z, _) in RichCity.Nooks) if ((p.x - x) * (p.x - x) + (p.z - z) * (p.z - z) < 49) return true;
+            return false;
+        }
+        internal bool Meeting(int id) => nooks[id] >= 0;
+
+        /// <summary>Müşteriyi en yakın kuytuya çağırır: oyuncu bakmıyorken gider, önce varan bekler. Dönen: buluşma yeri.</summary>
+        internal Vector3 Meet(int id)
+        {
+            var b = CareerState.Buyers[id];
+            int nook = RichCity.NookBy(b.X, b.Z), slot = 0;
+            for (int i = 0; i < nooks.Length; i++) if (i != id && nooks[i] == nook) slot = Mathf.Max(slot, slots[i] + 1);
+            (nooks[id], slots[id], until[id]) = (nook, slot % 4, Time.time + MeetFor);
+            var at = Corner(nook, slot % 4);
+            CityMap.Aim(b.Name, at.x, at.z);
+            return at;
+        }
+
+        // Konteynerin iki yanı: ikişer kişi.
+        Vector3 Corner(int nook, int slot)
+        {
+            var (x, z, yaw) = RichCity.Nooks[nook];
+            var turn = Quaternion.Euler(0, yaw, 0);
+            var at = new Vector3(x, 0, z);
+            if (CityBins.AtNook(nook) is { } bin) { at = transform.InverseTransformPoint(bin.position); turn = Quaternion.Inverse(transform.rotation) * bin.rotation; }
+            at += turn * new Vector3((slot % 2 == 0 ? 1 : -1) * (1.65f + slot / 2 * .85f), 0, .35f);
+            return Settle(transform, at.x, at.z);
+        }
+
+        /// <summary>Alışveriş bitti: malı alır, oyuncu uzaklaşınca kendi yerine döner.</summary>
+        internal void Take(int id)
+        {
+            if (all[id] is not { } o) return;
+            o.Gave = Time.time;
+            if (!o.Pack)
+            {
+                o.Pack = Shapes.Root(o.F.Frame, "Aldığı paket", new Vector3(.13f, 1.16f, .44f));
+                Shapes.Box(o.Pack, default, new Vector3(.12f, .08f, .09f), 0xc99a5a);
+                Shapes.Box(o.Pack, default, new Vector3(.125f, .085f, .014f), 0xf0e0b0);
+                foreach (var c in o.Pack.GetComponentsInChildren<Collider>()) Destroy(c);
+                StreetBuilder.SetLayer(o.Pack, StreetBuilder.Outside);
+            }
+            o.Pack.gameObject.SetActive(true);
+            if (nooks[id] >= 0) until[id] = Time.time + 6;
+        }
 
         // Meydanın zemini uzaktayken kapalıdır: zemini bulunmayan yer saklanmaz, yaklaşınca yeniden aranır.
         Vector3 Place(int id)
         {
+            if (nooks[id] >= 0) return Corner(nooks[id], slots[id]);
             if (seats[id] is { } known) return known;
             var p = Settle(transform, CareerState.Buyers[id].X, CareerState.Buyers[id].Z);
             if (p.y > -.02f) seats[id] = p; else p.y = .12f;
@@ -86,6 +146,8 @@ namespace Okey.Game
                 for (int i = 0; i < all.Length; i++)
                 {
                     var b = CareerState.Buyers[i];
+                    if (nooks[i] >= 0 && (Time.time > until[i] || !S.BuyerOut(i))) nooks[i] = -1;
+                    if (nooks[i] >= 0 || all[i] is { Nook: >= 0 }) { Move(i, me, eye); continue; }
                     float far = new Vector2(b.X - me.x, b.Z - me.z).magnitude;
                     bool level = me.y is > -4 and < 26;
                     bool on = S.BuyerOut(i) && level && far < (all[i] == null ? Near : Gone);
@@ -100,6 +162,44 @@ namespace Okey.Game
             last = me;
             if (Time.time > post) { post = Time.time + 2; News(); }
             foreach (var o in all) if (o != null) Live(o, eye);
+        }
+
+        // Buluşmaya giden ya da dönen: bulunduğu yerden kimse bakmıyorken kalkar. Oyuncu kuytuya ondan önce varırsa konteynerin içinden çıkar.
+        void Move(int i, Vector3 me, Transform eye)
+        {
+            var o = all[i];
+            if (o != null)
+            {
+                if (o.Nook == nooks[i] || Shows(o.F.Frame.position)) return;
+                o.F.Free();
+                all[i] = null;
+                return;
+            }
+            if (nooks[i] < 0) return;
+            var at = Place(i);
+            float far = new Vector2(at.x - me.x, at.z - me.z).magnitude;
+            bool late = far < 8;
+            if (far > Near || !late && Shows(transform.TransformPoint(at)) || CityBins.Inside) return;
+            all[i] = o = Make(i);
+            if (o == null) return;
+            o.Nook = nooks[i];
+            if (late && Shows(transform.TransformPoint(at)) && CityBins.AtNook(o.Nook)) { o.Hop = Time.time; ScreenSound.Play("klik", .6f); runner.Ui.Toast($"{CareerState.Buyers[i].Name}: “{Lang.T("Buradayım, buradayım! Kimse görmedi, değil mi?")}”"); }
+
+            bool Shows(Vector3 world)
+            {
+                var d = world + Vector3.up - eye.position;
+                return d.magnitude < 34 && Vector3.Angle(eye.forward, d) < 55 && CityCrowd.Sight(world + Vector3.up * 1.4f, eye.position);
+            }
+        }
+
+        // Konteynerden yerine bir yay çizerek atlar.
+        void Hop(One o)
+        {
+            float k = (Time.time - o.Hop) / .75f;
+            var bin = CityBins.AtNook(o.Nook);
+            if (k >= 1 || !bin) { o.F.Frame.localPosition = o.Seat; o.Hop = -1; return; }
+            var from = transform.InverseTransformPoint(bin.position + Vector3.up * .15f);
+            o.F.Frame.localPosition = Vector3.Lerp(from, o.Seat, k) + Vector3.up * (1.5f * 4 * k * (1 - k));
         }
 
         Vector3 last;
@@ -124,7 +224,7 @@ namespace Okey.Game
             hit.center = new Vector3(0, .95f, 0);
             hit.size = new Vector3(.66f, 1.85f, .66f);
             var act = f.Frame.gameObject.AddComponent<HouseInteractable>();
-            act.DynamicPrompt = () => S.OrderOf(id) != null ? $"{b.Name}  ·  siparişini bekliyor" : S.Knows(id) ? $"{b.Name}  ·  konuş" : $"{b.Name}  ·  tanış";
+            act.DynamicPrompt = () => o.Nook < 0 && Meeting(id) ? $"{b.Name}  ·  sen git, arkandan gelecek" : S.OrderOf(id) != null ? $"{b.Name}  ·  siparişini bekliyor" : S.Knows(id) ? $"{b.Name}  ·  konuş" : $"{b.Name}  ·  tanış";
             act.Use = () => { o.TalkUntil = Time.time + 3; runner.Ui.BuyerTalk(id); };
             // Sipariş bekleyenin başında dönen paket.
             o.Mark = Shapes.Root(f.Frame, "Sipariş işareti", new Vector3(0, 2.18f, 0));
@@ -138,6 +238,10 @@ namespace Okey.Game
 
         void Live(One o, Transform eye)
         {
+            if (o.Hop >= 0) Hop(o);
+            bool holds = Time.time < o.Gave + 2.2f;
+            if (o.Pack && o.Pack.gameObject.activeSelf != holds) o.Pack.gameObject.SetActive(holds);
+            o.F.RightGoal = holds ? new Vector3(.13f, 1.10f, .42f) : null;
             bool waits = S.OrderOf(o.Id) != null;
             if (o.Mark.gameObject.activeSelf != waits) o.Mark.gameObject.SetActive(waits);
             if (waits)

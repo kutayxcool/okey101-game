@@ -41,8 +41,19 @@ namespace Okey.Game
             var options = new List<TalkOption>();
             if (s.PearlOffer) options.Add(new TalkOption("Anlaşmayı konuşalım", () => DealTalk(q), "1F4F6A"));
             options.Add(new TalkOption("Tezgâhı topla, yoksa ben toplarım!", () => FightTalk(q), "7A2418"));
+            if (s.CanSnitch(q)) options.Add(new TalkOption("Polisi arıyorum!", () => Snitch(q), "1F4F6A", note: "devriye buraya gelir"));
             options.Add(new TalkOption("Kolay gelsin", CloseCareerPage, "5A4430"));
             Talk(man.Name, role, lines, PearlFace(q), options.ToArray());
+        }
+
+        // İhbar: satıcı bavulunu kapıp kaçar; gelen devriye oyuncunun çantasını da merak eder.
+        void Snitch(Quarter q)
+        {
+            if (!CareerMode.State.Snitch(q)) return;
+            CareerMode.Save();
+            CloseCareerPage();
+            CityPearl.Current?.Bolt(q);
+            Toast($"{CareerState.PearlMen[(int)q].Name}: “{Lang.T("İspiyoncu! Bu iş burada bitmez, görürsün sen!")}”");
         }
 
         // Kavga öncesi: dövüşmek ya da geçmek. Geçen, kazanınca yarısını alır.

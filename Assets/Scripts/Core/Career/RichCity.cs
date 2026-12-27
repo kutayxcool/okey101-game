@@ -196,11 +196,12 @@ namespace Okey.Core.Career
         public static float Along(float x0, float z0, float x1, float z1) => Length(Route(x0, z0, x1, z1));
 
         /// <summary>
-        /// İki nokta arasında yollardan giden en kısa yol; ilk ve son nokta verilen yerlerdir.
+        /// İki nokta arasında yollardan giden en kısa yol; ilk ve son nokta verilen yerlerdir. wheels: yalnız araç yolları, uçlar yolun üstündedir.
         /// </summary>
-        public static List<(float x, float z)> Route(float x0, float z0, float x1, float z1)
+        public static List<(float x, float z)> Route(float x0, float z0, float x1, float z1, bool wheels = false)
         {
-            int from = Nearest(x0, z0, out var ax, out var az), to = Nearest(x1, z1, out var bx, out var bz);
+            int from = Nearest(x0, z0, out var ax, out var az, wheels), to = Nearest(x1, z1, out var bx, out var bz, wheels);
+            if (wheels) (x0, z0, x1, z1) = (ax, az, bx, bz);
             var way = new List<(float, float)> { (x0, z0) };
             void Add(float x, float z)
             {
@@ -225,7 +226,7 @@ namespace Okey.Core.Career
                     foreach (var r in Roads)
                     {
                         int v = r.A == u ? r.B : r.B == u ? r.A : -1;
-                        if (v < 0) continue;
+                        if (v < 0 || wheels && r.Foot) continue;
                         float c = cost[u] + Dist(Nodes[u].x, Nodes[u].z, Nodes[v].x, Nodes[v].z);
                         if (c < cost[v]) (cost[v], back[v]) = (c, u);
                     }
@@ -239,6 +240,77 @@ namespace Okey.Core.Career
             Add(bx, bz);
             Add(x1, z1);
             return way;
+        }
+
+        /// <summary>
+        /// Noktadan araç yollarıyla verilen uzaklıktaki bütün kesitler: yollar burada tutulursa araçla çıkış kalmaz. yaw dışarı bakar;
+        /// kavşağa denk gelen kesit köşeyi açık bırakmasın diye birkaç metre kayar.
+        /// </summary>
+        public static List<(float x, float z, float yaw, float half)> Around(float x, float z, float metres)
+        {
+            var found = new List<(float, float, float, float)>();
+            int on = Nearest(x, z, out var px, out var pz, true);
+            int n = Nodes.Length;
+            var cost = new float[n];
+            for (int i = 0; i < n; i++) cost[i] = float.MaxValue;
+            foreach (int e in new[] { Roads[on].A, Roads[on].B }) cost[e] = Dist(px, pz, Nodes[e].x, Nodes[e].z);
+            // Pay şarttır: Unity'nin Mono'su toplamı çift duyarlıkla karşılaştırır, paysız döngü hiç bitmez.
+            for (bool again = true; again;)
+            {
+                again = false;
+                foreach (var r in Roads)
+                {
+                    if (r.Foot) continue;
+                    float d = Dist(Nodes[r.A].x, Nodes[r.A].z, Nodes[r.B].x, Nodes[r.B].z);
+                    if (cost[r.A] < float.MaxValue && cost[r.A] + d < cost[r.B] - .01f) (cost[r.B], again) = (cost[r.A] + d, true);
+                    if (cost[r.B] < float.MaxValue && cost[r.B] + d < cost[r.A] - .01f) (cost[r.A], again) = (cost[r.B] + d, true);
+                }
+            }
+            void Cut(Road r, float fromX, float fromZ, int to, float gone)
+            {
+                float len = Dist(fromX, fromZ, Nodes[to].x, Nodes[to].z), left = metres - gone;
+                // Öteki uçtan daha önce varılan kesit bu yolun değildir.
+                if (left <= 0 || left >= len || cost[to] < float.MaxValue && gone > 0 && cost[to] + (len - left) < metres - .1f) return;
+                left = Math.Max(gone > 0 ? 9 : 0, Math.Min(left, len - 9));
+                if (left <= 0) return;
+                float dx = (Nodes[to].x - fromX) / len, dz = (Nodes[to].z - fromZ) / len;
+                found.Add((fromX + dx * left, fromZ + dz * left, (float)(Math.Atan2(dx, dz) * 180 / Math.PI), r.Half));
+            }
+            Cut(Roads[on], px, pz, Roads[on].A, 0);
+            Cut(Roads[on], px, pz, Roads[on].B, 0);
+            for (int i = 0; i < Roads.Length; i++)
+            {
+                var r = Roads[i];
+                if (r.Foot || i == on) continue;
+                if (cost[r.A] < metres) Cut(r, Nodes[r.A].x, Nodes[r.A].z, r.B, Math.Max(.01f, cost[r.A]));
+                if (cost[r.B] < metres) Cut(r, Nodes[r.B].x, Nodes[r.B].z, r.A, Math.Max(.01f, cost[r.B]));
+            }
+            return found;
+        }
+
+        // ---------- Kuytular ----------
+
+        /// <summary>Çöp konteynerleri: arkasına saklanılır, yanında müşteriyle buluşulur. yaw sırtını verdiği duvardan dışarı bakar.</summary>
+        public static readonly (float x, float z, float yaw)[] Nooks =
+        {
+            (12, -91.2f, 180), (29.0f, -80, 90), (36.9f, -60, 270), (106, -43.3f, 0), (BazaarX - 7.6f, -10, 90),
+            (Home - 4.75f, -38, 90), (East - 4.75f, 9.6f, 90), (West + 4.75f, -64, 270), (102, South + 4.95f, 180), (20, Coast - 4.75f, 0),
+            (Home - 4.75f, 22, 90), (Home + 4.75f, -122, 270), (-54, South + 4.95f, 180), (-101, South + 4.95f, 180), (HillX + 9, HillZ - 17, 270),
+            (-40, Coast - 4.75f, 0), (82, Coast - 4.75f, 0), (East - 4.75f, 60, 90), (East - 4.75f, -124, 90), (36, South + 4.95f, 180), (DepotX - 32.1f, DepotZ - 3, 90)
+        };
+
+        /// <summary>Noktaya yürüyerek en yakın kuytu.</summary>
+        public static int NookBy(float x, float z)
+        {
+            int best = 0;
+            float least = float.MaxValue;
+            for (int i = 0; i < Nooks.Length; i++)
+            {
+                if (Dist(x, z, Nooks[i].x, Nooks[i].z) >= least) continue;
+                float d = Along(x, z, Nooks[i].x, Nooks[i].z);
+                if (d < least) (least, best) = (d, i);
+            }
+            return best;
         }
 
         public static float Length(IReadOnlyList<(float x, float z)> way)

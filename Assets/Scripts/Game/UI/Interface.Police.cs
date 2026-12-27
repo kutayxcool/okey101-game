@@ -68,7 +68,7 @@ namespace Okey.Game
                 Done(paid);
                 careerRunner.MoneyChanged();
                 // Ceza yazarken çantaya da göz atabilir.
-                if (!drunk && s.HotCarried > 0 && UnityEngine.Random.value < .35f) { Bag(); return; }
+                if (!drunk && s.CarryCount > 0 && UnityEngine.Random.value < (s.HotCarried > 0 ? .35f : .2f)) { Bag(); return; }
                 if (!drunk) { Toast(paid < now ? $"{Cash(paid)} ödedin, kalan {Cash(now - paid)} plakana yazıldı." : $"{Cash(paid)} ceza ödedin."); return; }
                 CityRides.Current.Dismount();
                 if (ride != null) CityWorks.Current.Bring(ride);

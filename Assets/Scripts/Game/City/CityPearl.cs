@@ -6,7 +6,8 @@ using static Okey.Game.HouseRoom;
 namespace Okey.Game
 {
     /// <summary>
-    /// Siyah İnci'nin sokak tezgâhları ve başlarındaki adamlar: çantası dolu geçenin yolunu keserler, kavgada yenilince tezgâh devrilir.
+    /// Siyah İnci'nin gizli satıcıları: ayaklı bavulla köşe başında dururlar, polis yaklaşınca kapağı kapatıp başka yere bakarlar. Çantası dolu
+    /// geçenin yolunu keserler; kavgada yenilince bavul devrilir, ihbar edilince satıcı bavulu kapıp kaçar.
     /// Kurallar CareerState.Pearl.cs'tedir, kavganın sahnesi CitySparring'dedir.
     /// </summary>
     internal sealed class CityPearl : MonoBehaviour
@@ -14,9 +15,9 @@ namespace Okey.Game
         internal enum Step { Behind, Coming, Asking, Back, Fighting }
         internal static CityPearl Current { get; private set; }
         static CareerState S => CareerMode.State;
-        const float Near = 64, Gone = 82, Reach = 11, Give = 19;
-        static readonly Vector3 Seat = new(0, 0, -.72f), Ring = new(0, 0, 1.35f);
-        static readonly Vector3[] around = { new(-1.55f, 0, -.72f), new(-1.55f, 0, 1.0f) };
+        const float Near = 64, Gone = 82, Reach = 11, Give = 19, Foot = 17, Car = 24;
+        static readonly Vector3 Seat = new(0, 0, -.98f), Ring = new(0, 0, 1.35f);
+        static readonly Vector3[] around = { new(-1.15f, 0, -.98f), new(-1.15f, 0, .95f) };
 
         sealed class Stand
         {
@@ -25,7 +26,9 @@ namespace Okey.Game
             public Folk Man;
             public Step Now;
             public readonly List<Vector3> Path = new();
-            public float Owed, TalkUntil, Fall = -1, Level, Look;
+            public float Owed, TalkUntil, Fall = -1, Level, Look, Hush = -9, Shut;
+            public Transform Lid, Tray;
+            public bool Fled, Settled;
         }
 
         readonly Stand[] all = new Stand[CareerState.QuarterCount];
@@ -80,20 +83,25 @@ namespace Okey.Game
                 if (!Ground(at, out float y)) continue;
                 at.y = y;
                 if (Physics.Raycast(transform.TransformPoint(at + Vector3.up * 1.1f), transform.rotation * -fore, out var wall, 4, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
-                    at = transform.InverseTransformPoint(wall.point) + fore * 1.2f;
+                    at = transform.InverseTransformPoint(wall.point) + fore * 1.36f;
                 at.y = y;
                 bool free = true;
                 foreach (var b in CareerState.Buyers) free &= new Vector2(b.X - at.x, b.Z - at.z).sqrMagnitude > 5.3f;
                 foreach (var k in CareerState.Sellers) free &= new Vector2(k.X - at.x, k.Z - at.z).sqrMagnitude > 5.3f;
                 for (int c = 0; c < 6 && free; c++)
-                    free = Ground(at + side * ((c % 3 - 1) * 1.1f) + fore * (c < 3 ? .5f : -1), out float g) && Mathf.Abs(g - y) < .06f;
-                if (!free || Hit(at + fore * -.22f + Vector3.up * 1.32f, new Vector3(1.2f, 1.15f, .82f)) || Hit(at + fore * 1.5f + Vector3.up * 1.0f, new Vector3(.45f, .8f, .6f))) continue;
-                return true;
+                    free = Ground(at + side * ((c % 3 - 1) * .9f) + fore * (c < 3 ? .5f : -1.1f), out float g) && Mathf.Abs(g - y) < .06f;
+                if (free && !Shut(at, yaw)) return true;
             }
             at = default;
             return false;
+        }
 
-            bool Hit(Vector3 p, Vector3 half) => Physics.CheckBox(transform.TransformPoint(p), half, transform.rotation * turn, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        // Bavulun yeri ya da müşterinin duracağı yer dolu mu?
+        bool Shut(Vector3 at, float yaw)
+        {
+            var turn = Quaternion.Euler(0, yaw, 0);
+            return Hit(new Vector3(0, 1.12f, -.3f), new Vector3(.8f, .95f, .72f)) || Hit(new Vector3(0, 1, 1.5f), new Vector3(.45f, .8f, .6f));
+            bool Hit(Vector3 p, Vector3 half) => Physics.CheckBox(transform.TransformPoint(at + turn * p), half, transform.rotation * turn, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
         }
 
         bool Ground(Vector3 p, out float y)
@@ -146,6 +154,16 @@ namespace Okey.Game
                 all[q] = Make(q);
             }
             else if (!on && o != null) Drop(q);
+            // Direkler ve bitkiler yaklaşınca belirir: yeri doluysa bavul yanındaki boş yere kurulur.
+            else if (o != null && !o.Settled && far < 42)
+            {
+                o.Settled = true;
+                foreach (var c in o.T.GetComponentsInChildren<Collider>()) c.enabled = false;
+                Physics.SyncTransforms();
+                bool shut = Shut(at, seats[q].Value.yaw);
+                foreach (var c in o.T.GetComponentsInChildren<Collider>()) c.enabled = true;
+                if (shut) { seats[q] = null; Drop(q); return; }
+            }
             if (all[q] is not { } s) return;
             // Adam geceyarısından sonra ikide gider, dokuzda gelir.
             bool here = Awake24;
@@ -157,32 +175,24 @@ namespace Okey.Game
         {
             var (at, yaw) = seats[q].Value;
             var o = new Stand { Area = (Quarter)q, T = Group(transform, "Siyah İnci tezgâhı", at, yaw), Level = at.y };
-            var cells = new List<Vector3>();
-            CraftGear.PearlStand(o.T, cells);
-            var goods = Group(o.T, "Mallar", Vector3.zero);
-            for (int i = 0; i < cells.Count; i++) if ((i * 5 + q) % 7 != 0) PearlPack(goods, cells[i], (i + q) % 3);
+            var bench = PatrolKit.Case(o.T, Vector3.zero, 180, out o.Lid);
+            foreach (var c in bench.GetComponentsInChildren<Collider>()) DestroyImmediate(c);
+            o.Tray = o.Lid.parent;
+            var body = bench.gameObject.AddComponent<BoxCollider>();
+            body.center = new Vector3(0, .45f, 0);
+            body.size = new Vector3(1.1f, .9f, .58f);
             var act = o.T.gameObject.AddComponent<HouseInteractable>();
             var hit = o.T.gameObject.AddComponent<BoxCollider>();
             hit.isTrigger = true;
-            hit.center = new Vector3(0, 1.0f, .2f);
-            hit.size = new Vector3(2.3f, 1.4f, 1.0f);
+            hit.center = new Vector3(0, .95f, .12f);
+            hit.size = new Vector3(1.24f, 1.0f, .8f);
             act.Available = () => o.Man != null && o.Now == Step.Behind && o.Fall < 0;
             act.DynamicPrompt = () => Say(o);
+            act.Blocked = () => Wait(o);
             act.Use = () => Speak(o);
             StreetBuilder.SetLayer(o.T, StreetBuilder.Outside);
             if (Awake24) Hire(o);
             return o;
-        }
-
-        // Onların malı: siyah kâğıt, mor ip.
-        static void PearlPack(Transform g, Vector3 at, int kind)
-        {
-            const float W = .118f, H = .078f, D = .088f;
-            at.y += H / 2 + .002f;
-            PlaceKit.Soft(g, at, new Vector3(W, H, D), .008f, PlaceKit.Finish(kind == 0 ? 0x1c1826 : kind == 1 ? 0x35204a : 0x2a2a34, .5f));
-            Shapes.Box(g, at, new Vector3(W + .003f, H + .003f, .012f), 0xb060f0);
-            Shapes.Box(g, at, new Vector3(.012f, H + .003f, D + .003f), 0xb060f0);
-            Shapes.Ball(g, at + new Vector3(0, H / 2 + .004f, 0), new Vector3(.026f, .016f, .026f), 0x101014);
         }
 
         void Hire(Stand o)
@@ -194,10 +204,23 @@ namespace Okey.Game
             var act = o.Man.Frame.gameObject.AddComponent<HouseInteractable>();
             act.Available = () => o.Now == Step.Behind && o.Fall < 0;
             act.DynamicPrompt = () => Say(o);
+            act.Blocked = () => Wait(o);
             act.Use = () => Speak(o);
         }
 
         static string Say(Stand o) => $"{CareerState.PearlMen[(int)o.Area].Name}  ·  {(S.PearlOffer ? "anlaşma teklifi var" : "Siyah İnci")}";
+        static string Wait(Stand o) => o.Shut > .5f ? "Polis yakında. Bavulu kapattı, seni tanımıyor." : null;
+
+        // Yaya memur ya da devriye arabası yakındaysa bavul kapanır.
+        bool Police(Vector3 world)
+        {
+            if (CityCrowd.Current && CityCrowd.Current.OfficerAt is { } cop && Off(cop) < Foot) return true;
+            return CityWatch.Current && CityWatch.Current.Now != CityWatch.Beat.Off && Off(HouseMode.Root.TransformPoint(CityWatch.Current.CarSpot(Vector3.zero))) < Car;
+            float Off(Vector3 p) => new Vector2(p.x - world.x, p.z - world.z).magnitude;
+        }
+
+        internal bool Hidden(Quarter q) => all[(int)q] is { } o && o.Shut > .5f;
+
         void Speak(Stand o)
         {
             o.TalkUntil = Time.time + 3;
@@ -219,11 +242,15 @@ namespace Okey.Game
             float dt = Time.deltaTime, speed = 0;
             var to = eye.position - frame.position;
             float far = new Vector2(to.x, to.z).magnitude;
+            bool hush = Time.time < o.Hush;
+            if (Time.time > o.Hush - 3.5f && Police(o.T.position)) o.Hush = Time.time + 4;
+            o.Shut = Mathf.MoveTowards(o.Shut, hush ? 1 : 0, dt * 3.2f);
+            Fold(o);
             bool busy = HouseHud.Paused || CareerMode.AtTable || CityRides.Riding != null || CityBins.Inside || runner.AtWork;
             switch (o.Now)
             {
                 case Step.Behind:
-                    if (busy || Time.time < quiet || far > Reach || far < 2.2f || !S.TollDue(o.Area) || CityCrowd.Current && CityCrowd.Current.Chased) break;
+                    if (busy || hush || Time.time < quiet || far > Reach || far < 2.2f || !S.TollDue(o.Area) || CityCrowd.Current && CityCrowd.Current.Chased) break;
                     o.Now = Step.Coming;
                     o.Path.Clear();
                     o.Path.AddRange(around);
@@ -231,6 +258,7 @@ namespace Okey.Game
                     Debug.Log($"OKEY inci yol kesiyor {o.Area}");
                     break;
                 case Step.Coming:
+                    if (hush) { Home(o); break; }
                     if (far > Give || CityRides.Riding != null || CareerMode.AtTable) { S.TollAsked(); Home(o); break; }
                     if (busy) break;
                     if (o.Path.Count > 0) speed = Go(o, o.Path[0], 2.3f, dt, true);
@@ -252,14 +280,16 @@ namespace Okey.Game
                     else { frame.localPosition = Seat; o.Now = Step.Behind; }
                     break;
             }
-            // Boştayken yoldan geçene döner, konuşanın yüzüne bakar.
-            if (speed == 0)
+            // Polis varken duvara dönüp havaya bakar; boştayken yoldan geçene döner, konuşanın yüzüne bakar.
+            if (speed == 0 && hush && o.Now == Step.Behind)
+                frame.localRotation = Quaternion.RotateTowards(frame.localRotation, Quaternion.Euler(0, 105 + 10 * Mathf.Sin(Time.time * .6f), 0), dt * 200);
+            else if (speed == 0)
             {
                 var d = o.T.InverseTransformDirection(to);
                 float yaw = far < 7 && Mathf.Abs(Mathf.Atan2(d.x, d.z)) < 1.7f || o.Now == Step.Asking ? Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg : 12 * Mathf.Sin(Time.time * .37f + (int)o.Area);
                 frame.localRotation = Quaternion.RotateTowards(frame.localRotation, Quaternion.Euler(0, yaw, 0), dt * 170);
             }
-            o.Man.Look = far < 7 ? eye.position : null;
+            o.Man.Look = hush && o.Now == Step.Behind ? frame.TransformPoint(new Vector3(.5f, 3.4f, 3)) : far < 7 ? eye.position : null;
             o.Man.Talking = Time.time < o.TalkUntil;
             o.Man.Mood = -.35f;
             o.Man.Hands = o.Now is Step.Behind or Step.Asking && speed == 0 ? FolkHands.Fold : FolkHands.Swing;
@@ -268,6 +298,9 @@ namespace Okey.Game
             o.Man.Tick(o.Owed, speed);
             o.Owed = 0;
         }
+
+        // Kapak: açıkken arkaya yaslanır, kapanırken hızlanıp çarpar.
+        static void Fold(Stand o) { if (o.Lid) o.Lid.localRotation = Quaternion.Euler(138 * (1 - o.Shut * o.Shut), 0, 0); }
 
         void Home(Stand o)
         {
@@ -318,6 +351,16 @@ namespace Okey.Game
             if (skip) ring.Skip();
         }
 
+        /// <summary>İhbar edilen satıcı bavulu kapıp kaçar; devriye arabası yola çıkar.</summary>
+        internal void Bolt(Quarter area)
+        {
+            CityWatch.Current?.Tip();
+            if (all[(int)area] is not { } o || o.Man == null || o.Fall >= 0) return;
+            (o.Fall, o.Fled) = (0, true);
+            ScreenSound.Play("klik", .8f);
+            Debug.Log($"OKEY inci kaçtı {area}");
+        }
+
         void End(Stand o, bool won, bool skipped)
         {
             var (money, packs) = S.Brawl(o.Area, won, skipped);
@@ -328,6 +371,24 @@ namespace Okey.Game
             if (won) { o.Fall = 0; ScreenSound.Play("kazan1", .8f); }
             else { o.Man.Frame.localPosition = Seat; o.Now = Step.Behind; }
             runner.Ui.BrawlPage(o.Area, won, skipped, money, packs);
+        }
+
+        // Kapağı kapatır, bavulu eline alır; ayakları arkasından devrilir.
+        void Grab(Stand o, float t)
+        {
+            o.Shut = Mathf.Clamp01(t / .35f);
+            Fold(o);
+            if (t > .55f && o.Tray && o.Man != null && o.Tray.parent != o.Man.Frame)
+            {
+                foreach (var l in o.T.GetComponentsInChildren<Light>()) l.enabled = false;
+                o.Tray.SetParent(o.Man.Frame, false);
+                o.Tray.localScale = Vector3.one * .82f;
+                o.Tray.localRotation = Quaternion.LookRotation(Vector3.up, Vector3.right);
+                o.Tray.localPosition = new Vector3(.30f, .56f, .06f);
+                o.Man.RightGoal = new Vector3(.36f, .80f, .06f);
+            }
+            float k = Mathf.Clamp01((t - .6f) / .55f);
+            if (o.T) o.T.localRotation = Quaternion.Euler(0, seats[(int)o.Area].Value.yaw, 0) * Quaternion.Euler(-86 * k * k, 0, 0);
         }
 
         // Devrilen tezgâh: sarsılır, yassılır, toz olur; adam arkasına bakmadan kaçar.
@@ -346,17 +407,19 @@ namespace Okey.Game
                     o.Man.Mood = -1;
                     o.Man.Look = null;
                 }
-                PearlDust.At(transform, o.T.position);
-                if (!KiraathanePeople.Quiet) AudioSource.PlayClipAtPoint(CitySounds.Crash, o.T.position + Vector3.up, KiraathanePeople.Volume);
+                if (o.Fled) o.Man.Hands = FolkHands.Swing;
+                else PearlDust.At(transform, o.T.position);
+                if (!o.Fled && !KiraathanePeople.Quiet) AudioSource.PlayClipAtPoint(CitySounds.Crash, o.T.position + Vector3.up, KiraathanePeople.Volume);
             }
             float t = o.Fall;
-            if (o.T)
+            if (o.Fled) Grab(o, t);
+            else if (o.T)
             {
                 float squash = t < .5f ? 1 - .92f * (t / .5f) * (t / .5f) : .08f;
                 o.T.localScale = t < .55f ? new Vector3(1 + (1 - squash) * .25f, squash, 1 + (1 - squash) * .25f) : Vector3.zero;
                 if (t >= .55f) { Destroy(o.T.gameObject); o.T = null; }
             }
-            if (o.Man != null)
+            if (o.Man != null && (!o.Fled || t > .55f))
             {
                 // Kaldırım boyunca, oyuncunun olmadığı yana koşar.
                 var frame = o.Man.Frame;
@@ -369,8 +432,10 @@ namespace Okey.Game
                 frame.localRotation = Quaternion.RotateTowards(frame.localRotation, Quaternion.LookRotation(side), Time.deltaTime * 700);
                 o.Man.Tick(Time.deltaTime, 4.6f);
             }
-            if (t < 7) return;
+            else o.Man?.Tick(Time.deltaTime, 0);
+            if (t < 7 || t < 14 && o.Man != null && Vector3.Angle(HouseMode.Eye.transform.forward, o.Man.Frame.position - HouseMode.Eye.transform.position) < 50) return;
             o.Man?.Free();
+            if (o.T) Destroy(o.T.gameObject);
             all[(int)o.Area] = null;
         }
     }

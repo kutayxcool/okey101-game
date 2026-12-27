@@ -13,7 +13,7 @@ namespace Okey.Game
         static Vector3 P(float x, float y, float z) => new(x, y, z);
         static readonly int[] sides = { -1, 1 };
         const int Cream = 0xffedc8, Ink = 0x191524, Plum = 0x612887, Silver = 0xc3b9da;
-        static Mesh sidePane, straps, grip, wheel, handle, pan, stem, fold, arrow;
+        static Mesh sidePane, straps, grip, wheel, handle, arrow;
         static Material checks, warning;
 
         static void Row(List<Vector3> cells, int n, float pitch, float y, float z, float x = 0)
@@ -232,116 +232,5 @@ namespace Okey.Game
             return lids;
         }
 
-        static void Pearl(Transform g, Vector3 at, float scale)
-        {
-            var shell = Group(g,"Siyah inci",at);
-            shell.localScale = Vector3.one*scale;
-            for (int i = -4; i <= 4; i++)
-            {
-                var fan = Group(shell,"Sedef",Vector3.zero);
-                fan.localEulerAngles = P(0,0,i*16);
-                Ball(fan,P(0,.105f,.026f),P(.082f,.208f,.052f),
-                    i%2==0 ? 0xe5cdf3 : 0xb280d5);
-            }
-            Ball(shell,P(0,.077f,.128f),P(.156f,.156f,.156f),0x100e1c)
-                .GetComponent<Renderer>().sharedMaterial = Finish(0x100e1c,.96f,.37f);
-            Ball(shell,P(.031f,.112f,.19f),P(.027f,.022f,.013f),0xe6d5ff);
-            Ball(shell,P(0,-.012f,.132f),P(.355f,.054f,.19f),0xc495e2);
-        }
-
-        static void Scale(Transform g)
-        {
-            var b = Group(g,"Terazi",P(-.842f,.92f,.159f));
-            Soft(b,P(0,.026f,0),P(.284f,.052f,.226f),.016f,Finish(Ink,.72f));
-            stem ??= Turned(new(0,162),new(34,162),new(15,139),new(16,83),new(64,62),
-                new(64,52),new(0,52));
-            Put(b,"Ayak",stem,Brass);
-            pan ??= Turned(new(0,176),new(47,176),new(107,192),new(138,211),new(145,211),new(108,186),new(47,170),
-                new(0,170));
-            // Çanağın dışı ve içi.
-            Put(b,"Kefe",pan,Brass);
-            Disc(b,P(0,.166f,0),.092f,.008f,Silver);
-            Box(b,P(0,.078f,.088f),P(.04f,.036f,.048f),Ink);
-            Disc(b,P(0,.078f,.125f),.112f,.026f,0xcc9c56).localEulerAngles = P(90,0,0);
-            Disc(b,P(0,.078f,.141f),.094f,.006f,Cream).localEulerAngles = P(90,0,0);
-            Box(b,P(.009f,.089f,.147f),P(.005f,.039f,.006f),0xac2545).localEulerAngles = P(0,0,-38);
-        }
-
-        internal static void PearlStand(Transform g, List<Vector3> cells)
-        {
-            var lacquer = Finish(Ink,.88f,.16f);
-            var velvet = Finish(0x46185d,.09f);
-            var trim = Finish(0x9250bf,.64f,.34f);
-            var neon = Paint(0xc354ff,true);
-            Soft(g,P(0,.055f,0),P(2.10f,.11f,.85f),.019f,lacquer);
-            Soft(g,P(0,.475f,0),P(2.20f,.73f,1),.032f,lacquer);
-            Soft(g,P(0,.85f,0),P(2.27f,.02f,1.07f),.009f,neon);
-            Soft(g,P(0,.89f,0),P(2.30f,.06f,1.10f),.018f,lacquer);
-            Blocker(g,P(0,.46f,0),P(2.3f,.92f,1.1f));
-            for (int i = -3; i <= 3; i++)
-            {
-                float h = .154f-.022f*Mathf.Abs(i);
-                Soft(g,P(i*.26f,.475f,.51f),P(h,h,.02f),.008f,trim)
-                    .localEulerAngles = P(0,0,45);
-            }
-            for (int j = 0; j < 2; j++)
-            {
-                float z = .26f-j*.29f, h = .10f+j*.135f;
-                Soft(g,P(0,.92f+h/2,z),P(1.22f,h,.29f),.018f,velvet);
-                Soft(g,P(0,.89f+h,z+.15f),P(1.19f,.012f,.01f),.005f,trim);
-                Row(cells,7,.17f,.92f+h,z);
-            }
-            Scale(g);
-            Soft(g,P(.836f,.988f,.106f),P(.32f,.136f,.25f),.016f,lacquer);
-            Soft(g,P(.836f,1.068f,.106f),P(.33f,.024f,.26f),.008f,trim);
-            Box(g,P(.836f,1.083f,.106f),P(.135f,.006f,.015f),Ink);
-            Soft(g,P(.836f,1.039f,.239f),P(.053f,.063f,.016f),.007f,Brass);
-            Ball(g,P(.836f,1.032f,.25f),P(.012f,.018f,.006f),Ink);
-
-            foreach (int s in sides)
-            {
-                foreach (int t in sides)
-                {
-                    float x = s*1.06f, z = t*.46f;
-                    Disc(g,P(x,1.62f,z),.044f,1.40f,Ink);
-                    foreach (float y in new[]{.96f,2.28f})
-                        Disc(g,P(x,y,z),.062f,.08f,Plum);
-                }
-                Soft(g,P(0,2.305f,s*.46f),P(2.076f,.03f,.032f),.007f,lacquer);
-            }
-            for (int i = 0; i < 15; i++)
-            {
-                float x = (i-7)*(2.3f/15);
-                int c = i%2==0 ? Ink : Plum;
-                Box(g,P(x,2.35f,0),P(2.3f/15,.06f,1.1f),c);
-                Soft(g,P(x,2.257f,.527f),P(2.3f/15,.126f,.046f),.017f,Paint(c));
-                Ball(g,P(x,2.194f,.527f),P(.151f,.11f,.042f),c);
-            }
-            Soft(g,P(0,2.265f,.568f),P(1.04f,.39f,.036f),.017f,trim);
-            Soft(g,P(0,2.265f,.598f),P(1.014f,.364f,.024f),.011f,lacquer);
-            Pearl(g,P(0,2.264f,.61f),.83f);
-            Sign(g,"SİYAH İNCİ",P(0,2.155f,.615f),.112f,Rgb(0xd582ff),180);
-
-            var crates = Group(g,"Sandıklar",P(.842f,0,-.805f));
-            for (int i = 0; i < 3; i++)
-            {
-                float y = .142f+i*.284f;
-                Soft(crates,P(0,y,0),P(.512f,.284f,.444f),.016f,lacquer);
-                foreach (int s in sides)
-                    Box(crates,P(s*.204f,y,-.228f),P(.036f,.26f,.012f),Plum);
-                Pearl(Group(crates,"Mühür",P(0,y-.045f,-.222f),180),Vector3.zero,.56f);
-            }
-            Blocker(crates,P(0,.426f,0),P(.512f,.852f,.444f));
-            var seat = Group(g,"Katlanır tabure",P(-.82f,0,-.798f));
-            Soft(seat,P(0,.422f,0),P(.438f,.044f,.392f),.016f,velvet);
-            fold ??= Tube(new[]{P(0,.01061f,-.163f),P(0,.38139f,.163f)},.016f);
-            foreach (int s in sides)
-            {
-                Put(seat,"Dış ayak",fold,trim,P(s*.184f,0,0));
-                Put(seat,"İç ayak",fold,trim,P(s*.15f,0,0),180);
-                Disc(seat,P(s*.173f,.196f,0),.03f,.073f,Silver).localEulerAngles = P(0,0,90);
-                Box(seat,P(0,.392f,s*.163f),P(.398f,.016f,.038f),Ink);
-            }
-        }
     }
 }

@@ -9195,3 +9195,26 @@ kutu hazır	boxes ready
 Az su kaybı, iyi kalite.	Dries slower, better quality.
 Verim %20 artar.	20% more harvest.
 Daha düzgün kesim.	Cleaner cuts.
+Bu aralar Siyah İnci'den alıyorum, kusura bakma. Hem ucuz hem köşe başında. Yeni bir şey yaparsan tattır, bakarız.	I'm buying from the Black Pearl these days, sorry. Cheap, and right on the corner. If you make something new, let me taste it.
+Polis yakında. Bavulu kapattı, seni tanımıyor.	Police nearby. He shut the case and doesn't know you.
+Barikatı yardın! Peşini bırakmazlar.	You broke through the roadblock! They won't let this go.
+Devriye arabası seni süzüyor	The patrol car is eyeing you
+Yolları tuttular. Ara sokaklardan git ya da saklan.	They've blocked the roads. Take the alleys or hide.
+{0}  ·  sen git, arkandan gelecek	{0}  ·  go ahead, they'll follow
+Aranıyorsun  ·  gözden uzak dur	You're wanted  ·  stay out of sight
+Ne alıp veriyorsunuz orada? Kıpırdama!	What are you two trading there? Don't move!
+Polisi arıyorum!	I'm calling the police!
+devriye buraya gelir	a patrol comes here
+İspiyoncu! Bu iş burada bitmez, görürsün sen!	Snitch! This isn't over, you'll see!
+Yoluna git	Move along
+Zulandaki mal yerinde duruyor. Memurlar yüzünü artık tanıyor.	Your stash is untouched. The officers know your face now.
+“Ev yapımı, etiketsiz. Mal bizde kalıyor; bu seferlik seni bırakıyorum.”	“Homemade, no label. We're keeping the goods; I'll let you go this once.”
+Anlaştık ya, konteynerin orada buluşuyoruz. Sen önden git, ben arkandan gelirim.	We agreed, we meet by the dumpster. You go first, I'll follow.
+Ara sokakta buluşalım	Meet in the alley
+Burada mı? Karşı pencereler göz dolu. Ara sokakta buluşalım, kimse görmesin.	Here? Those windows are full of eyes. Let's meet in the alley where nobody sees.
+Burada, çabucak  ·  %{0} görülür	Here, quickly  ·  {0}% seen
+Karşı pencereden biri telefona sarıldı. Buradan uzaklaş!	Someone in the window across grabbed a phone. Get away from here!
+Sonra	Later
+Vazgeçtim, burada al	Never mind, buy it here
+Sen önden git, birlikte görünmeyelim.	You go first, we shouldn't be seen together.
+Buradayım, buradayım! Kimse görmedi, değil mi?	I'm here, I'm here! Nobody saw, right?

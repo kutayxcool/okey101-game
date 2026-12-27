@@ -24,7 +24,7 @@ namespace Okey.Game
         };
 
         CareerRunner runner;
-        Transform yard, post, beacon;
+        Transform yard, beacon, check;
         Motor bike;
         Folk rider;
         readonly RiderHelmet helmet = new();
@@ -80,6 +80,12 @@ namespace Okey.Game
             Ball(beacon, new(.05f, .25f, 0), Vector3.one * .09f, 0xff2a2a, true);
             blue = Glow(-.3f, new Color(.25f, .45f, 1));
             red = Glow(.3f, new Color(1, .2f, .2f));
+            // Gece çevirmesi: motorun gerisinde levha, kaldırım kenarında dubalar.
+            check = Shapes.Root(yard, "Kontrol noktası");
+            PatrolKit.StopBoard(check, new Vector3(.1f, 0, -2.9f), 0);
+            foreach (float z in new[] { -4.6f, -1.7f, 1.9f }) PatrolKit.Cone(check, new Vector3(-.15f, 0, z));
+            foreach (var c in check.GetComponentsInChildren<Collider>(true)) Destroy(c);
+            StreetBuilder.SetLayer(check, StreetBuilder.Outside);
             engine = CitySounds.Loop(bike.Root.gameObject, CitySounds.Engine(1), 45);
             siren = CitySounds.Loop(bike.Root.gameObject, CitySounds.Siren, 70);
             StreetBuilder.SetLayer(bike.Root, StreetBuilder.Outside);
@@ -124,6 +130,10 @@ namespace Okey.Game
             yaw = p.yaw;
             speed = 0;
             Now = Mode.Post;
+            check.localPosition = At - StreetBuilder.Offset;
+            // Yanındaki şeridin aktığı yöne döner: levhanın yüzü gelen araca bakar.
+            RichCity.Nearest(At.x, At.z, out float x, out float z, true);
+            check.localRotation = Quaternion.LookRotation(new Vector3(z - At.z, 0, At.x - x));
             Pose(0);
         }
 
@@ -155,6 +165,8 @@ namespace Okey.Game
                     break;
             }
             bool loud = Now == Mode.Chase || Now == Mode.Stop, dark = Motor.Dark;
+            // Kovalarken de yerinde kalır; saati gelince oyuncu uzaktayken kurulup kaldırılır.
+            if (check.gameObject.activeSelf != S.DrunkHours && (check.localPosition + StreetBuilder.Offset - me).sqrMagnitude > 45 * 45) check.gameObject.SetActive(S.DrunkHours);
             bool first = Mathf.Repeat(Time.time * 3.2f, 1) < .5f;
             float power = loud || S.DrunkHours ? dark ? 14 : 5 : 0;
             blue.intensity = first ? power : 0;

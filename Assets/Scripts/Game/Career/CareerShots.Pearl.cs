@@ -7,6 +7,9 @@ namespace Okey.Game
     // Siyah İnci: beş tezgâh, konuşma, anlaşma, yol kesme, kavga ve telefondaki semtler (-okeyCareerPart sehir:25).
     internal static partial class CareerShots
     {
+        /// <summary>Bakılan yöndeki ilk katı cisim.</summary>
+        static string Ahead() => Physics.Raycast(HouseMode.Eye.transform.position, HouseMode.Eye.transform.forward, out var h, 4, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ? $"{h.collider.name} {h.distance:F1} m" : "boş";
+
         // Kavgayı kendi oynar: kaçar, vurur. win false ise hep yer.
         static IEnumerator PearlBout(bool win, string shot)
         {
@@ -35,6 +38,7 @@ namespace Okey.Game
             var ui = Bootstrap.Current.UI;
             var pearl = CityPearl.Current;
             CityCrowd.Current.Send = false;
+            CityWatch.Current.Send = false;
             s.Data.money = 300000;
             s.Data.fame = 100;
             s.Data.minute = 13 * 60;
@@ -82,8 +86,52 @@ namespace Okey.Game
                 yield return Shot($"b{q}_tezgah");
                 yield return Stand(pearl.At(area, new Vector3(0, 1.68f, 1.7f)).Value, pearl.At(area, new Vector3(0, 1.35f, -.7f)).Value, .4f);
                 var act = HouseInteraction.Instance.Aimed();
-                Check(act && act.CurrentPrompt.Contains(CareerState.PearlMen[q].Name), $"{area} tezgâhı ({at.x:F1}, {at.y:F1}, {at.z:F1}): {(act ? act.CurrentPrompt : "yok")}, bakış {HouseMode.Eye.transform.eulerAngles}");
+                Check(act && act.CurrentPrompt.Contains(CareerState.PearlMen[q].Name), $"{area} tezgâhı ({at.x:F1}, {at.y:F1}, {at.z:F1}): {(act ? act.CurrentPrompt : "yok")}, önünde {Ahead()}");
             }
+
+            // Polis yaklaşınca bavul kapanır, uzaklaşınca açılır.
+            var crowd = CityCrowd.Current;
+            yield return Stand(Man(0, 1.74f) + Quaternion.Euler(0, CareerState.PearlMen[0].Yaw, 0) * new Vector3(0, 0, 5), Man(0, 1.2f), 1.3f);
+            yield return Stand(pearl.At(Quarter.Ev, new Vector3(1.2f, 1.7f, 2.6f)) ?? Man(0, 1.7f), pearl.At(Quarter.Ev, new Vector3(0, 1.0f, -.3f)) ?? Man(0, 1.2f), .8f);
+            Check(!pearl.Hidden(Quarter.Ev), "bavul açık");
+            Pack(0);
+            crowd.Send = true;
+            for (float t = 0; crowd.OfficerAt == null && t < 14; t += Time.deltaTime) yield return null;
+            crowd.Send = false;
+            crowd.Post(pearl.At(Quarter.Ev, new Vector3(-9, 0, 2)) ?? Man(0, 0), 90);
+            yield return new WaitForSeconds(1.3f);
+            Check(crowd.OfficerAt != null && pearl.Hidden(Quarter.Ev), "polisi görünce kapattı");
+            yield return Shot("b8_kapali");
+            yield return Stand(pearl.At(Quarter.Ev, new Vector3(0, 1.7f, 1.7f)) ?? Man(0, 1.7f), pearl.At(Quarter.Ev, new Vector3(0, 1.0f, -.2f)) ?? Man(0, 1.2f), .3f);
+            var shut = HouseInteraction.Instance.Aimed();
+            Check(shut && shut.Blocked?.Invoke() != null, "kapalıyken konuşmuyor");
+            yield return Stand(Man(1, 1.7f), Man(1, 1.3f), 1.5f);
+
+            // İhbar: Kapalı Çarşı tarafındaki satıcı bavulu kapıp kaçar.
+            yield return Stand(pearl.At(Quarter.Carsi, new Vector3(0, 1.68f, 4)) ?? Man(2, 1.7f) + Vector3.back * 4, pearl.At(Quarter.Carsi, new Vector3(0, 1.2f, -.7f)) ?? Man(2, 1.2f), 1.5f);
+            yield return Stand(pearl.At(Quarter.Carsi, new Vector3(.4f, 1.68f, 2.6f)) ?? Man(2, 1.7f), pearl.At(Quarter.Carsi, new Vector3(0, 1.1f, -.5f)) ?? Man(2, 1.2f), .6f);
+            int hold = s.Grip(Quarter.Carsi);
+            ui.PearlTalk(Quarter.Carsi);
+            yield return new WaitForSecondsRealtime(2.2f);
+            yield return Shot("b9_ihbar");
+            yield return Press("Polisi arıyorum!");
+            yield return new WaitForSeconds(.3f);
+            yield return Shot("b9a_kapak");
+            yield return new WaitForSeconds(.45f);
+            yield return Shot("b9b_kapti");
+            for (float t = 0; t < .7f; t += Time.deltaTime)
+            {
+                if (pearl.Man(Quarter.Carsi) is { } him)
+                {
+                    var from = HouseMode.Walker.transform.localPosition + Vector3.up * 1.62f;
+                    var d = HouseMode.Root.InverseTransformPoint(him.Frame.position) + Vector3.up - from;
+                    HouseMode.Walker.TeleportView(from, new Vector3(-Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, 0));
+                }
+                yield return null;
+            }
+            yield return Shot("b9c_kaciyor");
+            Check(s.Grip(Quarter.Carsi) == hold - CareerState.SnitchGrip && !s.StandOpen(Quarter.Carsi) && s.Grudge == 1, $"ihbar: {hold} → {s.Grip(Quarter.Carsi)}");
+            Pack(12);
 
             // Konuşma ve kazanılan kavga: Bizim Mahalle.
             yield return Stand(pearl.At(Quarter.Ev, new Vector3(0, 1.68f, 1.9f)) ?? Man(0, 1.7f) + Vector3.right * 5, pearl.At(Quarter.Ev, new Vector3(0, 1.4f, -.7f)) ?? Man(0, 1.4f), 1.4f);

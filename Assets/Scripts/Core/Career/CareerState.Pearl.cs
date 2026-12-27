@@ -22,6 +22,7 @@ namespace Okey.Core.Career
         public int cut;                                      // anlaşmadaki payı, yüzde; 0: anlaşma yok
         public bool offered, done;                           // masada bekleyen teklif; şehri bıraktı
         public int fights, wins;
+        public int snitchDay = -1, grudge;                   // en son ne zaman ihbar edildi; ödenmemiş hınç
         public long paid;                                    // anlaşmayla verilen toplam
     }
 
@@ -29,7 +30,7 @@ namespace Okey.Core.Career
     // yumruk kavgası semtteki ağırlığını kırar; beş semtte de tutunamazsa şehri bırakır.
     public sealed partial class CareerState
     {
-        public const int PearlFame = 15, PearlSold = 25, PearlStand = 25, PearlLure = 40, PearlGone = 10, PearlCut = 20, PearlLess = 10, PearlPrize = 25, TollLeast = 4;
+        public const int PearlFame = 15, PearlSold = 25, PearlStand = 25, PearlLure = 40, PearlGone = 10, PearlCut = 20, PearlLess = 10, PearlPrize = 25, TollLeast = 4, SnitchGrip = 15;
 
         /// <summary>Quarter sırasıyla semtlerdeki adamları ve tezgâhlarının yeri.</summary>
         public static readonly PearlMan[] PearlMen =
@@ -140,7 +141,7 @@ namespace Okey.Core.Career
             if (!PearlOn || Lured(buyer)) return;
             Pearls.lured |= 1 << buyer;
             Shoppers.orders.RemoveAll(o => o.buyer == buyer);
-            Receive(Buyers[buyer].Name, "Bu aralar Siyah İnci'den alıyorum, kusura bakma. Hem ucuz hem ışıklı. Yeni bir şey yaparsan tattır, bakarız.");
+            Receive(Buyers[buyer].Name, "Bu aralar Siyah İnci'den alıyorum, kusura bakma. Hem ucuz hem köşe başında. Yeni bir şey yaparsan tattır, bakarız.");
         }
 
         /// <summary>Çelinen müşteriye bir paket ikram edilir; sever ve dönerse 1, dönmezse 0, verilemezse −1.</summary>
@@ -240,6 +241,23 @@ namespace Okey.Core.Career
             Pearls.paid += cut;
             return got - cut;
         }
+
+        // ---------- İhbar ----------
+
+        /// <summary>Onların malı da yasak: günde bir kez, açık bavulun sahibi polisle kaçırılabilir.</summary>
+        public bool CanSnitch(Quarter q) => StandOpen(q) && Pearls.snitchDay != Data.day;
+        /// <summary>İhbar: satıcı o gün dönmez, semtteki ağırlığı kırılır; anlaşma varsa bozulur ve hınç birikir.</summary>
+        public bool Snitch(Quarter q)
+        {
+            if (!CanSnitch(q)) return false;
+            BreakDeal();
+            Pearls.snitchDay = Data.day;
+            Pearls.grudge = Math.Min(3, Pearls.grudge + 1);
+            Pearls.grip[(int)q] = Math.Max(0, Pearls.grip[(int)q] - SnitchGrip);
+            Pearls.shut[(int)q] = Data.day;
+            return true;
+        }
+        public int Grudge => PearlOn ? Pearls.grudge : 0;
 
         // ---------- Yumruk kavgası ----------
 
