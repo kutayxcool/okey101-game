@@ -15,12 +15,12 @@ namespace Okey.Game
         int nextId;
 
         // Yer santimetreyle: x ve z üçer, y iki bayt.
-        static void Put(byte[] b, int i, float metres, int size)
+        internal static void Put(byte[] b, int i, float metres, int size)
         {
             int v = Mathf.RoundToInt(metres * 100);
             for (int k = 0; k < size; k++) b[i + k] = (byte)(v >> 8 * k);
         }
-        static float Get(byte[] b, int i, int size)
+        internal static float Get(byte[] b, int i, int size)
         {
             int v = 0;
             for (int k = 0; k < size; k++) v |= b[i + k] << 8 * k;
@@ -68,6 +68,7 @@ namespace Okey.Game
                     f.Frame.localPosition = at;
                     f.Frame.localRotation = Quaternion.Euler(0, yaw, 0);
                     StreetBuilder.SetLayer(f.Frame, StreetBuilder.Outside);
+                    Dare(f, officer, b[i], seed).From = b[1];
                 }
                 (g.At, g.Yaw, g.Speed, g.Halt, g.Heard) = (at, yaw, b[i + 12] / 25f, (b[i + 2] & 128) != 0, Time.time);
             }
@@ -78,6 +79,7 @@ namespace Okey.Game
             over.Clear();
             foreach (var (key, g) in guests)
             {
+                if (FightMark.Holds(g.F)) { g.Heard = Time.time; continue; }
                 var frame = g.F.Frame;
                 float far = (frame.localPosition - me).magnitude;
                 if (Time.time - g.Heard > 2 || far > 90) { over.Add(key); continue; }

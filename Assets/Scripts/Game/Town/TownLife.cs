@@ -217,6 +217,7 @@ namespace Okey.Game
                 case TownTag.Whole: if (sync != null) Mend(bytes[1], TownMsg.Lines(bytes)); break;
                 case TownTag.Shout: case TownTag.News: if (S != null && sync != null) Told(bytes); break;
                 case TownTag.Cars: case TownTag.Folks: Street(bytes); break;
+                case TownTag.Fight: CityFight.Heard(bytes); break;
                 case TownTag.Voice: if (bytes.Length > 2) app.Voice.HearTown(bytes[1], bytes[2], bytes.Skip(3).ToArray()); break;
             }
         }

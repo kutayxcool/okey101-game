@@ -96,7 +96,7 @@ namespace Okey.Game
         void LateUpdate()
         {
             if (HouseHud.Paused || moving || !walker.enabled) return;
-            if (Idle) { HouseHud.Focus(false); HouseHud.SetPrompt(""); return; }
+            if (Idle || CityFight.On) { HouseHud.Focus(false); HouseHud.SetPrompt(""); return; }
             var keys=Keyboard.current;
             bool use=keys!=null && keys.eKey.wasPressedThisFrame;
             if (Busy && current.Machine)
@@ -155,7 +155,8 @@ namespace Okey.Game
             HouseHud.SetPrompt(target ? stop ?? (target.Use==null ? target.CurrentPrompt : (wait>0 ? "[E] basılı tut · " : "[E] ")+target.CurrentPrompt)+Zap("   ·   ") : Zap(""));
             if (wait<=0)
             {
-                HouseHud.Progress(0);
+                // Sataşmanın halkasını CityFight doldurur.
+                if (!CityFight.Current || CityFight.Current.Offer==null) HouseHud.Progress(0);
                 held=0;
                 if (use && target) target.Use?.Invoke();
                 return;
@@ -172,7 +173,7 @@ namespace Okey.Game
         }
 
         // Televizyona bakana kumandanın tuşları da yazılır.
-        string Zap(string gap) => screen && screen.Hint is { } keys ? gap+keys : "";
+        string Zap(string gap) => screen && screen.Hint is { } keys ? gap+keys : CityFight.Current && CityFight.Current.Offer is { } dare ? gap+dare : "";
 
         HouseInteractable holding;
         float held;

@@ -70,6 +70,7 @@ namespace Okey.Core.Career
         public CraftData craft;
         public ContrabandData contraband;                 // kaçak mal ve kayıt dışı para
         public PearlData pearl;                           // Siyah İnci'nin şehre yayılması
+        public FightData fight;                           // kavga aletleri ve son pusu
         public BikerData bikers;                          // motorcuların son uğrayışı
         public BuyerData buyers = new BuyerData();
         public QuarterData quarters = new QuarterData();

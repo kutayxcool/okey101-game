@@ -110,6 +110,12 @@ namespace Okey.Game
                     break;
                 case TownTag.Shout: case TownTag.News: Told(bytes); room.Guests(bytes, m); break;
                 case TownTag.Folks: Street(bytes); room.Guests(bytes, m, true); break;
+                case TownTag.Fight:
+                    if (bytes.Length < 4) return;
+                    bytes[2] = (byte)m; // gönderen kendini başkası gibi gösteremez
+                    CityFight.Heard(bytes);
+                    room.Guests(bytes, m, bytes.Length == 24);
+                    break;
             }
         }
 

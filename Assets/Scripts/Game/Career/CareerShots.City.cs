@@ -13,7 +13,7 @@ namespace Okey.Game
         static Vector3 Sk(float x, float y, float z) => StreetBuilder.Offset + new Vector3(x, y, z);   // mahallenin uzayı
 
         // Oyuncuyu sokakta bir noktaya koyar, yürürkenki gibi bütün düzen kendiliğinden kurulur.
-        static IEnumerator Stand(Vector3 at, Vector3 look, float seconds = .5f)
+        internal static IEnumerator Stand(Vector3 at, Vector3 look, float seconds = .5f)
         {
             var d = look - at;
             HouseMode.Walker.TeleportView(at, new Vector3(-Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, 0));
@@ -147,6 +147,9 @@ namespace Okey.Game
             if (Pick(24)) yield return SmuggleTour();
             if (Pick(25)) yield return PearlTour();
             if (Pick(29)) yield return WantedTour();
+            if (Pick(30)) yield return FightTour();
+            if (Pick(31)) yield return AmbushTour();
+            if (picks != null && Pick(32)) yield return LookTour();
             if (Pick(26)) yield return BikerTour();
             if (picks != null && Pick(17)) yield return Wander();
             if (picks != null && Pick(6)) yield return CityCost();

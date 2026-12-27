@@ -14,7 +14,8 @@ namespace Okey.Game
         Hello, Welcome, Refused, Roster, Clock, Morning, Pose, Poses, Sleep, Seat, Money, Mail,
         Bid, Bids, Answer, BidDone, CancelBid, Table, Tables, AskHome, GiveHome, Shop, Shops, DropShops, Say, Voice, Look,
         // Ortak dünya: bütün hâli, değişen satırlar, alındı haberi, karşılaştırma, tam alan, ortak mesaj, dükkân haberi, arabalar, yayalar.
-        World, Ops, Ack, Check, AskWhole, Whole, Shout, News, Cars, Folks
+        World, Ops, Ack, Check, AskWhole, Whole, Shout, News, Cars, Folks,
+        Fight // sokak kavgası: hamle, vuruş, can
     }
 
     [Serializable] internal sealed class TownHello { public string key, name; public int avatar, look, version; public RideLook[] rides; }
@@ -49,7 +50,7 @@ namespace Okey.Game
 
     internal static class TownMsg
     {
-        internal const int Version = 4; // 2: meydan mahallenin yanına taşındı, motordaki arkadaş görünür; 3: on araç, model ayrı yazılır; 4: tek ortak dünya
+        internal const int Version = 5; // 2: meydan mahallenin yanına taşındı, motordaki arkadaş görünür; 3: on araç, model ayrı yazılır; 4: tek ortak dünya; 5: kavga
 
         internal static byte[] Pack(TownTag tag, object body = null)
         {

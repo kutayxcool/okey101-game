@@ -10,15 +10,16 @@ namespace Okey.Game
     /// </summary>
     internal static class GraphicsLook
     {
-        internal enum Item { Shadows, Warm, Glow, Corners, Edge, Scale }
-        internal static readonly string[] Names = { "Gölge uzaklığı", "Sıcak ve canlı renkler", "Işık parıltısı", "Köşe gölgeleri", "Kenar kararması", "Çözünürlük ölçeği" };
+        internal enum Item { Shadows, Warm, Glow, Corners, Edge, Scale, Relief, Leaves, Halo, Ripple }
+        internal static readonly string[] Names = { "Gölge uzaklığı", "Sıcak ve canlı renkler", "Işık parıltısı", "Köşe gölgeleri", "Kenar kararması", "Çözünürlük ölçeği", "Ayrıntılı yüzeyler", "Yapraklı ağaç ve çimen", "Lamba haleleri", "Kıpırtılı deniz" };
         internal static readonly string[][] Choices =
         {
-            new[] { "Yakın", "Normal", "Uzak" }, new[] { "Kapalı", "Açık" }, new[] { "Kapalı", "Açık" }, new[] { "Kapalı", "Açık" }, new[] { "Kapalı", "Açık" }, new[] { "%75", "%100", "%125" }
+            new[] { "Yakın", "Normal", "Uzak" }, new[] { "Kapalı", "Açık" }, new[] { "Kapalı", "Açık" }, new[] { "Kapalı", "Açık" }, new[] { "Kapalı", "Açık" }, new[] { "%75", "%100", "%125" },
+            new[] { "Kapalı", "Açık" }, new[] { "Kapalı", "Açık" }, new[] { "Kapalı", "Açık" }, new[] { "Kapalı", "Açık" }
         };
-        static readonly string[] keys = { "gGolge", "gSicak", "gParilti", "gKose", "gKenar", "gOlcek" };
+        static readonly string[] keys = { "gGolge", "gSicak", "gParilti", "gKose", "gKenar", "gOlcek", "gYuzey", "gYaprak", "gHale", "gDeniz" };
         internal static readonly string[] Sets = { "Hafif", "Dengeli", "Güzel" };
-        static readonly int[][] sets = { new[] { 0, 0, 0, 0, 0, 0 }, new[] { 1, 1, 1, 1, 0, 1 }, new[] { 2, 1, 1, 1, 1, 1 } };
+        static readonly int[][] sets = { new[] { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, new[] { 1, 1, 1, 1, 0, 1, 1, 1, 1, 1 }, new[] { 2, 1, 1, 1, 1, 1, 1, 1, 1, 1 } };
 
         // Ekran yazıları hazır seçimlere karışmaz: kendi kaydı vardır.
         internal static readonly string[] HudSizes = { "Gizli", "Küçük", "Normal", "Büyük" };
@@ -65,6 +66,26 @@ namespace Okey.Game
             if (Application.isBatchMode) return;
             Pipe();
             Effects();
+            Scene();
+        }
+
+        // Sahnedeki malzeme ve örgüler yalnız kendi seçenekleri değişince elden geçer.
+        static readonly int[] worn = { -1, -1, -1, -1 };
+        static void Scene()
+        {
+            for (int i = 0; i < worn.Length; i++)
+            {
+                int want = now[(int)Item.Relief + i];
+                if (worn[i] == want) continue;
+                worn[i] = want;
+                switch (Item.Relief + i)
+                {
+                    case Item.Relief: Relief.Apply(); break;
+                    case Item.Leaves: Greenery.Apply(); break;
+                    case Item.Halo: LampHalo.Apply(); break;
+                    case Item.Ripple: Sea.Apply(); break;
+                }
+            }
         }
 
         static void Pipe()

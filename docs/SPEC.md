@@ -139,8 +139,13 @@ Göstergeler köşede ince, yarı saydam cam paneller (`HudGlass`, `HudRim`, `Hu
 ### Grafik seçenekleri (`GraphicsLook.cs`)
 
 - Her biri tek tek değişir ve hemen görünür: gölge uzaklığı (Yakın 12 m, Normal 38 m, Uzak 75 m), sıcak ve canlı renkler, ışık parıltısı, köşe gölgeleri, kenar kararması, çözünürlük ölçeği (%75, %100, %125).
+- **Ayrıntılı yüzeyler (`Relief.cs`):** asfalt, kaldırım, toprak, tuğla, kepenk, karo ve sıva daha ince çizilmiş 512'lik dokuya ve kabartmaya geçer; evin duvar kâğıdı, parkesi, karosu, kumaşı ve halısı yalnız kabartma alır. İnce dokular ilk istendiğinde çizilir, kapanınca malzeme eski dokusuna döner. Boyanmış kopyalar (`PlaceKit.Tint`) aslını izler.
+- **Yapraklı ağaç ve çimen (`Greenery`):** her ağacın sade ve yapraklı tacı birlikte kurulur, ayara göre biri görünür; dibinde ot ve çiçek biter. Sıra dışı rastgelelik kullanılmaz: tacın düzeni yerinden türer, sokağın geri kalanı değişmez. Kaynakla birleşen örgüler malzemesinden tanınır (`Greenery.Note`).
+- **Lamba haleleri (`LampHalo`):** sokak lambasında hale ve aşağı inen ışık konisi; lambalarla birlikte yalnız karanlıkta yanar, titreyen lambada yoktur.
+- **Kıpırtılı deniz (`Sea`):** suyun yüzünde akan küçük dalgalar.
 - Hazır seçimler: **Hafif** (hepsi kapalı, yakın gölge, %75), **Dengeli** (ilk açılışta gelen; kenar kararması dışında hepsi) ve **Güzel** (uzak gölge, hepsi açık). Ekran yazıları bunlara karışmaz. Düşük genel kalitede gölge ve ışık etkileri yine kapalıdır.
 - Kayıtlı URP varlığı ve sahnenin ortak profili değişmez: gölge ve ölçek varlığın çalışma anındaki kopyasından, renkler daha öncelikli ayrı bir Volume'dan gelir. Seçenekler bilgisayara aittir (`PlayerPrefs`), kariyer kaydına girmez.
+- **Tur:** `-okeyCareerPart sehir:32` aynı yerleri bu dört seçenek kapalıyken ve açıkken çeker, kare süresini yazar.
 
 
 ## Kumar masaları: Yirmibir, Poker, Rulet
@@ -583,10 +588,21 @@ Kuralları `CareerState.Pearl.cs`, sahnesi `CityPearl.cs`, konuşmaları `Interf
 - **Müşteri çelme:** ağırlığı 40 olan semtte her sabah %45 olasılıkla hatırı 60'ın altında bir müşteri ona geçer, aynı anda en çok üç kişi. Bir paket tattırılıp beğenirse döner; anlaşma ve kazanılan kavga da döndürür.
 - **Yol kesme:** tezgâhın 11 metre yakınından 4 ya da daha çok paketle yürüyerek geçenin önüne günde bir kez çıkar. Çantanın üçte biri ya da parası verilir, lafla geçiştirilir (%25 + unvan başına 8, en çok %70) ya da kavga edilir. 19 metre uzaklaşan kurtulur.
 - **Anlaşma:** üçüncü günden sonra beş günde bir teklif eder: satıcıların hesabından %20, pazarlıkla %10. Karşılığında büyümez, yol kesmez, müşteri çelmez. Oyuncu bozarsa her semtte ağırlığı 8 artar.
-- **Kavga:** kazanınca tezgâh devrilir, üç gün kapalı kalır, ağırlık 35 düşer, tezgâhın parası ve 1 ün gelir. "Geç" sonucu zara bırakır ve yarı kazandırır. Kaybedince çantanın üçte biri gider.
+- **Kavga:** aşağıdaki sokak kavgasının aynısıdır; satıcının seviyesi semtine göre 2–5'tir. Kazanınca tezgâh devrilir, üç gün kapalı kalır, ağırlık 35 düşer, tezgâhın parası ve 1 ün gelir. "Geç" sonucu zara bırakır ve yarı kazandırır. Kaybedince çantanın üçte biri gider, oyuncu hastanede uyanır.
 - **Bitiş:** her semtte ağırlığı 10'un altına inince ya da kumarhanesi satın alınınca şehri bırakır (+25 ün).
-- **Refleks turu (`PearlPractice`, `CitySparring`, `Interface.Brawl`):** A veya D ile gösterilen yana sıyrıl ya da işaretin son 350 ms'sinde Boşluk ile gard al. Son 130 ms'deki garddan sonraki isabet iki sayıdır. Turkuaz işarette sol veya sağ tıkla karşılık ver. Beş sayıya ulaşan kazanır. Zorluk Çakal Nuri, Kısa Tayfun, Kantar Sabri, Dalga Metin, Kadife Ferit sırasıyla artar.
 - **Gizli satıcı (`CityPearl`, `PatrolKit.Case`):** onların malı da yasaktır. Satıcı ayaklı bir bavulla köşe başında durur; yaya memur 17, devriye arabası 24 metreye girince kapağı kapatır, duvara döner ve konuşmaz, polis gidince açar.
 - **İhbar:** satıcıyla konuşurken günde bir kez "Polisi arıyorum!" denir. Bavulu kapıp kaçar, o gün dönmez, semtteki ağırlığı 15 kırılır, anlaşma varsa bozulur ve hınç birikir (en çok 3). Çağrılan devriye arabası oyuncunun çantasını da merak eder.
-- **Antrenman:** Siyah İnci yayılmadan önce ve şehri bıraktıktan sonra aynı adamlar ücretsiz antrenman yaptırır. Kayda ve cüzdana dokunmaz (`TestPearlPractice`).
+- **Antrenman (`CityCoach`):** Siyah İnci yayılmadan önce ve şehri bıraktıktan sonra aynı adamlar ücretsiz çalıştırır: aynı kavga, ama yaralamaz, cebe dokunmaz.
 - **Tur:** `-okeyCareerPart sehir:25`.
+
+## Sokak kavgası
+Kuralları `StreetFight.cs` (Unity bilmez, saniyenin yüzde biriyle işler), sokağa etkisi `CareerState.Fight.cs`, sahnesi `CityFight*.cs`, aletleri `FightKit.cs`, ekranı `Interface.Fight.cs`, testleri `TestStreetFight.cs`'tedir. Kaydı `CareerData.fight`; kişiye aittir, ortak dünyaya girmez. Kan yoktur: bayılan yıldız görür.
+- **Başlatma:** sokaktaki herkese (`FightMark`: yaya, müşteri, memur, Siyah İnci, arkadaş, antrenör) bakıp `F` yarım saniye basılı tutulur. Kavga boyunca gövdeyi `CityFight` yürütür, sahibi dokunmaz; bitince yerine döner. Bayılan, boyu kadar boş yer olan yöne devrilir.
+- **Hareket:** oyuncu serbest yürür. Sol tık yumruk, basılı tutup bırakınca güçlü yumruk, sağ tık gard, `F` tekme, tekerlek ya da 1–6 alet. Tam vaktinde kalkan gard karşıdakini sersemletir. Nefes biterse ağırlaşılır. 17 metre uzaklaşan ya da 7 saniye duvar ardında kalan kavgadan çıkmıştır. Kavga sürerken `E`, telefon, çanta ve defter kapalıdır.
+- **Aletler:** beyzbol sopası (geniş, geri iter), sapan, domates ve yumurta (gözü kapatır), terlik (sersemletir). Depolar'da Hurdacı Zeliha'nın kasasında satılır, atımlar cepte birikir.
+- **Karşıdaki:** beş seviyeli (`FightBrain`). Yayalar 1–3, memur 4, Siyah İnci 2–5. Yayaların beşte ikisi yarı canında kaçar.
+- **Sonuç:** yenilen hastanede uyanır ($900, iki saat); memura yenilen çantasındaki malı kaybeder, ceza yer ve nezarethaneye girer. Yenilen yaya, müşteri ve memurun cebine bakılmaz; Siyah İnci'nin adamının cebinden günde bir kez biraz para, bazen mal çıkar.
+- **Polis:** kavgayı memur görürse kesin, yakındaki yaya görürse yarı yarıya aranma başlar. Memura vurmak doğrudan ikinci kademedir. Müşteriye vurulursa hatırı 25 düşer, o gün mal almaz.
+- **Pusu:** Siyah İnci'nin hıncı ve ağırlığı varken, en çok iki günde bir, tek adam oyuncunun izinden gelir. Bağırarak yaklaşır; araca binen, içeri giren ya da 48 metre uzaklaşan kurtulur. Yenilirse çantadan da biraz mal gider.
+- **Ortak dünya (`TownTag.Fight`):** herkes kendi canını kendi oyununda tutar, vuran yalnız "vurdum" der. Arkadaşa da sataşılır. Yayanın kavgasını sataşan yürütür; arkadaşları aynı kişiyi onun gönderdiği yerde görür, `F` ile yardıma vurur, yardım edenin cebi değişmez. Gelen vuruşun sertliği hamlenin sınırını, sıklığı saniyede dördü geçemez; gard yalnız vurana dönükken tutar; tam vaktinde kalkan gardı vuranın oyunu işler. Yardım vuruşu, kavgayı yürütene suç yazmaz.
+- **Tur:** `-okeyCareerPart sehir:30`, pusu `sehir:31`; iki oyuncu `-okeyTownPart 14`.

@@ -111,6 +111,12 @@ namespace Okey.Game
                 if (Mathf.Abs(x - 150 - 20 * Mathf.Sin(y * .05f)) < .7f && y > 60 && y < 190) c *= .45f;
                 return c;
             }), .22f);
+            Relief.Wear(Asphalt, Relief.Asphalt);
+            Relief.Wear(Pavers, Relief.Pavers);
+            Relief.Wear(Dirt, Relief.Dirt);
+            Relief.Wear(Brick, Relief.Brick);
+            Relief.Wear(Shutter, Relief.Shutter);
+            Relief.Wear(TileFloor, Relief.TileFloor);
             Puddle = new Material(Bootstrap.Current.lit);
             Puddle.SetColor("_BaseColor", new Color(.06f, .07f, .09f));
             Puddle.SetFloat("_Smoothness", .95f);
@@ -139,7 +145,7 @@ namespace Okey.Game
             if (plasters.TryGetValue(rgb, out var m) && m) return m;
             m = Lit(plasterTex, .08f);
             m.SetColor("_BaseColor", (Color)new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255));
-            return plasters[rgb] = m;
+            return plasters[rgb] = Relief.Wear(m, Relief.Plaster);
         }
 
         // ---------- Dünya ölçüsünde döşenen kutu ----------
@@ -181,6 +187,7 @@ namespace Okey.Game
             mesh.SetUVs(0, uvs);
             mesh.SetTriangles(tris, 0);
             mesh.RecalculateNormals();
+            mesh.RecalculateTangents();
             mesh.RecalculateBounds();
             return mesh;
         }
@@ -223,6 +230,7 @@ namespace Okey.Game
             mesh.SetUVs(0, uvs);
             mesh.SetTriangles(tris, 0);
             mesh.RecalculateNormals();
+            mesh.RecalculateTangents();
             mesh.RecalculateBounds();
             var t = Root(p, "Eğik", c);
             t.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
@@ -422,6 +430,7 @@ namespace Okey.Game
             Box(g, new(1.45f, 5.95f, 0), new(.55f, .14f, .26f), 0x3c3e40);
             var bulb = Box(g, new(1.45f, 5.86f, 0), new(.45f, .05f, .2f), 0xffd59a, true);
             var light = Lamp(lights, lights.InverseTransformPoint(g.TransformPoint(new Vector3(1.45f, 5.6f, 0))), 2.6f, new Color(1, .72f, .42f), 15);
+            if (!flicker) LampHalo.Add(lights, lights.InverseTransformPoint(bulb.position));
             if (flicker) light.gameObject.AddComponent<HouseFlicker>().Tube = bulb;
             else
             {
@@ -446,7 +455,6 @@ namespace Okey.Game
             float h = 2.2f + (float)r.NextDouble() * .8f;
             Disc(p, foot + new Vector3(0, h / 2, 0), .22f, h, 0x4a3a2a);
             Blocker(p, foot + new Vector3(0, 1, 0), new(.26f, 2, .26f));
-            int[] greens = { 0x3d5a2a, 0x4a6a32, 0x35502a, 0x56703a };
             // Dallar ve dağınık yaprak kümeleri: tek bir top yerine düzensiz bir taç.
             for (int i = 0; i < 3; i++)
             {
@@ -457,8 +465,9 @@ namespace Okey.Game
             {
                 float s = .7f + (float)r.NextDouble() * .8f;
                 var dir = Quaternion.Euler(0, (float)r.NextDouble() * 360, 0) * Vector3.forward * (float)r.NextDouble() * 1.2f;
-                Ball(p, foot + dir + new Vector3(0, h + .3f + (float)r.NextDouble() * 1.6f, 0), new(s, s * .8f, s), greens[r.Next(4)]);
+                Greenery.Ball(p, foot + dir + new Vector3(0, h + .3f + (float)r.NextDouble() * 1.6f, 0), new(s, s * .8f, s), r.Next(4));
             }
+            Greenery.Crown(p, foot, h);
         }
 
         internal static void Pole(Transform p, Vector3 foot)

@@ -32,6 +32,9 @@ namespace Okey.Game
             else if (CityCrowd.Current) CityCrowd.Current.Follow(bytes);
         }
 
+        /// <summary>Kavga iletisi: arkadaşta kurucuya, kurucuda herkese gider.</summary>
+        internal void Fighting(byte[] bytes, bool quick) { if (room != null) room.Guests(bytes, -1, quick); else wire.Send(0, bytes, quick); }
+
         void StreetOver() { if (CityCrowd.Current) CityCrowd.Current.Alone(); }
 
         /// <summary>Bir arkadaş bu noktanın yakınında mı: oradaki yaya biz uzaktayken de gözünün önünde kaybolmaz.</summary>

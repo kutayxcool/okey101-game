@@ -18,6 +18,9 @@ namespace Okey.Game
         internal static float Pace = 1, Stagger;
         /// <summary>Denenen malın hâli: Rise gözü alçaltır ya da yükseltir, Drag bakışı, Quick adımı yavaşlatıp hızlandırır.</summary>
         internal static float Rise, Drag = 1, Quick = 1;
+        /// <summary>Kavga: Fight adımı ağırlaştırır, Shove yediği vuruşun itişidir (dünyada, m/sn) ve hemen söner.</summary>
+        internal static float Fight = 1;
+        internal static Vector3 Shove;
         Vector3 ground;
         float falling;
 
@@ -90,7 +93,7 @@ namespace Okey.Game
                 if (keys.sKey.isPressed) move -= transform.forward;
                 if (keys.dKey.isPressed) move += transform.right;
                 if (keys.aKey.isPressed) move -= transform.right;
-                move = move.normalized * (keys.shiftKey.isPressed ? 4.2f : 2.6f) * Pace * Quick;
+                move = move.normalized * (keys.shiftKey.isPressed ? 4.2f : 2.6f) * Pace * Quick * Fight;
                 if (Stagger > .02f && move != default)
                 {
                     // Yalpalar: ayak yana kayar, baş ağır ağır döner.
@@ -108,6 +111,11 @@ namespace Okey.Game
                     move = Vector3.ClampMagnitude(way.normalized * (DriveFast ? 4.2f : 2.6f), way.magnitude / Mathf.Max(Time.deltaTime, .001f));
                     transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(way), 540 * Time.deltaTime);
                 }
+            }
+            if (Shove != default)
+            {
+                move += Shove;
+                Shove = Shove.sqrMagnitude < .01f ? default : Shove * Mathf.Exp(-7 * Time.deltaTime);
             }
             // Merdivenden koşarak inerken yerden kopmasın: aşağı bastırma yürüyüş hızıyla artar.
             vertical = body.isGrounded ? -Mathf.Max(2, move.magnitude * .75f) : vertical - 18 * Time.deltaTime;

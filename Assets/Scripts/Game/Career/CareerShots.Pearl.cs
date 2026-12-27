@@ -10,26 +10,32 @@ namespace Okey.Game
         /// <summary>Bakılan yöndeki ilk katı cisim.</summary>
         static string Ahead() => Physics.Raycast(HouseMode.Eye.transform.position, HouseMode.Eye.transform.forward, out var h, 4, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ? $"{h.collider.name} {h.distance:F1} m" : "boş";
 
-        // Kavgayı kendi oynar: kaçar, vurur. win false ise hep yer.
-        static IEnumerator PearlBout(bool win, string shot)
+        /// <summary>Kavgayı kendi oynar: win ise yaklaşır, vurur, karşıdaki gerilince gard alır; değilse elini kaldırmaz.</summary>
+        internal static IEnumerator Brawl(bool win, string shot, float limit = 70)
         {
-            var ring = CitySparring.Current;
-            bool dodge = false, punch = false;
-            for (float t = 0; ring.Now != null && t < 60; t += Time.unscaledDeltaTime)
+            var ring = CityFight.Current;
+            bool guard = false, punch = false, hurt = false;
+            float next = 0, t = 0;
+            for (; CityFight.On && t < limit; t += Time.deltaTime)
             {
-                var r = ring.Now;
-                var move = PearlPractice.Move.Wait;
-                int hand = 0;
-                if (win && r.Phase == PearlPractice.Step.Signal && r.Progress > .3f) move = r.Side < 0 ? PearlPractice.Move.Right : PearlPractice.Move.Left;
-                if (win && r.Phase == PearlPractice.Step.Opening && r.Progress > .3f) hand = r.Hero % 2 == 0 ? 1 : -1;
-                ring.Force = (move, hand);
-                if (shot != null && !dodge && r.Phase == PearlPractice.Step.Signal && r.Progress > .85f) { dodge = true; yield return Shot(shot + "_kac"); }
-                if (shot != null && !punch && r.Phase == PearlPractice.Step.Reset && r.Hero + r.Rival > 0 && r.Progress > .08f) { punch = true; yield return Shot(shot + "_vur"); }
-                if (shot != null && r.Phase == PearlPractice.Step.Finished && r.Progress >= 0 && Time.unscaledTime > 0) { yield return new WaitForSecondsRealtime(.7f); yield return Shot(shot + "_son"); shot = null; }
+                var (me, foe) = (ring.Now.All[0], ring.Now.All[1]);
+                var body = ring.Foe.Body.Frame;
+                var eye = HouseMode.Eye.transform.position;
+                var way = body.position - eye;
+                way.y = 0;
+                HouseMode.Walker.TeleportView(HouseMode.Walker.transform.localPosition + Vector3.up * 1.62f, HouseMode.Root.InverseTransformDirection(body.position + Vector3.up * 1.35f - eye) is var d ? new Vector3(-Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, 0) : default);
+                if (win && way.magnitude > 1.25f && foe.Now == null) HouseWalker.Shove = way.normalized * 2.4f;
+                bool danger = foe.Now != null && foe.Elapsed < .34f;
+                bool hit = win && !danger && Time.time > next && way.magnitude < 1.7f;
+                if (hit) next = Time.time + .5f;
+                ring.Force = (hit, win && danger, false);
+                if (shot != null && !guard && win && danger && foe.Elapsed > .16f) { guard = true; yield return Shot(shot + "_gard"); }
+                if (shot != null && !punch && me.Now != null && me.Elapsed > .1f) { punch = true; yield return Shot(shot + "_vur"); }
+                if (shot != null && !hurt && me.Health < 75) { hurt = true; yield return Shot(shot + "_yedi"); }
                 yield return null;
             }
             ring.Force = null;
-            Check(ring.Now == null, "kavga bitti");
+            Check(!CityFight.On, $"kavga bitti, {t:F0} sn");
         }
 
         static IEnumerator PearlTour()
@@ -55,18 +61,18 @@ namespace Okey.Game
             // Yayılmadan önce Çakal Nuri antrenman yaptırır.
             Vector3 Man(int q, float dy) => new(CareerState.PearlMen[q].X, Apartman.StreetY + dy, CareerState.PearlMen[q].Z);
             yield return Stand(Man(0, 1.74f) + new Vector3(2.0f, 0, .4f), Man(0, 1.4f), 1.6f);
-            Check(CitySparring.Current.Coach != null, "antrenör yerinde");
+            Check(CityCoach.Current.Man != null, "antrenör yerinde");
             var coach = HouseInteraction.Instance.Aimed();
             Check(coach, "antrenöre bakılıyor: " + (coach ? coach.CurrentPrompt : "yok"));
             if (coach)
             {
                 coach.Use();
-                yield return new WaitForSecondsRealtime(4.5f);
+                yield return new WaitForSeconds(1.2f);
+                Check(CityFight.On, "antrenman başladı");
                 yield return Shot("a0_antrenman");
-                HouseHud.CloseModal();
-                yield return null;
-                yield return null;
-                Check(CitySparring.Current.Now == null, "antrenmandan çıkıldı");
+                yield return Brawl(true, "a1");
+                yield return new WaitForSeconds(1.2f);
+                yield return Shot("a2_antrenman_bitti");
             }
 
             // Siyah İnci ilk gün hiç başlamaz.
@@ -143,7 +149,7 @@ namespace Okey.Game
             s.Lure(0);
             long money = s.Money;
             pearl.Fight(Quarter.Ev);
-            yield return PearlBout(true, "d");
+            yield return Brawl(true, "d");
             yield return new WaitForSecondsRealtime(.5f);
             yield return Shot("d4_devrildi");
             Check(s.PearlWins == 1 && s.Money > money && !s.StandOpen(Quarter.Ev) && !s.Lured(0), $"kavga kazanıldı, kasadan {s.Money - money}");
@@ -160,9 +166,12 @@ namespace Okey.Game
             yield return Stand(Man(3, 1.7f) + Quaternion.Euler(0, 180, 0) * new Vector3(0, 0, 4), Man(3, 1.3f), 1.4f);
             yield return Stand(pearl.At(Quarter.Altin, new Vector3(0, 1.68f, 1.9f)) ?? Man(3, 1.7f), pearl.At(Quarter.Altin, new Vector3(0, 1.4f, -.7f)) ?? Man(3, 1.4f), .5f);
             pearl.Fight(Quarter.Altin);
-            yield return PearlBout(false, "e");
+            yield return Brawl(false, "e");
             yield return new WaitForSecondsRealtime(.5f);
             yield return Shot("e4_yenilgi");
+            yield return Woke();
+            yield return Shot("e5_hastane");
+            Fed();
             Check(s.CarryCount == 8 && s.StandOpen(Quarter.Altin), $"yenilince mal gitti: {s.CarryCount}");
             ui.CloseCareerPage();
 

@@ -156,6 +156,13 @@ namespace Okey.Game
                     runner.Ui.Toast($"Zeliha {n} şişeye {Interface.Cash(pay)} verdi.");
                 };
             }
+            // Yanındaki kasa: sopa, sapan ve atılacak şeyler.
+            var crate = FightKit.Crate(live, P(5.9f, .62f, 4.6f), 180);
+            foreach (int leg in new[] { -1, 1 }) Soft(live, P(5.9f + leg * .3f, .3f, 4.6f), P(.26f, .60f, .42f), .02f, PlaceKit.Finish(0x6a4a30, .3f));
+            StreetKit.Blocker(live, P(5.9f, .35f, 4.6f), P(.95f, .7f, .55f));
+            var gear = crate.gameObject.AddComponent<HouseInteractable>();
+            gear.Prompt = "Zeliha'nın kasasına bak";
+            gear.Use = runner.Ui.GearPage;
             var guard = Stand(live, "Bekçi Halit", P(26.2f, 0, -2.4f), 160, 4, 6, 1);
             if (guard)
             {

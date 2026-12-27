@@ -154,6 +154,20 @@ namespace Okey.Core.Career
             return jail ? SearchEnd.Caught : SearchEnd.Fined;
         }
 
+        /// <summary>Memura yenilen: çantadaki mal gider, cezası kesilir, geceyi içeride geçirir. Dönen: ceza.</summary>
+        public int Subdue()
+        {
+            int fine = CopFine + HotFine;
+            Craft.bag.Clear();
+            Hot.caught++;
+            Police.towed = true;
+            PayStop(fine, "Memura mukavemet cezası");
+            Police.heat = Math.Min(3, Police.heat + .5f);
+            ClearWanted();
+            return fine;
+        }
+        public const int CopFine = 1200;
+
         /// <summary>Sokağın ortasında yapılan satışı birinin görüp polise haber verme olasılığı; gece yarıya iner.</summary>
         public float WitnessChance { get { float h = Data.minute / 60 % 24; return (h is >= 22 or < 6 ? .16f : .32f) + .04f * Police.heat; } }
 

@@ -2553,35 +2553,38 @@ namespace Okey.Game
         // Esc → Ayarlar → Grafik: her satır tek başına açılıp kapanır, arkada oyun anında değişir.
         GameObject GraphicsCard(Transform overlay)
         {
-            var c = Surface(overlay, 0, 0, 560, 540, "0C100EFF", radius: 14, rimHex: HudRim, shadow: true, gradient: .04f);
+            var c = Surface(overlay, 0, 0, 860, 474, "0C100EFF", radius: 14, rimHex: HudRim, shadow: true, gradient: .04f);
             c.GetComponent<Image>().raycastTarget = true;
             c.gameObject.AddComponent<ClickShield>();
-            Label(c, "GRAFİK", 0, 235, 20, 520, HudText, 30, FontStyle.Bold);
-            Box(c, 0, 213, 500, 1f, "FFFFFF1E");
+            Label(c, "GRAFİK", 0, 204, 20, 520, HudText, 30, FontStyle.Bold);
+            Box(c, 0, 183, 800, 1f, "FFFFFF1E");
+            int rows = 0;
             var show = new List<Action>();
             void Changed() { prefs.ApplyGraphics(Camera); prefs.Apply(true); foreach (var s in show) s(); }
-            void Row(float y, string name, Func<string> value, Func<bool> lit, Action next)
+            // İki sütun, altışar satır.
+            void Row(string name, Func<string> value, Func<bool> lit, Action next)
             {
-                var t = Label(c, name, -90, y, 15, 300, HudText, 30);
+                float x = rows < 6 ? -210 : 210, y = 98 - rows++ % 6 * 42;
+                var t = Label(c, name, x - 74, y, 15, 236, HudText, 30);
                 t.alignment = TextAnchor.MiddleLeft;
-                var b = Action(c, "", y, () => { next(); Changed(); }, 160, 160, Walnut, 34, accentHex: SoftGold, fontSize: 14);
+                var b = Action(c, "", y, () => { next(); Changed(); }, x + 122, 140, Walnut, 34, accentHex: SoftGold, fontSize: 14);
                 show.Add(() => { b.GetComponentInChildren<Text>().text = value(); SetButtonStyle(b, lit() ? Pine : "363D47", lit() ? "7CE6B8" : "9EA8B8"); });
             }
             for (int i = 0; i < GraphicsLook.Sets.Length; i++)
             {
                 int set = i;
-                var b = Action(c, GraphicsLook.Sets[i], 182, () => { prefs.quality = 2; GraphicsLook.Use(set); Changed(); }, -170 + 170 * i, 160, Walnut, 38, accentHex: SoftGold, fontSize: 15);
+                var b = Action(c, GraphicsLook.Sets[i], 152, () => { prefs.quality = 2; GraphicsLook.Use(set); Changed(); }, -170 + 170 * i, 160, Walnut, 38, accentHex: SoftGold, fontSize: 15);
                 show.Add(() => { bool on = prefs.quality == 2 && GraphicsLook.Set == set; SetButtonStyle(b, on ? Pine : Walnut, on ? "7CE6B8" : SoftGold); });
             }
-            Row(134, "Genel kalite", () => new[] { "Düşük", "Orta", "Yüksek" }[prefs.quality], () => prefs.quality > 0, () => prefs.quality = (prefs.quality + 1) % 3);
+            Row("Genel kalite", () => new[] { "Düşük", "Orta", "Yüksek" }[prefs.quality], () => prefs.quality > 0, () => prefs.quality = (prefs.quality + 1) % 3);
             for (int i = 0; i < GraphicsLook.Names.Length; i++)
             {
                 int item = i;
-                Row(92 - i * 42, GraphicsLook.Names[i], () => GraphicsLook.Value(item), () => GraphicsLook.Is((GraphicsLook.Item)item), () => GraphicsLook.Next(item));
+                Row(GraphicsLook.Names[i], () => GraphicsLook.Value(item), () => GraphicsLook.Is((GraphicsLook.Item)item), () => GraphicsLook.Next(item));
             }
-            Row(92 - GraphicsLook.Names.Length * 42, "Ekran yazıları", () => GraphicsLook.HudSizes[GraphicsLook.Hud], () => GraphicsLook.Hud > 0, GraphicsLook.NextHud);
-            Label(c, "“Düşük” kalitede ışık ve gölge etkileri kapalıdır.", 0, -196, 13, 500, HudMuted, 24);
-            Action(c, "← Geri", -234, () => c.gameObject.SetActive(false), 0, 240, Pine, 40, accentHex: Gold, fontSize: 15);
+            Row("Ekran yazıları", () => GraphicsLook.HudSizes[GraphicsLook.Hud], () => GraphicsLook.Hud > 0, GraphicsLook.NextHud);
+            Label(c, "“Düşük” kalitede ışık ve gölge etkileri kapalıdır.", 0, -162, 13, 500, HudMuted, 24);
+            Action(c, "← Geri", -204, () => c.gameObject.SetActive(false), 0, 240, Pine, 40, accentHex: Gold, fontSize: 15);
             foreach (var s in show) s();
             c.gameObject.SetActive(false);
             return c.gameObject;

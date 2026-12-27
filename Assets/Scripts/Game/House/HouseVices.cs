@@ -489,6 +489,7 @@ namespace Okey.Game
             var mouse = Mouse.current;
             var keys = Keyboard.current;
             // Okey masasındaki gibi: B basılı tutunca fırt çekilir (sol tık da olur), O bırakınca duman halkası.
+            paused |= CityFight.On;
             bool lmb = !paused && (keys != null && keys.bKey.isPressed || mouse != null && mouse.leftButton.isPressed);
             bool rmb = !paused && mouse != null && mouse.rightButton.isPressed;
             if (!paused && keys != null)

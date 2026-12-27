@@ -285,6 +285,7 @@ namespace Okey.Game
             var o = new One { Id = nextId++ & 255, Seed = seed, F = f, Hello = Greeting.Attach(f, seed), Dir = 1, Side = 1, Y = y, Pace = 1.2f, Cop = true };
             o.Road = Mathf.Max(0, RichCity.Nearest(at.x, at.z, out _, out _));
             StreetBuilder.SetLayer(f.Frame, StreetBuilder.Outside);
+            Dare(o, true);
             all.Add(o);
             (cop, Duty, Doubt, packs, calm, glance) = (o, Beat.Walk, 0, S.CarryCount, 0, 0);
             if (!chase) { hail = (foot - at).magnitude; Hail(foot, CityRides.Riding != null); return true; }

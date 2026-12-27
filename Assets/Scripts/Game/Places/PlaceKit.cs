@@ -140,6 +140,7 @@ namespace Okey.Game
             if (tints.TryGetValue((source, rgb), out var m) && m) return m;
             m = new Material(source);
             m.SetColor("_BaseColor", (Color)new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255));
+            Relief.Follow(source, m);
             return tints[(source, rgb)] = m;
         }
 

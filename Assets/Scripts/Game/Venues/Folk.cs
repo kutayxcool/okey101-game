@@ -4,7 +4,7 @@ using static Okey.Game.Shapes;
 
 namespace Okey.Game
 {
-    internal enum FolkHands { Swing, Table, Tray, Work, Broom, Fold, Fist, Shove, Point, Sleeve, Chin, Up, Clap, Wide, Mic, Wand, Sax, Drum }
+    internal enum FolkHands { Swing, Table, Tray, Work, Broom, Fold, Fist, Shove, Point, Sleeve, Chin, Up, Clap, Wide, Mic, Wand, Sax, Drum, Box }
 
     // Ayakta duran, yürüyen, oturan ve taşıyan insan. Kökü iki ayağının arasıdır, +Z önüdür.
     // Kemikler her karede dinlenme duruşundan yeniden hesaplanır; birikmiş sapma olmaz.
@@ -37,6 +37,7 @@ namespace Okey.Game
         internal Vector3? Pegs;          // motorda ayak basamağı (kökün yerelinde, x yana açıklık): dizler depoyu sarar
         internal (Vector3 left, Vector3 right)? Steps;   // pedal ya da tahta: iki ayağın kendi yeri (kökün yerelinde)
         internal Vector3? RightGoal, LeftGoal; // elin özel yeri (kökün yerelinde): askılı tepsi, çay uzatma
+        internal float Snap = 1;         // ellerin yerine gidiş hızı: kavgada dört kat
         Vector3 rightHeld, leftHeld;
         float rightHold, leftHold;
         internal float Walked => phase;
@@ -195,11 +196,12 @@ namespace Okey.Game
                 FolkHands.Wand => (14f, 64f),
                 FolkHands.Sax => (38f, 38f),
                 FolkHands.Drum => (70f, 70f),
+                FolkHands.Box => (92f, 92f),
                 _ => (30f, 30f)
             };
             float li = l, ri = Hands == FolkHands.Point ? 3 : r;
-            if (RightGoal.HasValue) r = ri = 62;
-            if (LeftGoal.HasValue) l = li = 40;
+            if (RightGoal.HasValue && Hands != FolkHands.Box) r = ri = 62;
+            if (LeftGoal.HasValue && Hands != FolkHands.Box) l = li = 40;
             if (Sip is > .3f and < 3.3f) r = ri = 54;
             Fingers(0, Mathf.Lerp(bent[0], li, ease), Mathf.Lerp(bent[1], l, ease));
             Fingers(8, Mathf.Lerp(bent[2], ri, ease), Mathf.Lerp(bent[3], r, ease));
@@ -410,6 +412,12 @@ namespace Okey.Game
                     l = new(-.20f, .92f + .10f * Mathf.Abs(Mathf.Sin(time * 4.4f)), .44f);
                     r = new(.30f, 1.02f + .13f * Mathf.Abs(Mathf.Sin(time * 8.8f + .6f)), .42f);
                     break;
+                case FolkHands.Box:                           // gard: dirsekler aşağıda, yumruklar yüzün önünde
+                    l = new(-.16f, 1.34f, .32f);
+                    r = new(.17f, 1.30f, .27f);
+                    hintL = new(-.45f, -1, -.15f);
+                    hintR = new(.45f, -1, -.15f);
+                    break;
                 case FolkHands.Point:
                     l = new(-.30f, .72f, .06f);
                     r = new(.20f + .04f * Mathf.Sin(time * 2.2f), 1.04f + .05f * Mathf.Sin(time * 3.1f), .40f);
@@ -432,6 +440,7 @@ namespace Okey.Game
                 goalL = Vector3.Lerp(goalL, new(-.14f, .63f, .24f), s);
                 goalR = Vector3.Lerp(goalR, new(.14f, .63f, .24f), s);
             }
+            if (Snap != 1) { ease = 1 - Mathf.Exp(-dt * 11 * Snap); dt *= Snap; }
             Own(ref goalR, RightGoal, ref rightHeld, ref rightHold, ease, dt);
             Own(ref goalL, LeftGoal, ref leftHeld, ref leftHold, ease, dt);
             if (Sip >= 0) Sipping(ref goalR, dt);

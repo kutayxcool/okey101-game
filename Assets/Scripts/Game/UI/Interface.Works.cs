@@ -160,7 +160,7 @@ namespace Okey.Game
         internal void PouchBar()
         {
             var s = CareerMode.State;
-            bool on = careerCard && careerCard.gameObject.activeSelf && !careerPage && !careerRunner.Phone.IsOpen && s.CarryCount > 0 && !HouseHud.Paused && CityRides.Riding == null && !careerRunner.AtWork;
+            bool on = careerCard && careerCard.gameObject.activeSelf && !careerPage && !careerRunner.Phone.IsOpen && s.CarryCount > 0 && !HouseHud.Paused && CityRides.Riding == null && !careerRunner.AtWork && !CityFight.On;
             if (pouch && pouch.gameObject.activeSelf != on) pouch.gameObject.SetActive(on);
             HouseHud.OverCells(on);
             if (!on) return;

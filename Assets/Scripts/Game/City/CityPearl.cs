@@ -8,7 +8,7 @@ namespace Okey.Game
     /// <summary>
     /// Siyah İnci'nin gizli satıcıları: ayaklı bavulla köşe başında dururlar, polis yaklaşınca kapağı kapatıp başka yere bakarlar. Çantası dolu
     /// geçenin yolunu keserler; kavgada yenilince bavul devrilir, ihbar edilince satıcı bavulu kapıp kaçar.
-    /// Kurallar CareerState.Pearl.cs'tedir, kavganın sahnesi CitySparring'dedir.
+    /// Kurallar CareerState.Pearl.cs'tedir, kavganın sahnesi CityFight'tadır.
     /// </summary>
     internal sealed class CityPearl : MonoBehaviour
     {
@@ -53,6 +53,22 @@ namespace Okey.Game
             if (f == null) return null;
             f.Dress(look);
             f.Frame.name = man.Name;
+            var hit = f.Frame.gameObject.AddComponent<BoxCollider>();
+            hit.isTrigger = true;
+            hit.center = new Vector3(0, .95f, 0);
+            hit.size = new Vector3(.7f, 1.85f, .7f);
+            StreetBuilder.SetLayer(f.Frame, StreetBuilder.Outside);
+            return f;
+        }
+
+        /// <summary>Pusuya gelen isimsiz adam: aynı siyah takım, başka yüz.</summary>
+        internal static Folk Thug(Transform parent, int seed)
+        {
+            int look = Cosmetics.Set(0, Cosmetics.Slot.Outfit, 6);
+            var f = Folk.Create(parent, new[] { 0, 3, 1, 4 }[seed % 4], look, 860 + seed % 40);
+            if (f == null) return null;
+            f.Dress(look);
+            f.Frame.name = "Pusudaki adam";
             var hit = f.Frame.gameObject.AddComponent<BoxCollider>();
             hit.isTrigger = true;
             hit.center = new Vector3(0, .95f, 0);
@@ -206,6 +222,13 @@ namespace Okey.Game
             act.DynamicPrompt = () => Say(o);
             act.Blocked = () => Wait(o);
             act.Use = () => Speak(o);
+            var dare = FightMark.Put(o.Man, FoeKind.Pearl, (int)o.Area, CareerState.PearlMen[(int)o.Area].Name, CareerState.PearlMen[(int)o.Area].Level + 1);
+            dare.Gear = dare.Level >= 4 ? FightGear.Bat : dare.Level == 3 ? FightGear.Slipper : FightGear.Fists;
+            dare.Can = () => o.Now is Step.Behind or Step.Coming && o.Fall < 0;
+            dare.Home = () => transform.InverseTransformPoint(o.T.TransformPoint(Seat));
+            // Kavgada şehrin uzayında yürür, bitince tezgâhına bağlanır.
+            dare.Began = () => { o.Now = Step.Fighting; o.Man.Frame.SetParent(transform, true); };
+            dare.Done = end => End(o, end);
         }
 
         static string Say(Stand o) => $"{CareerState.PearlMen[(int)o.Area].Name}  ·  {(S.PearlOffer ? "anlaşma teklifi var" : "Siyah İnci")}";
@@ -237,8 +260,14 @@ namespace Okey.Game
         void Live(Stand o, Vector3 me, Transform eye)
         {
             if (o.Fall >= 0) { Topple(o); return; }
-            if (o.Man == null || o.Now == Step.Fighting) return;
+            if (o.Man == null || FightMark.Holds(o.Man)) return;
             var frame = o.Man.Frame;
+            if (o.Now == Step.Fighting)
+            {
+                frame.SetParent(o.T, true);
+                frame.localPosition = Seat;
+                o.Now = Step.Behind;
+            }
             float dt = Time.deltaTime, speed = 0;
             var to = eye.position - frame.position;
             float far = new Vector2(to.x, to.z).magnitude;
@@ -339,16 +368,16 @@ namespace Okey.Game
         internal void Fight(Quarter area, bool skip = false)
         {
             if (all[(int)area] is not { } o || o.Man == null || o.Fall >= 0) return;
-            bool street = o.Now is Step.Coming or Step.Asking;
-            o.Now = Step.Fighting;
-            var frame = o.Man.Frame;
-            if (!street) frame.localPosition = Ring;
-            var to = HouseMode.Eye.transform.position - frame.position;
-            to.y = 0;
-            var look = street && to.sqrMagnitude > .01f ? Quaternion.LookRotation(to) : o.T.rotation;
-            var ring = CitySparring.Current;
-            ring.Begin(o.Man, (int)area, look, (won, skipped) => End(o, won, skipped));
-            if (skip) ring.Skip();
+            if (skip)
+            {
+                bool won = Random.Range(0, 100) < S.BrawlOdds(area);
+                var (money, packs) = Settle(o, won, true);
+                if (won) o.Fall = 0;
+                runner.Ui.BrawlPage(area, won, true, money, packs);
+                return;
+            }
+            if (o.Now is not (Step.Coming or Step.Asking)) o.Man.Frame.localPosition = Ring;
+            CityFight.Current.Start(o.Man.Frame.GetComponent<FightMark>());
         }
 
         /// <summary>İhbar edilen satıcı bavulu kapıp kaçar; devriye arabası yola çıkar.</summary>
@@ -361,16 +390,28 @@ namespace Okey.Game
             Debug.Log($"OKEY inci kaçtı {area}");
         }
 
-        void End(Stand o, bool won, bool skipped)
+        (int money, int packs) Settle(Stand o, bool won, bool skipped)
         {
-            var (money, packs) = S.Brawl(o.Area, won, skipped);
+            var got = S.Brawl(o.Area, won, skipped);
             quiet = Time.time + 25;
             CareerMode.Save();
             runner.MoneyChanged();
-            Debug.Log($"OKEY inci kavga {o.Area} kazandı={won} geçti={skipped} para={money} paket={packs}");
-            if (won) { o.Fall = 0; ScreenSound.Play("kazan1", .8f); }
-            else { o.Man.Frame.localPosition = Seat; o.Now = Step.Behind; }
-            runner.Ui.BrawlPage(o.Area, won, skipped, money, packs);
+            Debug.Log($"OKEY inci kavga {o.Area} kazandı={won} geçti={skipped} para={got.money} paket={got.packs}");
+            return got;
+        }
+
+        // Kazanınca bavul devrilir, bayılan adam CityFight'ta kalır: ayılınca kaçar.
+        void End(Stand o, FightEnd end)
+        {
+            quiet = Time.time + 25;
+            if (end == FightEnd.Fled) return;
+            var (money, packs) = Settle(o, end == FightEnd.Won, false);
+            string area = Okey.Core.Lang.T(CareerState.QuarterNames[(int)o.Area]);
+            if (end == FightEnd.Lost) { if (packs > 0) runner.Ui.Toast($"{o.Man.Frame.name} çantandan {packs} paket aldı."); return; }
+            o.Fall = 0;
+            o.Man = null;
+            ScreenSound.Play("kazan1", .8f);
+            runner.Ui.Toast($"Tezgâh devrildi: {Interface.Cash(money)}, +1 ün. {area}: Siyah İnci %{S.Grip(o.Area)}");
         }
 
         // Kapağı kapatır, bavulu eline alır; ayakları arkasından devrilir.
@@ -464,10 +505,11 @@ namespace Okey.Game
         {
             age += Time.deltaTime;
             float k = age / 1.5f;
+            var eye = HouseMode.Eye ? HouseMode.Eye.transform.position : transform.position + Vector3.up * 99;
             foreach (var (t, v, size) in puffs)
             {
                 t.localPosition += v * (Time.deltaTime * Mathf.Exp(-2.6f * age));
-                t.localScale = Vector3.one * (size * 2 * Mathf.Sin(Mathf.PI * Mathf.Sqrt(Mathf.Clamp01(k))));
+                t.localScale = Vector3.one * (size * 1.5f * Mathf.Sin(Mathf.PI * Mathf.Sqrt(Mathf.Clamp01(k))) * Mathf.InverseLerp(.7f, 2.2f, (t.position - eye).magnitude)); // göze yapışan toz ekranı kaplamaz
             }
             if (k >= 1) Destroy(gameObject);
         }

@@ -97,7 +97,7 @@ namespace Okey.Game
         {
             if (Time.unscaledTime < next) return;
             next = Time.unscaledTime + .3f;
-            var all = On && !ui.CityHidden && !HouseHud.Paused && !CitySparringOn ? Now : null;
+            var all = On && !ui.CityHidden && !HouseHud.Paused && !CityFight.On ? Now : null;
             bool show = all != null && all.Count > 0;
             if (panel.gameObject.activeSelf != show) panel.gameObject.SetActive(show);
             if (!show) return;
@@ -117,6 +117,5 @@ namespace Okey.Game
             }
         }
 
-        static bool CitySparringOn => CitySparring.Current && CitySparring.Current.Now != null;
     }
 }

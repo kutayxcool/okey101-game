@@ -69,6 +69,8 @@ namespace Okey.Game
             CityBins.Build(root);
             CityWatch.Begin(root, runner);
             CityPearl.Begin(root, runner);
+            CityFight.Begin(root, runner);
+            CityCoach.Begin(root, runner);
             CityBikers.Begin(root, runner);
             CityWeather.Begin(root, runner);
             return root;

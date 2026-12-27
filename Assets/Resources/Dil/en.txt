@@ -9218,3 +9218,66 @@ Sonra	Later
 Vazgeçtim, burada al	Never mind, buy it here
 Sen önden git, birlikte görünmeyelim.	You go first, we shouldn't be seen together.
 Buradayım, buradayım! Kimse görmedi, değil mi?	I'm here, I'm here! Nobody saw, right?
+Araya mesafe girdi, kavga bitti.	You got far enough apart. The fight is over.
+Biri kavgayı polise haber verdi.	Someone reported the fight to the police.
+GARD!	BLOCKED!
+SAVDI!	PARRIED!
+Memura el kaldırdın! Bütün devriye peşinde.	You hit an officer! Every patrol is after you.
+Peşini bıraktı.	He gave up the chase.
+Pusu kuran, çantandan {0} paket almış.	The ambusher took {0} packs from your bag.
+Tamam tamam! İmdat!	OK, OK! Help!
+[F] basılı tut: antrenman	Hold [F]: spar
+[F] basılı tut: sataş	Hold [F]: pick a fight
+[F] basılı tut: yardım et	Hold [F]: help out
+{0} sana darıldı, bugün senden mal almaz.	{0} is upset with you and won't buy from you today.
+Cebinden {0} ve {1} paket mal çıktı.	You found {0} and {1} packs in his pockets.
+Cebinden {0} çıktı.	You found {0} in his pockets.
+Ceplerini karıştır	Go through his pockets
+Siyah İnci'nin adamı	Black Pearl thug
+Siyah İnci'nin adamı: “{0}”	Black Pearl thug: “{0}”
+Polise ötmek neymiş, gösteririm sana!	I'll teach you to snitch to the cops!
+Burada mal satmak neymiş, gösteririm sana!	I'll teach you to sell on our turf!
+{0} kavgayı bıraktı.	{0} walked away from the fight.
+{0} sana sataştı!	{0} picked a fight with you!
+{0} şu an dövüşecek hâlde değil.	{0} can't fight right now.
+Tezgâh devrildi: {0}, +1 ün. {1}: Siyah İnci %{2}	Stand toppled: {0}, +1 fame. {1}: Black Pearl {2}%
+{0} çantandan {1} paket aldı.	{0} took {1} packs from your bag.
+Yoldan geçen	Passer-by
+Aceleci yolcu	Hurried traveler
+Pazarcı	Market trader
+Komşu	Neighbor
+Zeliha'nın kasasına bak	Look in Zeliha's crate
+Zeliha'nın Kasası	Zeliha's Crate
+“Kavga iyi şey değil. Ama gideceksen eli boş gitme.”	“Fighting's no good. But if you're going, don't go empty-handed.”
+  {0} atımlık.	  {0} shots.
+Alındı	Owned
+Bu kadar paran yok.	You don't have that much money.
+Can	Health
+Cebin dolu	Pockets full
+Nefes	Stamina
+Yumruk	Fists
+Sopa	Bat
+Sapan	Slingshot
+Yumurta	Egg
+Terlik	Slipper
+Beyzbol sopası	Baseball bat
+Geniş savurur, geri iter. Kırılmaz.	Wide swing, knocks back. Never breaks.
+Uzaktakine bilye atar.	Shoots marbles at a distance.
+Az acıtır ama gözünü kapatır.	Barely hurts, but blinds.
+Yüzünde kırılır, bir süre göremez.	Breaks on the face, blinds for a while.
+Anne isabeti: sersemletir.	Mom's aim: it stuns.
+Sol tık vur, basılı tut güçlensin   ·   Sağ tık gard   ·   F tekme   ·   Tekerlek alet   ·   Kaçmak için uzaklaş	Left click to punch, hold to charge   ·   Right click to guard   ·   F to kick   ·   Wheel for gear   ·   Get away to escape
+Sol tık vur, basılı tut güçlensin   ·   Sağ tık gard   ·   F tekme   ·   Uzaklaşınca biter	Left click to punch, hold to charge   ·   Right click to guard   ·   F to kick   ·   Walk away to stop
+sende var	you have it
+sende {0}	you have {0}
+Yıldızları saydın, on ikide kaldın…\nAcilde buz koyuyorlar.	You counted the stars and stopped at twelve…\nThey're icing you in the ER.
+Şehir Hastanesi'ndesin, saat {0}. Pansuman {1} tuttu. Biraz dinlen.	You're at City Hospital, it's {0}. Bandages cost {1}. Get some rest.
+Memura mukavemet cezası	Fine for resisting an officer
+Kavga aleti	Fighting gear
+Elin ağırmış. Bugünlük yeter.	You hit hard. That's enough for today.
+Gardını indirme. Yine gel, çalışırız.	Don't drop your guard. Come back and we'll train.
+Siyah İnci'nin cebinden	From a Black Pearl pocket
+Ayrıntılı yüzeyler	Detailed surfaces
+Yapraklı ağaç ve çimen	Leafy trees and grass
+Lamba haleleri	Lamp halos
+Kıpırtılı deniz	Rippling sea

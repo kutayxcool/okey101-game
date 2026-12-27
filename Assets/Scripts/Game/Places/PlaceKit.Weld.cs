@@ -25,7 +25,7 @@ namespace Okey.Game
             c.a = 255;
             if (!swatches.TryGetValue(c, out int i))
             {
-                i = swatches.Count % (PaletteSide * PaletteSide);
+                i = swatches.Count;
                 swatches[c] = i;
                 palette.SetPixel(i % PaletteSide, i / PaletteSide, c);
                 paletteDirty = true;
@@ -133,8 +133,9 @@ namespace Okey.Game
         static Look Dress(Material m)
         {
             var app = Bootstrap.Current;
-            bool lit = m.shader == app.lit, plain = (lit || m.shader == app.unlit) && !m.GetTexture("_BaseMap") && m.renderQueue < 2450;
-            if (!plain) return new Look { To = m, Scale = m.mainTextureScale, Shift = m.mainTextureOffset };
+            bool lit = m.shader == app.lit, plain = (lit || m.shader == app.unlit) && !m.GetTexture("_BaseMap") && m.renderQueue < 2450 && !Relief.Knows(m);
+            // Palet doluysa yeni renk kendi malzemesinde kalır.
+            if (!plain || swatches.Count >= PaletteSide * PaletteSide) return new Look { To = m, Scale = m.mainTextureScale, Shift = m.mainTextureOffset };
             var dot = Swatch(m.GetColor("_BaseColor"));
             return new Look { Plain = true, Dot = dot, To = PaletteMaterial(lit ? Mathf.RoundToInt(m.GetFloat("_Smoothness") * 10) * 10 + Mathf.Min(9, Mathf.RoundToInt(m.GetFloat("_Metallic") * 10)) : -1) };
         }
@@ -205,6 +206,7 @@ namespace Okey.Game
                 mesh.SetUVs(0, b.U);
                 mesh.SetTriangles(b.T, 0);
                 mesh.RecalculateBounds();
+                if (Relief.Knows(m) || m.HasProperty("_BumpMap") && m.GetTexture("_BumpMap")) mesh.RecalculateTangents();
                 mesh.UploadMeshData(false);
                 var o = new GameObject("Kaynak " + m.name, typeof(MeshFilter), typeof(MeshRenderer));
                 o.transform.SetParent(root, false);
@@ -212,6 +214,7 @@ namespace Okey.Game
                 var skin = o.GetComponent<MeshRenderer>();
                 skin.sharedMaterial = m;
                 skin.shadowCastingMode = shade;
+                Greenery.Note(skin);
                 o.Layer(layer);
             }
         }

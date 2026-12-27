@@ -28,7 +28,7 @@ namespace Okey.Game
             hit.size = new Vector3(.62f, 1.8f, .62f);
             var act = who.Frame.gameObject.AddComponent<HouseInteractable>();
             act.Prompt = "Selam ver";
-            act.Available = () => !g.done && !g.Off;
+            act.Available = () => !g.done && !g.Off && !FightMark.Holds(who);
             act.Use = g.Hello;
             return g;
         }
@@ -97,7 +97,6 @@ namespace Okey.Game
         internal static void Begin(Transform root)
         {
             Current = Group(root, "Şehrin yayaları", new Vector3(-StreetBuilder.Offset.x, 0, 0)).gameObject.AddComponent<CityCrowd>();
-            Current.gameObject.AddComponent<CitySparring>();
         }
 
         internal static int Want(float hour, bool wet) => Mathf.Max(1, (hour is > 8 and < 20 ? 7 : hour is >= 20 or < 1 ? 5 : 2) - (wet ? 3 : 0));
@@ -170,7 +169,7 @@ namespace Okey.Game
             for (int i = all.Count - 1; i >= 0; i--)
             {
                 var o = all[i];
-                if (o.Cop ? Patrol(o, me, eye) : Step(o, me, eye)) continue;
+                if (FightMark.Holds(o.F) || (o.Cop ? Patrol(o, me, eye) : Step(o, me, eye))) continue;
                 o.F.Free();
                 all.RemoveAt(i);
                 if (o.Cop) CopGone();
@@ -215,11 +214,35 @@ namespace Okey.Game
                 var way = Line(road).way * o.Dir;
                 f.Frame.localRotation = Quaternion.LookRotation(new Vector3(way.x, 0, way.y));
                 StreetBuilder.SetLayer(f.Frame, StreetBuilder.Outside);
+                Dare(o, officer);
                 all.Add(o);
                 if (officer) (cop, o.Cop, Duty, Doubt, packs) = (o, true, Beat.Walk, 0, S.CarryCount);
                 return;
             }
         }
+
+        // Yayaya da memura da sataşılır. Beşte ikisi yarı canında kaçar, bazılarının elinde terlik ya da domates vardır.
+        void Dare(One o, bool officer)
+        {
+            var m = Dare(o.F, officer, o.Id, o.Seed);
+            m.Can = () => all.Contains(o) && (!o.Cop || Duty != Beat.Talk);
+            if (officer) { m.Done = end => { if (cop == o) Halted(); Duty = Beat.Back; calm = Time.time + 25; }; return; }
+            // Yolunda durduğu yere döner.
+            var stood = o.F.Frame.localPosition;
+            m.Began = () => stood = o.F.Frame.localPosition;
+            m.Home = () => stood;
+        }
+
+        // Arkadaşın yayasına da sataşılır: gövde, kavga bitince yine onun gösterdiği yerden yürür.
+        static FightMark Dare(Folk f, bool officer, int id, int seed)
+        {
+            var m = FightMark.Put(f, officer ? FoeKind.Officer : FoeKind.Passer, id, officer ? Officer : Names[seed % Names.Length], officer ? 4 : 1 + seed % 3);
+            if (officer) return m;
+            m.Timid = seed % 5 < 2;
+            m.Gear = (seed % 7) switch { 0 => FightGear.Slipper, 1 => FightGear.Tomato, 2 => FightGear.Egg, _ => FightGear.Fists };
+            return m;
+        }
+        static readonly string[] Names = { "Yoldan geçen", "Mahalleli", "Aceleci yolcu", "Pazarcı", "Emekli", "Delikanlı", "Komşu" };
 
         void Back(One o)
         {

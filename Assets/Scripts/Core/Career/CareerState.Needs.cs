@@ -112,7 +112,7 @@ namespace Okey.Core.Career
         public List<FoodOrder> orders = new List<FoodOrder>();
     }
 
-    public enum Trouble { None, Faint, PassOut }
+    public enum Trouble { None, Faint, PassOut, Beaten }
 
     // Açlık, susuzluk, sarhoşluk ve kapıya sipariş. Oyunun saatiyle ilerler: tok ve suya kanmış birinin tokluğu 26, suyu 18 saatte biter.
     public sealed partial class CareerState
@@ -345,25 +345,26 @@ namespace Okey.Core.Career
 
         // ---------- Fazlası ----------
 
-        /// <summary>Uzun süre aç ya da susuz kalan bayılır, çok içen sızar.</summary>
+        /// <summary>Uzun süre aç ya da susuz kalan bayılır, çok içen sızar. Kavgada bayılmak buradan sorulmaz, sahne bildirir.</summary>
         public Trouble InTrouble { get { NeedsNow(); return !Running || Seated || InCell ? Trouble.None : Needs.drunk >= 99.5f ? Trouble.PassOut : Needs.empty >= FaintAfter ? Trouble.Faint : Trouble.None; } }
 
-        /// <summary>Bayılan serumla, sızan yatağında kendine gelir: üç saat gider, cepten biraz para eksilir. Dönen: giden para.</summary>
+        /// <summary>Bayılan ve dayak yiyen hastanede, sızan yatağında kendine gelir: birkaç saat gider, cepten biraz para eksilir. Dönen: giden para.</summary>
         public int Recover(Trouble t)
         {
             var n = Needs;
-            int cost = (int)Math.Min(Data.money, t == Trouble.Faint ? FaintBill : PassOutLoss);
+            bool ward = t != Trouble.PassOut; // hastanede uyanır
+            int cost = (int)Math.Min(Data.money, t == Trouble.Beaten ? BeatenBill : ward ? FaintBill : PassOutLoss);
             Note("Nakit");
             Data.money -= cost;
-            Note(t == Trouble.Faint ? "Acil servis" : "Sızınca eksilen");
-            Spent(180);
-            Data.place = (int)(t == Trouble.Faint ? CareerPlace.Fener : HomePlace); // bayılan hastanede uyanır
+            Note(ward ? "Acil servis" : "Sızınca eksilen");
+            Spent(t == Trouble.Beaten ? BeatenMinutes : 180);
+            Data.place = (int)(ward ? CareerPlace.Fener : HomePlace);
             n.day = Data.day;
             n.minute = Data.minute;
             n.empty = 0;
-            n.food = Math.Max(n.food, t == Trouble.Faint ? 55 : 25);
-            n.water = Math.Max(n.water, t == Trouble.Faint ? 55 : 25);
-            n.drunk = t == Trouble.PassOut ? 40 : 0;
+            n.food = Math.Max(n.food, ward ? 55 : 25);
+            n.water = Math.Max(n.water, ward ? 55 : 25);
+            n.drunk = ward ? 0 : 40;
             return cost;
         }
     }

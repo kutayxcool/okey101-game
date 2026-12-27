@@ -7,9 +7,86 @@ using UnityEngine;
 
 namespace Okey.Game
 {
-    // İki oyunla ortak dünya denemesi: bölüm 9 ev, para ve araç; 10 dükkân; 11 gece, kopma ve kapanış; 12 arka oda; 13 saksılar ve paketleme.
+    // İki oyunla ortak dünya denemesi: bölüm 9 ev, para ve araç; 10 dükkân; 11 gece, kopma ve kapanış; 12 arka oda; 13 saksılar ve paketleme; 14 kavga.
     internal static partial class TownShots
     {
+        // İki oyuncu: önce birbirleriyle dövüşürler, sonra arkadaş ötekinin kavgasına yardım eder (-okeyTownPart 14).
+        static IEnumerator OneFight(bool host, int friend)
+        {
+            var ring = CityFight.Current;
+            (CareerShots.folder, CareerShots.tail) = (folder, "_" + who);
+            CityWatch.Current.Send = CityCrowd.Current.Send = false;
+            S.Data.minute = 14 * 60;
+            Vector3 On(float z, float up = 1.68f) => new(RichCity.Home + 4.95f, Apartman.StreetY + up, z);
+            yield return CareerShots.Stand(On(host ? -30 : -28.3f), On(host ? -28.3f : -30, 1.45f), 2);
+            yield return Meet("karsi_karsiya");
+            yield return new WaitForSeconds(1);
+            yield return Shot("20_once");
+            var body = Town.Person(friend)?.Body;
+            Check(body != null, "arkadaş karşımda");
+            if (body == null) yield break;
+            if (host)
+            {
+                CareerShots.found = body.Frame.GetComponent<FightMark>();
+                yield return CareerShots.Dare();
+            }
+            else yield return Until(() => CityFight.On, "arkadaş bana sataştı", 20);
+            yield return Meet("basladi");
+            yield return CareerShots.Brawl(host, "21");
+            yield return new WaitForSeconds(host ? .5f : .9f);
+            if (host) CareerShots.Face(body.Frame, .4f);
+            yield return Shot("22_bayildi");
+            if (!host)
+            {
+                yield return CareerShots.Woke();
+                yield return Shot("23_hastane");
+                Check(S.Money < CareerState.StartMoney, $"hastane parası, kalan {S.Money}");
+            }
+            else Check(S.Money == CareerState.StartMoney, "kazananın cebi değişmedi");
+            yield return Meet("bitti1", 40);
+
+            // Kurucu bir yayaya sataşır, arkadaşı yardıma gelir.
+            yield return CareerShots.Stand(On(host ? -30 : -27), On(host ? -20 : -30, 1.45f), 2);
+            if (host)
+            {
+                yield return CareerShots.Passer(m => m.Kind == FoeKind.Passer && m.From < 0);
+                Check(CareerShots.found, "yaya bulundu");
+                if (CareerShots.found) yield return CareerShots.Dare();
+                if (CityFight.On) ring.Now.All[1].Brain = null;
+                ring.Force = (false, true, false);
+                yield return Meet("yayada");
+                float until = Time.time + 35;
+                while (CityFight.On && Time.time < until) yield return null;
+                Check(!CityFight.On, "arkadaşın vuruşlarıyla bitti");
+                ring.Force = null;
+                yield return new WaitForSeconds(1);
+                yield return Shot("32_yerde");
+            }
+            else
+            {
+                yield return Meet("yayada", 80);
+                FightMark foe = null;
+                for (float t = 0; foe == null && t < 8; t += Time.deltaTime)
+                {
+                    foreach (var m in Object.FindObjectsByType<FightMark>(FindObjectsSortMode.None)) if (m.Kind == FoeKind.Passer && FightMark.Holds(m.F)) foe = m;
+                    yield return null;
+                }
+                Check(foe, "arkadaşın kavgası görünüyor");
+                if (foe)
+                {
+                    var at = HouseMode.Root.InverseTransformPoint(foe.transform.position);
+                    yield return CareerShots.Stand(at + new Vector3(0, 1.68f, 1.6f), at + Vector3.up * 1.35f, .4f);
+                    yield return Shot("30_uzaktan");
+                    CareerShots.found = foe;
+                    yield return CareerShots.Dare();
+                    yield return CareerShots.Brawl(true, "31");
+                    yield return new WaitForSeconds(1);
+                    yield return Shot("32_yerde");
+                }
+            }
+            yield return Meet("bitti2", 60);
+        }
+
         static IEnumerator WorldPlay(string join, ushort port, int part)
         {
             var ui = app.UI;
@@ -55,6 +132,7 @@ namespace Okey.Game
             if (part == 11) yield return OneNight(host, friend);
             if (part == 12) yield return OneBackRoom(host, friend);
             if (part == 13) yield return OneGarden(host);
+            if (part == 14) yield return OneFight(host, friend);
 
             yield return Meet("bitti");
             if (host)

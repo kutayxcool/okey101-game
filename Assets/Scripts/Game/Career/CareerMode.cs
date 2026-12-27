@@ -346,7 +346,7 @@ namespace Okey.Game
             if (Table >= 0 || Busy || !S.Running) return;
             if (dawn) { Dawn(); return; }
             var keys = Keyboard.current;
-            if (keys != null && !ui.Typing && !pc && !AtWork)
+            if (keys != null && !ui.Typing && !pc && !AtWork && !CityFight.On)
             {
                 if (keys.tabKey.wasPressedThisFrame) ui.ToggleCareerBook();
                 if (keys.tKey.wasPressedThisFrame) { if (S.InCell) ui.Toast("Telefonun emanette. Sabah çıkarken geri verirler."); else Phone.Toggle(); }
@@ -1195,10 +1195,10 @@ namespace Okey.Game
             HouseHud.SetPrompt("");
             HouseInteraction.Instance?.Stand();
             HouseVices.Current?.PutAway();
-            yield return ui.CareerFade(1, 1.4f, t == Trouble.Faint ? "Gözlerin karardı, dizlerin çözüldü…\nAcilde serum takıyorlar." : "Son yudum fazla geldi…\nGerisini hatırlamıyorsun.");
+            yield return ui.CareerFade(1, 1.4f, t == Trouble.Beaten ? "Yıldızları saydın, on ikide kaldın…\nAcilde buz koyuyorlar." : t == Trouble.Faint ? "Gözlerin karardı, dizlerin çözüldü…\nAcilde serum takıyorlar." : "Son yudum fazla geldi…\nGerisini hatırlamıyorsun.");
             int cost = S.Recover(t);
             if (Visiting) TownLife.Current.VisitOver();
-            if (t == Trouble.Faint) places.WakeAt(CareerPlace.Fener, CityHospital.Bed.at, CityHospital.Bed.yaw);
+            if (t != Trouble.PassOut) places.WakeAt(CareerPlace.Fener, CityHospital.Bed.at, CityHospital.Bed.yaw);
             else WakeHome();
             CareerMode.Save();
             sky.Snap(S.Data.minute);
@@ -1207,7 +1207,7 @@ namespace Okey.Game
             yield return new WaitForSecondsRealtime(1.6f);
             yield return ui.CareerFade(0, 1.2f);
             busy = false;
-            ui.Toast(t == Trouble.Faint ? $"Şehir Hastanesi'ndesin, saat {S.Clock}. Serum {Interface.Cash(cost)} tuttu. Bir şeyler ye." : $"Yatağında uyandın, saat {S.Clock}. Cebinden {Interface.Cash(cost)} eksilmiş.");
+            ui.Toast(t == Trouble.Beaten ? $"Şehir Hastanesi'ndesin, saat {S.Clock}. Pansuman {Interface.Cash(cost)} tuttu. Biraz dinlen." : t == Trouble.Faint ? $"Şehir Hastanesi'ndesin, saat {S.Clock}. Serum {Interface.Cash(cost)} tuttu. Bir şeyler ye." : $"Yatağında uyandın, saat {S.Clock}. Cebinden {Interface.Cash(cost)} eksilmiş.");
         }
 
         IEnumerator Open()

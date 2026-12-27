@@ -213,8 +213,16 @@ namespace Okey.Game
             Wave(0);
             mesh.triangles = t;
             mesh.bounds = new Bounds(new(0, 0, 60), new(1200, 4, 130));
+            var uv = new Vector2[rest.Length];
+            var along = new Vector4[rest.Length];
+            for (int i = 0; i < rest.Length; i++) (uv[i], along[i]) = (new Vector2(rest[i].x, rest[i].z) / Tile, new Vector4(1, 0, 0, -1));
+            mesh.uv = uv;
+            mesh.tangents = along;
             water = new Material(Bootstrap.Current.lit);
-            water.SetFloat("_Smoothness", .86f);
+            water.SetTexture("_BumpMap", Ripples());
+            all.RemoveAll(s => !s);
+            all.Add(this);
+            Dress();
             Vessel(transform, "Su", mesh, water).transform.localPosition = new(0, Bosphorus.Level, 0);
             // Varsayılan gök küpü gece de aydınlıktır; su yalnızca o anki göğü yansıtsın.
             sky = new Cubemap(16, TextureFormat.RGBA32, true) { name = "Deniz göğü", wrapMode = TextureWrapMode.Clamp };
@@ -224,6 +232,45 @@ namespace Okey.Game
             probe.importance = 10;
             probe.customBakedTexture = sky;
             Tone(new(.05f, .06f, .08f), 0);
+        }
+
+        // ---------- Küçük kıpırtılar ----------
+
+        const float Tile = 6.5f;
+        static readonly List<Sea> all = new();
+        static Texture2D ripples;
+        internal static void Apply() { foreach (var s in all) if (s) s.Dress(); }
+
+        void Dress()
+        {
+            bool on = GraphicsLook.Is(GraphicsLook.Item.Ripple);
+            if (on) water.EnableKeyword("_NORMALMAP"); else water.DisableKeyword("_NORMALMAP");
+            water.SetFloat("_BumpScale", .5f);
+            water.SetFloat("_Smoothness", on ? .88f : .86f);
+        }
+
+        // Birbirini kesen, kenarları tutan küçük dalgalar.
+        static Texture2D Ripples()
+        {
+            if (ripples) return ripples;
+            const int n = 256;
+            var r = new System.Random(4);
+            var waves = new (int x, int y, float amp, float at)[26];
+            for (int i = 0; i < waves.Length; i++)
+            {
+                int k = 2 + i / 2;
+                float a = (float)r.NextDouble() * 6.283f;
+                waves[i] = (Mathf.RoundToInt(Mathf.Cos(a) * k), Mathf.RoundToInt(Mathf.Sin(a) * k), 1f / k, (float)r.NextDouble() * 6.283f);
+            }
+            var high = new float[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float h = 0;
+                    foreach (var w in waves) { float s = Mathf.Sin(6.28319f * (w.x * x + w.y * y) / n + w.at); h += w.amp * (1 - Mathf.Abs(s)) * 2; }
+                    high[y * n + x] = h;
+                }
+            return ripples = Relief.Press(high, n, 1.5f);
         }
 
         Cubemap sky;
@@ -300,6 +347,7 @@ namespace Okey.Game
         {
             if (HouseMode.Eye && !CareerMode.AtTable) middle = Mathf.Round(transform.InverseTransformPoint(HouseMode.Eye.transform.position).x / 4) * 4;
             Wave(Time.time);
+            water.SetTextureOffset("_BaseMap", new Vector2(middle / Tile + Time.time * .017f % 1, Time.time * .023f % 1));
             foreach (var (t, at) in afloat)
             {
                 float y = Height(at.x, at.z, Time.time, out float dx, out float dz);

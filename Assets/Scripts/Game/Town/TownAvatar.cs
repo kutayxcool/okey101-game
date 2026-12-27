@@ -16,6 +16,7 @@ namespace Okey.Game
         Vector3 at;
 
         internal TownPose Pose => now;
+        internal Folk Body => body;
         internal bool Shown => body != null && body.Frame.gameObject.activeSelf;
         internal Vector3 HeadTop => body.HeadTop;
         internal Vector3 Mouth => body.Mouth;
@@ -42,6 +43,8 @@ namespace Okey.Game
             var act = body.Frame.gameObject.AddComponent<HouseInteractable>();
             act.DynamicPrompt = () => !TownLife.On ? "" : bike != null && TownLift.Can(member, out _) ? $"{TownLife.Current.NameOf(member)} ile git" : TownLife.Current.NameOf(member);
             act.Use = () => { if (TownLife.On) TownLife.Current.Meet(member); };
+            var dare = FightMark.Put(body, FoeKind.Friend, member, TownLife.On ? TownLife.Current.NameOf(member) : "", 3);
+            dare.Can = () => bike == null && lift == null && placed && (now.Flags & (TownPose.Sitting | TownPose.Lying | TownPose.Table)) == 0;
             Lit();
             placed = false;
         }
@@ -193,6 +196,13 @@ namespace Okey.Game
                 body.Frame.localRotation = Quaternion.Euler(0, yaw, 0);
                 body.Frame.localPosition = at;
                 body.Look = speed > .3f ? (Vector3?)null : home.TransformPoint(at + Vector3.up * 1.55f + Quaternion.Euler(now.Pitch, yaw, 0) * Vector3.forward * 3);
+                // Dövüşen arkadaşın kolları kavgadan gelir, bayılan sırtüstü yatar.
+                float down = bike != null || sitting ? -1 : CityFight.Friendly(member, body, dt);
+                if (down > 0)
+                {
+                    body.Frame.localRotation *= Quaternion.Euler(-88 * down * down, 0, 0);
+                    body.Frame.localPosition += Vector3.up * (.15f * down);
+                }
             }
             body.Tick(dt, lying || sitting ? 0 : speed);
         }

@@ -154,14 +154,14 @@ namespace Okey.Game
                     // Gözün önünde belirmez ve kaybolmaz: dönmesi ya da uzaklaşması beklenir. Işınlanınca hemen kurulur.
                     bool seen = far < 32 && Vector3.Angle(eye.forward, transform.TransformPoint(new Vector3(b.X, 1.2f, b.Z)) - eye.position) < 50 && Time.time - moved > 1.5f;
                     if (all[i] != null && seats[i] == null) { all[i].Seat = Place(i); all[i].F.Frame.localPosition = all[i].Seat; all[i].Mood.Begin(all[i].F, all[i].Seat); }
-                    if (on == (all[i] != null) || seen) continue;
+                    if (on == (all[i] != null) || seen || all[i] != null && FightMark.Holds(all[i].F)) continue;
                     if (on) all[i] = Make(i); else { all[i].F.Free(); all[i] = null; }
                 }
             }
             if ((me - last).magnitude > 12) moved = Time.time;
             last = me;
             if (Time.time > post) { post = Time.time + 2; News(); }
-            foreach (var o in all) if (o != null) Live(o, eye);
+            foreach (var o in all) if (o != null && !FightMark.Holds(o.F)) Live(o, eye);
         }
 
         // Buluşmaya giden ya da dönen: bulunduğu yerden kimse bakmıyorken kalkar. Oyuncu kuytuya ondan önce varırsa konteynerin içinden çıkar.
@@ -170,7 +170,7 @@ namespace Okey.Game
             var o = all[i];
             if (o != null)
             {
-                if (o.Nook == nooks[i] || Shows(o.F.Frame.position)) return;
+                if (o.Nook == nooks[i] || FightMark.Holds(o.F) || Shows(o.F.Frame.position)) return;
                 o.F.Free();
                 all[i] = null;
                 return;
@@ -225,6 +225,7 @@ namespace Okey.Game
             hit.size = new Vector3(.66f, 1.85f, .66f);
             var act = f.Frame.gameObject.AddComponent<HouseInteractable>();
             act.DynamicPrompt = () => o.Nook < 0 && Meeting(id) ? $"{b.Name}  ·  sen git, arkandan gelecek" : S.OrderOf(id) != null ? $"{b.Name}  ·  siparişini bekliyor" : S.Knows(id) ? $"{b.Name}  ·  konuş" : $"{b.Name}  ·  tanış";
+            act.Available = () => !FightMark.Holds(f);
             act.Use = () => { o.TalkUntil = Time.time + 3; runner.Ui.BuyerTalk(id); };
             // Sipariş bekleyenin başında dönen paket.
             o.Mark = Shapes.Root(f.Frame, "Sipariş işareti", new Vector3(0, 2.18f, 0));
@@ -233,6 +234,9 @@ namespace Okey.Game
             Shapes.Box(o.Mark, default, new Vector3(.035f, .135f, .18f), 0xf4ecd8);
             foreach (var c in o.Mark.GetComponentsInChildren<Collider>()) Destroy(c);
             StreetBuilder.SetLayer(f.Frame, StreetBuilder.Outside);
+            var dare = FightMark.Put(f, FoeKind.Buyer, id, b.Name, 1 + id % 3);
+            dare.Can = () => o.Hop < 0;
+            dare.Home = () => o.Seat;
             return o;
         }
 

@@ -197,6 +197,7 @@ namespace Okey.Game
             if (!eye || bedOn || careerFade.alpha > .5f || careerPage && !CareerMode.Waiting) return;
             foreach (var (m, who) in t.Seen)
             {
+                if (m == CityFight.Against) continue;
                 var head = who.HeadTop + Vector3.up * .24f;
                 float far = Vector3.Distance(eye.transform.position, head);
                 var at = eye.WorldToScreenPoint(head);

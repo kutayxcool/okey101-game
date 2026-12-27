@@ -12,7 +12,7 @@ namespace Okey.Game
     // -okeyCareerPart gez | merdiven | kapi | kalabalik | cemal | masa:0,1.. | oyun:7,6.. | gece  yalnızca o bölümü çalıştırır (bölümler aynı anda koşabilir).
     internal static partial class CareerShots
     {
-        static string folder;
+        internal static string folder, tail = "";   // iki oyunlu denemede kuyruk, kimin çektiğini söyler
         static int errors;
         static string part = "";
         static int[] picks;
@@ -46,7 +46,7 @@ namespace Okey.Game
         {
             yield return new WaitForEndOfFrame();
             if (HouseMode.Walker && HouseMode.Eye) Debug.Log($"OKEY görüntü {name} gövde={HouseMode.Walker.transform.position:F1} göz={HouseMode.Eye.transform.position:F1} kök={HouseMode.Root.position:F1} dt={Time.deltaTime:F2}");
-            ScreenCapture.CaptureScreenshot(Path.Combine(folder, name + ".png"));
+            ScreenCapture.CaptureScreenshot(Path.Combine(folder, name + tail + ".png"));
             yield return null;
             yield return null;
         }

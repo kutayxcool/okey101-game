@@ -97,11 +97,14 @@ namespace Okey.Game
                 c.a=1;
                 tex.SetPixel(x,y,c);
             }
+            var tone = tex.GetPixels();
             tex.Apply(true,true);
             var m = new Material(Bootstrap.Current.lit);
             m.SetTexture("_BaseMap",tex);
             m.SetColor("_BaseColor",Color.white);
             m.SetFloat("_Smoothness",.15f);
+            // Kabartma: tahtanın derzi, halının ilmeği, karonun arası; duvar kâğıdında yalnız hafif bir baskı izi.
+            Relief.Emboss(m,tone,n,style switch { Pattern.Flowers => .5f, Pattern.Oak => 2.4f, Pattern.Tiles => 2.0f, Pattern.Carpet => 2.2f, _ => 2.6f });
             return m;
         }
 
@@ -130,6 +133,7 @@ namespace Okey.Game
                 plaster=tex;
             }
             paper.SetTexture("_BaseMap",done ? plaster : wallpaper);
+            paper.SetFloat("_BumpScale",done ? 0 : 1);
         }
 
         public static HouseLayout Build(Transform root)
