@@ -27,7 +27,8 @@ namespace Okey.Game
             return t;
         }
 
-        internal static void Fist(Transform g, int side, int skin, int sleeve)
+        /// <summary>arm: ceket kolu da gelir; kolu başkası çiziyorsa yalnız el ve bilek.</summary>
+        internal static void Fist(Transform g, int side, int skin, int sleeve, bool arm = true)
         {
             var hand = Group(g, "Yumruk", Vector3.zero);
             hand.localScale = P(side, 1, 1);
@@ -68,6 +69,7 @@ namespace Okey.Game
             Ball(hand, P(-.025f,-.025f,.121f), P(.017f,.013f,.004f), Tone(skin,255,.53f))
                 .localEulerAngles = P(-8,-33,-14);
 
+            if (!arm) return;
             coat ??= Turned(new(0,-53), new(48,-53), new(49,-80), new(53,-190),
                 new(62,-415), new(62,-420), new(0,-420));
             cuff ??= Turned(new(31,-50), new(41,-49), new(50,-50), new(54,-54),

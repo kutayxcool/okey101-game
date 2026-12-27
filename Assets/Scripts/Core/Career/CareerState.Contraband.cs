@@ -46,7 +46,7 @@ namespace Okey.Core.Career
         public bool BuyHotLeaves(Brew brew)
         {
             int cost = HotCost(brew);
-            if (!Running || !HotOpen || !BrewOpen(brew) || Hot.dirty + Data.money < cost) return false;
+            if (!Running || GrownOnly(brew) || !HotOpen || !BrewOpen(brew) || Hot.dirty + Data.money < cost) return false;
             int under = (int)Math.Min(cost, Hot.dirty);
             Hot.dirty -= under;
             if (cost > under)
@@ -117,7 +117,7 @@ namespace Okey.Core.Career
             if ((TripsNow & LoudTrips) != 0) k *= 1.6f;
             return k * (1 + Math.Min(1, packs / 60f)) * (1 + Police.heat * .25f);
         }
-        const int LoudTrips = 1 << (int)Trip.Tiny | 1 << (int)Trip.Giant | 1 << (int)Trip.Giggle | 1 << (int)Trip.Meow | 1 << (int)Trip.Glitter | 1 << (int)Trip.Disco | 1 << (int)Trip.Bouncy | 1 << (int)Trip.Dragon | 1 << (int)Trip.Bubble;
+        const int LoudTrips = 1 << (int)Trip.Tiny | 1 << (int)Trip.Giant | 1 << (int)Trip.Giggle | 1 << (int)Trip.Meow | 1 << (int)Trip.Glitter | 1 << (int)Trip.Disco | 1 << (int)Trip.Bouncy | 1 << (int)Trip.Dragon | 1 << (int)Trip.Bubble | 1 << (int)Trip.Snore | 1 << (int)Trip.Tickle;
 
         public int HotFine => (int)Math.Round((HotFineBase + HotFineEach * HotCarried) * (1 + Police.heat * .4f) / 50) * 50;
         /// <summary>Gizli gözlü bavulda malın aramada görünmeme olasılığı.</summary>

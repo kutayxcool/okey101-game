@@ -8993,3 +8993,205 @@ Yerler kirli	Floor is dirty
 Nakit {0}	Cash {0}
 T Telefon     Tab Defter	T Phone     Tab Notebook
 C Çanta     H Eve dön	C Bag     H Go home
+Adaçayı	Sage
+Mantar	Mushroom
+Fısıldayan Nane	Whispering Mint
+Horlayan Kaktüs	Snoring Cactus
+Gıdıklanan Fesleğen	Ticklish Basil
+Dedikoducu Kekik	Gossiping Thyme
+Tütün	Tobacco
+Tütün harmanı	Tobacco blend
+Tütün yaprağı	Tobacco leaf
+Horultu	Snore
+Gıdık	Tickle
+Dedikodu	Gossip
+Gözlerin kapanır, ayakta horlarsın	Your eyes close and you snore standing up
+Mahallede kim ne demiş, hepsi kulağına gelir	You hear everything anyone in the neighborhood has said
+Yer ayağını gıdıklar, hoplayıp durursun	The ground tickles your feet and you keep hopping
+Gıdı gıdı!	Tickle tickle!
+Horrr…	Zzzz…
+Fıs fıs…	Psst…
+Fıs fıs… Bekçi Ramazan en çok gündüz uyanıkmış.	Psst… Ramazan the watchman is mostly awake in the daytime.
+Fıs fıs… Belkıs'ın en eski antikası geçen salı yapılmış.	Psst… Belkıs's oldest antique was made last Tuesday.
+Fıs fıs… Cafer simidin susamını sayarak koyuyormuş.	Psst… Cafer counts the sesame seeds he puts on each simit.
+Fıs fıs… Erdal bahşişi çorabında saklıyormuş.	Psst… Erdal keeps the tips in one sock.
+Fıs fıs… Kaptan Nejat'ı deniz tutuyormuş, kimseye söyleme.	Psst… Captain Nejat gets seasick, don't tell anyone.
+Fıs fıs… Nermin'in çiçeklerine geceleri biri şarkı söylüyormuş.	Psst… Someone sings to Nermin's flowers at night.
+Fıs fıs… Selami dün bir müşterinin favorisini yarım bırakmış.	Psst… Yesterday Selami left a customer with one sideburn.
+Fıs fıs… Siyah İnci'nin adamları çayı şekersiz içiyormuş.	Psst… The Black Pearl crew drink their tea without sugar.
+Fıs fıs… Vahit'in kendi ayakkabısı delikmiş.	Psst… Vahit's own shoes have holes in them.
+Fıs fıs… Şükran karpuza fısıldamadan kesmezmiş.	Psst… Şükran never cuts a watermelon without whispering to it first.
+Az su ister, fazlası köklerini çürütür.	Needs little water; too much rots its roots.
+Bir yudumla gün boyu uyur.	One sip and it sleeps all day.
+Hafif kuru toprakta rahat eder.	Happy in slightly dry soil.
+Kurulukta güzel kokar, yaprağı ağırdır.	Smells lovely when dry, with heavy leaves.
+Loş ve nemli köşeleri sever.	Loves dim, damp corners.
+Makas görünce kıkırdar.	Giggles when it sees the shears.
+Nemli toprağı sever.	Loves moist soil.
+Penceredeki her şeyi anlatır.	Tells everything it sees from the window.
+Susadığını komşuya söyler.	Tells the neighbors when it is thirsty.
+Suyu hızla tüketir.	Drinks its water quickly.
+Uzun süre dengeli nem ister.	Wants steady moisture for a long time.
+Toprak saksı	Clay pot
+Büyük saksı	Large pot
+Kendinden sulamalı saksı	Self-watering pot
+Keskin makas	Sharp shears
+Büyütme lambası	Grow lamp
+Damlama sistemi	Drip system
+İyi toprak	Rich soil
+Gübre	Fertilizer
+Su kaybını yüzde 20 azaltır.	Loses 20 percent less water.
+Verimi yüzde 25 artırır.	Raises the yield by 25 percent.
+İlk sulamadan sonra nemi alt sınırda tutar.	After the first watering it holds moisture at the lower limit.
+Kesim isabetine 0,1 ekler.	Adds 0.1 to cutting accuracy.
+Büyümeyi yüzde 25 hızlandırır, mantarı ise yavaşlatır.	Speeds growth by 25 percent but slows mushrooms.
+İlk sulamadan sonra nemi ideal ortaya kadar tamamlar.	After the first watering it keeps moisture right in the middle.
+Su kaybını dörtte bir azaltır ve kaliteyi artırır.	Loses a quarter less water and raises quality.
+Bir kez uygulanınca verimi yüzde 20 artırır.	One use raises the yield by 20 percent.
+Alet bulunamadı.	Tool not found.
+Alet zaten takılı.	That tool is already fitted.
+Bitki hasada hazır.	The plant is ready to harvest.
+Bitki henüz büyümedi.	The plant has not grown yet.
+Bitki keyifle büyüyor.	The plant is growing happily.
+Bitki öldü, saksıyı temizle.	The plant has died, clear the pot.
+Boş bir saksı gerekli.	You need an empty pot.
+Geç	Skip
+Gübre gerekli ve yalnız bir kez uygulanabilir.	You need fertilizer, and it works only once.
+Kalan parçaları topla.	Pick the remaining pieces.
+Saat geri alınamaz.	Time cannot be turned back.
+Saksı zaten boş.	The pot is already empty.
+Saksıya toprak doldur.	Fill the pot with soil.
+Su miktarı 0'dan büyük ve en çok 100 olmalı.	The amount of water must be more than 0 and at most 100.
+Tohum bulunamadı.	Seed not found.
+Tohum için boş toprak gerekli.	A seed needs empty soil.
+Toplanmamış bir parça seç.	Choose a piece that has not been picked.
+Toprak çok ıslak, biraz bekle.	The soil is too wet, wait a little.
+Toprağı kurumuş, su istiyor.	The soil is dry, it wants water.
+Tüm parçalar toplandı.	All pieces picked.
+Önce boş bir saksı seç.	Choose an empty pot first.
+Önce tohum ek.	Plant a seed first.
+Ünün yetmiyor.	You don't have enough fame.
+İsabet 0 ile 1 arasında olmalı.	Accuracy must be between 0 and 1.
+Şimdilik su yeterli.	There is enough water for now.
+Bahçıvan	Gardener
+Paketçi	Packer
+Taşıyıcı	Runner
+Saksıları sular, olgunu toplar, aynısını yeniden eker.	Waters the pots, picks what is ripe and plants the same again.
+Her sabah eldeki kaplar yettiğince paketler.	Every morning packs as much as the jars and boxes allow.
+Zuladaki malı semtlerdeki adamlarına dağıtır.	Hands out the stash to your people in the districts.
+Bahçıvan {0} saksı topladı.	The gardener picked {0} pots.
+Paketçi {0} kap hazırladı.	The packer filled {0} containers.
+Taşıyıcı {0} paket dağıttı.	The runner delivered {0} packs.
+Bahçıvan: yevmiye yok, iş yok.	Gardener: no wage, no work.
+Paketçi: yevmiye yok, iş yok.	Packer: no wage, no work.
+Taşıyıcı: yevmiye yok, iş yok.	Runner: no wage, no work.
+Bir kaba {0} paket gerekir.	One container needs {0} packs.
+Bu saksı gübrelendi.	This pot has been fertilized.
+Bu saksıyla arkadaşın ilgilenmiş.	Your friend has already taken care of this pot.
+Bu tohumdan kalmadı.	You are out of this seed.
+Bütün yerler dolu.	Every spot is taken.
+Elinde bu aletten yok.	You don't have this tool.
+Kavanoz	Jar
+Kutu	Box
+Poşet	Bag
+Kavanoz ya da kutu seç.	Choose a jar or a box.
+Kavanoz kalmadı.	You are out of jars.
+Kutu kalmadı.	You are out of boxes.
+Paketlenecek açık mal yok.	There is nothing loose to pack.
+Saksı bulunamadı.	Pot not found.
+{0} daha lazım.	You need {0} more.
+Kuruyan bitkiyi söktün. Saksı yeni tohuma hazır.	You pulled out the dried plant. The pot is ready for a new seed.
+Saksı al ve koy  ·  {0}	Buy and place a pot  ·  {0}
+Tohum ek	Plant a seed
+{0} kurumuş  ·  {1}	{0} has dried up  ·  {1}
+{0} olgun  ·  {1}	{0} is ripe  ·  {1}
+{0} susamış  ·  {1}	{0} is thirsty  ·  {1}
+Sök	Pull it out
+Topla	Harvest
+Sula	Water it
+partilik	batches of
+Biraz fazla!	A bit too much!
+Kesildi!	Cut!
+Tam dibinden!	Right at the base!
+Tam kıvamında!	Just right!
+Tamam!	Done!
+Taştı!	It overflowed!
+Parlayan parçayı sapının dibinden kes.	Cut the glowing piece at the base of its stem.
+Sol tuşu basılı tut, çuvalı aşağı çek.	Hold the left button and pull the sack down.
+Suyu toprağa dök, iyi aralıkta bırak.	Pour water on the soil and stop in the green zone.
+Tohumlar düşünce toprağı sağa sola sıvazla.	When the seeds have dropped, smooth the soil left and right.
+Toprağın üç ayrı yerine tıkla.	Click three different spots on the soil.
+Toplanacak parçalar bulunamadı.	Nothing to pick was found.
+İsimsiz	Unnamed
+İşlem yapılamadı. Tezgâhı ve malzemeyi kontrol et.	That didn't work. Check the counter and the materials.
+Bandın ucundan sağa çek, basılı tut.	Hold the end of the tape and pull it right.
+Biraz daha ekle.	Add a little more.
+Düz tut, gösterge dolunca bırak.	Hold it straight and let go when the bar is full.
+Etiketi soldan çek, çerçevede düz tutup bırak.	Pull the label from the left, hold it straight in the frame, then let go.
+Kapağı basılı tutarak indir.	Hold to lower the lid.
+Kapağı saat yönünde üç tur çevir.	Turn the lid three times clockwise.
+Kefeye sol tuşla dök, sağ tuşla azalt. Hedefte bırak.	Left button pours onto the pan, right button takes some off. Let go on target.
+Kilidi soldan sağa çek, basılı tut.	Hold the zip and pull it from left to right.
+Sağ tuşla biraz azalt.	Take some off with the right button.
+Sol tuşla kâsede düzenli daireler çiz.	Hold the left button and draw even circles in the bowl.
+Tezgâh kullanılamıyor.	The counter can't be used.
+Çok hızlı, sıçradı!	Too fast, it splashed!
+Alet yalnız boş saksıya takılır; saksıyı değiştirince eskisi rafa döner.	Tools fit only on an empty pot; the old pot goes back on the shelf.
+Aletler	Tools
+Bahçe Defteri	Garden Notebook
+Bahçe defteri	Garden notebook
+Bahçe defteri ve paketleme	Garden notebook and packing
+Beşlik. Mal %15 pahalı gider.	Five pieces. Goods sell for 15% more.
+Beşlik. Mal %30 pahalı gider.	Five pieces. Goods sell for 30% more.
+Bir elde en çok üç kap hazırlanır, her kaba dört paket girer. Etiketli mal daha pahalıya gider.	Up to three containers at a time, four packs in each. Labeled goods sell for more.
+Boş saksı	Empty pot
+Bu saksının aletleri	This pot's tools
+Büyüme	Growth
+Geç  [Boşluk]	Skip  [Space]
+Vazgeç  [Esc]	Cancel  [Esc]
+Gübrelendi	Fertilized
+Gübrele	Fertilize
+Gübre al	Buy fertilizer
+Nem	Moisture
+Olgun	Ripe
+Paketle	Pack
+Paketleme Tezgâhı	Packing Counter
+Pencere Saksısı	Window Pot
+Pencere	Window
+Saksı	Pot
+Saksı al	Buy a pot
+Saksılar	Pots
+Sağlık	Health
+Tak	Fit
+Tohum Dolabı	Seed Cabinet
+Tohum dolabı	Seed cabinet
+Toprağı doldur, tohumu ek, suyunu ver. Bitki bir gün kadar sonra olgunlaşır.	Fill in the soil, plant the seed and water it. The plant ripens in about a day.
+Toprağı doldur, tohumu ek, suyunu ver. Bu ekimde iyi toprağın kullanılacak.	Fill in the soil, plant the seed and water it. Your rich soil will be used for this one.
+Tut	Hire
+Var	Owned
+Yardımcılar	Helpers
+Zulada açık mal yok. Önce ocakta bir parti pişir.	There are no loose goods in the stash. Cook a batch on the stove first.
+az su ister	needs little water
+orta su ister	needs some water
+çok su ister	needs lots of water
+kurumuş	dried up
+olgun, topla	ripe, harvest it
+susamış	thirsty
+tohum bekliyor	waiting for a seed
+Ek	Plant
+Al {0}	Buy {0}
+Aktardan	From the shop
+Saksıdan	From the pots
+Bunlar satılmaz: tohumunu ek, büyüt, topla. Çay, kahve ve tütün yaprağı da saksıdan gelir.	These are not sold: plant the seed, grow it, pick it. Tea, coffee and tobacco leaves come from the pots too.
+saksıda yetişir	grows in a pot
+acele işte biraz ziyan oldu	rushing wasted a little
+beşlik al	buy five
+günde	per day
+kalitesi	quality
+katkı	extra
+sa	h
+kavanoz hazır	jars ready
+kutu hazır	boxes ready
+Az su kaybı, iyi kalite.	Dries slower, better quality.
+Verim %20 artar.	20% more harvest.
+Daha düzgün kesim.	Cleaner cuts.

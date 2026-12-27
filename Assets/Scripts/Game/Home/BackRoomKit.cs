@@ -89,7 +89,7 @@ namespace Okey.Game
             Spot(1.7f,3.2f,true);
             Spot(4.2f,3.2f,false);
             foreach(float z in new[]{-3.2f,-1.2f,1f,3f})
-                r.Benches.Add(At(t,"Atölye",7.35f,0,z,-90));
+                r.Benches.Add(At(t,"Atölye",7.35f,0,z,90));
             Box(t,new(6.6f,2.65f,0),new(.28f,.1f,2),0xFFF6D8,true);
             LightAt(r,6.6f,2.45f,0,true);
             B(t,2.85f,2.525f,0,.018f,.35f,.018f,Dark);

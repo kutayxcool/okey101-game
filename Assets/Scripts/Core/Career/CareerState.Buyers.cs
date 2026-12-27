@@ -77,14 +77,14 @@ namespace Okey.Core.Career
                 new Buyer("Dokumacı Gülizar", "Halı dokumacısı", 34.6f, -58, 90, 9, 19, 15, Brew.Lokum, 1, 3, (2, 2, 2), Trip.Glitter, Trip.Slow),
                 new Buyer("Kalfa Murat", "Kuyumcu kalfası", RichCity.BazaarX + 2.2f, -20, 270, 9, 19, 18, Brew.Coffee, 2, 2, (0, 1, 0), Trip.Glitter, Trip.Eagle),
                 new Buyer("Rehber Selin", "Turist rehberi", RichCity.BazaarX - 2.2f, -62, 90, 10, 19, 17, Brew.Tea, 1, 3, (2, 5, 1), Trip.Bubble, Trip.Giggle),
-                new Buyer("Forkliftçi Yaşar", "Depocu", 88, RichCity.DepotZ - 7.4f, 180, 7, 18, 20, Brew.Tea, 0, 4, (3, 5, 0), Trip.Giant, Trip.Dragon),
+                new Buyer("Forkliftçi Yaşar", "Depocu", 88, RichCity.DepotZ - 7.4f, 180, 7, 18, 20, Brew.Tobacco, 0, 4, (3, 5, 0), Trip.Giant, Trip.Dragon),
                 new Buyer("Kamyoncu Cemil", "Kamyoncu", RichCity.DepotX - 20, RichCity.DepotZ - .8f, 180, 6, 23, 22, Brew.Coffee, 1, 4, (6, 3, 0), Trip.Bouncy, Trip.Dragon),
                 // Altın Cadde ve Fener Yolu
                 new Buyer("Vale Koray", "Vale", 30, S + Side, 180, 18, 4, 26, Brew.Coffee, 1, 3, (7, 4, 0), Trip.Disco, Trip.Feather),
                 new Buyer("Terzi Mualla", "Moda terzisi", 78, S + Side, 180, 11, 21, 30, Brew.Lokum, 2, 2, (2, 4, 3), Trip.Tiny, Trip.Glitter),
-                new Buyer("Şoför Naci", "Makam şoförü", E - Side, -128, 90, 8, 22, 32, Brew.Tea, 2, 3, (5, 3, 0), Trip.Slow, Trip.Frost),
+                new Buyer("Şoför Naci", "Makam şoförü", E - Side, -128, 90, 8, 22, 32, Brew.Tobacco, 2, 3, (5, 3, 0), Trip.Slow, Trip.Frost),
                 new Buyer("Hemşire Aylin", "Hemşire", E + Side, 2, 270, 8, 20, 24, Brew.Candy, 1, 3, (2, 1, 1), Trip.Giggle, Trip.Feather),
-                new Buyer("Motorcu Barlas", "Motor tamircisi", E - Side, -62, 90, 12, 1, 28, Brew.Coffee, 1, 4, (0, 3, 0), Trip.Dragon, Trip.Disco),
+                new Buyer("Motorcu Barlas", "Motor tamircisi", E - Side, -62, 90, 12, 1, 28, Brew.Tobacco, 1, 4, (0, 3, 0), Trip.Dragon, Trip.Disco),
                 // Sahil
                 new Buyer("Kayıkçı Halim", "Kayıkçı", -34, C - 4.9f, 0, 6, 19, 12, Brew.Tea, 0, 3, (6, 1, 0), Trip.Deep, Trip.Giant),
                 new Buyer("Ağcı Rüstem", "Ağ örücüsü", 14, C - 4.9f, 0, 5, 17, 14, Brew.Tea, 1, 2, (1, 5, 0), Trip.Bubble, Trip.Frost),

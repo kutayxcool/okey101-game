@@ -145,9 +145,16 @@ namespace Okey.Core.Career
         public int ForemanMade => Craft.foremanMade;
         public string ForemanStop => string.IsNullOrEmpty(Craft.foremanStop) ? null : Craft.foremanStop;
 
+        /// <summary>Usta kaçak iş yapmaz, saksıda yetişen malzemeyi de kendi bulamaz.</summary>
+        public bool ForemanCan(int recipe)
+        {
+            var r = Craft.book[recipe];
+            return !r.hot && r.wrap == 0 && !GrownOnly((Brew)r.brew) && !Array.Exists(r.mix, m => m >= FirstGrown);
+        }
+
         public bool SetForeman(int recipe)
         {
-            if (!Running || !HasSite(CraftPlace.Works) || recipe < -1 || recipe >= Craft.book.Count || recipe >= 0 && IsHot(recipe)) return false; // usta kaçak iş yapmaz
+            if (!Running || !HasSite(CraftPlace.Works) || recipe < -1 || recipe >= Craft.book.Count || recipe >= 0 && !ForemanCan(recipe)) return false;
             Craft.foreman = recipe + 1;
             return true;
         }

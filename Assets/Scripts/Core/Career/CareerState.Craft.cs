@@ -4,10 +4,10 @@ using System.Collections.Generic;
 namespace Okey.Core.Career
 {
     /// <summary>Elle yapılan malın ailesi.</summary>
-    public enum Brew { Tea, Coffee, Lokum, Candy }
+    public enum Brew { Tea, Coffee, Lokum, Candy, Tobacco }
 
     /// <summary>Malın yiyende ve içende bıraktığı tuhaf hâl. Sırası kayıttaki bit sırasıdır; yalnız sona eklenir.</summary>
-    public enum Trip { Feather, Tiny, Giant, Rainbow, Slow, Giggle, Upside, Meow, Glitter, Disco, Hiccup, Bouncy, Eagle, Dragon, Frost, Retro, Bubble, Deep }
+    public enum Trip { Feather, Tiny, Giant, Rainbow, Slow, Giggle, Upside, Meow, Glitter, Disco, Hiccup, Bouncy, Eagle, Dragon, Frost, Retro, Bubble, Deep, Snore, Gossip, Tickle }
 
     /// <summary>Bulunmuş tarif: ana malzeme, katılanlar, ortaya çıkan hâller ve bizim koyduğumuz ad.</summary>
     [Serializable]
@@ -19,6 +19,7 @@ namespace Okey.Core.Career
         public int trips;           // Trip bitleri
         public int made;            // bugüne dek yapılan paket
         public bool hot;            // kaçak ana malzemeden: ayrı tarif sayılır
+        public int wrap;            // Pack: kavanozlu ve kutulu mal deftere ayrı yazılır, sayfada görünmez
     }
 
     /// <summary>Aynı tariften, aynı kalitede duran paketler.</summary>
@@ -42,6 +43,7 @@ namespace Okey.Core.Career
         public List<Packs> bag = new List<Packs>();   // üstümüzdeki mal
         public int foreman, foremanMade; // ustanın tarifi (sıra + 1) ve bu sabahki işi
         public string foremanStop;
+        public GardenData garden;   // saksılar, tohumlar, yardımcılar
     }
 
     public readonly struct TripInfo
@@ -69,11 +71,11 @@ namespace Okey.Core.Career
         public const int MostMix = 5, MostTrips = 5, BatchPacks = 8, TripMinutes = 25, WholesalePerDay = 16, Grades = 4;
         public const float WholesaleShare = .6f;
 
-        public static readonly string[] BrewNames = { "Çay harmanı", "Kahve harmanı", "Lokum", "Akide şekeri" };
-        public static readonly string[] BrewLeaves = { "Çay yaprağı", "Çiğ kahve", "Lokum hamuru", "Şeker şurubu" };
-        public static readonly int[] BrewCost = { 90, 130, 170, 150 };      // bir partilik ana malzeme
-        public static readonly int[] BrewPrice = { 40, 55, 70, 62 };        // hâlsiz, orta kalite paketin satış fiyatı
-        public static readonly int[] BrewFame = { 0, 10, 20, 30 };
+        public static readonly string[] BrewNames = { "Çay harmanı", "Kahve harmanı", "Lokum", "Akide şekeri", "Tütün harmanı" };
+        public static readonly string[] BrewLeaves = { "Çay yaprağı", "Çiğ kahve", "Lokum hamuru", "Şeker şurubu", "Tütün yaprağı" };
+        public static readonly int[] BrewCost = { 90, 130, 170, 150, 160 };      // bir partilik ana malzeme
+        public static readonly int[] BrewPrice = { 40, 55, 70, 62, 66 };        // hâlsiz, orta kalite paketin satış fiyatı
+        public static readonly int[] BrewFame = { 0, 10, 20, 30, 20 };
         public static readonly string[] GradeNames = { "Sıradan", "İyi", "Usta işi", "Efsane" };
         public static readonly float[] GradeWorth = { .8f, 1, 1.25f, 1.6f };
 
@@ -97,7 +99,10 @@ namespace Okey.Core.Career
             new TripInfo("Buz Gibi", "Ağzından buhar çıkar, kenarlar buz tutar", .20f, 0xa0e8ff),
             new TripInfo("Eski Film", "Her şey siyah beyaz, çizik çizik", .24f, 0xb8b0a0),
             new TripInfo("Baloncuk", "Ağzından köpük köpük baloncuk çıkar", .30f, 0xc0f0ff),
-            new TripInfo("Su Altı", "Sesler boğuklaşır, dünya dalgalanır", .33f, 0x4090d0)
+            new TripInfo("Su Altı", "Sesler boğuklaşır, dünya dalgalanır", .33f, 0x4090d0),
+            new TripInfo("Horultu", "Gözlerin kapanır, ayakta horlarsın", .27f, 0x7a86c0),
+            new TripInfo("Dedikodu", "Mahallede kim ne demiş, hepsi kulağına gelir", .35f, 0xc070d0),
+            new TripInfo("Gıdık", "Yer ayağını gıdıklar, hoplayıp durursun", .29f, 0x9ae05a)
         };
 
         /// <summary>Katılan malzemeler. Sırası kayıttaki sıradır; yalnız sona eklenir.</summary>
@@ -120,8 +125,20 @@ namespace Okey.Core.Career
             new Extra("Kedi otu", 65, 30, 0x7a9a6a, Trip.Meow, (Trip.Eagle, Trip.Bouncy), (Trip.Rainbow, Trip.Glitter)),
             new Extra("Acı biber", 55, 35, 0xd02a1a, Trip.Disco, (Trip.Glitter, Trip.Dragon), (Trip.Meow, Trip.Upside)),
             new Extra("Safran", 110, 45, 0xe06a10, Trip.Glitter, (Trip.Disco, Trip.Rainbow), (Trip.Frost, Trip.Eagle)),
-            new Extra("Mavi kelebek çiçeği", 120, 55, 0x4a50c8, Trip.Rainbow, (Trip.Dragon, Trip.Disco), (Trip.Slow, Trip.Deep))
+            new Extra("Mavi kelebek çiçeği", 120, 55, 0x4a50c8, Trip.Rainbow, (Trip.Dragon, Trip.Disco), (Trip.Slow, Trip.Deep)),
+            // Bundan sonrakiler satılmaz, yalnız saksıda yetişir (FirstGrown).
+            new Extra("Adaçayı", 40, 5, 0x92b9a3, Trip.Retro, (Trip.Bouncy, Trip.Slow), (Trip.Disco, Trip.Frost)),
+            new Extra("Mantar", 60, 15, 0xc8ab95, Trip.Tiny, (Trip.Giant, Trip.Upside), (Trip.Feather, Trip.Rainbow)),
+            new Extra("Fısıldayan Nane", 70, 20, 0x48af84, Trip.Frost, (Trip.Deep, Trip.Gossip), (Trip.Hiccup, Trip.Meow)),
+            new Extra("Horlayan Kaktüs", 75, 30, 0x82a244, Trip.Snore, (Trip.Slow, Trip.Giant), (Trip.Dragon, Trip.Bubble)),
+            new Extra("Gıdıklanan Fesleğen", 90, 40, 0x87ca51, Trip.Tickle, (Trip.Giggle, Trip.Disco), (Trip.Snore, Trip.Bouncy)),
+            new Extra("Dedikoducu Kekik", 110, 60, 0xb580ca, Trip.Gossip, (Trip.Retro, Trip.Eagle), (Trip.Tickle, Trip.Rainbow))
         };
+
+        /// <summary>Bu sıradan sonraki katkılar satılmaz, saksıda yetişir.</summary>
+        public const int FirstGrown = 18;
+        /// <summary>Ana malzemesi satılmayan aile: yaprağı yalnız saksıdan gelir.</summary>
+        public static bool GrownOnly(Brew brew) => brew == Brew.Tobacco;
 
         CraftData Craft
         {
@@ -176,8 +193,8 @@ namespace Okey.Core.Career
         public int PackPrice(Packs p)
         {
             var r = Craft.book[p.recipe];
-            int price = PackPrice((Brew)r.brew, r.trips, p.grade);
-            return r.hot ? (int)Math.Round(price * HotWorth / 5) * 5 : price;
+            float price = PackPrice((Brew)r.brew, r.trips, p.grade) * WrapWorth[r.wrap] * (r.hot ? HotWorth : 1);
+            return (int)Math.Round(price / 5) * 5;
         }
 
         // ---------- Malzeme ----------
@@ -188,7 +205,7 @@ namespace Okey.Core.Career
         public bool BuyExtra(int extra, int count = 1, bool courier = false)
         {
             long cost = (long)ExtraPrice(extra, courier) * count;
-            if (!Running || count < 1 || !ExtraOpen(extra) || Data.money < cost) return false;
+            if (!Running || count < 1 || extra >= FirstGrown || !ExtraOpen(extra) || Data.money < cost) return false;
             Note("Nakit");
             Data.money -= cost;
             Note("Malzeme");
@@ -199,7 +216,7 @@ namespace Okey.Core.Career
         public bool BuyLeaves(Brew brew, int count = 1)
         {
             int cost = BrewCost[(int)brew] * count;
-            if (!Running || count < 1 || !BrewOpen(brew) || Data.money < cost) return false;
+            if (!Running || count < 1 || GrownOnly(brew) || !BrewOpen(brew) || Data.money < cost) return false;
             Note("Nakit");
             Data.money -= cost;
             Note("Malzeme");
@@ -227,9 +244,10 @@ namespace Okey.Core.Career
         }
 
         /// <summary>Mini oyunun puanı (0–1) kaliteyi verir; ustalık biraz yardım eder. Geçilen iş sıradan çıkar.</summary>
-        public int GradeOf(Brew brew, float score)
+        public int GradeOf(Brew brew, float score, bool hot = false)
         {
-            float k = score + Math.Min(.12f, Craft.skill[(int)brew] * .01f);
+            // Evde özenle yetişen yaprak da kaliteyi yükseltir.
+            float k = score + Math.Min(.12f, Craft.skill[(int)brew] * .01f) + (hot ? 0 : LeafGood(brew) * .07f);
             return k >= .92f ? 3 : k >= .7f ? 2 : k >= .4f ? 1 : 0;
         }
 
@@ -239,9 +257,11 @@ namespace Okey.Core.Career
             fresh = false;
             if (!CanCook(brew, mix, out _, place, hot)) return -1;
             var c = Craft;
+            int grade = GradeOf(brew, score, hot);
+            if (!hot) UseLeaf(brew);
             (hot ? Hot.leaf : c.leaf)[(int)brew]--;
             foreach (int m in mix) c.shelf[m]--;
-            int id = c.book.FindIndex(r => r.brew == (int)brew && r.hot == hot && Same(r.mix, mix));
+            int id = c.book.FindIndex(r => r.brew == (int)brew && r.hot == hot && r.wrap == 0 && Same(r.mix, mix));
             if (id < 0)
             {
                 fresh = true;
@@ -252,7 +272,6 @@ namespace Okey.Core.Career
             }
             int packs = CraftSites[(int)place].Packs;
             c.book[id].made += packs;
-            int grade = GradeOf(brew, score);
             c.skill[(int)brew]++;
             Move(c.stock, id, grade, packs);
             return id;
@@ -280,13 +299,15 @@ namespace Okey.Core.Career
             for (int i = 0; i < Trips.Length; i++) if ((trips >> i & 1) == 1 && (best < 0 || Trips[i].Worth > Trips[best].Worth)) best = i;
             return best < 0 ? BrewNames[(int)brew] : $"{Trips[best].Name} {BrewShort[(int)brew]}";
         }
-        static readonly string[] BrewShort = { "Çay", "Kahve", "Lokum", "Akide" };
+        static readonly string[] BrewShort = { "Çay", "Kahve", "Lokum", "Akide", "Tütün" };
 
         public bool NameRecipe(int recipe, string name)
         {
             name = (name ?? "").Trim();
             if (recipe < 0 || recipe >= Craft.book.Count || name.Length < 2) return false;
-            Craft.book[recipe].name = name.Length > 24 ? name.Substring(0, 24).TrimEnd() : name;
+            var r = Craft.book[recipe];
+            name = name.Length > 24 ? name.Substring(0, 24).TrimEnd() : name;
+            foreach (var o in Craft.book) if (o.brew == r.brew && o.hot == r.hot && Same(o.mix, r.mix)) o.name = name; // kavanozlu ve kutulu hâli de
             return true;
         }
 

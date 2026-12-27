@@ -217,5 +217,12 @@ namespace Okey.Tests
             n.Settle();
             n.Same();
         }
+
+        // Yerinde değişen bir sınıf kimliksiz kalırsa iki kişi aynı anda dokununca parça kaybolur. Buraya yalnız hiç değişmeyen kayıtlar girer.
+        [Test]
+        public void ListsThatChangeInPlaceHaveKeys()
+        {
+            Assert.AreEqual("DecorItem KasaLine ReviewData SupplyData", string.Join(" ", TreeSync.Loose(CareerState.WorldFields)));
+        }
     }
 }

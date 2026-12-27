@@ -51,7 +51,7 @@ namespace Okey.Core.Career
         static readonly HashSet<string> sums = new HashSet<string>
         {
             "CareerData.fame", "CareerData.owed", "CareerData.kasa",
-            "CraftData.shelf", "CraftData.leaf", "CraftData.skill", "CraftData.sold", "Recipe.made",
+            "GardenData.seeds", "GardenData.gear", "GardenData.good", "GardenData.wraps", "GardenData.grown", "GardenData.died", "GardenData.packed", "CraftData.shelf", "CraftData.leaf", "CraftData.skill", "CraftData.sold", "Recipe.made",
             "ContrabandData.leaf", "ContrabandData.dirty", "ContrabandData.washed", "ContrabandData.washedAll", "ContrabandData.searches",
             "ContrabandData.caught", "ContrabandData.slipped", "ContrabandData.escapes",
             "PearlData.grip", "PearlData.fights", "PearlData.wins", "PearlData.paid",
@@ -74,11 +74,27 @@ namespace Okey.Core.Career
         // Listedeki parçayı tanıtan alan; boş: sırasıyla tanınır. Yazılmayan sınıflar bütün değerleriyle tanınır.
         static readonly Dictionary<string, string> keys = new Dictionary<string, string>
         {
-            ["RideData"] = "model", ["BuyerOrder"] = "buyer", ["VenueData"] = "kind", ["FirmData"] = "kind", ["WorkerData"] = "name", ["TabData"] = "who",
+            ["PotData"] = "Spot", ["RideData"] = "model", ["BuyerOrder"] = "buyer", ["VenueData"] = "kind", ["FirmData"] = "kind", ["WorkerData"] = "name", ["TabData"] = "who",
             ["DropData"] = "id", ["Recipe"] = "", ["SellerData"] = "", ["LiveData"] = "kind", ["LiveTable"] = "spot", ["LiveParty"] = "id", ["LiveGuest"] = "", ["LiveWorker"] = "name"
         };
 
         static readonly Dictionary<Type, Shape> shapes = new Dictionary<Type, Shape>();
+
+        /// <summary>Verilen alanlarda, bütün değerleriyle tanınan sınıf listeleri. Parçası yerinde değişen sınıf burada kalmamalı: keys'e yazılır.</summary>
+        public static string[] Loose(IEnumerable<string> fields)
+        {
+            var found = new SortedSet<string>();
+            var seen = new HashSet<Shape>();
+            void Walk(Shape s)
+            {
+                if (s == null || !seen.Add(s)) return;
+                if (s.K == Kind.Valued && !Plain(s.Item.T)) found.Add(s.Item.T.Name);
+                Walk(s.Item);
+                if (s.S != null) foreach (var o in s.S) Walk(o);
+            }
+            foreach (string f in fields) Walk(Of(typeof(CareerData).GetField(f).FieldType));
+            return found.ToArray();
+        }
 
         static bool Plain(Type t) => t.IsPrimitive || t == typeof(string) || t.IsEnum;
 

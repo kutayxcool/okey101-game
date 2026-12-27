@@ -13,10 +13,11 @@ namespace Okey.Game
     {
         Brew craftBrew;
         bool craftHot;
+        bool craftGarden;
         internal bool Smuggling { set => craftHot = value; }
         CraftPlace craftPlace;
         readonly List<int> craftPot = new();
-        static readonly string[] BrewHues = { "2F7A46", "6B4226", "C04A78", "C8782A" };
+        static readonly string[] BrewHues = { "2F7A46", "6B4226", "C04A78", "C8782A", "8A6A2E" };
         static readonly string[] GradeHues = { "6A6258", "2F6FA8", "8A3FB0", "C8861E" };
 
         // Malzemenin kavanozu: kapağı, camı ve içindeki renk.
@@ -61,15 +62,17 @@ namespace Okey.Game
                 var brew = (Brew)b;
                 bool open = s.BrewOpen(brew), on = craftBrew == brew;
                 Action(p, open ? CareerState.BrewNames[b] : $"{Lang.T(CareerState.BrewNames[b])}  ·  {Lang.T("Ün")} {CareerState.BrewFame[b]}", top, () => { craftBrew = brew; craftPot.Clear(); CraftPage(); },
-                    x: -390 + b * 262, w: 250, bg: on ? BrewHues[b] : "4A4038", h: 40, fontSize: 17).interactable = open && !on;
+                    x: -432 + b * 216, w: 206, bg: on ? BrewHues[b] : "4A4038", h: 40, fontSize: 15).interactable = open && !on;
             }
-            // Raf: on sekiz katkı, üç sütun.
-            NoteLabel(p, "Katkılar", -290, top - 42, 21, 520, NotebookRed, 30, FontStyle.Bold);
-            for (int i = 0; i < CareerState.Extras.Length; i++)
+            // Raf: aktarın on sekiz katkısı ya da saksıda yetişenler, üç sütun.
+            NoteLabel(p, "Katkılar", -290, top - 42, 21, 160, NotebookRed, 30, FontStyle.Bold);
+            Action(p, "Aktardan", top - 42, () => { craftGarden = false; CraftPage(); }, x: -476, w: 130, bg: craftGarden ? "4A4038" : Pine, h: 32, fontSize: 15).interactable = craftGarden;
+            Action(p, "Saksıdan", top - 42, () => { craftGarden = true; CraftPage(); }, x: -104, w: 130, bg: craftGarden ? Pine : "4A4038", h: 32, fontSize: 15).interactable = !craftGarden;
+            for (int i = craftGarden ? CareerState.FirstGrown : 0; i < (craftGarden ? CareerState.Extras.Length : CareerState.FirstGrown); i++)
             {
-                int n = i;
+                int n = i, cell = craftGarden ? i - CareerState.FirstGrown : i;
                 var e = CareerState.Extras[i];
-                float x = -470 + i % 3 * 190, y = top - 84 - i / 3 * 61;
+                float x = -470 + cell % 3 * 190, y = top - 84 - cell / 3 * 61;
                 bool open = s.ExtraOpen(i);
                 int used = craftPot.FindAll(m => m == n).Count, left = s.Shelf(i) - used;
                 var row = Surface(p, x, y, 182, 56, open ? "FFFDF2C8" : "D8D0C088", radius: 9, rimHex: "8A6A4055", gradient: .03f);
@@ -79,22 +82,27 @@ namespace Okey.Game
                 NoteLabel(row, $"×{left}", -20, -13, 18, 40, left > 0 ? NotebookGreen : NotebookMuted, 24, FontStyle.Bold, TextAnchor.MiddleLeft);
                 if (left > 0)
                     Action(row, "Kat", -14, () => { if (craftPot.Count < CareerState.MostMix) craftPot.Add(n); CraftPage(); }, x: 48, w: 72, bg: Pine, h: 26, fontSize: 14).interactable = craftPot.Count < CareerState.MostMix;
+                else if (craftGarden) NoteLabel(row, "saksıda yetişir", 40, -13, 12, 100, NotebookMuted, 22, FontStyle.Italic);
                 else
                     Action(row, $"Al {Cash(s.ExtraPrice(i, true))}", -14, () => { if (s.BuyExtra(n, 1, true)) { ScreenSound.Play("para", .5f); careerRunner.MoneyChanged(); } CraftPage(); }, x: 44, w: 84, bg: Walnut, h: 26, fontSize: 13).interactable = s.Money >= s.ExtraPrice(i, true);
             }
-            NoteLabel(p, "Buradan alınan katkı kuryeyle gelir, dörtte bir pahalıdır; Kapalı Çarşı'daki Aktar Safiye ucuza verir.", -290, -High / 2 + 104, 15, 540, NotebookMuted, 60, FontStyle.Italic);
+            NoteLabel(p, craftGarden ? "Bunlar satılmaz: tohumunu ek, büyüt, topla. Çay, kahve ve tütün yaprağı da saksıdan gelir." : "Buradan alınan katkı kuryeyle gelir, dörtte bir pahalıdır; Kapalı Çarşı'daki Aktar Safiye ucuza verir.", -290, -High / 2 + 104, 15, 540, NotebookMuted, 60, FontStyle.Italic);
 
             // Kap.
             const float Right = 300;
             NoteLabel(p, "Kap", Right, top - 42, 21, 100, NotebookRed, 30, FontStyle.Bold);
             // Bandrollü ya da kaçak: ana malzemenin yarısı eder, malı bir buçuk katına gider, parası kayıt dışıdır.
-            if (!s.HotOpen) craftHot = false;
+            bool grown = CareerState.GrownOnly(craftBrew);
+            if (!s.HotOpen || grown) craftHot = false;
             Action(p, "Bandrollü", top - 42, () => { craftHot = false; CraftPage(); }, x: Right - 180, w: 126, bg: craftHot ? "4A4038" : Pine, h: 32, fontSize: 15).interactable = craftHot;
-            Action(p, s.HotOpen ? "Kaçak" : $"{Lang.T("Kaçak")}  ·  {Lang.T("Ün")} {CareerState.HotFame}", top - 42, () => { craftHot = true; CraftPage(); }, x: Right + 180, w: 126, bg: craftHot ? Crimson : "4A4038", h: 32, fontSize: 15).interactable = s.HotOpen && !craftHot;
+            Action(p, s.HotOpen ? "Kaçak" : $"{Lang.T("Kaçak")}  ·  {Lang.T("Ün")} {CareerState.HotFame}", top - 42, () => { craftHot = true; CraftPage(); }, x: Right + 180, w: 126, bg: craftHot ? Crimson : "4A4038", h: 32, fontSize: 15).interactable = !grown && s.HotOpen && !craftHot;
             int leaf = craftHot ? s.HotLeaves(craftBrew) : s.Leaves(craftBrew), leafCost = craftHot ? CareerState.HotCost(craftBrew) : CareerState.BrewCost[(int)craftBrew];
+            // Saksıda özenle yetişen yaprak malı iyileştirir.
+            int fine = craftHot ? 0 : s.LeafGood(craftBrew);
             var pot = Surface(p, Right, top - 120, 500, 112, craftHot ? "3A1C1CFF" : "3A2A20FF", radius: 26, rimHex: craftHot ? "E0604A99" : "C8985588", gradient: .2f);
-            NoteLabel(pot, $"{Lang.T(CareerState.BrewLeaves[(int)craftBrew])}  ×{leaf}", -80, 34, 17, 310, "F4E6C8", 26, FontStyle.Bold, TextAnchor.MiddleLeft);
-            Action(pot, $"Al {Cash(leafCost)}", 34, () => { if (craftHot ? s.BuyHotLeaves(craftBrew) : s.BuyLeaves(craftBrew)) { ScreenSound.Play("para", .5f); careerRunner.MoneyChanged(); } CraftPage(); }, x: 182, w: 100, bg: Pine, h: 28, fontSize: 14)
+            NoteLabel(pot, $"{Lang.T(CareerState.BrewLeaves[(int)craftBrew])}  ×{leaf}" + (fine > 0 && !grown ? $"  ·  {Lang.T(Growing.Grades[fine])}" : ""), -80, 34, 17, 310, "F4E6C8", 26, FontStyle.Bold, TextAnchor.MiddleLeft);
+            if (grown) NoteLabel(pot, fine > 0 ? $"{Lang.T("kalitesi")} {Lang.T(Growing.Grades[fine])}" : "saksıda yetişir", 160, 34, 14, 170, "C8E0A8", 24, FontStyle.Italic);
+            else Action(pot, $"Al {Cash(leafCost)}", 34, () => { if (craftHot ? s.BuyHotLeaves(craftBrew) : s.BuyLeaves(craftBrew)) { ScreenSound.Play("para", .5f); careerRunner.MoneyChanged(); } CraftPage(); }, x: 182, w: 100, bg: Pine, h: 28, fontSize: 14)
                 .interactable = s.Money + (craftHot ? s.Dirty : 0) >= leafCost;
             for (int i = 0; i < CareerState.MostMix; i++)
             {
@@ -107,7 +115,7 @@ namespace Okey.Game
             }
             // Ne çıkacak: bilinen tarifte yazar, yenisinde merak bırakır.
             Recipe known = null;
-            foreach (var r in s.RecipeBook) if (r.brew == (int)craftBrew && r.hot == craftHot && Same(r.mix, craftPot)) known = r;
+            foreach (var r in s.RecipeBook) if (r.brew == (int)craftBrew && r.hot == craftHot && r.wrap == 0 && Same(r.mix, craftPot)) known = r;
             float y2 = top - 206;
             if (known != null)
             {
@@ -154,6 +162,8 @@ namespace Okey.Game
 
         internal void CraftGamePage()
         {
+            // Tütün harmanı kâsede elle karıştırılır.
+            if (craftBrew == Brew.Tobacco) { HandWork.Stir(BrewTone((int)craftBrew), Cooked, CraftPage); return; }
             string[] titles = { "Demini Tuttur", "Kavurmayı Yakala", "Lokumu Karıştır", "Akideyi Kes" };
             string[] rules =
             {
@@ -362,7 +372,7 @@ namespace Okey.Game
                 float y = 152 - i * 68;
                 int id = o.recipe, grade = o.grade;
                 Surface(p, -478, y, 10, 50, BrewHues[r.brew] + "FF", radius: 4, rimHex: "00000022", gradient: .1f);
-                NoteLabel(p, $"{r.name}  ×{o.count}", -310, y + 13, 20, 310, NotebookDeep, 28, FontStyle.Bold, TextAnchor.MiddleLeft);
+                Fit(NoteLabel(p, $"{s.PackName(o.recipe)}  ×{o.count}", -310, y + 13, 20, 310, NotebookDeep, 28, FontStyle.Bold, TextAnchor.MiddleLeft), 12);
                 NoteLabel(p, $"{Lang.T(CareerState.GradeNames[grade])}  ·  {Cash(s.PackPrice(o))}", -310, y - 14, 16, 310, GradeHues[grade], 24, FontStyle.Bold, TextAnchor.MiddleLeft);
                 TripChips(p, r.trips, 60, y + (CareerState.CountTrips(r.trips) > 3 ? 16 : 0), 400);
                 if (wholesale && r.hot) NoteLabel(p, "Toptancı kaçak mal almaz", 400, y, 16, 240, NotebookRed, 30, FontStyle.Italic);
@@ -396,7 +406,7 @@ namespace Okey.Game
             var s = CareerMode.State;
             var p = CareerPaper(900, 640, "Aktarın Katkıları", back ?? CloseCareerPage);
             CareerLine(p, "“Azı şifa, çoğu macera. Ne karıştırdığını bana sorma.”", 192, 18, 780, NotebookInk, FontStyle.Italic, x: 0);
-            for (int i = 0; i < CareerState.Extras.Length; i++)
+            for (int i = 0; i < CareerState.FirstGrown; i++)
             {
                 int n = i;
                 var e = CareerState.Extras[i];

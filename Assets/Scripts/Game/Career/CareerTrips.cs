@@ -15,7 +15,7 @@ namespace Okey.Game
     {
         internal static CareerTrips Current { get; private set; }
         static CareerState S => CareerMode.State;
-        const int Kinds = 18;
+        static readonly int Kinds = CareerState.Trips.Length;
 
         readonly float[] level = new float[Kinds];
         float On(Trip t) => level[(int)t];
@@ -28,7 +28,7 @@ namespace Okey.Game
         Light lamp;
         AudioSource voice;
         AudioLowPassFilter muffle;
-        float laugh = 3, hic = 2, meow = 4, puff, step, jolt, badge, fall, twinkle;
+        float laugh = 3, hic = 2, meow = 4, snore = 3, rumour = 2, tickle = 2, puff, step, jolt, badge, fall, twinkle;
         Vector3 last;
         bool any;
 
@@ -70,7 +70,7 @@ namespace Okey.Game
         internal void Snap()
         {
             for (int i = 0; i < Kinds; i++) level[i] = S.Feels((Trip)i) ? 1 : 0;
-            laugh = hic = meow = puff = 0;
+            laugh = hic = meow = puff = snore = rumour = tickle = 0;
         }
 
         void Update()
@@ -138,8 +138,10 @@ namespace Okey.Game
             colour.colorFilter.value = tint;
             rim.color.overrideState = true;
             rim.color.value = frost > .01f ? Color.Lerp(Color.black, new Color(.80f, .94f, 1), frost) : disco ? Color.HSVToRGB(Mathf.Repeat(t * .35f, 1), .8f, .7f) : Color.black;
-            Set(rim.intensity, Mathf.Max(Mathf.Max(.34f * retro, 0.56f * frost), Mathf.Max(.44f * On(Trip.Disco), .34f * On(Trip.Tiny))));
-            Set(rim.smoothness, .45f);
+            // Uyku bastıkça göz kapakları ağır ağır iner.
+            float lids = On(Trip.Snore) * (.30f + .34f * Mathf.Pow(Mathf.Max(0, Mathf.Sin(t * .9f)), 2));
+            Set(rim.intensity, Mathf.Max(lids, Mathf.Max(Mathf.Max(.34f * retro, 0.56f * frost), Mathf.Max(.44f * On(Trip.Disco), .34f * On(Trip.Tiny)))));
+            Set(rim.smoothness, Mathf.Lerp(.45f, .8f, On(Trip.Snore)));
             Set(bend.intensity, deep * (.18f * Mathf.Sin(t * .9f)) - .28f * On(Trip.Tiny) + .22f * On(Trip.Giant) + .10f * On(Trip.Slow) * Mathf.Sin(t * .5f));
             Set(bend.scale, 1 + .06f * deep + .08f * Mathf.Max(On(Trip.Tiny), On(Trip.Giant)));
             Set(split.intensity, Mathf.Clamp01(.5f * deep + .4f * rainbow + .35f * On(Trip.Slow)));
@@ -162,7 +164,8 @@ namespace Okey.Game
             field = cam.fieldOfView;
             float quake = On(Trip.Giant) * thud * Mathf.Sin(t * 46) * .7f;
             float roll = quake + 180 * Mathf.SmoothStep(0, 1, up) + 5 * On(Trip.Deep) * Mathf.Sin(t * .7f) + 2.2f * On(Trip.Giggle) * Mathf.Sin(t * 21) * Mathf.Clamp01(jolt);
-            float nod = 5 * On(Trip.Hiccup) * Mathf.Clamp01(jolt * 2 - 1) + 1.5f * On(Trip.Slow) * Mathf.Sin(t * .45f);
+            float nod = 5 * On(Trip.Hiccup) * Mathf.Clamp01(jolt * 2 - 1) + 1.5f * On(Trip.Slow) * Mathf.Sin(t * .45f) - 9 * On(Trip.Snore) * Mathf.Pow(Mathf.Max(0, Mathf.Sin(t * .9f)), 3);
+            roll += 1.6f * On(Trip.Tickle) * Mathf.Sin(t * 17) * Mathf.Clamp01(jolt * 2);
             cam.transform.rotation = straight * Quaternion.Euler(-nod, 0, roll);
             cam.fieldOfView = field + 9 * On(Trip.Feather) * Mathf.Clamp01(speed / 3) - 6 * On(Trip.Eagle) + 5 * On(Trip.Tiny);
         }
@@ -204,13 +207,13 @@ namespace Okey.Game
                     Say(CitySounds.Thud, .55f);
                 }
             }
-            float rise = -1.02f * Mathf.SmoothStep(0, 1, On(Trip.Tiny)) + .58f * Mathf.SmoothStep(0, 1, On(Trip.Giant)) + .34f * On(Trip.Bouncy) * bounce
+            float rise = -1.02f * Mathf.SmoothStep(0, 1, On(Trip.Tiny)) + .58f * Mathf.SmoothStep(0, 1, On(Trip.Giant)) + .34f * On(Trip.Bouncy) * bounce + .16f * On(Trip.Tickle) * bounce
                 + On(Trip.Feather) * (.10f + .07f * Mathf.Sin(Time.time * 1.7f));
             // Tavanın içine girilmez.
             if (rise > .05f && Physics.Raycast(HouseMode.Walker.transform.position + Vector3.up * 1.4f, Vector3.up, out var roof, .4f + rise, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) rise = Mathf.Min(rise, Mathf.Max(0, roof.distance - .38f));
             HouseWalker.Rise = rise;
             HouseWalker.Drag = Mathf.Lerp(1, .28f, On(Trip.Slow));
-            HouseWalker.Quick = (1 + .35f * On(Trip.Feather)) * (1 - .38f * On(Trip.Slow)) * (1 - .22f * On(Trip.Deep)) * (1 + .14f * On(Trip.Giant)) * (1 - .15f * On(Trip.Tiny));
+            HouseWalker.Quick = (1 + .35f * On(Trip.Feather)) * (1 - .38f * On(Trip.Slow)) * (1 - .22f * On(Trip.Deep)) * (1 + .14f * On(Trip.Giant)) * (1 - .15f * On(Trip.Tiny)) * (1 - .25f * On(Trip.Snore)) * (1 + .18f * On(Trip.Tickle));
         }
 
         // ---------- Uçuşan parçalar: sim, alev, buhar, baloncuk ----------
@@ -365,6 +368,9 @@ namespace Okey.Game
             if (Has(Trip.Giggle)) { Say(CitySounds.Giggle, gain); ui.Comic("Ha ha!", "FFD23A"); }
             else if (Has(Trip.Meow)) { Say(PetSounds.Clip(Voice.Meow), gain); ui.Comic("Miyav!", "FFA868"); }
             else if (Has(Trip.Hiccup)) { Say(CitySounds.Hiccup, gain); ui.Comic("Hık!", "8AE0A0"); }
+            else if (Has(Trip.Snore)) { Say(CitySounds.Snore, gain); ui.Comic("Horrr…", "A8B4F0"); }
+            else if (Has(Trip.Tickle)) { Say(CitySounds.Giggle, gain); ui.Comic("Gıdı gıdı!", "B8F07A"); }
+            else if (Has(Trip.Gossip)) ui.Comic("Fıs fıs…", "E8A8F0");
             else if (Has(Trip.Giant)) Say(CitySounds.Thud, gain);
         }
 
@@ -423,6 +429,14 @@ namespace Okey.Game
 
         void Say(AudioClip c, float gain) { if (!KiraathanePeople.Quiet) voice.PlayOneShot(c, gain * Bootstrap.Current.settings.sfxVolume); }
 
+        // Dedikodu hâli: kulağa gelen mahalle lafları.
+        static readonly string[] Rumours =
+        {
+            "Fıs fıs… Selami dün bir müşterinin favorisini yarım bırakmış.", "Fıs fıs… Cafer simidin susamını sayarak koyuyormuş.", "Fıs fıs… Nermin'in çiçeklerine geceleri biri şarkı söylüyormuş.",
+            "Fıs fıs… Kaptan Nejat'ı deniz tutuyormuş, kimseye söyleme.", "Fıs fıs… Şükran karpuza fısıldamadan kesmezmiş.", "Fıs fıs… Bekçi Ramazan en çok gündüz uyanıkmış.",
+            "Fıs fıs… Vahit'in kendi ayakkabısı delikmiş.", "Fıs fıs… Siyah İnci'nin adamları çayı şekersiz içiyormuş.", "Fıs fıs… Erdal bahşişi çorabında saklıyormuş.", "Fıs fıs… Belkıs'ın en eski antikası geçen salı yapılmış."
+        };
+
         void Voices()
         {
             jolt = Mathf.Max(0, jolt - Time.deltaTime * 1.4f);
@@ -430,6 +444,9 @@ namespace Okey.Game
             if (On(Trip.Giggle) > .5f && (laugh -= Time.deltaTime) <= 0) { laugh = Random.Range(6f, 11f); jolt = 1; Say(CitySounds.Giggle, .5f); for (int i = 0; i < 3; i++) Bootstrap.Current.UI.Comic("Ha ha!", "FFD23A", i * .28f); }
             if (On(Trip.Hiccup) > .5f && (hic -= Time.deltaTime * (speed > .5f ? 1.6f : 1)) <= 0) { hic = Random.Range(3.5f, 6f); jolt = 1; Say(CitySounds.Hiccup, .5f); Bootstrap.Current.UI.Comic("Hık!", "8AE0A0"); }
             if (On(Trip.Meow) > .5f && (meow -= Time.deltaTime) <= 0) { meow = Random.Range(7f, 13f); Say(PetSounds.Clip(Voice.Meow), .4f); Bootstrap.Current.UI.Comic("Miyav!", "FFA868"); }
+            if (On(Trip.Snore) > .5f && (snore -= Time.deltaTime) <= 0) { snore = Random.Range(5f, 8f); voice.pitch = 1; Say(CitySounds.Snore, .4f); Bootstrap.Current.UI.Comic("Horrr…", "A8B4F0"); }
+            if (On(Trip.Tickle) > .5f && (tickle -= Time.deltaTime * (speed > .5f ? 1.8f : 1)) <= 0) { tickle = Random.Range(5f, 9f); jolt = .8f; Say(CitySounds.Giggle, .4f); Bootstrap.Current.UI.Comic("Gıdı gıdı!", "B8F07A"); }
+            if (On(Trip.Gossip) > .5f && (rumour -= Time.deltaTime) <= 0) { rumour = Random.Range(9f, 14f); Bootstrap.Current.UI.Toast(Rumours[Random.Range(0, Rumours.Length)]); }
         }
     }
 }

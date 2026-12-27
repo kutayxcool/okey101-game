@@ -72,6 +72,7 @@ namespace Okey.Game
                     Again();
                 }, x: 330, w: 420, bg: Teal, h: 40, fontSize: 16).interactable = s.Money >= b.Price;
             }
+            Action(p, "Paketle", -286, () => PackingPage(() => StashPage(back)), x: -330, w: 200, bg: Pine, h: 40, fontSize: 16);
             Action(p, back == null ? "Kapat" : "Geri", -286, () => { if (back != null) back(); else CloseCareerPage(); }, x: 0, w: 180, bg: Crimson, h: 40, fontSize: 17);
         }
 
@@ -90,7 +91,7 @@ namespace Okey.Game
                 int id = o.recipe, grade = o.grade, all = o.count;
                 var row = Surface(p, x, 156 - i * 66, 556, 60, "FFFDF2A8", radius: 11, rimHex: "8A6A4044", gradient: .03f);
                 Surface(row, -268, 0, 9, 46, BrewHues[r.brew] + "FF", radius: 4, rimHex: "00000022", gradient: .1f);
-                Fit(NoteLabel(row, $"{r.name}  ×{o.count}", -128, 13, 18, 260, r.hot ? NotebookRed : NotebookDeep, 26, FontStyle.Bold, TextAnchor.MiddleLeft), 12);
+                Fit(NoteLabel(row, $"{s.PackName(o.recipe)}  ×{o.count}", -128, 13, 18, 260, r.hot ? NotebookRed : NotebookDeep, 26, FontStyle.Bold, TextAnchor.MiddleLeft), 12);
                 Fit(NoteLabel(row, $"{Lang.T(CareerState.GradeNames[grade])}  ·  {Cash(price(o))}", taste != null ? 62 : 96, 13, 14, taste != null ? 118 : 176, GradeHues[grade], 22, FontStyle.Bold, TextAnchor.MiddleLeft), 10);
                 TripChips(row, r.trips, -64, -14, 390, 0, 0, true);
                 if (taste != null) Action(row, "Dene", 0, () => taste(id, grade), x: 158, w: 62, bg: Pine, h: 34, fontSize: 14);
@@ -112,15 +113,17 @@ namespace Okey.Game
             var s = CareerMode.State;
             const int Rows = 5;
             var book = s.RecipeBook;
-            foremanFrom = Mathf.Clamp(foremanFrom, 0, Mathf.Max(0, (book.Count - 1) / Rows * Rows));
+            var ids = new List<int>();
+            for (int i = 0; i < book.Count; i++) if (s.ForemanCan(i)) ids.Add(i);
+            foremanFrom = Mathf.Clamp(foremanFrom, 0, Mathf.Max(0, (ids.Count - 1) / Rows * Rows));
             var p = CareerPaper(1000, 620, "Usta Cevher", CloseCareerPage);
             int now = s.ForemanRecipe;
             CareerLine(p, now < 0 ? "“Söyle, neyi pişireyim? Yevmiyem 250, malzeme senden.”" : $"“Her sabah iki parti {book[now].name}. Zulaya ben koyarım.”", 178, 19, 860, NotebookInk, FontStyle.Italic, x: 0);
             string state = s.ForemanStop ?? (s.ForemanMade > 0 ? $"Bu sabah {s.ForemanMade} paket çıktı." : "Kalitesi hep iyidir; daha iyisini kendin yaparsın.");
             CareerLine(p, state, 146, 17, 860, s.ForemanStop != null ? NotebookRed : NotebookGreen, FontStyle.Bold, x: 0);
-            for (int i = 0; i < Rows && foremanFrom + i < book.Count; i++)
+            for (int i = 0; i < Rows && foremanFrom + i < ids.Count; i++)
             {
-                int id = foremanFrom + i;
+                int id = ids[foremanFrom + i];
                 var r = book[id];
                 var row = Surface(p, 0, 92 - i * 66, 900, 60, id == now ? "FFF6D8FF" : "FFFDF2A8", radius: 11, rimHex: id == now ? "B8893EFF" : "8A6A4044", gradient: .03f);
                 Surface(row, -440, 0, 9, 46, BrewHues[r.brew] + "FF", radius: 4, rimHex: "00000022", gradient: .1f);
@@ -129,11 +132,11 @@ namespace Okey.Game
                 NoteLabel(row, $"parti {Cash(s.ForemanCost(id))}", 296, 0, 16, 110, NotebookMuted, 26, FontStyle.Bold);
                 Action(row, id == now ? "Bırak" : "Pişir", 0, () => { s.SetForeman(id == now ? -1 : id); CareerMode.Save(); ForemanPage(); }, x: 398, w: 84, bg: id == now ? Walnut : Pine, h: 36, fontSize: 15);
             }
-            if (book.Count == 0) NoteLabel(p, "Henüz bir tarifin yok. Önce kendin pişir.", 0, 40, 19, 700, NotebookMuted, 40, FontStyle.Italic);
-            if (book.Count > Rows)
+            if (ids.Count == 0) NoteLabel(p, "Henüz bir tarifin yok. Önce kendin pişir.", 0, 40, 19, 700, NotebookMuted, 40, FontStyle.Italic);
+            if (ids.Count > Rows)
             {
                 Action(p, "↑", -250, () => { foremanFrom -= Rows; ForemanPage(); }, x: -330, w: 60, bg: Walnut, h: 38, fontSize: 18).interactable = foremanFrom > 0;
-                Action(p, "↓", -250, () => { foremanFrom += Rows; ForemanPage(); }, x: -260, w: 60, bg: Walnut, h: 38, fontSize: 18).interactable = foremanFrom + Rows < book.Count;
+                Action(p, "↓", -250, () => { foremanFrom += Rows; ForemanPage(); }, x: -260, w: 60, bg: Walnut, h: 38, fontSize: 18).interactable = foremanFrom + Rows < ids.Count;
             }
             Action(p, "Kapat", -250, CloseCareerPage, x: 0, w: 200, bg: Crimson, h: 42, fontSize: 18);
         }
@@ -210,7 +213,7 @@ namespace Okey.Game
             if (InHand is { } hand)
             {
                 var r = s.RecipeBook[hand.recipe];
-                string text = $"{r.name}  ·  {Lang.T(CareerState.GradeNames[hand.grade])}  ·  {Cash(s.PackPrice(hand))}   [X] {Lang.T("tadına bak")}";
+                string text = $"{s.PackName(hand.recipe)}  ·  {Lang.T(CareerState.GradeNames[hand.grade])}  ·  {Cash(s.PackPrice(hand))}   [X] {Lang.T("tadına bak")}";
                 float w = 28 + text.Length * 6.2f;
                 var tag = Surface(pouch, cells * Step / 2 + 12 + w / 2, Side / 2, w, 24, "0A0E0C96", radius: 8, rimHex: "FFFFFF14", gradient: .03f);
                 Label(tag, text, 0, 0, 12, w - 12, Cream, 22, FontStyle.Bold);

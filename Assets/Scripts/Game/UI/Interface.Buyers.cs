@@ -129,7 +129,7 @@ namespace Okey.Game
                 row.GetComponent<Image>().raycastTarget = true;
                 row.gameObject.AddComponent<Button>().onClick.AddListener(() => { if (dealPick != n) { dealPick = n; dealCount = 1; dealEach = 0; } again(); });
                 Surface(row, -238, 0, 9, 50, BrewHues[r.brew] + "FF", radius: 4, rimHex: "00000022", gradient: .1f);
-                Fit(NoteLabel(row, $"{r.name}  ×{o.count}", -86, 14, 19, 282, NotebookDeep, 28, FontStyle.Bold, TextAnchor.MiddleLeft), 13);
+                Fit(NoteLabel(row, $"{s.PackName(o.recipe)}  ×{o.count}", -86, 14, 19, 282, NotebookDeep, 28, FontStyle.Bold, TextAnchor.MiddleLeft), 13);
                 NoteLabel(row, $"{Lang.T(CareerState.GradeNames[o.grade])}  ·  {Cash(s.PackPrice(o))}", 146, 14, 15, 180, GradeHues[o.grade], 24, FontStyle.Bold, TextAnchor.MiddleRight);
                 TripChips(row, r.trips, 6, -15, 468, 0, liked, true);
             }

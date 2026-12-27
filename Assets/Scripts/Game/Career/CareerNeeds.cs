@@ -84,6 +84,7 @@ namespace Okey.Game
                 };
             }
             if (tap) CraftCorner.Build(tap.parent, new(5.56f, .905f, -3.34f), -90, runner);
+            if (tap) GrowCorner.Window(tap.parent, new(-3.14f, 0, -4.12f), 0, runner);
             var fridge = home.FridgeDoor ? home.FridgeDoor.parent : null;
             if (!fridge) return;
             // Üst rafta annenin bıraktığı köfte tabağı: her sabah yenilenir.

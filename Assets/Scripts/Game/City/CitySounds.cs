@@ -36,6 +36,14 @@ namespace Okey.Game
             return sum * .7f;
         });
         /// <summary>Devin adımı: tok, kısa bir güm.</summary>
+        // Horultu: içeri çekilen pütürlü ses, sonra uzun bir soluk.
+        internal static AudioClip Snore => Make("Horultu", 1.9f, (t, i) =>
+        {
+            float draw = Mathf.Clamp01(t * 6) * Mathf.Clamp01((.95f - t) * 7), rough = .5f + .5f * Mathf.Sin(2 * Mathf.PI * 27 * t);
+            float hiss = Mathf.Clamp01((t - 1.05f) * 5) * Mathf.Clamp01((1.85f - t) * 2.2f);
+            float air = (float)dice.NextDouble() * 2 - 1;
+            return draw * rough * (.34f * Mathf.Sin(2 * Mathf.PI * (82 + 20 * t) * t) + .20f * air) + hiss * .10f * air;
+        });
         internal static AudioClip Thud => Make("Dev adımı", .42f, (t, i) => Mathf.Exp(-t * 11) * Mathf.Clamp01(t * 260) * (.85f * Mathf.Sin(2 * Mathf.PI * (62 * t - 48 * t * t)) + .18f * Mathf.Sin(2 * Mathf.PI * 118 * t) * Mathf.Exp(-t * 30)));
         internal static AudioClip Hiccup => Make("Hıçkırık", .34f, (t, i) =>
         {

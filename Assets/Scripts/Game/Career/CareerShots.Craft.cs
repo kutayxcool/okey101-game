@@ -22,8 +22,8 @@ namespace Okey.Game
             var act = HouseInteraction.Instance.Aimed();
             Check(act && act.name == "Üretim", $"ocak başına bakılıyor: {(act ? act.name : "yok")}");
             yield return Shot("u1_bos");
-            for (int b = 0; b < CareerState.BrewNames.Length; b++) Check(s.BuyLeaves((Brew)b, 6), "ana malzeme alındı");
-            for (int i = 0; i < CareerState.Extras.Length; i++) Check(s.BuyExtra(i, 3), CareerState.Extras[i].Name + " alındı");
+            for (int b = 0; b < CareerState.BrewNames.Length; b++) if (b != (int)Brew.Tobacco) Check(s.BuyLeaves((Brew)b, 6), "ana malzeme alındı"); // tütün yalnız saksıda
+            for (int i = 0; i < CareerState.FirstGrown; i++) Check(s.BuyExtra(i, 3), CareerState.Extras[i].Name + " alındı");
             yield return new WaitForSeconds(.9f);
             yield return Shot("u2_dolu");
             if (act) act.Use(); else ui.CraftPage();

@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace Okey.Game
 {
-    // İki oyunla ortak dünya denemesi: bölüm 9 ev, para ve araç; 10 dükkân; 11 gece, kopma ve kapanış.
+    // İki oyunla ortak dünya denemesi: bölüm 9 ev, para ve araç; 10 dükkân; 11 gece, kopma ve kapanış; 12 arka oda; 13 saksılar ve paketleme.
     internal static partial class TownShots
     {
         static IEnumerator WorldPlay(string join, ushort port, int part)
@@ -54,6 +54,7 @@ namespace Okey.Game
             if (part == 10) yield return OneShop(host, friend);
             if (part == 11) yield return OneNight(host, friend);
             if (part == 12) yield return OneBackRoom(host, friend);
+            if (part == 13) yield return OneGarden(host);
 
             yield return Meet("bitti");
             if (host)
@@ -91,6 +92,66 @@ namespace Okey.Game
             var theirs = File.Exists(file) ? File.ReadAllText(file).Split(' ') : new string[0];
             var off = Enumerable.Range(0, mine.Length).Where(i => CareerState.WorldFields[i] != "live" && (i >= theirs.Length || theirs[i] != mine[i])).Select(i => CareerState.WorldFields[i]).ToArray();
             Check(off.Length == 0, $"dünyalar aynı: {step} {string.Join(",", off)}");
+        }
+
+        // ---------- Saksılar ----------
+
+        // Biri eker, öbürü sular ve toplar; toplanan yaprak, pişen mal ve kap ikisinin de elindedir.
+        static IEnumerator OneGarden(bool host)
+        {
+            S.Data.money = 20000;
+            Runner.MoneyChanged();
+            string why = null;
+            Stand(new Vector3(host ? -3.35f : -2.6f, 1.62f, -2.7f), new Vector3(-3.14f, .7f, -4.12f));
+            yield return Meet("saksi");
+            if (host)
+            {
+                Check(S.BuySeed(Plant.Tea, 2), "tohum alındı");
+                var p = S.PotNow(0);
+                Check(Growing.SkipFill(p, out why) && Growing.SkipSow(p, Plant.Tea, S.Data.fame, out why) && S.KeepPot(p, out why), "çay ekildi " + why);
+                yield return Until(() => S.PotNow(0).Watered, "arkadaşın verdiği su göründü");
+                Check(S.BuyPot(out why), "saksı alındı " + why);
+                S.BuyWraps(Pack.Jar, 5);
+            }
+            else
+            {
+                yield return Until(() => S.PotNow(0) is { PlantId: (int)Plant.Tea }, "arkadaşın ektiği göründü");
+                var p = S.PotNow(0);
+                Check(Growing.SkipPour(p, out why) && S.KeepPot(p, out why), "su verildi " + why);
+                yield return Until(() => S.HasPot(1) && S.Wraps(Pack.Jar) == 5, "arkadaşın aldığı saksı ve kavanozlar göründü");
+            }
+            yield return Same("ekim");
+            if (host)
+            {
+                var g = S.Data.craft.garden.pots.Find(o => o.Spot == 0);
+                (g.Growth, g.Elapsed, g.Balanced) = (1, Growing.Length(g), Growing.Length(g));
+            }
+            yield return Until(() => S.PotNow(0).Growth >= 1, "olgunluğu ikisi de gördü");
+            GrowCorner.Fresh();
+            yield return new WaitForSecondsRealtime(.8f);
+            yield return Shot("80_saksi");
+            int had = S.Leaves(Brew.Tea);
+            yield return Meet("olgun");
+            if (!host)
+            {
+                var p = S.PotNow(0);
+                Check(Growing.SkipClip(p, out why) && S.Reap(p, out _, out why), "çay toplandı " + why);
+            }
+            yield return Until(() => S.Leaves(Brew.Tea) > had && S.PotNow(0).PlantId < 0, "toplanan yaprak ortak rafta");
+            yield return Meet("toplandi");
+            if (host) Check(S.Cook(Brew.Tea, new int[0], .8f, out _) >= 0, "arkadaşın yaprağından mal pişti");
+            yield return Until(() => S.Stock.Count > 0, "pişen mal ortak zulada");
+            yield return Meet("pisti");
+            if (!host)
+            {
+                var o = S.Stock[0];
+                Check(S.Wrap(o.recipe, o.grade, Pack.Jar, false, out why) >= 0, "kavanozlandı " + why);
+            }
+            yield return Until(() => S.Wraps(Pack.Jar) < 5, "kavanoz ikisinde de eksildi");
+            yield return Same("paket");
+            app.UI.GardenPage(null);
+            yield return Shot("81_defter");
+            app.UI.CloseCareerPage();
         }
 
         // ---------- Arka oda ----------

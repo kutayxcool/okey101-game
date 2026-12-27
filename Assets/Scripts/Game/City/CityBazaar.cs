@@ -53,8 +53,8 @@ namespace Okey.Game
         static void Herbs(CareerRunner runner, Bystander who)
         {
             var ui = runner.Ui;
-            string line = S.RecipeBook.Count == 0 ? "Kendi harmanını yapanlar buradan alır. Naneyle limonu aynı kaba koy da gör, evdeki ocak yeter."
-                : $"{Lang.T("Defterinde")} {S.RecipeBook.Count} {Lang.T("tarif olmuş. Sırayı değiştir, aynı malzemeden başka şey çıkar.")}";
+            string line = S.RecipeCount == 0 ? "Kendi harmanını yapanlar buradan alır. Naneyle limonu aynı kaba koy da gör, evdeki ocak yeter."
+                : $"{Lang.T("Defterinde")} {S.RecipeCount} {Lang.T("tarif olmuş. Sırayı değiştir, aynı malzemeden başka şey çıkar.")}";
             ui.Talk("Aktar Safiye", "Kapalı Çarşı'nın şifacısı", new[] { line }, Face(who),
                 new TalkOption("Ocak için katkı al", () => ui.ExtrasPage(null), "24563A"),
                 new TalkOption("Çay ve ot al", () => ui.CounterPage("Aktar Safiye", "Neren ağrıyorsa onun otu bende. Aldığın çantana girer.", Dishes.Herbs, pack: true)),

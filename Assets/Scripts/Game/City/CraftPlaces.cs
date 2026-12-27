@@ -116,7 +116,7 @@ namespace Okey.Game
             var act = Touch(name, at, box);
             act.Prompt = "Ocağın başına geç";
             act.Blocked = () => Closed;
-            act.Use = () => runner.Ui.CraftPage(kind);
+            act.Use = () => { HandWork.Surface = null; runner.Ui.CraftPage(kind); };
         }
 
         internal void Shelf(Vector3 at, Vector3 box, float side, Vector3[] at2)
@@ -126,7 +126,7 @@ namespace Okey.Game
             var act = Touch("Zula", at, box);
             act.DynamicPrompt = () => $"Zulayı aç  ·  {S.StockCount} / {S.StashRoom}";
             act.Blocked = () => Closed;
-            act.Use = () => runner.Ui.StashPage(null);
+            act.Use = () => { HandWork.Surface = null; runner.Ui.StashPage(null); };
         }
 
         /// <summary>Satılık levhası: duvarda ya da kaldırımda ayaklı.</summary>

@@ -364,6 +364,9 @@ namespace Okey.Game
             // Ocak başı her evin tezgâhında, bahçeli evle villada adanın üstünde.
             var (stove, turn) = kind switch { HomeKind.Small => (P(.765f, 1.11f, -12.36f), 0f), HomeKind.Garden => (P(.3f, 1.34f, -12.4f), 0f), _ => (P(-11.85f, 1.33f, -20.2f), 90f) };
             CraftCorner.Build(live, stove, turn, runner, () => Mine ? null : ForSale);
+            // Pencere saksısı: salonun ön penceresinin altında, yüzü odaya.
+            var sill = kind switch { HomeKind.Small => P(1.85f, .24f, -5.24f), HomeKind.Garden => P(2.5f, .24f, -6.42f), _ => P(4.9f, .24f, -10.66f) };
+            GrowCorner.Window(live, sill, 180, runner, () => Mine ? null : ForSale);
             if (kind == HomeKind.Garden)
             {
                 flame = Lamp(live, P(3.2f, .95f, -9), 3, Rgb(0xff9a48), 6);

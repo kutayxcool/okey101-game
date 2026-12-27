@@ -20,9 +20,11 @@ namespace Okey.Tests
             int trips = System.Enum.GetValues(typeof(Trip)).Length;
             Assert.AreEqual(trips, CareerState.Trips.Length);
             var given = new HashSet<Trip>();
-            foreach (var e in CareerState.Extras)
+            for (int i = 0; i < CareerState.Extras.Length; i++)
             {
-                Assert.IsTrue(given.Add(e.Gives), e.Name);
+                var e = CareerState.Extras[i];
+                // Saksıda yetişenler aktardakinin hâlini başka dönüşümlerle verebilir; satılanların hepsi ayrıdır.
+                Assert.IsTrue(given.Add(e.Gives) || i >= CareerState.FirstGrown, e.Name);
                 foreach (var (from, to) in e.Turns) Assert.IsTrue(from != to && from != e.Gives && to != e.Gives, e.Name);
             }
             Assert.AreEqual(trips, given.Count, "her hâli bir malzeme verir");

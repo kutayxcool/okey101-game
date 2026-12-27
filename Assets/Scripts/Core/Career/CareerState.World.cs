@@ -203,6 +203,7 @@ namespace Okey.Core.Career
                 RidesMorning();
                 EstateMorning();
                 WorksMorning();
+                GardenMorning();
                 QuarterMorning();
                 PearlMorning();
                 BikersMorning();

@@ -316,5 +316,45 @@ namespace Okey.Tests
             }
             Assert.AreEqual(all[1].Data.craft?.stock.Sum(p => p.count), host.Data.craft?.stock.Sum(p => p.count));
         }
+
+        [Test]
+        public void PotsAndPacksAreShared()
+        {
+            var w = new World(new CareerState(new CareerData { introSeen = true, money = 5000, fame = 40, minute = 9 * 60 }));
+            Assert.IsNotNull(w.Host.PotNow(0));
+            var guest = w.Join(new CareerData { introSeen = true, money = 5000 });
+            Assert.IsNotNull(guest.PotNow(0), "arkadaş pencere saksısını görür");
+            w.Go();
+            Assert.IsNotNull(w.Host.PotNow(0), "kurucunun saksısı yerinde");
+            var p = w.Host.PotNow(0);
+            Assert.IsTrue(Growing.SkipFill(p, out var why) && Growing.SkipSow(p, Plant.Tea, 40, out why) && w.Host.KeepPot(p, out why), why);
+            w.Go();
+            Assert.AreEqual((int)Plant.Tea, guest.PotNow(0).PlantId);
+            Assert.AreEqual(1, guest.Seeds(Plant.Tea));
+            // Aynı anda: biri saksı ve kavanoz alır, öbürü sular ve tohum alır.
+            Assert.IsTrue(w.Host.BuyPot(out why), why);
+            Assert.IsTrue(w.Host.BuyWraps(Pack.Jar, 5));
+            Assert.IsTrue(w.Host.BuySeed(Plant.Tea));
+            p = guest.PotNow(0);
+            Assert.IsTrue(Growing.SkipPour(p, out why) && guest.KeepPot(p, out why), why);
+            Assert.IsTrue(guest.BuySeed(Plant.Tea, 2) && guest.BuyWraps(Pack.Jar, 5));
+            w.Go();
+            foreach (var s in new[] { w.Host, guest })
+            {
+                Assert.IsTrue(s.PotNow(0).Watered && s.HasPot(1));
+                Assert.AreEqual(4, s.Seeds(Plant.Tea));
+                Assert.AreEqual(10, s.Wraps(Pack.Jar));
+            }
+            var raw = w.Host.Data.craft.garden.pots.Find(o => o.Spot == 0);
+            (raw.Growth, raw.Elapsed, raw.Balanced) = (1, 1440, 1440);
+            w.Go();
+            int had = w.Host.Leaves(Brew.Tea);
+            p = guest.PotNow(0);
+            Assert.IsTrue(Growing.SkipClip(p, out why) && guest.Reap(p, out _, out why), why);
+            w.Go();
+            Assert.Greater(w.Host.Leaves(Brew.Tea), had);
+            Assert.AreEqual(-1, w.Host.PotNow(0).PlantId);
+            w.Same();
+        }
     }
 }

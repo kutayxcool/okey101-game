@@ -18,7 +18,7 @@ namespace Okey.Game
         long shown = -1;
 
         static Vector3 P(float x, float y, float z) => new(x, y, z);
-        static readonly int[] wraps = { 0x2f7a46, 0x6b4226, 0xd05a88, 0xd8842a };
+        static readonly int[] wraps = { 0x2f7a46, 0x6b4226, 0xd05a88, 0xd8842a, 0x8a6a2e };
 
         /// <summary>at: tezgâhın üstü; ön yüz +z'ye bakar.</summary>
         internal static CraftCorner Build(Transform parent, Vector3 at, float yaw, CareerRunner runner, System.Func<string> blocked = null)
@@ -55,7 +55,7 @@ namespace Okey.Game
             var act = hit.gameObject.AddComponent<HouseInteractable>();
             act.DynamicPrompt = () => S.StockCount > 0 ? $"Ocağın başına geç  ·  zulada {S.StockCount} paket" : "Ocağın başına geç";
             if (blocked != null) act.Blocked = blocked;
-            act.Use = () => runner.Ui.CraftPage(CraftPlace.Kitchen);
+            act.Use = () => { (HandWork.Surface, HandWork.Clear) = (g, true); runner.Ui.CraftPage(CraftPlace.Kitchen); };
             StreetBuilder.SetLayer(g, parent.gameObject.layer);
             return me;
         }

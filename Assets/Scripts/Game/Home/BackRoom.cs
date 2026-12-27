@@ -31,6 +31,7 @@ namespace Okey.Game
             var room = Current = kit.Root.gameObject.AddComponent<BackRoom>();
             Solid(root, new(6.09f, -.01f, .9f), new(.3f, .022f, 1), 0x6e5a46); // eşik
             foreach (var bench in kit.Benches) BackRoomKit.Bench(bench, 1.5f);
+            room.benches = kit.Benches;
 
             // Kapı kolu kodu kanadı menteşenin yerel −X'inde bekler.
             var frame = Group(kit.Root, "Arka oda kapısı", kit.Door.localPosition, 90);
@@ -53,12 +54,15 @@ namespace Okey.Game
         }
 
         Transform hinge;
+        List<Transform> benches;
         CareerRunner runner;
         HomeDecor decor;
 
         internal void Init(CareerRunner owner, HomeDecor home)
         {
             (runner, decor) = (owner, home);
+            for (int i = 0; i < 3; i++) GrowCorner.Bench(benches[i], 1 + i * 3, owner);
+            PackingBench(benches[3]);
             var act = hinge.GetComponent<HouseInteractable>();
             var (swing, say) = (act.Use, act.DynamicPrompt);
             act.Use = () => { if (Away) Leave(); else swing(); };
@@ -66,6 +70,30 @@ namespace Okey.Game
             close = () => { if (Mathf.Abs(Mathf.DeltaAngle(0, hinge.localEulerAngles.y)) > 1) swing(); };
         }
         System.Action close;
+
+        // Dördüncü tezgâh: terazi, boş kaplar ve bahçe defteri. İş üstündeki eşya kalkınca aynı yere kurulur.
+        void PackingBench(Transform bench)
+        {
+            var g = Root(bench, "Paketleme tezgâhı", new(0, .9f, 0));
+            g.localRotation = Quaternion.Euler(0, 180, 0);
+            GrowKit.Scale(g, out _, out _).localPosition = new(-.42f, 0, -.04f);
+            for (int i = 0; i < 3; i++) GrowKit.Pack(g, 1, new[] { 0x8d9549, 0xbb7241, 0x55728d }[i], 1, out _).localPosition = new(.24f + i * .15f, 0, -.16f);
+            for (int i = 0; i < 2; i++) GrowKit.Pack(g, 2, i == 0 ? 0xc49462 : 0x267d78, 1, out _).localPosition = new(.30f + i * .20f, 0, .08f);
+            var book = Root(g, "Bahçe defteri", new(-.02f, .012f, .10f));
+            book.localRotation = Quaternion.Euler(0, 12, 0);
+            PlaceKit.Soft(book, Vector3.zero, new(.24f, .024f, .32f), .006f, PlaceKit.Finish(0x9a3a2a, .3f));
+            PlaceKit.Soft(book, new(.004f, .004f, 0), new(.228f, .024f, .306f), .004f, PlaceKit.Finish(0xf6ecd2, .1f));
+            Box(book, new(0, .0165f, 0), new(.15f, .001f, .05f), 0x267d78);
+            // Terazi yazısı gibi her parça oyuncuya (yerel +Z) bakar.
+            foreach (Transform t in g) if (t != book) t.localRotation = Quaternion.Euler(0, 180, 0);
+            var hit = Root(g, "Paketle", new(0, .16f, .02f));
+            var box = hit.gameObject.AddComponent<BoxCollider>();
+            box.isTrigger = true;
+            box.size = new(1.4f, .5f, .66f);
+            var act = hit.gameObject.AddComponent<HouseInteractable>();
+            act.Prompt = "Bahçe defteri ve paketleme";
+            act.Use = () => { (HandWork.Surface, HandWork.Clear) = (g, true); runner.Ui.GardenPage(null); };
+        }
 
         // ---------- Öbür evlerin kapısı ----------
 
